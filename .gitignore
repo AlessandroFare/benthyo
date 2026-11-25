@@ -4,6 +4,8 @@
 .env
 .env.local
 .env.*.local
+.env.production
+.env.staging
 *.pem
 *.key
 *.p12
@@ -52,11 +54,16 @@ Thumbs.db
 
 # Logs
 *.log
+*.err
 logs/
 
 # ETL transient
 etl/.cache/
 etl/tiles/
+# Local override with live keys — never commit (it was tracked once).
+etl/.env.no-limits
+.quota-state.json
+dive-map-vision-dry-run.jsonl
 
 # Tooling
 .cursor/
@@ -75,3 +82,7 @@ docs/_generated/
 # Brand toolkit — transient sharp install only.
 # The generated/ PNGs ARE committed (consumed by apps/mobile + dashboard).
 brand/.icon-tools/
+
+# Landing: local render checks (shoot-landing.mjs output).
+apps/landing/shots/
+apps/dashboard/shots/
