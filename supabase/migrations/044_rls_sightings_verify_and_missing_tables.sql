@@ -25,6 +25,7 @@ DROP POLICY IF EXISTS sightings_admin_verify ON sightings;
 -- to be currently unverified, and the caller to NOT be the reporter
 -- (no self-verify). WITH CHECK pins the new verified_by to the caller so
 -- a verifier cannot attribute the verification to someone else.
+DROP POLICY IF EXISTS sightings_expert_verify ON sightings;
 CREATE POLICY sightings_expert_verify ON sightings
   FOR UPDATE
   USING (

@@ -39,22 +39,26 @@ ALTER TABLE sighting_photos ENABLE ROW LEVEL SECURITY;
 -- Anyone authenticated can view photos whose parent sighting is visible.
 -- (We rely on the sightings table's own RLS for visibility; photos are
 --  "public within the app" just like the sighting itself.)
+DROP POLICY IF EXISTS "sighting_photos_select" ON sighting_photos;
 CREATE POLICY "sighting_photos_select" ON sighting_photos
   FOR SELECT TO authenticated
   USING (true);
 
 -- Only the owning user can insert photos.
+DROP POLICY IF EXISTS "sighting_photos_insert" ON sighting_photos;
 CREATE POLICY "sighting_photos_insert" ON sighting_photos
   FOR INSERT TO authenticated
   WITH CHECK (user_id = auth.uid());
 
 -- Only the owning user can update (reorder / add caption).
+DROP POLICY IF EXISTS "sighting_photos_update" ON sighting_photos;
 CREATE POLICY "sighting_photos_update" ON sighting_photos
   FOR UPDATE TO authenticated
   USING (user_id = auth.uid())
   WITH CHECK (user_id = auth.uid());
 
 -- Only the owning user can delete their photos.
+DROP POLICY IF EXISTS "sighting_photos_delete" ON sighting_photos;
 CREATE POLICY "sighting_photos_delete" ON sighting_photos
   FOR DELETE TO authenticated
   USING (user_id = auth.uid());

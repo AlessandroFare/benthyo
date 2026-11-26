@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../shared/env';
 import { logger, logJobSummary } from '../shared/logger';
 import { RateLimiter } from '../shared/rate-limiter';
 import {
@@ -12,6 +12,7 @@ import {
   type DiveSiteRow,
 } from '../shared/dive-site-utils';
 import { upsertBatch } from '../shared/supabase';
+import { loadPlaceLookup } from '../shared/geo-boundaries';
 import { isMainModule } from '../shared/cli';
 
 /**
@@ -53,13 +54,13 @@ interface WikidataCategory {
  * `P31/P279*` (instance-of, following subclass chains) intersected with a
  * coordinate (P625), so only georeferenced features are ingested.
  */
-const CATEGORIES: WikidataCategory[] = [
+export const CATEGORIES: WikidataCategory[] = [
   { qid: 'Q852190', siteType: 'wreck', label: 'shipwreck' },
-  { qid: 'Q206137', siteType: 'reef', label: 'coral reef' },
+  { qid: 'Q11292', siteType: 'reef', label: 'coral reef' },
   { qid: 'Q184358', siteType: 'reef', label: 'reef' },
-  { qid: 'Q1435205', siteType: 'cave', label: 'cenote' },
-  { qid: 'Q740445', siteType: 'cave', label: 'blue hole' },
-  { qid: 'Q271669', siteType: 'pinnacle', label: 'seamount' },
+  { qid: 'Q334743', siteType: 'cave', label: 'cenote' },
+  { qid: 'Q7180402', siteType: 'cave', label: 'blue hole' },
+  { qid: 'Q503269', siteType: 'pinnacle', label: 'seamount' },
 ];
 
 interface SparqlBinding {
@@ -136,6 +137,7 @@ function mapBinding(
   binding: SparqlBinding,
   category: WikidataCategory,
   seenSlugs: Set<string>,
+  countryAt: (lat: number, lng: number) => string = () => 'XX',
 ): DiveSiteRow | null {
   const point = parsePoint(binding.coord.value);
   if (!point) return null;
@@ -152,12 +154,15 @@ function mapBinding(
   const rawDepth = Number(binding.depth?.value);
   const depthMax = Number.isFinite(rawDepth) && rawDepth > 0 ? rawDepth : 30;
 
+  const taggedCountry = normalizeCountryCode(binding.iso?.value);
+
   return {
     name,
     slug,
     description,
     location: geographyPoint(lon, lat),
-    country_code: normalizeCountryCode(binding.iso?.value),
+    // P17 is missing on many wreck items; the point's country is the fallback.
+    country_code: taggedCountry === 'XX' ? countryAt(lat, lon) : taggedCountry,
     region: null,
     depth_min: 0,
     depth_max: depthMax,
@@ -165,6 +170,8 @@ function mapBinding(
     site_type: normalizeSiteType(category.siteType),
     access_type: normalizeAccessType(undefined, description ?? ''),
     verified: false,
+    // Wikidata items are a registry of named features, not dive sites.
+    site_status: 'wreck_registry',
     metadata: {
       source: 'wikidata',
       wikidata_id: qid,
@@ -173,6 +180,8 @@ function mapBinding(
       name_it: binding.label_it?.value ?? null,
       name_es: binding.label_es?.value ?? null,
       depth_m: Number.isFinite(rawDepth) && rawDepth > 0 ? rawDepth : null,
+      // depth_max falls back to 30 when the item carries no depth (P4511).
+      depth_estimated: !(Number.isFinite(rawDepth) && rawDepth > 0),
     },
   };
 }
@@ -183,6 +192,8 @@ export async function runWikidataEtl(): Promise<void> {
 
   const seenSlugs = new Set<string>();
   const seenItems = new Set<string>();
+  const place = await loadPlaceLookup();
+  const countryAt = (lat: number, lng: number) => place(lat, lng).countryCode;
   const siteRows: DiveSiteRow[] = [];
   const errors: string[] = [];
   let processed = 0;
@@ -197,7 +208,7 @@ export async function runWikidataEtl(): Promise<void> {
         const qid = binding.item.value;
         if (seenItems.has(qid)) continue;
         seenItems.add(qid);
-        const row = mapBinding(binding, category, seenSlugs);
+        const row = mapBinding(binding, category, seenSlugs, countryAt);
         if (row) siteRows.push(row);
       }
     } catch (err) {

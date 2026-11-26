@@ -1,6 +1,7 @@
-import 'dotenv/config';
+import './shared/env';
 import { logger } from './shared/logger';
 import { runApifyGoogleMapsEtl } from './apify-google-maps/index';
+import { runOsmOperatorsEtl } from './osm-operators/index';
 import { runDiveNumberEtl } from './divenumber/index';
 import { runGbifEtl } from './gbif/index';
 import { runInatObservationsEtl } from './inat-observations/index';
@@ -11,16 +12,27 @@ import { runSeamapEtl } from './seamap/index';
 import { runRlsEtl } from './rls/index';
 import { runOpenDiveMapEtl } from './opendivemap/index';
 import { runOverpassEtl } from './overpass/index';
+import { runEmodnetWrecksEtl } from './emodnet-wrecks/index';
 import { runWikidataEtl } from './wikidata/index';
 import { runDiveSiteDiscoveryEtl } from './dive-site-discovery/index';
 import { runDiveMapVisionEtl } from './dive-map-vision/index';
 import { runWikivoyageEtl } from './wikivoyage/index';
+import { runDiveSiteEtl } from './dive-site/index';
+import { runDivemapEtl } from './divemap/index';
+import { runScubaspotEtl } from './scubaspot/index';
+import { runScubaboardEtl } from './scubaboard/index';
+import { runScubaGuideEtl } from './scuba-guide/index';
+import { runOpendivingEtl } from './opendiving/index';
+import { runDiveSiteDedupEtl } from './dedup-dive-sites/index';
+import { runOperatorDedupeEtl } from './scripts/dedupe-operators';
+import { backfillCountry } from './scripts/backfill-operator-country';
 import { runSpeciesSeedEtl } from './species-seed/index';
 import { runTavilySpeciesEtl } from './tavily-species/index';
 import { runWikimediaImagesEtl } from './wikimedia-images/index';
 import { runWormsEtl } from './worms/index';
 import { runFishbaseEtl } from './fishbase/index';
 import { isMainModule } from './shared/cli';
+import { refreshSiteSpeciesStats } from './shared/occurrence';
 import { createClient } from '@supabase/supabase-js';
 
 /**
@@ -35,9 +47,11 @@ import { createClient } from '@supabase/supabase-js';
  *      occurrences can be matched to nearby sites.
  *   3. LLM dive-site discovery (OpenCode Zen enumeration + Nominatim), after
  *      the map sources so it can dedup against them.
- *   4. Apify Google Maps last in the site batch (slowest source).
+ *   4. Apify Google Maps: dive centres and liveaboards into `operators`
+ *      (never `dive_sites` — a dive shop is a business, not a site).
  *   5. GBIF + OBIS + SEAMAP + iNat occurrences IN PARALLEL (independent sources).
- *   6. Open-water reconciliation: placeholder sites for unmatched sightings.
+ *   6. Open-water reconciliation: placeholder sites for unmatched sightings,
+ *      then one set-based rebuild of species_dive_site_stats.
  *   7. WoRMS enrichment AFTER occurrences, so it enriches freshly-imported
  *      species with taxonomy + it/es/en common names (it used to run first,
  *      which was a no-op on a fresh DB).
@@ -56,8 +70,22 @@ export async function runAllDataEtl(): Promise<void> {
 
   const failures: string[] = [];
 
+  /**
+   * Steps to skip, comma-separated: ETL_SKIP=dive-site-discovery,dive-map-vision.
+   * Clearing a provider key in the shell does NOT disable the LLM steps (dotenv
+   * reloads it from .env, and an empty env var is dropped on Windows), so this
+   * is the reliable way to leave out slow or flaky steps.
+   */
+  const skip = new Set(
+    (process.env.ETL_SKIP ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+  );
+
   /** Run a step, isolating and recording any failure. */
   async function step(name: string, fn: () => Promise<unknown>): Promise<void> {
+    if (skip.has(name)) {
+      logger.info(`Skipping step "${name}" (ETL_SKIP)`);
+      return;
+    }
     const stepStart = Date.now();
     try {
       await fn();
@@ -79,13 +107,33 @@ export async function runAllDataEtl(): Promise<void> {
   async function parallelSources(
     sources: Array<{ name: string; fn: () => Promise<unknown> }>,
   ): Promise<void> {
-    const results = await Promise.allSettled(sources.map((s) => s.fn()));
+    const active = sources.filter((s) => !skip.has(s.name));
+    for (const s of sources.filter((s) => skip.has(s.name))) {
+      logger.info(`Skipping source "${s.name}" (ETL_SKIP)`);
+    }
+
+    // Sequential mode frees each source's memory before the next starts. Use it
+    // on RAM-tight machines, where the concurrent batch OOMs (ETL_SERIAL=true).
+    if (process.env.ETL_SERIAL === 'true') {
+      for (const s of active) {
+        try {
+          await s.fn();
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          failures.push(`${s.name}: ${message}`);
+          logger.error(`Source "${s.name}" failed (continuing)`, { error: message });
+        }
+      }
+      return;
+    }
+
+    const results = await Promise.allSettled(active.map((s) => s.fn()));
     results.forEach((r, i) => {
       if (r.status === 'rejected') {
         const message =
           r.reason instanceof Error ? r.reason.message : String(r.reason);
-        failures.push(`${sources[i].name}: ${message}`);
-        logger.error(`Source "${sources[i].name}" failed (continuing)`, {
+        failures.push(`${active[i].name}: ${message}`);
+        logger.error(`Source "${active[i].name}" failed (continuing)`, {
           error: message,
         });
       }
@@ -114,18 +162,51 @@ export async function runAllDataEtl(): Promise<void> {
     // Wikivoyage: human-curated dive guides (CC BY-SA) with exact coordinates,
     // depth, and conditions. Runs alongside other site sources for dedup.
     { name: 'wikivoyage', fn: runWikivoyageEtl },
-  ]);
+    // EMODnet wrecks: UKHO worldwide wrecks + European heritage wrecks, filtered
+    // to diveable depth. Overlaps Overpass/Wikidata on named wrecks, so it runs
+    // here and the dedup step reconciles them.
+    { name: 'emodnet-wrecks', fn: runEmodnetWrecksEtl },
+    // Aggregated / crawled catalogues. Each is idempotent and keeps its own
+    // provenance in metadata.source.
+    { name: 'dive-site', fn: runDiveSiteEtl },
+    { name: 'divemap', fn: runDivemapEtl },
+    { name: 'scubaspot', fn: runScubaspotEtl },
+    { name: 'scubaboard', fn: runScubaboardEtl },
+    { name: 'scuba-guide', fn: runScubaGuideEtl },
+    { name: 'opendiving', fn: runOpendivingEtl },
+  ];
+  if (process.env.ETL_ENABLE_DIVENUMBER === 'true') {
+    siteSources.push({ name: 'divenumber', fn: runDiveNumberEtl });
+  } else {
+    logger.info('Skipping divenumber — set ETL_ENABLE_DIVENUMBER=true to enable');
+  }
+  await parallelSources(siteSources);
 
   // 3. LLM-driven discovery. Runs AFTER the map-based sources so they can
   //    dedup against everything already ingested.
   //    3a. OpenCode Zen enumeration + Nominatim geocoding.
-  //    3b. Dive-map vision: image search + Llama 4 Scout OCR for dive maps.
+  //    3b. Dive-map vision: image search, then local Tesseract OCR of the map
+  //        labels (free, no key). The VLM path stays behind DIVE_MAP_OCR=false.
   //    Both no-op gracefully if their API keys are unset.
   await step('dive-site-discovery', runDiveSiteDiscoveryEtl);
   await step('dive-map-vision', runDiveMapVisionEtl);
 
-  // 4. Apify Google Maps crawl. Last in the site batch because it is the slowest.
+  // 3c. Cross-source duplicate merge, after every site source has landed.
+  //     Conservative matcher (name + country + 200 m, never the same feed);
+  //     merges re-link sightings and dive logs onto the kept row.
+  await step('dedup:dive-sites', () => runDiveSiteDedupEtl({ apply: true }));
+
+  // 4. Operator intake: OpenStreetMap dive centres (free, global) then the
+  //    Apify Google Maps crawl for the densest dive destinations. Both write
+  //    `operators`, staged unclaimed, so they never touch the dive-site map.
+  await step('osm:operators', runOsmOperatorsEtl);
   await step('apify:google-maps', runApifyGoogleMapsEtl);
+
+  // 4b. The same business is often mapped by both; merge the copies, then fill
+  //     any country the sources did not state from the row's own coordinates.
+  await step('dedupe:operators', () => runOperatorDedupeEtl({ apply: true }));
+  await step('operators:backfill-country', () => backfillCountry('operators'));
+  await step('sites:backfill-country', () => backfillCountry('dive_sites'));
 
   // 5. GBIF + OBIS + SEAMAP + iNaturalist research-grade observations in
   // parallel. All are independent occurrence sources that link to species
@@ -155,7 +236,8 @@ export async function runAllDataEtl(): Promise<void> {
   await parallelSources(occurrenceSources);
 
   // 6. Post-import reconciliation: create placeholder sites for any
-  // sightings that didn't link to a known site within 30 km.
+  // sightings that didn't link to a known site within 30 km, then rebuild
+  // species_dive_site_stats in one pass (the per-row trigger skips ETL rows).
   await step('reconcile-unmatched-occurrences', runOpenWaterReconciliation);
 
   // 7. WoRMS taxonomy enrichment. Moved AFTER the occurrence imports (it used
@@ -223,6 +305,8 @@ async function runOpenWaterReconciliation(): Promise<void> {
       );
     }
   }
+  // Reconciliation links more sightings, and the per-row trigger skips ETL rows.
+  await refreshSiteSpeciesStats(supabase);
 }
 
 if (isMainModule(import.meta.url)) {

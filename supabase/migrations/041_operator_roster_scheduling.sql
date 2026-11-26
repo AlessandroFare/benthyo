@@ -98,22 +98,28 @@ RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
 $$;
 
 -- boats
+DROP POLICY IF EXISTS operator_boats_read ON operator_boats;
 CREATE POLICY operator_boats_read ON operator_boats
   FOR SELECT USING (is_operator_member(operator_id));
+DROP POLICY IF EXISTS operator_boats_write ON operator_boats;
 CREATE POLICY operator_boats_write ON operator_boats
   FOR ALL USING (is_operator_admin(operator_id))
   WITH CHECK (is_operator_admin(operator_id));
 
 -- schedule
+DROP POLICY IF EXISTS trip_schedule_read ON operator_trip_schedule;
 CREATE POLICY trip_schedule_read ON operator_trip_schedule
   FOR SELECT USING (is_operator_member(operator_id));
+DROP POLICY IF EXISTS trip_schedule_write ON operator_trip_schedule;
 CREATE POLICY trip_schedule_write ON operator_trip_schedule
   FOR ALL USING (is_operator_admin(operator_id))
   WITH CHECK (is_operator_admin(operator_id));
 
 -- roster
+DROP POLICY IF EXISTS roster_entries_read ON trip_roster_entries;
 CREATE POLICY roster_entries_read ON trip_roster_entries
   FOR SELECT USING (is_operator_member(operator_id));
+DROP POLICY IF EXISTS roster_entries_write ON trip_roster_entries;
 CREATE POLICY roster_entries_write ON trip_roster_entries
   FOR ALL USING (is_operator_admin(operator_id))
   WITH CHECK (is_operator_admin(operator_id));

@@ -1,7 +1,8 @@
-import 'dotenv/config';
+import '../shared/env';
 import { logger, logJobSummary } from '../shared/logger';
 import { RateLimiter, paginate } from '../shared/rate-limiter';
 import {
+  cleanSiteName,
   geographyPoint,
   normalizeAccessType,
   normalizeCountryCode,
@@ -81,6 +82,8 @@ function mapFeature(feature: OpenDiveMapFeature, seenSlugs: Set<string>): DiveSi
   if (!props.name || !Number.isFinite(lon) || !Number.isFinite(lat)) return null;
 
   const tags = props.tags ?? {};
+  const name = cleanSiteName(props.name);
+  if (!name) return null;
 
   // Prefer structured description fields, fall back to wildlife/notes tags
   const description: string | null =
@@ -90,7 +93,9 @@ function mapFeature(feature: OpenDiveMapFeature, seenSlugs: Set<string>): DiveSi
 
   // OpenDiveMap v1 exposes depth in properties.max_depth (preferred) and as a
   // tag. min_depth is available in tags when reported by the contributor.
-  const depthMax = Number(props.max_depth ?? tags.max_depth ?? tags.depth_max ?? 30);
+  const rawMaxDepth = props.max_depth ?? tags.max_depth ?? tags.depth_max;
+  const hasSourceDepth = Number.isFinite(Number(rawMaxDepth)) && Number(rawMaxDepth) > 0;
+  const depthMax = hasSourceDepth ? Number(rawMaxDepth) : 30;
   const depthMin = Number(tags.min_depth ?? tags.depth_min ?? 0);
 
   // Use the first (most-specific) topology; ODM v1 supports all our site_type values
@@ -99,7 +104,7 @@ function mapFeature(feature: OpenDiveMapFeature, seenSlugs: Set<string>): DiveSi
   const topology = props.topologies?.[0];
 
   const slug = uniqueSlug(`odm-${props.id}`, props.id, seenSlugs);
-  const hint = `${description ?? ''} ${topology ?? ''} ${props.name}`;
+  const hint = `${description ?? ''} ${topology ?? ''} ${name}`;
 
   // Hero image: ODM exposes it in tags.thumbnail or tags.image
   const heroImage =
@@ -107,7 +112,7 @@ function mapFeature(feature: OpenDiveMapFeature, seenSlugs: Set<string>): DiveSi
     (typeof tags.image === 'string' ? tags.image : null);
 
   return {
-    name: props.name,
+    name,
     slug,
     description,
     location: geographyPoint(lon, lat),
@@ -127,6 +132,8 @@ function mapFeature(feature: OpenDiveMapFeature, seenSlugs: Set<string>): DiveSi
       opendivemap_id: props.id,
       environment: props.environment,
       topologies: props.topologies,
+      // The 30 m fallback is not a contributor reading.
+      depth_estimated: !hasSourceDepth,
       tags,
       hero_image: heroImage,
     },

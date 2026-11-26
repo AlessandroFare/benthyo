@@ -29,12 +29,13 @@
  *   WIKIVOYAGE_MAX_PAGES=100 pnpm wikivoyage
  */
 
-import 'dotenv/config';
+import '../shared/env';
 import { logger, logJobSummary } from '../shared/logger';
 import { RateLimiter } from '../shared/rate-limiter';
 import { getSupabase, upsertBatch } from '../shared/supabase';
 import { isMainModule } from '../shared/cli';
 import {
+  cleanSiteName,
   geographyPoint,
   inferDifficultyFromText,
   normalizeAccessType,
@@ -42,6 +43,7 @@ import {
   normalizeSiteType,
   slugify,
   uniqueSlug,
+  isBusinessName,
   type DiveSiteRow,
 } from '../shared/dive-site-utils';
 
@@ -135,15 +137,21 @@ export function parseListings(wikitext: string): WikiListing[] {
     const type = match[1].toLowerCase();
     const body = match[2];
 
-    // Split fields on top-level pipes (ignore pipes inside nested {{...}}).
+    // Split fields on top-level pipes: ignore pipes inside nested {{...}} and
+    // inside [[...]]. Without the link counter, a name written as
+    // `[[Diving Aliwal Shoal/Cathedral|Cathedral]]` split at the link pipe and
+    // 503 rows kept the raw `[[Diving Aliwal Shoal/Cathedral` prefix.
     const fields: Record<string, string> = {};
-    let depth = 0;
+    let templateDepth = 0;
+    let linkDepth = 0;
     let current = '';
     const parts: string[] = [];
     for (const ch of body) {
-      if (ch === '{') depth += 1;
-      else if (ch === '}') depth -= 1;
-      if (ch === '|' && depth === 0) {
+      if (ch === '{') templateDepth += 1;
+      else if (ch === '}') templateDepth -= 1;
+      else if (ch === '[') linkDepth += 1;
+      else if (ch === ']') linkDepth = Math.max(0, linkDepth - 1);
+      if (ch === '|' && templateDepth === 0 && linkDepth === 0) {
         parts.push(current);
         current = '';
       } else {
@@ -160,7 +168,9 @@ export function parseListings(wikitext: string): WikiListing[] {
       if (key) fields[key] = value;
     }
 
-    const name = stripWikiMarkup(fields['name'] ?? '');
+    // stripWikiMarkup leaves an unclosed [[Diving X/Site and a #anchor intact;
+    // cleanSiteName turns them into the site's own name.
+    const name = cleanSiteName(stripWikiMarkup(fields['name'] ?? ''));
     const lat = Number(fields['lat']);
     const lng = Number(fields['long'] ?? fields['lng'] ?? fields['lon']);
     if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
@@ -273,7 +283,7 @@ export async function runWikivoyageEtl(): Promise<void> {
       .trim();
 
     for (const listing of listings) {
-      if (NON_SITE_RE.test(listing.name) || NON_SITE_RE.test(listing.content)) {
+      if (NON_SITE_RE.test(listing.name) || isBusinessName(listing.name) || NON_SITE_RE.test(listing.content)) {
         skipped += 1;
         continue;
       }
@@ -306,6 +316,8 @@ export async function runWikivoyageEtl(): Promise<void> {
         metadata: {
           source: 'wikivoyage',
           page_title: page.title,
+          // parseDepth found nothing -> depth_max is the 30 m fallback, not a reading.
+          depth_estimated: depth.max == null,
           page_url: `https://en.wikivoyage.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`,
           license: 'CC BY-SA 4.0',
           template_type: listing.templateType,

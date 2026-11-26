@@ -2,41 +2,46 @@
  * Shared LLM client for the ETL pipeline — multi-provider chain with
  * per-provider rate limiting, cooldowns, and automatic recovery.
  *
- * Provider chain (all free tiers, best RPD/quality first):
- *   1. google    gemini-2.5-flash-lite   30 RPM / 1,500 RPD — native structured output
- *   2. mistral   mistral-small-latest    ~1 RPS / 1B tokens-month — native JSON mode
- *   3. cerebras  llama-3.3-70b           30 RPM / 14,400 RPD / 1M tokens-day
- *   4. groq      llama-3.1-8b-instant    30 RPM / 14,400 RPD / 500K TPD
- *   5. opencode-zen  deepseek-v4-flash-free  last resort (flaky JSON)
+ * Free-tier facts verified against each provider's live API on 2026-11-10:
+ *   groq         openai/gpt-oss-120b        30 RPM / 14,400 RPD, 6-30K TPM.
+ *                llama-3.1-8b-instant and llama-3.3-70b-versatile were shut
+ *                down 2026-08-16 — requests to them return 404.
+ *   google       gemini-3.5-flash-lite      15 RPM / ~1,000 RPD. Since Oct
+ *                2026 the free tier is Flash-Lite only; 2.5 ids still resolve
+ *                but the 3.x Flash-Lite is the current free model.
+ *   openrouter   openrouter/free            20 RPM shared, 50 RPD without
+ *                credit. The free roster rotates, so the router id is used
+ *                instead of a slug that silently disappears.
+ *   opencode-zen per-key model              key-dependent; an expired key
+ *                answers 401 and is disabled for the session.
+ *   mistral      mistral-small-latest       2 RPM — trickle, last resort.
  *
- * Unlike the previous one-way failover, every provider has an independent
- * cooldown: a per-minute rate limit puts it on a short cooldown, a daily
- * limit on a long one. Each request picks the FIRST provider in the chain
- * whose cooldown has expired, so the pipeline automatically returns to the
- * primary once its window clears instead of staying on a fallback forever.
+ * Cerebras was removed: its always-free tier ended on 2026-07-21 and the
+ * account now answers 402 payment_required on every call.
  *
- * The `generateObject` capability flag is also tracked PER PROVIDER: an
- * OpenAI-compatible provider that rejects structured output no longer
- * disables it for providers that support it natively.
+ * Scheduling: each request picks the provider whose next free slot is
+ * EARLIEST (not the first in a fixed order), so the 30 RPM Groq budget and
+ * the 15 RPM Google budget are used in parallel instead of queueing behind
+ * whichever provider happens to be listed first.
  *
  * Config (all optional — chain skips providers without a key):
- *   ETL_LLM_PROVIDER          force one provider ('google' | 'mistral' | 'cerebras' | 'groq' | 'opencode-zen')
+ *   ETL_LLM_PROVIDER          force one provider ('google' | 'mistral' | 'groq' | 'openrouter' | 'opencode-zen')
  *   GOOGLE_AI_API_KEY         aistudio.google.com — free
- *   GOOGLE_LLM_MODEL          default gemini-2.5-flash-lite
+ *   GOOGLE_LLM_MODEL          default gemini-3.5-flash-lite
  *   MISTRAL_API_KEY           console.mistral.ai — free tier
  *   MISTRAL_LLM_MODEL         default mistral-small-latest
  *   MISTRAL_BASE_URL          default https://api.mistral.ai/v1
- *   CEREBRAS_API_KEY          cloud.cerebras.ai — free tier
- *   CEREBRAS_LLM_MODEL        default llama-3.3-70b
- *   CEREBRAS_BASE_URL         default https://api.cerebras.ai/v1
  *   GROQ_API_KEY              console.groq.com — free tier
- *   GROQ_LLM_MODEL            default llama-3.1-8b-instant
+ *   GROQ_LLM_MODEL            default openai/gpt-oss-120b
  *   GROQ_BASE_URL             default https://api.groq.com/openai/v1
+ *   OPENROUTER_API_KEY        openrouter.ai — free router
+ *   OPENROUTER_LLM_MODEL      default openrouter/free
  *   OPENCODE_ZEN_API_KEY      opencode.ai
  *   OPENCODE_ZEN_MODEL        default deepseek-v4-flash-free
  *   OPENCODE_ZEN_BASE_URL     default https://opencode.ai/zen/v1
  */
 
+import './env';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { generateObject, generateText, type LanguageModel } from 'ai';
@@ -50,7 +55,10 @@ function sleep(ms: number): Promise<void> {
 
 // ── Provider registry ───────────────────────────────────────────────
 
-type ProviderId = 'google' | 'mistral' | 'cerebras' | 'groq' | 'opencode-zen';
+type ProviderId = 'groq' | 'google' | 'openrouter' | 'opencode-zen' | 'mistral';
+
+/** Failures after which a provider is blacklisted for the session. */
+const MAX_TOTAL_FAILURES = 10;
 
 interface ProviderState {
   id: ProviderId;
@@ -67,6 +75,8 @@ interface ProviderState {
   cooldownUntil: number;
   /** Consecutive per-minute rate limits (reset on success). */
   consecutiveRateLimits: number;
+  /** Total failures — when >= MAX_TOTAL_FAILURES the provider is blacklisted. */
+  totalFailures: number;
   /** Lazily-created AI SDK model instance. */
   instance: LanguageModel | null;
 }
@@ -85,42 +95,37 @@ function makeProvider(
     baseURL,
     minIntervalMs,
     lastCallAt: 0,
-    generateObjectSupported: true,
+    // Only Google Gemini SDK supports structured output (responseFormat) natively.
+    generateObjectSupported: id === 'google',
     cooldownUntil: 0,
     consecutiveRateLimits: 0,
+    totalFailures: 0,
     instance: null,
   };
 }
 
-/** Ordered best-first. Providers without a key are skipped at selection time. */
+/** Providers without a key are skipped at selection time. Order is only a tiebreak. */
 const PROVIDERS: ProviderState[] = [
-  makeProvider(
-    'google',
-    process.env.GOOGLE_AI_API_KEY ?? '',
-    process.env.GOOGLE_LLM_MODEL ?? 'gemini-2.5-flash-lite',
-    null,
-    2500, // 30 RPM free → 24/min with buffer
-  ),
-  makeProvider(
-    'mistral',
-    process.env.MISTRAL_API_KEY ?? '',
-    process.env.MISTRAL_LLM_MODEL ?? 'mistral-small-latest',
-    process.env.MISTRAL_BASE_URL ?? 'https://api.mistral.ai/v1',
-    1500, // free tier ~1 req/s
-  ),
-  makeProvider(
-    'cerebras',
-    process.env.CEREBRAS_API_KEY ?? '',
-    process.env.CEREBRAS_LLM_MODEL ?? 'llama-3.3-70b',
-    process.env.CEREBRAS_BASE_URL ?? 'https://api.cerebras.ai/v1',
-    2500, // 30 RPM free
-  ),
   makeProvider(
     'groq',
     process.env.GROQ_API_KEY ?? '',
-    process.env.GROQ_LLM_MODEL ?? 'llama-3.1-8b-instant',
+    process.env.GROQ_LLM_MODEL ?? 'openai/gpt-oss-120b',
     process.env.GROQ_BASE_URL ?? 'https://api.groq.com/openai/v1',
-    2500, // 30 RPM free
+    2000, // 30 RPM
+  ),
+  makeProvider(
+    'google',
+    process.env.GOOGLE_AI_API_KEY ?? '',
+    process.env.GOOGLE_LLM_MODEL ?? 'gemini-3.5-flash-lite',
+    null,
+    4300, // 15 RPM
+  ),
+  makeProvider(
+    'openrouter',
+    process.env.OPENROUTER_API_KEY ?? '',
+    process.env.OPENROUTER_LLM_MODEL ?? 'openrouter/free',
+    process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1',
+    3200, // 20 RPM shared across all :free models on the account
   ),
   makeProvider(
     'opencode-zen',
@@ -128,6 +133,13 @@ const PROVIDERS: ProviderState[] = [
     process.env.OPENCODE_ZEN_MODEL ?? 'deepseek-v4-flash-free',
     process.env.OPENCODE_ZEN_BASE_URL ?? 'https://opencode.ai/zen/v1',
     3000,
+  ),
+  makeProvider(
+    'mistral',
+    process.env.MISTRAL_API_KEY ?? '',
+    process.env.MISTRAL_LLM_MODEL ?? 'mistral-small-latest',
+    process.env.MISTRAL_BASE_URL ?? 'https://api.mistral.ai/v1',
+    31000, // 2 RPM
   ),
 ];
 
@@ -154,32 +166,49 @@ export function isLlmConfigured(): boolean {
   return configuredProviders().length > 0;
 }
 
+/** Earliest moment this provider may serve a request. */
+function nextSlotAt(p: ProviderState): number {
+  return Math.max(p.cooldownUntil, p.lastCallAt + p.minIntervalMs);
+}
+
 /**
- * Pick the best available provider: first in the chain whose cooldown has
- * expired. When ALL are cooling down, wait for the soonest one.
+ * Pick the provider whose next free slot is EARLIEST and reserve it, waiting
+ * only when that slot is still in the future. Spreading load this way keeps
+ * the 30 RPM Groq budget and the 15 RPM Google budget busy in parallel instead
+ * of sending every request to whichever provider happens to be listed first.
  */
 async function pickProvider(): Promise<ProviderState> {
-  const candidates = configuredProviders();
+  // Exclude blacklisted providers (totalFailures >= MAX_TOTAL_FAILURES).
+  const candidates = configuredProviders().filter(
+    (p) => p.totalFailures < MAX_TOTAL_FAILURES,
+  );
   if (candidates.length === 0) {
     throw new Error(
-      'No LLM API key is set — set GOOGLE_AI_API_KEY, MISTRAL_API_KEY, CEREBRAS_API_KEY, GROQ_API_KEY, or OPENCODE_ZEN_API_KEY',
+      'No LLM API key is set — set GROQ_API_KEY, GOOGLE_AI_API_KEY, OPENROUTER_API_KEY, MISTRAL_API_KEY, or OPENCODE_ZEN_API_KEY',
     );
   }
   const now = Date.now();
-  const ready = candidates.find((p) => p.cooldownUntil <= now);
-  if (ready) return ready;
-
-  // Everyone is cooling down — wait for the soonest.
-  const soonest = candidates.reduce((a, b) =>
-    a.cooldownUntil <= b.cooldownUntil ? a : b,
-  );
-  const waitMs = Math.max(soonest.cooldownUntil - now, 1000);
-  logger.warn(
-    `All LLM providers cooling down — waiting ${Math.ceil(waitMs / 1000)}s for ${soonest.id}`,
-  );
-  await sleep(waitMs);
-  soonest.cooldownUntil = 0;
-  return soonest;
+  let best = candidates[0];
+  let bestAt = nextSlotAt(best);
+  for (const p of candidates) {
+    const at = nextSlotAt(p);
+    if (at < bestAt) {
+      best = p;
+      bestAt = at;
+    }
+  }
+  // Reserve before awaiting so concurrent callers do not claim the same slot.
+  best.lastCallAt = Math.max(bestAt, now);
+  if (bestAt > now) {
+    const waitMs = bestAt - now;
+    if (waitMs > 10_000) {
+      logger.warn(
+        `All LLM providers busy — waiting ${Math.ceil(waitMs / 1000)}s for ${best.id}`,
+      );
+    }
+    await sleep(waitMs);
+  }
+  return best;
 }
 
 function getModelFor(p: ProviderState): LanguageModel {
@@ -207,23 +236,21 @@ async function rateLimit(p: ProviderState): Promise<void> {
   p.lastCallAt = Date.now();
 }
 
-/** Human-readable label for logs (best currently-available provider). */
+/** Human-readable label for logs (the provider that would serve the next call). */
 export function llmLabel(): string {
-  const candidates = configuredProviders();
-  if (candidates.length === 0) return 'unconfigured';
-  const now = Date.now();
-  const active = candidates.find((p) => p.cooldownUntil <= now) ?? candidates[0];
+  const candidates = configuredProviders().filter((p) => p.totalFailures < MAX_TOTAL_FAILURES);
+  if (candidates.length === 0) return 'all-providers-exhausted';
+  const active = candidates.reduce((a, b) => (nextSlotAt(a) <= nextSlotAt(b) ? a : b));
   return `${active.id} (${active.modelId})`;
 }
 
-/** Get the model for the best currently-available provider (sync, no wait). */
+/** Get the model for the provider that would serve the next call (sync, no wait). */
 export function getLlmModel(): LanguageModel {
-  const candidates = configuredProviders();
+  const candidates = configuredProviders().filter((p) => p.totalFailures < MAX_TOTAL_FAILURES);
   if (candidates.length === 0) {
-    throw new Error('No LLM API key is set');
+    throw new Error('All configured LLM providers are blacklisted (check logs for failures)');
   }
-  const now = Date.now();
-  const active = candidates.find((p) => p.cooldownUntil <= now) ?? candidates[0];
+  const active = candidates.reduce((a, b) => (nextSlotAt(a) <= nextSlotAt(b) ? a : b));
   return getModelFor(active);
 }
 
@@ -235,7 +262,19 @@ export const getZenModel = getLlmModel;
 /** True when an error message indicates a per-minute quota/rate limit (recoverable after wait). */
 function isMinuteRateLimit(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
-  return /rate limit/i.test(msg) || /quota exceeded/i.test(msg) || /current quota/i.test(msg) || /429/.test(msg);
+  return (
+    /rate limit/i.test(msg) ||
+    /too many requests/i.test(msg) ||
+    /quota exceeded/i.test(msg) ||
+    /current quota/i.test(msg) ||
+    /429/.test(msg)
+  );
+}
+
+/** True when a model is temporarily overloaded ("high demand / please try again"). */
+function isHighDemand(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /high demand/i.test(msg) || /please try again/i.test(msg) || /temporar/i.test(msg);
 }
 
 /** Extract retry-after seconds from a "Please retry in Xs" message. */
@@ -258,11 +297,32 @@ function isDailyLimit(err: unknown): boolean {
   );
 }
 
+/** True when the provider rejects the API key itself (expired/revoked key). */
+function isAuthFailure(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    /HTTP 401|HTTP 403/.test(msg) ||
+    /invalid.?api.?key|api_key_expired|api key has expired|incorrect api key/i.test(msg) ||
+    /\bunauthorized\b/i.test(msg)
+  );
+}
+
 /**
  * Record a failure against a provider and apply the right cooldown.
  * Returns true when the caller should retry (on another provider or after wait).
  */
 function recordFailure(p: ProviderState, err: unknown): void {
+  // A bad key will never recover during this run — disable after one call
+  // instead of burning MAX_TOTAL_FAILURES attempts and cooldowns.
+  if (isAuthFailure(err)) {
+    p.totalFailures = MAX_TOTAL_FAILURES;
+    p.cooldownUntil = Infinity;
+    logger.warn(`${p.id} rejected the API key — disabled for this session`);
+    return;
+  }
+  // Rate limits and transient overloads are expected on free tiers; they
+  // already carry a cooldown, so they must NOT count toward the session
+  // blacklist (10 of them would otherwise disable a healthy provider).
   if (isDailyLimit(err)) {
     p.cooldownUntil = Date.now() + DAILY_COOLDOWN_MS;
     p.consecutiveRateLimits = 0;
@@ -280,6 +340,18 @@ function recordFailure(p: ProviderState, err: unknown): void {
       p.cooldownUntil = Date.now() + waitSec * 1000;
       logger.warn(`${p.id} rate-limited — cooling down for ${waitSec}s`);
     }
+    return;
+  }
+  if (isHighDemand(err)) {
+    p.cooldownUntil = Date.now() + 60_000;
+    logger.warn(`${p.id} overloaded (high demand) — cooling down for 60s`);
+    return;
+  }
+
+  p.totalFailures++;
+  if (p.totalFailures >= MAX_TOTAL_FAILURES) {
+    logger.warn(`${p.id} failed ${p.totalFailures} times — blacklisted for this session`);
+    p.cooldownUntil = Infinity;
     return;
   }
   // Generic failure — brief cooldown so we rotate to the next provider.
@@ -322,6 +394,99 @@ function repairJson(text: string): string | null {
   try { JSON.parse(json); return json; } catch { return null; }
 }
 
+// ── Raw OpenAI-compatible JSON mode ────────────────────────────────
+
+/**
+ * Call an OpenAI-compatible /chat/completions endpoint with
+ * `response_format: { type: "json_object" }` so Mistral, Groq, OpenRouter, and
+ * OpenCode Zen return guaranteed-valid JSON without prompt-fiddling.
+ *
+ * The system prompt still describes the expected shape (the provider does NOT
+ * enforce a schema in this mode) so we follow up with Zod parse + lenient
+ * recovery as usual.
+ */
+async function callOpenAiJson<T>(
+  provider: ProviderState,
+  schema: z.ZodType<T>,
+  opts: { system?: string; prompt: string; temperature?: number; maxOutputTokens?: number },
+  example: string,
+): Promise<T> {
+  const body = {
+    model: provider.modelId,
+    temperature: opts.temperature ?? 0.2,
+    max_tokens: opts.maxOutputTokens ?? 8192,
+    response_format: { type: 'json_object' as const },
+    messages: [
+      {
+        role: 'system' as const,
+        content:
+          (opts.system ? `${opts.system}\n\n` : '') +
+          'Respond with ONLY a minimial valid JSON object, no extra fields.\n' +
+          'Must match this structure exactly:\n' +
+          example + '\n\n' +
+          'No markdown, no code fences, no backticks, no prose before or after.',
+      },
+      {
+        role: 'user' as const,
+        content: opts.prompt + '\n\nReturn ONLY the JSON object. No other text.',
+      },
+    ],
+  };
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${provider.apiKey}`,
+  };
+  if (provider.id === 'openrouter') {
+    const siteUrl = process.env.OPENROUTER_SITE_URL;
+    if (siteUrl) headers['HTTP-Referer'] = siteUrl;
+    headers['X-Title'] = process.env.OPENROUTER_APP_NAME ?? 'oceanlog-etl';
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 120_000);
+  try {
+    const response = await fetch(`${provider.baseURL}/chat/completions`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      throw new Error(`${provider.id} HTTP ${response.status}: ${detail.slice(0, 200)}`);
+    }
+
+    const raw = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const text = raw.choices?.[0]?.message?.content;
+    if (!text) throw new Error(`${provider.id} returned empty message content`);
+
+    const json = extractJson(text);
+    provider.consecutiveRateLimits = 0;
+
+    try {
+      return schema.parse(json);
+    } catch (parseErr) {
+      const lenient = lenientParse(schema, json);
+      if (lenient !== undefined) return lenient;
+      const repaired = repairJson(JSON.stringify(json));
+      if (repaired) {
+        try { return schema.parse(JSON.parse(repaired)); } catch { /* fall through */ }
+      }
+      throw parseErr;
+    }
+  } catch (fetchErr) {
+    if (fetchErr instanceof Error && (fetchErr.name === 'AbortError' || /abort/i.test(fetchErr.message))) {
+      throw new Error(`${provider.id} request timed out after 120s`);
+    }
+    throw fetchErr;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 // ── generateJson ────────────────────────────────────────────────────
 
 const MAX_ATTEMPTS = 8;
@@ -336,9 +501,8 @@ export async function generateJson<T>(
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const provider = await pickProvider();
-    await rateLimit(provider);
 
-    // Path A: structured output when the provider still supports it.
+    // Path A: structured output when the provider supports it.
     if (provider.generateObjectSupported) {
       try {
         const systemWithJson = opts.system
@@ -355,75 +519,86 @@ export async function generateJson<T>(
         provider.consecutiveRateLimits = 0;
         return object as T;
       } catch (err) {
-        if (isMinuteRateLimit(err) || isDailyLimit(err)) {
+        if (isMinuteRateLimit(err) || isDailyLimit(err) || isHighDemand(err)) {
           recordFailure(provider, err);
-          continue; // pick again (same provider after wait, or next in chain)
+          continue;
         }
-        // Schema/format failure → disable structured output for THIS provider only.
         provider.generateObjectSupported = false;
         logger.warn(
-          `generateObject unsupported on ${provider.id}, falling back to text+parse: ${
-            err instanceof Error ? err.message.slice(0, 160) : String(err)
-          }`,
+          `generateObject unsupported on ${provider.id} — will use raw JSON mode`,
         );
-        // fall through to Path B on the same provider without re-picking
+        // fall through to Path B/C on same provider
         await rateLimit(provider);
       }
     }
 
-    // Path B: generateText + manual JSON extraction.
-    try {
-      const { text } = await generateText({
-        model: getModelFor(provider),
-        system:
-          (opts.system ? `${opts.system}\n\n` : '') +
-          'Respond with ONLY valid minified JSON. No markdown, no code fences, no prose.\n' +
-          'Return ONLY the JSON object matching this structure:\n' +
-          example,
-        prompt: opts.prompt + '\n\nReturn the result as JSON.',
-        temperature,
-        maxOutputTokens,
-      });
-      provider.consecutiveRateLimits = 0;
-
-      let json: unknown;
+    // Path B: Google → use generateText (SDK handles it natively).
+    if (provider.baseURL === null) {
       try {
-        json = extractJson(text);
-      } catch {
-        // One in-place retry with reduced scope (long lists often truncate).
-        logger.warn(`JSON extraction failed on ${provider.id}. Retrying with reduced scope…`);
-        await rateLimit(provider);
-        const reducedPrompt =
-          opts.prompt.replace(/up to \d+/gi, 'up to 15') +
-          '\n\nKeep the JSON concise. Return at most 15 items. Return the result as JSON.';
-        const { text: retryText } = await generateText({
+        const { text } = await generateText({
           model: getModelFor(provider),
           system:
             (opts.system ? `${opts.system}\n\n` : '') +
-            'Respond with ONLY valid minified JSON. No markdown, no code fences.\n' +
+            'Respond with ONLY valid minified JSON. No markdown, no code fences, no prose.\n' +
             'Return ONLY the JSON object matching this structure:\n' +
             example,
-          prompt: reducedPrompt,
+          prompt: opts.prompt + '\n\nReturn the result as JSON.',
           temperature,
           maxOutputTokens,
         });
-        json = extractJson(retryText);
-      }
+        provider.consecutiveRateLimits = 0;
 
-      try {
-        return schema.parse(json);
-      } catch (parseErr) {
-        const lenient = lenientParse(schema, json);
-        if (lenient !== undefined) return lenient;
-        const repaired = repairJson(JSON.stringify(json));
-        if (repaired) {
-          try {
-            return schema.parse(JSON.parse(repaired));
-          } catch { /* fall through */ }
+        let json: unknown;
+        try { json = extractJson(text); } catch {
+          logger.warn(`JSON extraction failed on ${provider.id}. Retrying with stronger JSON constraint…`);
+          const strongerSystem =
+            (opts.system ? `${opts.system}\n\n` : '') +
+            'CRITICAL: Respond with ONLY a single valid JSON object. ' +
+            'No markdown, no code fences, no backticks, no explanation, no prose before or after. ' +
+            'The entire response must be parseable by JSON.parse().\n' +
+            'Return ONLY the JSON object matching this structure:\n' +
+            example;
+          await rateLimit(provider);
+          const { text: retryText } = await generateText({
+            model: getModelFor(provider),
+            system: strongerSystem,
+            prompt: opts.prompt + '\n\nReturn ONLY the JSON object. No other text.',
+            temperature,
+            maxOutputTokens,
+          });
+          try { json = extractJson(retryText); } catch {
+            logger.warn(`Second extraction failure on ${provider.id}. One more try…`);
+            await rateLimit(provider);
+            const { text: retryText2 } = await generateText({
+              model: getModelFor(provider),
+              system: strongerSystem,
+              prompt: opts.prompt + '\n\nReturn ONLY the JSON object. No other text.',
+              temperature: Math.min(temperature + 0.2, 1),
+              maxOutputTokens,
+            });
+            json = extractJson(retryText2);
+          }
         }
-        logger.warn(`Strict parse failed and lenient recovery had no effect: ${parseErr}`);
-        throw parseErr;
+
+        try { return schema.parse(json); } catch (parseErr) {
+          const lenient = lenientParse(schema, json);
+          if (lenient !== undefined) return lenient;
+          const repaired = repairJson(JSON.stringify(json));
+          if (repaired) {
+            try { return schema.parse(JSON.parse(repaired)); } catch { /* fall through */ }
+          }
+          logger.warn(`Strict parse failed and lenient recovery had no effect: ${parseErr}`);
+          throw parseErr;
+        }
+      } catch (err) {
+        recordFailure(provider, err);
+        continue;
       }
+    }
+
+    // Path C: OpenAI-compatible (Groq, OpenRouter, Mistral, OpenCode Zen) → raw API with json_object mode.
+    try {
+      return await callOpenAiJson(provider, schema, { system: opts.system, prompt: opts.prompt, temperature, maxOutputTokens }, example);
     } catch (err) {
       recordFailure(provider, err);
       continue;
@@ -481,7 +656,9 @@ function schemaToExample(schema: z.ZodType<unknown>, indent = ''): string {
     return `{\n${fields.join(',\n')}\n${indent}}`;
   }
   if (schema instanceof z.ZodArray) {
-    return `[${schemaToExample(schema.element, indent)}]`;
+    // Show 3 example items so the model knows it can (and should) produce multiple.
+    const item = schemaToExample(schema.element, indent);
+    return `[\n${indent}  ${item},\n${indent}  ${item},\n${indent}  ${item}\n${indent}]`;
   }
   if (schema instanceof z.ZodString) {
     const desc = def.description;
@@ -539,7 +716,6 @@ export async function generatePlainText(opts: {
 }): Promise<string> {
   for (let attempt = 0; attempt < 4; attempt++) {
     const provider = await pickProvider();
-    await rateLimit(provider);
     try {
       const { text } = await generateText({
         model: getModelFor(provider),

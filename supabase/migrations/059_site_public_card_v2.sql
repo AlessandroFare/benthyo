@@ -72,10 +72,12 @@ AS $$
     ),
     'image_url', (
       -- First available photo URL (from sighting_photos if it exists, else
-      -- falls back to the legacy photo_urls array on sightings).
+      -- falls back to the legacy photo_urls array on sightings). to_jsonb
+      -- keeps this working whether photo_urls is TEXT[] (before 060) or
+      -- JSONB (after 060).
       SELECT COALESCE(
         (
-          SELECT p.public_url
+          SELECT to_jsonb(p.public_url)
           FROM sighting_photos p
           JOIN sightings s2 ON s2.id = p.sighting_id
           WHERE s2.dive_site_id = ds.id
@@ -84,10 +86,10 @@ AS $$
           LIMIT 1
         ),
         (
-          SELECT (s3.photo_urls)[1]
+          SELECT to_jsonb(s3.photo_urls) -> 0
           FROM sightings s3
           WHERE s3.dive_site_id = ds.id
-            AND array_length(s3.photo_urls, 1) > 0
+            AND jsonb_array_length(to_jsonb(s3.photo_urls)) > 0
           LIMIT 1
         )
       )

@@ -25,6 +25,12 @@ $key = $vars['SUPABASE_ANON_KEY']
 if (-not $key) { $key = $vars['SUPABASE_PUBLISHABLE_KEY'] }
 $api = $vars['API_URL']
 if (-not $api) { $api = 'http://localhost:3000/api/v1' }
+$web = $vars['WEB_BASE_URL']
+if (-not $web) {
+  if ($url -match '127\.0\.0\.1|localhost') { $web = 'http://localhost:5173' }
+  else { $web = 'https://benthyo-dashboard.pages.dev' }
+}
+$authRedirect = $vars['AUTH_REDIRECT_URL']
 
 if ($FromSupabaseStatus) {
   $statusJson = supabase status --output json 2>$null
@@ -54,9 +60,11 @@ $json = @{
   SUPABASE_URL = $url
   SUPABASE_PUBLISHABLE_KEY = $key
   API_URL = $api
-} | ConvertTo-Json
+  WEB_BASE_URL = $web
+}
+if ($authRedirect) { $json.AUTH_REDIRECT_URL = $authRedirect }
 
-Set-Content -Path $output -Value $json -Encoding utf8
+Set-Content -Path $output -Value ($json | ConvertTo-Json) -Encoding utf8
 Write-Host "Wrote $output"
 Write-Host "  SUPABASE_URL = $url"
 Write-Host "  key prefix   = $($key.Substring(0, [Math]::Min(20, $key.Length)))..."

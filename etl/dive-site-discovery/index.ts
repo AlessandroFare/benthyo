@@ -9,8 +9,8 @@
  * each destination, then look up where each one is.
  *
  * Pipeline (all zero-cost):
- *   1. ENUMERATE — for every marine region, the OpenCode Zen LLM
- *      (deepseek-v4-flash-free) lists well-known diving destinations
+ *   1. ENUMERATE — for every marine region, the LLM (free provider chain,
+ *      Groq `openai/gpt-oss-120b` first) lists well-known diving destinations
  *      (e.g. "Malapascua", "Dahab", "Tulamben").
  *   2. EXPAND — for each destination, the LLM lists real, named dive sites
  *      with type / difficulty / depth / short description.
@@ -31,7 +31,7 @@
  *   DISCOVERY_REGIONS=all DISCOVERY_USE_COMMONS=1 pnpm dive-site-discovery
  */
 
-import 'dotenv/config';
+import '../shared/env';
 import { z } from 'zod';
 import { logger, logJobSummary } from '../shared/logger';
 import { RateLimiter } from '../shared/rate-limiter';

@@ -1,5 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeCount, normalizeDepth, normalizeObservedAt } from './occurrence';
+import { keepNewSightings, normalizeCount, normalizeDepth, normalizeObservedAt } from './occurrence';
+
+describe('keepNewSightings', () => {
+  const existing = new Set(['gbif\u000042', 'obis\u0000a-1']);
+
+  it('drops a row already stored for the same source', () => {
+    expect(keepNewSightings([{ source: 'gbif', external_id: '42' }], existing)).toEqual([]);
+  });
+
+  it('keeps a new row', () => {
+    const rows = [{ source: 'gbif', external_id: '43' }];
+    expect(keepNewSightings(rows, existing)).toEqual(rows);
+  });
+
+  it('does not confuse the same id from different sources', () => {
+    const rows = [{ source: 'seamap', external_id: '42' }];
+    expect(keepNewSightings(rows, existing)).toEqual(rows);
+  });
+
+  it('keeps rows without an external_id', () => {
+    const rows = [{ source: 'gbif', external_id: null }];
+    expect(keepNewSightings(rows, existing)).toEqual(rows);
+  });
+});
 
 describe('normalizeObservedAt', () => {
   it('converts OBIS epoch-millisecond numbers to ISO', () => {

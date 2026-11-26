@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from './logger';
+import { getSupabase, getSupabaseLongRunning } from './supabase';
 
 /**
  * Normalisation helpers shared by the occurrence-based ETL sources
@@ -96,30 +97,125 @@ export async function assertSystemUserExists(
 
 /**
  * Link every unmatched sighting of a given source to its nearest dive site
- * within `radiusKm`, in a SINGLE set-based SQL query.
+ * within `radiusKm`.
  *
- * This replaces the old per-occurrence `nearby_dive_sites` RPC calls (one
- * network round-trip per row). The occurrence ETLs now insert sightings with
- * only their `location` and a NULL `dive_site_id`, then call this helper once
- * at the end. See migration 063_batch_match_sightings.sql.
+ * The SQL side matches one id-ordered batch per call and returns the cursor,
+ * because matching a whole source at once is minutes of work and PostgREST
+ * caps a request at ~120 s. The loop ends when a call reports no further rows.
  *
  * Non-fatal: a failure is logged and swallowed so the import is not lost —
  * run-all-data's reconciliation step will still pick up unmatched rows.
  */
 export async function matchSightingsToSites(
-  supabase: SupabaseClient,
   source: string,
   radiusKm: number,
 ): Promise<number> {
-  const { data, error } = await supabase.rpc('match_sightings_to_nearby_sites', {
-    p_source: source,
-    p_radius_km: radiusKm,
-  });
-  if (error) {
-    logger.warn(`match_sightings_to_nearby_sites(${source}) failed: ${error.message}`);
-    return 0;
+  const supabase = getSupabaseLongRunning();
+  let after: string | null = null;
+  let total = 0;
+
+  // 400 pages at 15k rows is 6M rows; far past any real source, and stops a
+  // server that always returns a cursor from looping forever.
+  for (let page = 0; page < 400; page += 1) {
+    const { data, error } = await supabase.rpc('match_sightings_to_nearby_sites', {
+      p_source: source,
+      p_radius_km: radiusKm,
+      p_after_id: after,
+    });
+    if (error) {
+      logger.warn(`match_sightings_to_nearby_sites(${source}) failed: ${error.message}`);
+      return total;
+    }
+    const row = (Array.isArray(data) ? data[0] : data) as
+      | { matched?: number; last_id?: string | null }
+      | null;
+    total += Number(row?.matched ?? 0);
+    if (!row?.last_id) break;
+    after = row.last_id;
   }
-  const matched = typeof data === 'number' ? data : Number(data ?? 0);
-  logger.info(`Batch-matched ${matched} ${source} sightings to nearby dive sites`);
-  return matched;
+
+  logger.info(`Batch-matched ${total} ${source} sightings to nearby dive sites`);
+  return total;
+}
+
+/**
+ * Keep only the rows whose (source, external_id) is not already stored.
+ *
+ * Re-running a source used to rewrite everything it fetched: a GBIF re-import
+ * upserted 181,977 rows to add almost nothing, and that write volume is what
+ * exhausted the free-tier Disk IO budget. Reading the existing ids first turns
+ * a repeat run into a near no-op.
+ *
+ * Pure, so the comparison is unit-tested without a database.
+ */
+export function keepNewSightings<T extends { source?: unknown; external_id?: unknown }>(
+  rows: T[],
+  existing: Set<string>,
+): T[] {
+  return rows.filter((row) => {
+    if (!row.external_id || typeof row.source !== 'string') return true;
+    return !existing.has(`${row.source}\u0000${String(row.external_id)}`);
+  });
+}
+
+/** Every external_id already stored for one source, paged over the unique index. */
+async function fetchExistingExternalIds(source: string): Promise<Set<string>> {
+  const supabase = getSupabase();
+  const pageSize = 1000;
+  const out = new Set<string>();
+
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase
+      .from('sightings')
+      .select('external_id')
+      .eq('source', source)
+      .order('external_id', { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) {
+      throw new Error(`Failed to page sightings.external_id for ${source}: ${error.message}`);
+    }
+    const batch = data ?? [];
+    for (const row of batch) {
+      const id = (row as { external_id?: string | null }).external_id;
+      if (id) out.add(`${source}\u0000${id}`);
+    }
+    if (batch.length < pageSize) break;
+  }
+  return out;
+}
+
+/**
+ * Filter a batch of sighting rows down to the ones not already imported.
+ * Non-fatal by caller convention: a lookup failure propagates, and the import
+ * decides whether to write everything anyway.
+ */
+export async function filterNewSightings<T extends { source?: unknown; external_id?: unknown }>(
+  rows: T[],
+): Promise<T[]> {
+  const sources = [
+    ...new Set(rows.map((r) => (typeof r.source === 'string' ? r.source : '')).filter(Boolean)),
+  ];
+  const existing = new Set<string>();
+  for (const source of sources) {
+    for (const id of await fetchExistingExternalIds(source)) existing.add(id);
+  }
+  return keepNewSightings(rows, existing);
+}
+
+/**
+ * Rebuild species_dive_site_stats in one set-based pass.
+ *
+ * The per-row trigger skips ETL rows (see migration 088) because recomputing an
+ * aggregate per inserted sighting made the bulk import quadratic. This is the
+ * step that gives ETL sightings their site statistics.
+ *
+ * Non-fatal: a failure is logged and swallowed.
+ */
+export async function refreshSiteSpeciesStats(supabase: SupabaseClient): Promise<void> {
+  const { error } = await supabase.rpc('refresh_species_dive_site_stats');
+  if (error) {
+    logger.warn(`refresh_species_dive_site_stats failed: ${error.message}`);
+    return;
+  }
+  logger.info('Rebuilt species_dive_site_stats');
 }

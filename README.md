@@ -47,23 +47,22 @@ staff look ahead or back; the analytics overview moved to `/overview`.
 ```bash
 git clone <repo-url> && cd benthyo
 pnpm install
-node scripts/sanitize-env.js        # replace real secrets with placeholders
-cp .env.example .env                # fill in real values for local dev
-docker compose up -d                # Postgres + PostGIS on 54322, Redis on 6379
-supabase start                       # local Supabase stack on 54321
-psql "$DATABASE_URL" -f supabase/migrations/000_extensions.sql
-for f in supabase/migrations/0*.sql; do
-  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
-done
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seed.sql
-pnpm --filter @benthyo/types build
+cp .env.example .env                # hosted Supabase URL + keys, R2, Groq
+npx supabase link --project-ref <ref>
+npx supabase db push                # migrations 001-069
+# then run supabase/seed.sql in the SQL editor
+pnpm build
 pnpm dev:api                         # http://localhost:3000
 pnpm dev:dashboard                   # http://localhost:5173
-cd apps/mobile && flutter run -d chrome \
-  --dart-define=SUPABASE_URL=http://127.0.0.1:54321 \
-  --dart-define=SUPABASE_PUBLISHABLE_KEY=$SUPABASE_ANON_KEY \
-  --dart-define=API_URL=http://localhost:3000/api/v1
+
+# mobile web, defines read from the root .env
+pwsh scripts/generate-dart-defines.ps1
+cd apps/mobile
+flutter run -d chrome --web-port=8080 --dart-define-from-file=dart_defines.local.json
 ```
+
+A local Supabase stack (`supabase start`, needs Docker) is optional. The API
+does not use Redis.
 
 See [`docs/setup.md`](docs/setup.md) for full setup details and
 [`docs/testing.md`](docs/testing.md) for the local test checklist.
@@ -114,6 +113,7 @@ benthyo/
 ├── apps/
 │   ├── api/            # NestJS backend
 │   ├── dashboard/      # React B2B dashboard
+│   ├── landing/        # static site (marketing + public chart explorer)
 │   ├── mcp-server/     # MCP integration (Claude / Cursor)
 │   └── mobile/         # Flutter consumer app
 ├── packages/
@@ -148,10 +148,28 @@ pnpm --filter @benthyo/etl gbif
 
 # Run the full data pipeline
 pnpm --filter @benthyo/etl all-data
+
+# Refresh the public explore snapshot (apps/landing/assets/explore/*.json)
+pnpm explore:data
 ```
 
-The Supabase local stack (`supabase start`) is required for `pnpm dev:api`.
-Docker Compose also runs a Postgres+PostGIS image for direct DB work.
+`SUPABASE_URL` can point at a hosted project or a local stack. The API talks to
+Supabase over HTTP; `DATABASE_URL` is only used by the Supabase CLI, psql and
+the ETL scripts.
+
+The landing's **Explore** page reads build-time snapshots, not the API:
+PostgREST caps a response at 1000 rows, so the browser cannot page the 50k-site
+catalogue on every visit. Run `pnpm explore:data` after an import that changed
+dive sites, operators or species, then rebuild the landing.
+
+The catalogue pages (`/dive-sites`, `/pages`, `/species`) also carry a **sample
+community layer** — invented reviewers, ratings, replies, photos and a clip — so
+a record reads like a populated one before Benthyo has public users. It is
+generated from the record's uid in `apps/landing/assets/demo.js`, drawn from
+`apps/landing/assets/demo/` (one CC BY clip plus public-domain stills, credited
+on the page), and every block is tagged **Sample** on the page it appears on. To
+ship without it, remove the demo `<script>` from the three catalogue shells, or
+set `window.__demo = false` where the shell sets `window.__catalog`.
 
 ## ETL pipeline
 
@@ -161,14 +179,17 @@ of truth; see [`docs/decisions.md`](docs/decisions.md) (ADR-015) for the
 rationale.
 
 ```
-1. worms                              ─ canonical taxonomy (EN/IT/ES vernaculars); first so occurrences can link by scientific name
-2. fishbase                           ─ FishBase/SeaLifeBase enrichment: depth range, habitat, max length, missing EN/IT/ES names (fill-when-empty)
-3. dive sites (parallel):             ─ opendivemap & overpass & divenumber & wikidata
-4. apify:google-maps                  ─ Google Maps (slowest; runs last in the site batch)
-5. occurrences (parallel): gbif & obis ─ independent sources; run concurrently
-6. reconcile_unmatched_occurrences    ─ open-water placeholder sites (gbif then obis)
-7. inat:taxon-lookup                  ─ resolve inat_taxon_id; MUST precede the image backfills
-8. images (sequential):               ─ wikimedia:images → inaturalist:images → tavily:species
+1. species-seed                       ─ iconic species with real taxon IDs + it/es names + photo
+2. dive sites (parallel):             ─ opendivemap & overpass & wikidata & wikivoyage (+ divenumber when ETL_ENABLE_DIVENUMBER=true)
+3. dive-site-discovery                ─ LLM enumeration + Nominatim, dedups against the map sources
+4. dive-map-vision                    ─ image search + vision OCR of dive maps
+5. apify:google-maps                  ─ Google Maps (slowest; runs last in the site batch)
+6. occurrences (parallel):            ─ gbif & obis & seamap & inat:observations (+ rls when RLS_API_URL is set)
+7. reconcile_unmatched_occurrences    ─ open-water placeholder sites per source
+8. worms                              ─ canonical taxonomy (EN/IT/ES vernaculars) for the imported species
+9. fishbase                           ─ FishBase/SeaLifeBase enrichment: depth range, habitat, max length, missing names (fill-when-empty)
+10. inat:taxon-lookup                 ─ resolve inat_taxon_id; MUST precede the image backfills
+11. images (sequential):              ─ wikimedia:images → inaturalist:images → tavily:species
 ```
 
 Two zero-budget, high-correctness sources were added:
@@ -188,6 +209,27 @@ The `all-data` script runs the chain in this order. Each step is
 idempotent on its `onConflict` key, so re-runs are safe. Each top-level
 step is failure-isolated: a single failing source is logged and the
 pipeline continues, exiting non-zero at the end if any step failed.
+
+### Cross-source duplicates
+
+Sources slug their own rows (`odm-<id>`, `<name>`, `<qid>`, `<name>-<region>`),
+so the same physical site can land several times. After a full ingest, run:
+
+```bash
+pnpm --filter @benthyo/etl dedup:dive-sites             # report only
+pnpm --filter @benthyo/etl dedup:dive-sites -- --apply  # merge
+```
+
+The report lists each cluster with the row that would survive and the rows that
+would be dropped, with their distance in metres. `--apply` calls
+`merge_dive_sites()`, which re-links sightings, dive logs, trips, reviews,
+operators, schedules and bookings, fills the survivor's empty fields, then
+soft-deletes the duplicate (recoverable, hidden from readers) in one
+transaction. Matching rules live in
+[`etl/shared/dive-site-dedup.ts`](etl/shared/dive-site-dedup.ts): same country,
+within 200 m, same normalised name (or a multi-word name contained in a longer
+one within 120 m), never two rows from the same source, never two user-created
+sites.
 
 ## Security model
 
@@ -295,9 +337,12 @@ Three targets:
 
 | Target  | URL                                          | Deploy  |
 |---------|----------------------------------------------|---------|
-| API     | https://api.benthyo.com                    | Railway |
-| Dashboard | https://app.benthyo.com                  | Cloudflare Pages |
+| API     | https://api.benthyo.com (not deployed yet) | Railway |
+| Dashboard | https://benthyo-dashboard.pages.dev        | Cloudflare Pages |
 | Mobile  | (Play Store / App Store)                    | Fastlane |
+
+The dashboard is live on Cloudflare Pages; `benthyo.com` is not registered yet, so
+the branded `app.benthyo.com` and `api.benthyo.com` hosts do not resolve.
 
 Deploys are triggered by the GitHub Actions workflows in
 `.github/workflows/`:

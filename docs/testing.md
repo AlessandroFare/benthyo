@@ -101,10 +101,10 @@ supabase functions serve --env-file .env
 **Order matters.** `run-all-data.ts` is the single source of truth:
 
 1. `worms` (taxonomy)
-2. `opendivemap` + `overpass` + `divenumber` **in parallel**
-3. `apify:google-maps`
+2. `opendivemap` + `overpass` + `divenumber` **in parallel**, then `dive-site-discovery`, then `dive-map-vision`
+3. `osm:operators` then `apify:google-maps` (dive centres → `operators`, not `dive_sites`)
 4. `gbif` + `obis` **in parallel**
-5. SQL reconcile (open-water sites)
+5. SQL reconcile (open-water sites) + `species_dive_site_stats` rebuild
 6. `inat:taxon-lookup`
 7. `wikimedia:images` → `inaturalist:images` → `tavily:species`
 
@@ -155,9 +155,9 @@ ETL names are not 100% curated:
 
 - **OpenDiveMap** — shop/center names mixed with site names
 - **Overpass/OSM** — community tags, inconsistent naming
-- **Apify Google Maps** — business listings
+- **Apify Google Maps** — dive centres and liveaboards, written to `operators` (unclaimed), not to the map
 
-Filter map by `verified = true` (seed sites) or dedupe by lat/lng in future work.
+A site is `verified` only when two independent sources agree it exists (migration 089); `wreck_registry` stubs are hidden from the map but stay searchable.
 
 ## 7. Production deploy (when ready)
 

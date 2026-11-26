@@ -7,13 +7,14 @@
  *  - Controlled by SEAMAP_REGIONS env var.
  */
 
-import 'dotenv/config';
+import '../shared/env';
 import { logger, logJobSummary } from '../shared/logger';
 import { paginate, RateLimiter } from '../shared/rate-limiter';
-import { getSupabase, upsertBatch } from '../shared/supabase';
+import { getSupabase, selectInChunks, upsertBatch } from '../shared/supabase';
 import { isMainModule } from '../shared/cli';
 import {
   assertSystemUserExists,
+  filterNewSightings,
   normalizeCount,
   normalizeDepth,
   normalizeObservedAt,
@@ -171,13 +172,16 @@ export async function runSeamapEtl(): Promise<void> {
     sightingRows.push(sighting);
   }
 
-  const speciesResult = await upsertBatch('species', speciesRows, 'scientific_name');
+  const uniqueSpecies = [...new Map(speciesRows.map((r) => [r.scientific_name, r])).values()];
+  const speciesResult = await upsertBatch('species', uniqueSpecies, 'scientific_name');
 
-  const scientificNames = [...new Set(speciesRows.map((r) => r.scientific_name as string))];
-  const { data: speciesLookup } = await supabase
-    .from('species')
-    .select('id, scientific_name')
-    .in('scientific_name', scientificNames);
+  const scientificNames = [...new Set(uniqueSpecies.map((r) => r.scientific_name as string))];
+  const speciesLookup = await selectInChunks<{ id: string; scientific_name: string }>(
+    'species',
+    'id, scientific_name',
+    'scientific_name',
+    scientificNames,
+  );
 
   const idByName = new Map((speciesLookup ?? []).map((s) => [s.scientific_name as string, s.id as string]));
 
@@ -190,7 +194,14 @@ export async function runSeamapEtl(): Promise<void> {
     })
     .filter(Boolean) as Record<string, unknown>[];
 
-  const sightingResult = await upsertBatch('sightings', resolvedSightings, 'source,external_id');
+  // Only write what is new. Re-importing unchanged rows is what exhausted the
+  // free-tier Disk IO budget.
+  const freshSightings = await filterNewSightings(resolvedSightings);
+  if (freshSightings.length < resolvedSightings.length) {
+    logger.info(`SEAMAP: ${resolvedSightings.length - freshSightings.length} sightings already imported — skipping their writes`);
+  }
+
+  const sightingResult = await upsertBatch('sightings', freshSightings, 'source,external_id');
 
   logJobSummary('seamap', {
     processed: occurrences.length,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CATEGORIES } from './index';
 
 const SPARQL = 'https://query.wikidata.org/sparql';
 const UA = 'BenthyoETL/1.0 (test)';
@@ -41,6 +42,34 @@ describe('Wikidata SPARQL dive-site source', () => {
     `);
     expect(data.results.bindings.length).toBeGreaterThan(0);
     expect(data.results.bindings[0].iso.value).toMatch(/^[A-Z]{2}$/);
+  }, 30000);
+
+  it('every category QID is the Wikidata item its label claims', async () => {
+    // A wrong QID here is not a small bug: Q271669 (all landforms) shipped
+    // glaciers and canyons as dive sites, and Q740445 (mountain ridge) shipped
+    // 4.6k land ridges. Assert the label Wikidata actually returns.
+    const values = CATEGORIES.map((c) => `wd:${c.qid}`).join(' ');
+    const data = await runQuery(`
+      SELECT ?item ?label WHERE {
+        VALUES ?item { ${values} }
+        ?item rdfs:label ?label. FILTER(LANG(?label) = "en")
+      }
+    `);
+    const labels = new Map(
+      data.results.bindings.map((b) => [b.item.value.split('/').pop(), b.label.value]),
+    );
+    const expected: Record<string, string> = {
+      Q852190: 'shipwreck',
+      Q11292: 'coral reef',
+      Q184358: 'reef',
+      Q334743: 'cenote',
+      Q7180402: 'blue hole',
+      Q503269: 'seamount',
+    };
+    for (const category of CATEGORIES) {
+      expect(labels.get(category.qid)).toBe(expected[category.qid]);
+      expect(category.label).toBe(expected[category.qid]);
+    }
   }, 30000);
 
   it('parses a WKT Point literal into [lon, lat]', () => {

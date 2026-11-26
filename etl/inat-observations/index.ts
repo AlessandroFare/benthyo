@@ -9,52 +9,37 @@
  *  - Controlled by INAT_OBS_REGIONS env var.
  */
 
-import 'dotenv/config';
+import '../shared/env';
 import { logger, logJobSummary } from '../shared/logger';
 import { paginate, RateLimiter } from '../shared/rate-limiter';
 import { getSupabase, upsertBatch } from '../shared/supabase';
 import { isMainModule } from '../shared/cli';
 import {
   assertSystemUserExists,
+  filterNewSightings,
   matchSightingsToSites,
   normalizeCount,
   normalizeDepth,
   normalizeObservedAt,
+  refreshSiteSpeciesStats,
 } from '../shared/occurrence';
 import { resolveRegions } from '../shared/marine-regions';
+import { resolveInatTaxa } from '../shared/marine-taxa';
 
 const INAT_API = process.env.INAT_API_BASE ?? 'https://api.inaturalist.org/v1';
 
 /**
- * iNaturalist taxon IDs for marine groups (global).
- *
- * Fixes in v2:
- *  - Echinodermata was 47549 (same as Mollusca! bug) → fixed to 47548.
- *  - Added Nudibranchia (47113) to recover marine gastropod diversity.
- *  - Added Cephalopoda (47459) as separate group.
- *
- * IDs:
- *   47178  Actinopterygii (ray-finned fish)
- *   505527 Elasmobranchii (sharks, rays)
- *   47459  Cephalopoda (octopus, squid)
- *   47113  Nudibranchia (nudibranchs)
- *   47548  Echinodermata (sea stars, urchins) — was 47549 in v1 (bug)
- *   47534  Cnidaria (jellyfish, corals, anemones)
- *   47119  Mammalia (marine mammals via location filter)
- *   39532  Testudines (sea turtles)
- *   47158  Malacostraca (crabs, lobsters, shrimp)
+ * Which taxa are imported, and why the ids are resolved by name at run time,
+ * live in shared/marine-taxa.ts. The ids that used to be hardcoded here were
+ * wrong in a way that never raised an error: 47158 "Malacostraca" is Insecta,
+ * 47119 "Mammalia" is Arachnida, 505527 "Elasmobranchii" is a single moth, and
+ * the "Echinodermata 47549 -> 47548" fix moved it from the phylum to Echinoidea
+ * (urchins only).
  */
-const MARINE_TAXON_GROUPS: Array<{ id: number; label: string; maxRecords: number }> = [
-  { id: 47178,  label: 'Actinopterygii',   maxRecords: 2000 },
-  { id: 505527, label: 'Elasmobranchii',   maxRecords: 500  },
-  { id: 47459,  label: 'Cephalopoda',      maxRecords: 400  },
-  { id: 47113,  label: 'Nudibranchia',     maxRecords: 400  },
-  { id: 47548,  label: 'Echinodermata',    maxRecords: 600  },
-  { id: 47534,  label: 'Cnidaria',         maxRecords: 500  },
-  { id: 47119,  label: 'Mammalia',         maxRecords: 300  },
-  { id: 39532,  label: 'Testudines',       maxRecords: 200  },
-  { id: 47158,  label: 'Malacostraca',     maxRecords: 600  },
-];
+// Per-taxon observation budget per region; deliberately small because the
+// free-tier Disk IO budget is the real ceiling. Override with
+// INAT_MAX_RECORDS_PER_TAXON.
+const DEFAULT_MAX_RECORDS_PER_TAXON = 150;
 
 const MAX_COORD_ACCURACY_M = 500;
 
@@ -68,14 +53,20 @@ interface InatTaxon {
   wikipedia_url?: string;
 }
 
-interface InatObservation {
+export interface InatObservation {
   uuid: string;
   id: number;
   quality_grade: string;
   observed_on?: string;
   observed_time_zone?: string;
-  latitude?: number | null;
-  longitude?: number | null;
+  /**
+   * v1 has no top-level latitude/longitude: coordinates arrive as
+   * `geojson.coordinates` ([lon, lat]) and as a "lat,lng" string in
+   * `location`. Reading `obs.latitude` silently dropped every observation,
+   * which is why this import wrote 0 rows.
+   */
+  geojson?: { type?: string; coordinates?: [number, number] };
+  location?: string;
   positional_accuracy?: number | null;
   depth?: number | null;
   individual_count?: number | null;
@@ -83,6 +74,21 @@ interface InatObservation {
   taxon?: InatTaxon;
   taxon_geoprivacy?: string;
   photos?: Array<{ url?: string }>;
+}
+
+/** Coordinates from either representation v1 uses, or null. */
+export function inatCoords(
+  obs: Pick<InatObservation, 'geojson' | 'location'>,
+): { lat: number; lng: number } | null {
+  const c = obs.geojson?.coordinates;
+  if (c && c.length === 2 && Number.isFinite(c[0]) && Number.isFinite(c[1])) {
+    return { lat: c[1], lng: c[0] };
+  }
+  const parts = (obs.location ?? '').split(',').map((p) => Number(p.trim()));
+  if (parts.length === 2 && parts.every((n) => Number.isFinite(n))) {
+    return { lat: parts[0], lng: parts[1] };
+  }
+  return null;
 }
 
 interface InatObsResponse {
@@ -133,6 +139,13 @@ export async function runInatObservationsEtl(): Promise<void> {
   const globalMaxOverride = process.env.INAT_OBS_MAX_RECORDS
     ? Number(process.env.INAT_OBS_MAX_RECORDS)
     : null;
+  const maxRecordsPerTaxon = Number(
+    process.env.INAT_MAX_RECORDS_PER_TAXON ?? DEFAULT_MAX_RECORDS_PER_TAXON,
+  );
+
+  // Resolve names -> verified iNaturalist ids once; a group that no longer
+  // exists or has no observations is dropped instead of importing the wrong life.
+  const taxa = await resolveInatTaxa();
 
   const PER_PAGE = 200;
   const byUuid = new Map<string, InatObservation>();
@@ -140,8 +153,8 @@ export async function runInatObservationsEtl(): Promise<void> {
 
   // Phase 1: collect all observations across regions × taxon groups
   for (const region of regions) {
-    for (const group of MARINE_TAXON_GROUPS) {
-      const maxRecords = globalMaxOverride ?? group.maxRecords;
+    for (const group of taxa) {
+      const maxRecords = globalMaxOverride ?? maxRecordsPerTaxon;
       const maxPages = Math.ceil(maxRecords / PER_PAGE);
 
       let pageNum = 1;
@@ -160,7 +173,7 @@ export async function runInatObservationsEtl(): Promise<void> {
 
       let skippedAccuracy = 0;
       for (const obs of groupObs) {
-        if (!obs.latitude || !obs.longitude || !obs.taxon) continue;
+        if (!inatCoords(obs) || !obs.taxon) continue;
         if (obs.positional_accuracy != null && obs.positional_accuracy > MAX_COORD_ACCURACY_M) {
           skippedAccuracy++;
           continue;
@@ -221,6 +234,9 @@ export async function runInatObservationsEtl(): Promise<void> {
     const speciesId = idByInatId.get(obs.taxon!.id);
     if (!speciesId) continue;
 
+    const coords = inatCoords(obs);
+    if (!coords) continue;
+
     const observedAt = normalizeObservedAt(obs.observed_on);
     if (!observedAt) continue;
 
@@ -236,16 +252,25 @@ export async function runInatObservationsEtl(): Promise<void> {
       confidence_level: 'verified',
       source: 'inat',
       external_id: obs.uuid,
-      location: `SRID=4326;POINT(${obs.longitude!} ${obs.latitude!})`,
+      location: `SRID=4326;POINT(${coords.lng} ${coords.lat})`,
       notes: `Imported from iNaturalist observation ${obs.id}`,
       ...(photoUrl ? { photo_urls: [photoUrl] } : {}),
     });
   }
 
-  const sightingResult = await upsertBatch('sightings', sightingRows, 'source,external_id');
+  // Only write what is new. Re-importing unchanged rows is what exhausted the
+  // free-tier Disk IO budget.
+  const freshSightings = await filterNewSightings(sightingRows);
+  if (freshSightings.length < sightingRows.length) {
+    logger.info(`iNat: ${sightingRows.length - freshSightings.length} sightings already imported — skipping their writes`);
+  }
+
+  const sightingResult = await upsertBatch('sightings', freshSightings, 'source,external_id');
 
   // Link all freshly-imported iNaturalist sightings to nearby dive sites.
-  await matchSightingsToSites(supabase, 'inat', 15);
+  await matchSightingsToSites('inat', 15);
+  // The per-row trigger skips ETL rows, so site species stats are rebuilt here.
+  await refreshSiteSpeciesStats(supabase);
 
   logJobSummary('inat-observations', {
     processed: totalFetched,

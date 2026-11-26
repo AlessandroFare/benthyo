@@ -94,29 +94,36 @@ ALTER TABLE booking_slots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE bookings ENABLE ROW LEVEL SECURITY;
 
 -- booking_slots: anyone authenticated can read active slots; operator admins write
+DROP POLICY IF EXISTS booking_slots_select ON booking_slots;
 CREATE POLICY booking_slots_select ON booking_slots
   FOR SELECT USING (
     is_operator_member(operator_id)
     OR (is_active AND booked_count < max_capacity)
   );
 
+DROP POLICY IF EXISTS booking_slots_insert ON booking_slots;
 CREATE POLICY booking_slots_insert ON booking_slots
   FOR INSERT WITH CHECK (is_operator_admin(operator_id));
 
+DROP POLICY IF EXISTS booking_slots_update ON booking_slots;
 CREATE POLICY booking_slots_update ON booking_slots
   FOR UPDATE USING (is_operator_admin(operator_id))
   WITH CHECK (is_operator_admin(operator_id));
 
+DROP POLICY IF EXISTS booking_slots_delete ON booking_slots;
 CREATE POLICY booking_slots_delete ON booking_slots
   FOR DELETE USING (is_operator_admin(operator_id));
 
 -- bookings: diver sees own; operator members see their operator's bookings
+DROP POLICY IF EXISTS bookings_select ON bookings;
 CREATE POLICY bookings_select ON bookings
   FOR SELECT USING (user_id = auth.uid() OR is_operator_member(operator_id));
 
+DROP POLICY IF EXISTS bookings_insert ON bookings;
 CREATE POLICY bookings_insert ON bookings
   FOR INSERT WITH CHECK (user_id = auth.uid());
 
+DROP POLICY IF EXISTS bookings_update ON bookings;
 CREATE POLICY bookings_update ON bookings
   FOR UPDATE USING (user_id = auth.uid() OR is_operator_admin(operator_id))
   WITH CHECK (user_id = auth.uid() OR is_operator_admin(operator_id));

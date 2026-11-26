@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../shared/env';
 import { logger, logJobSummary } from '../shared/logger';
 import { getSupabase, upsertBatch } from '../shared/supabase';
 import { readParquet } from '../shared/parquet';

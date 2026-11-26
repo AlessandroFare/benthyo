@@ -8,7 +8,8 @@
     "dev:api": "pnpm --filter @benthyo/api start:dev",
     "dev:dashboard": "pnpm --filter @benthyo/dashboard dev",
     "test:etl": "pnpm --filter @benthyo/etl test",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "explore:data": "node apps/landing/scripts/explore-data.mjs"
   },
   "engines": {
     "node": ">=20.0.0",
@@ -31,6 +32,8 @@
       "esbuild": "^0.25.0",
       "file-type": "^21.3.2",
       "ajv": "^8.18.0",
+      "eslint>ajv": "^6.12.6",
+      "@eslint/eslintrc>ajv": "^6.12.6",
       "@opentelemetry/core": "^2.8.0"
     }
   },

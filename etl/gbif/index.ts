@@ -14,59 +14,57 @@
  *    for species that came from GBIF without a common name.
  */
 
-import 'dotenv/config';
+import '../shared/env';
 import type { ConservationStatus } from '@benthyo/types';
 import { logger, logJobSummary } from '../shared/logger';
 import { paginate, RateLimiter } from '../shared/rate-limiter';
-import { getSupabase, upsertBatch } from '../shared/supabase';
+import { getSupabase, selectInChunks, upsertBatch } from '../shared/supabase';
 import { isMainModule } from '../shared/cli';
 import {
   assertSystemUserExists,
+  filterNewSightings,
   matchSightingsToSites,
   normalizeCount,
   normalizeDepth,
   normalizeObservedAt,
+  refreshSiteSpeciesStats,
 } from '../shared/occurrence';
 import { resolveRegions, type MarineRegion } from '../shared/marine-regions';
+import { resolveGbifTaxa } from '../shared/marine-taxa';
 
 const GBIF_API = 'https://api.gbif.org/v1';
 
 /**
- * GBIF higher-taxon keys for STRICTLY MARINE groups.
- *
- * v2 had Reptilia (225) → terrestrial lizards/snakes contaminated the catalog.
- * v2 had Mollusca (212) → terrestrial snails (Cornu aspersum etc.) contaminated.
- * v3 uses only marine sub-taxa.
- *
- * Key mapping:
- *  - 204       Actinopterygii (bony fish) — all marine
- *  - 11592253  Elasmobranchii (sharks, rays, skates) — all marine
- *  - 793       Testudines (turtles) — replaces Reptilia; mostly marine in coastal regions
- *  - 733       Mammalia — includes dolphins/whales via coastal filter
- *  - 760       Cephalopoda (octopus, squid, cuttlefish) — all marine
- *  - 137       Bivalvia (clams, mussels, scallops) — all marine
- *  - 1065      Echinodermata (sea stars, urchins) — all marine
- *  - 43        Cnidaria (jellyfish, corals, anemones) — all marine
- *  - 756       Crustacea / Malacostraca — predominantly marine at coasts
+ * Which taxa are imported, and why the ids are resolved by name at run time,
+ * live in shared/marine-taxa.ts. That file exists because this one used to
+ * carry hardcoded GBIF keys that pointed at other clades entirely — Squamata,
+ * Arcellinida, Gloeophyllales and Solifugae — and imported lizards, amoebae,
+ * bracket fungi and camel spiders into the marine catalog.
  */
-// Per-region record budgets per taxon group. Roughly doubled from v3 now
-// that site-linking is a single set-based query (migration 063) instead of
-// one REST round-trip per occurrence — the previous bottleneck that made
-// larger budgets impractical. Override globally with GBIF_MAX_RECORDS_PER_REGION.
-const MARINE_TAXON_KEYS: Array<{ key: number; label: string; maxRecords: number }> = [
-  { key: 204,       label: 'Actinopterygii',   maxRecords: 4000 },
-  { key: 11592253,  label: 'Elasmobranchii',   maxRecords: 1500 },
-  { key: 793,       label: 'Testudines',        maxRecords: 600  },
-  { key: 733,       label: 'Mammalia',          maxRecords: 800  },
-  { key: 760,       label: 'Cephalopoda',       maxRecords: 800  },
-  { key: 137,       label: 'Bivalvia',          maxRecords: 800  },
-  { key: 1065,      label: 'Echinodermata',     maxRecords: 1000 },
-  { key: 43,        label: 'Cnidaria',          maxRecords: 800  },
-  { key: 756,       label: 'Crustacea',         maxRecords: 800  },
-];
+// Per-taxon record budget per region. Kept small on purpose: a full 11-region
+// sweep is 27 taxa x 11 x this, and the free-tier Disk IO budget dies long
+// before a bigger number pays for itself. Override with
+// GBIF_MAX_RECORDS_PER_TAXON.
+const DEFAULT_MAX_RECORDS_PER_TAXON = 200;
 
 const MAX_COORD_UNCERTAINTY_M = 1000;
 const MAX_DEPTH_M = 300;
+
+/**
+ * Occurrence records a taxon may fetch, given what the region has already
+ * spent. A per-taxon cap alone is not enough when a per-region budget exists:
+ * without this, one region with 26 taxa and a 5,000 budget fetched 130k rows.
+ * Exported for the unit test.
+ */
+export function taxonRecordBudget(
+  perRegionBudget: number | null,
+  regionFetched: number,
+  maxRecordsPerTaxon: number,
+): number {
+  const remaining =
+    perRegionBudget == null ? maxRecordsPerTaxon : perRegionBudget - regionFetched;
+  return Math.max(0, Math.min(maxRecordsPerTaxon, remaining));
+}
 
 interface GbifOccurrence {
   key: number;
@@ -187,9 +185,21 @@ export async function runGbifEtl(): Promise<void> {
   const regions = resolveRegions('GBIF_REGIONS');
   logger.info(`GBIF regions: ${regions.map((r) => r.name).join(', ')}`);
 
-  const perRegionOverride = process.env.GBIF_MAX_RECORDS_PER_REGION
+  // A cap on the whole region, shared across taxa. It used to be read as a
+  // per-taxon cap (`perRegionOverride ?? maxRecordsPerTaxon`), so
+  // GBIF_MAX_RECORDS_PER_REGION=5000 meant 26 x 5000 = 130k rows for one
+  // region instead of 5,000 — the Mediterranean run imported 73k rows and
+  // 110 MB, a fifth of the free tier, in one go.
+  const perRegionBudget = process.env.GBIF_MAX_RECORDS_PER_REGION
     ? Number(process.env.GBIF_MAX_RECORDS_PER_REGION)
     : null;
+  const maxRecordsPerTaxon = Number(
+    process.env.GBIF_MAX_RECORDS_PER_TAXON ?? DEFAULT_MAX_RECORDS_PER_TAXON,
+  );
+
+  // Resolve names -> verified GBIF keys once; a group that no longer exists or
+  // has no occurrences is dropped instead of silently importing the wrong life.
+  const taxa = await resolveGbifTaxa();
 
   const speciesCache = new Map<number, GbifSpeciesInfo>();
   const speciesRows: Record<string, unknown>[] = [];
@@ -200,15 +210,19 @@ export async function runGbifEtl(): Promise<void> {
 
   for (const region of regions) {
     logger.info(`GBIF: region ${region.name}`);
-    for (const taxonGroup of MARINE_TAXON_KEYS) {
-      const maxRecords = perRegionOverride ?? taxonGroup.maxRecords;
+    // Records already fetched for this region; the region budget is shared,
+    // taxa are visited in order until it runs out.
+    let regionFetched = 0;
+    for (const taxonGroup of taxa) {
+      const maxRecords = taxonRecordBudget(perRegionBudget, regionFetched, maxRecordsPerTaxon);
+      if (maxRecords <= 0) break;
       const pageSize = 300;
 
       const occurrences = await paginate(
         async (offset, limit) => {
           const page = await fetchOccurrencePage(
             region,
-            taxonGroup.key,
+            taxonGroup.id,
             offset,
             Math.min(limit, pageSize),
           );
@@ -222,6 +236,7 @@ export async function runGbifEtl(): Promise<void> {
       );
 
       totalFetched += occurrences.length;
+      regionFetched += occurrences.length;
 
       for (const occ of occurrences) {
         if (!occ.scientificName || occ.decimalLatitude == null || occ.decimalLongitude == null) {
@@ -253,7 +268,7 @@ export async function runGbifEtl(): Promise<void> {
           metadata: {
             source: 'gbif',
             gbif_occurrence_key: occ.key,
-            taxon_group: taxonGroup.label,
+            taxon_group: taxonGroup.name,
             region: region.name,
           },
         });
@@ -261,25 +276,34 @@ export async function runGbifEtl(): Promise<void> {
         pendingSightings.push({ occ, speciesKey: key, region });
       }
     }
+    logger.info(`GBIF: region ${region.name} — ${regionFetched} occurrences fetched`);
   }
 
-  logger.info(`GBIF: ${totalFetched} total occurrences, ${speciesRows.length} species candidates`);
+  // One species row per occurrence means the same scientific_name repeats
+  // hundreds of times; ON CONFLICT DO UPDATE cannot touch a row twice in one
+  // statement, and 188k rows cost hours of requests for ~3k species.
+  const uniqueSpecies = [...new Map(speciesRows.map((r) => [r.scientific_name, r])).values()];
+
+  logger.info(
+    `GBIF: ${totalFetched} total occurrences, ${uniqueSpecies.length} species candidates`,
+  );
 
   // Upsert species
-  const speciesResult = await upsertBatch('species', speciesRows, 'scientific_name');
+  const speciesResult = await upsertBatch('species', uniqueSpecies, 'scientific_name');
 
   // Build scientific_name → DB id map
   const scientificNames = [...new Set(speciesRows.map((r) => r.scientific_name as string))];
-  const { data: speciesLookup } = await supabase
-    .from('species')
-    .select('id, scientific_name, gbif_taxon_key')
-    .in('scientific_name', scientificNames);
+  const speciesLookup = await selectInChunks<{
+    id: string;
+    scientific_name: string;
+    gbif_taxon_key: number | null;
+  }>('species', 'id, scientific_name, gbif_taxon_key', 'scientific_name', scientificNames);
 
   const idByGbifKey = new Map<number, string>();
   const idByName = new Map<string, string>();
-  for (const sp of speciesLookup ?? []) {
-    idByName.set(sp.scientific_name as string, sp.id as string);
-    if (sp.gbif_taxon_key) idByGbifKey.set(sp.gbif_taxon_key as number, sp.id as string);
+  for (const sp of speciesLookup) {
+    idByName.set(sp.scientific_name, sp.id);
+    if (sp.gbif_taxon_key) idByGbifKey.set(sp.gbif_taxon_key, sp.id);
   }
 
   // ── Sightings ──
@@ -313,11 +337,20 @@ export async function runGbifEtl(): Promise<void> {
     });
   }
 
-  const sightingResult = await upsertBatch('sightings', sightingRows, 'source,external_id');
+  // Only write what is new. Re-importing unchanged rows is what exhausted the
+  // free-tier Disk IO budget.
+  const freshSightings = await filterNewSightings(sightingRows);
+  if (freshSightings.length < sightingRows.length) {
+    logger.info(`GBIF: ${sightingRows.length - freshSightings.length} sightings already imported — skipping their writes`);
+  }
+
+  const sightingResult = await upsertBatch('sightings', freshSightings, 'source,external_id');
 
   // Link all freshly-imported GBIF sightings to nearby dive sites in one
   // indexed query (replaces per-occurrence RPC calls).
-  await matchSightingsToSites(supabase, 'gbif', 20);
+  await matchSightingsToSites('gbif', 20);
+  // The per-row trigger skips ETL rows, so site species stats are rebuilt here.
+  await refreshSiteSpeciesStats(supabase);
 
   // ── Post-import: iNaturalist common-name enrichment ──
   // Species imported from GBIF have no common_name. We look each one up on

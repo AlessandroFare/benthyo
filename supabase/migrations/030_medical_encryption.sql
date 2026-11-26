@@ -98,13 +98,28 @@ AS $$
   )
 $$;
 -- ---------------------------------------------------------------------------
-ALTER TABLE medical_form_submissions
-  ALTER COLUMN answers TYPE BYTEA USING
-    CASE
-      WHEN answers IS NULL THEN NULL
-      WHEN answers = '{}'::jsonb THEN NULL
-      ELSE encrypt_medical_answers(operator_id, answers)
-    END;
+-- Convert plaintext JSONB to BYTEA. Global-template rows (operator_id IS NULL)
+-- use the per-user key; operator rows use the per-operator key.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name   = 'medical_form_submissions'
+      AND column_name  = 'answers'
+      AND data_type    = 'jsonb'
+  ) THEN
+    ALTER TABLE medical_form_submissions
+      ALTER COLUMN answers TYPE BYTEA USING
+        CASE
+          WHEN answers IS NULL THEN NULL
+          WHEN answers = '{}'::jsonb THEN NULL
+          WHEN operator_id IS NOT NULL THEN encrypt_medical_answers(operator_id, answers)
+          ELSE encrypt_medical_answers_user(user_id, answers)
+        END;
+  END IF;
+END;
+$$;
 
 -- Add a generated view-style helper so application code can SELECT
 -- decrypted answers via a function call rather than the column

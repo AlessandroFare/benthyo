@@ -27,6 +27,9 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           VITE_API_URL: ${{ secrets.VITE_API_URL }}
+      # Pages serves every file in dist; hidden source maps would be public.
+      - name: Drop source maps from the public artifact
+        run: find apps/dashboard/dist -name '*.map' -delete
       - name: Deploy to Cloudflare Pages
         run: npx wrangler@4 pages deploy apps/dashboard/dist --project-name=benthyo-dashboard
         env:

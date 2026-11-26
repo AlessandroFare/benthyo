@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { taxonRecordBudget } from './index';
 
 const GBIF_API = 'https://api.gbif.org/v1';
 
@@ -37,6 +38,32 @@ describe('GBIF API integration', () => {
     const data = (await response.json()) as { usageKey?: number; scientificName?: string };
     expect(data.usageKey).toBeTypeOf('number');
     expect(data.scientificName).toContain('Epinephelus');
+  });
+});
+
+describe('taxonRecordBudget', () => {
+  it('gives a taxon the per-taxon cap when there is no region budget', () => {
+    expect(taxonRecordBudget(null, 0, 200)).toBe(200);
+    expect(taxonRecordBudget(null, 999999, 200)).toBe(200);
+  });
+
+  it('shares one budget across the region, so it is not multiplied by taxa', () => {
+    // The bug: 26 taxa x 5000 fetched 130k rows for one region.
+    let fetched = 0;
+    for (let taxon = 0; taxon < 26; taxon += 1) {
+      const budget = taxonRecordBudget(5000, fetched, 200);
+      fetched += Math.max(0, budget);
+    }
+    expect(fetched).toBe(5000);
+  });
+
+  it('stops a taxon when the region budget is spent', () => {
+    expect(taxonRecordBudget(5000, 5000, 200)).toBe(0);
+    expect(taxonRecordBudget(5000, 5100, 200)).toBe(0);
+  });
+
+  it('keeps the per-taxon cap the tighter bound on a big region budget', () => {
+    expect(taxonRecordBudget(100000, 0, 200)).toBe(200);
   });
 });
 

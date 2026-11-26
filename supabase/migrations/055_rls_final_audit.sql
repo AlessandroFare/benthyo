@@ -38,16 +38,20 @@ CREATE POLICY photo_fingerprints_delete ON sighting_photo_fingerprints
 -- ---------------------------------------------------------------------------
 DROP POLICY IF EXISTS rental_gear_operator ON operator_rental_gear;
 
+DROP POLICY IF EXISTS rental_gear_read ON operator_rental_gear;
 CREATE POLICY rental_gear_read ON operator_rental_gear
   FOR SELECT USING (is_operator_member(operator_id));
 
+DROP POLICY IF EXISTS rental_gear_insert ON operator_rental_gear;
 CREATE POLICY rental_gear_insert ON operator_rental_gear
   FOR INSERT WITH CHECK (is_operator_admin(operator_id));
 
+DROP POLICY IF EXISTS rental_gear_update ON operator_rental_gear;
 CREATE POLICY rental_gear_update ON operator_rental_gear
   FOR UPDATE USING (is_operator_member(operator_id))
   WITH CHECK (is_operator_member(operator_id));
 
+DROP POLICY IF EXISTS rental_gear_delete ON operator_rental_gear;
 CREATE POLICY rental_gear_delete ON operator_rental_gear
   FOR DELETE USING (is_operator_admin(operator_id));
 
@@ -58,15 +62,19 @@ CREATE POLICY rental_gear_delete ON operator_rental_gear
 
 -- gbif_export_batches
 DROP POLICY IF EXISTS gbif_batches_own ON gbif_export_batches;
+DROP POLICY IF EXISTS gbif_batches_select ON gbif_export_batches;
 CREATE POLICY gbif_batches_select ON gbif_export_batches
   FOR SELECT USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS gbif_batches_delete ON gbif_export_batches;
 CREATE POLICY gbif_batches_delete ON gbif_export_batches
   FOR DELETE USING (auth.uid() = user_id);
 
 -- inaturalist_push_queue
 DROP POLICY IF EXISTS inat_queue_own ON inaturalist_push_queue;
+DROP POLICY IF EXISTS inat_queue_select ON inaturalist_push_queue;
 CREATE POLICY inat_queue_select ON inaturalist_push_queue
   FOR SELECT USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS inat_queue_delete ON inaturalist_push_queue;
 CREATE POLICY inat_queue_delete ON inaturalist_push_queue
   FOR DELETE USING (auth.uid() = user_id);
 

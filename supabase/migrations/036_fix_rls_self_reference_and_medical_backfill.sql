@@ -77,37 +77,128 @@ CREATE POLICY operators_update_member
   );
 
 -- ---------------------------------------------------------------------------
--- Bug 2: Re-encrypt any medical_form_submissions where operator_id IS NULL
--- but answers were encrypted with the operator-key function (which would
--- have produced garbage or errored). We re-encrypt with the user-keyed
--- variant. This is a no-op if all rows already have correct encryption
--- or if the table is empty (typical after db reset).
+-- Bug 2 (030): the backfill must encrypt global-template rows
+-- (operator_id IS NULL) with the per-user key, not the operator key.
+--
+-- Older hosted projects can have 030 recorded as applied while the column is
+-- still JSONB and the helper functions were never created (the history came
+-- from an earlier version of the file). Restate the functions and convert the
+-- column in place so this migration is safe on both fresh and drifted
+-- databases.
 -- ---------------------------------------------------------------------------
-DO $$
-DECLARE
-  v_master TEXT := COALESCE(
-    current_setting('app.medical_master_key', true),
-    'benthyo-dev-master-key-do-not-use-in-prod'
-  );
-  v_updated INTEGER;
-BEGIN
-  -- Re-encrypt rows where operator_id IS NULL. We can't call
-  -- encrypt_medical_answers_user() directly in an ALTER TYPE USING
-  -- because it's IMMUTABLE and the planner might cache, so we use
-  -- inline encryption logic.
-  UPDATE medical_form_submissions
-  SET answers = pgp_sym_encrypt(
-    answers::text,
-    md5(user_id::text || v_master),
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+CREATE OR REPLACE FUNCTION medical_operator_key(p_operator_id UUID)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public, extensions
+AS $$
+  SELECT md5(
+    p_operator_id::text ||
+    COALESCE(
+      current_setting('app.medical_master_key', true),
+      'benthyo-dev-master-key-do-not-use-in-prod'
+    )
+  )
+$$;
+
+CREATE OR REPLACE FUNCTION encrypt_medical_answers(
+  p_operator_id UUID,
+  p_answers     JSONB
+)
+RETURNS BYTEA
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public, extensions
+AS $$
+  SELECT pgp_sym_encrypt(
+    p_answers::text,
+    medical_operator_key(p_operator_id),
     'cipher-algo=aes256'
   )
-  WHERE operator_id IS NULL
-    AND answers IS NOT NULL
-    AND octet_length(answers) >= 64;
+$$;
 
-  GET DIAGNOSTICS v_updated = ROW_COUNT;
-  IF v_updated > 0 THEN
-    RAISE NOTICE 'Re-encrypted % medical_form_submissions with user key', v_updated;
+CREATE OR REPLACE FUNCTION decrypt_medical_answers(
+  p_operator_id UUID,
+  p_ciphertext   BYTEA
+)
+RETURNS JSONB
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public, extensions
+AS $$
+  SELECT pgp_sym_decrypt(
+    p_ciphertext,
+    medical_operator_key(p_operator_id)
+  )::jsonb
+$$;
+
+CREATE OR REPLACE FUNCTION encrypt_medical_answers_user(
+  p_user_id    UUID,
+  p_answers    JSONB
+)
+RETURNS BYTEA
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public, extensions
+AS $$
+  SELECT pgp_sym_encrypt(
+    p_answers::text,
+    md5(p_user_id::text || COALESCE(
+      current_setting('app.medical_master_key', true),
+      'benthyo-dev-master-key-do-not-use-in-prod'
+    )),
+    'cipher-algo=aes256'
+  )
+$$;
+
+CREATE OR REPLACE FUNCTION decrypt_medical_answers_user(
+  p_user_id     UUID,
+  p_ciphertext  BYTEA
+)
+RETURNS JSONB
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public, extensions
+AS $$
+  SELECT pgp_sym_decrypt(
+    p_ciphertext,
+    md5(p_user_id::text || COALESCE(
+      current_setting('app.medical_master_key', true),
+      'benthyo-dev-master-key-do-not-use-in-prod'
+    ))
+  )::jsonb
+$$;
+
+DO $$
+DECLARE
+  v_type TEXT;
+BEGIN
+  SELECT data_type INTO v_type
+  FROM information_schema.columns
+  WHERE table_schema = 'public'
+    AND table_name   = 'medical_form_submissions'
+    AND column_name  = 'answers';
+
+  IF v_type IS NULL THEN
+    RETURN;  -- table not present, nothing to repair
   END IF;
+
+  IF v_type = 'jsonb' THEN
+    ALTER TABLE medical_form_submissions
+      ALTER COLUMN answers TYPE BYTEA USING
+        CASE
+          WHEN answers IS NULL THEN NULL
+          WHEN answers = '{}'::jsonb THEN NULL
+          WHEN operator_id IS NOT NULL THEN encrypt_medical_answers(operator_id, answers)
+          ELSE encrypt_medical_answers_user(user_id, answers)
+        END;
+    RAISE NOTICE 'medical_form_submissions.answers converted to BYTEA';
+  END IF;
+
+  -- If the column was already BYTEA, 030 did apply. Rows written with a NULL
+  -- operator key hold NULL ciphertext (pgp_sym_encrypt with a NULL key) and
+  -- cannot be recovered; there is nothing safe to rewrite here.
 END;
 $$;

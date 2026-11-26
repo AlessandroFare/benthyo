@@ -13,6 +13,7 @@ export interface RateLimiterOptions {
 
 export class RateLimiter {
   private lastRequestAt = 0;
+  private gateQueue: Promise<void> = Promise.resolve();
   private readonly minIntervalMs: number;
   private readonly maxRetries: number;
   private readonly baseBackoffMs: number;
@@ -25,13 +26,21 @@ export class RateLimiter {
     this.timeoutMs = options.timeoutMs ?? 0;
   }
 
-  private async waitForSlot(): Promise<void> {
-    const elapsed = Date.now() - this.lastRequestAt;
-    const waitMs = this.minIntervalMs - elapsed;
-    if (waitMs > 0) {
-      await sleep(waitMs);
-    }
-    this.lastRequestAt = Date.now();
+  /**
+   * Serializes concurrent callers through the pacing gate. Even if 10
+   * requests to this provider fire at once (e.g. via Promise.all across
+   * many images), each one waits its turn in `gateQueue`, so the actual
+   * spacing between requests is enforced correctly instead of racing.
+   */
+  private waitForSlot(): Promise<void> {
+    const turn = this.gateQueue.then(async () => {
+      const elapsed = Date.now() - this.lastRequestAt;
+      const waitMs = this.minIntervalMs - elapsed;
+      if (waitMs > 0) await sleep(waitMs);
+      this.lastRequestAt = Date.now();
+    });
+    this.gateQueue = turn.catch(() => {});
+    return turn;
   }
 
   async fetch(url: string, init?: RequestInit): Promise<Response> {
@@ -90,9 +99,9 @@ function sleep(ms: number): Promise<void> {
 function parseRetryAfter(header: string | null): number | null {
   if (!header) return null;
   const seconds = Number(header);
-  if (!Number.isNaN(seconds)) return seconds * 1000;
+  if (!Number.isNaN(seconds)) return Math.min(seconds * 1000, 90_000);
   const date = Date.parse(header);
-  if (!Number.isNaN(date)) return Math.max(0, date - Date.now());
+  if (!Number.isNaN(date)) return Math.max(0, Math.min(date - Date.now(), 90_000));
   return null;
 }
 

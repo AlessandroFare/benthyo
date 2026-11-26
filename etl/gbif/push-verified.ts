@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../shared/env';
 import { createHash } from 'crypto';
 import { logger } from '../shared/logger';
 import { getSupabase } from '../shared/supabase';

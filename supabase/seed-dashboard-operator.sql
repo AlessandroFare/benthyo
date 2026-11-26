@@ -1,14 +1,14 @@
--- Link a Supabase Auth user to a demo operator for the B2B dashboard.
--- Run AFTER creating a user in Supabase Auth (email/password signup or Studio).
+-- Link a Supabase Auth user to a seeded operator for the B2B dashboard.
 --
--- 1. Get your Auth user UUID (replace the email):
---    SELECT id FROM auth.users WHERE email = 'asgana8@gmail.com';
--- 2. Replace the UUID below if it does not match your login
--- 3. psql "postgresql://postgres:postgres@127.0.0.1:54322/benthyo" -f supabase/seed-dashboard-operator.sql
+-- 1. Create the user in Supabase Auth (app sign-up or Dashboard -> Users).
+-- 2. Change the email below if it is not the demo account.
+-- 3. Run in the Supabase SQL editor (or psql with DATABASE_URL).
+--
+-- Safe to re-run.
 
-INSERT INTO operator_users (operator_id, user_id, role)
-SELECT id, '4834e8cb-8459-4e76-b8eb-52ad091f0a06'::uuid, 'owner'
-FROM operators
-WHERE slug = 'diving-center-ustica'
-LIMIT 1
+INSERT INTO public.operator_users (operator_id, user_id, role)
+SELECT o.id, au.id, 'owner'
+FROM public.operators o
+JOIN auth.users au ON au.email = 'demo@benthyo.com'
+WHERE o.slug = 'diving-center-ustica'
 ON CONFLICT (operator_id, user_id) DO UPDATE SET role = EXCLUDED.role;

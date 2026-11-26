@@ -1,15 +1,11 @@
-import 'dotenv/config';
+import '../shared/env';
 import { logger, logJobSummary } from '../shared/logger';
 import { RateLimiter } from '../shared/rate-limiter';
 import {
   geographyPoint,
-  normalizeAccessType,
   normalizeCountryCode,
-  normalizeDifficulty,
-  normalizeSiteType,
   slugify,
   uniqueSlug,
-  type DiveSiteRow,
 } from '../shared/dive-site-utils';
 import { upsertBatch } from '../shared/supabase';
 import { isMainModule } from '../shared/cli';
@@ -18,18 +14,18 @@ const APIFY_TOKEN = process.env.APIFY_TOKEN;
 const ACTOR_ID = process.env.APIFY_GOOGLE_MAPS_ACTOR ?? 'compass~crawler-google-places';
 const APIFY_BASE = 'https://api.apify.com/v2';
 
-/** Regional Google Maps search queries for dive sites. */
+/** Regional Google Maps search queries for dive centres and liveaboards. */
 const DEFAULT_SEARCHES = [
-  'scuba diving sites Norway',
-  'scuba diving sites Sweden',
-  'scuba diving sites Mediterranean',
-  'scuba diving sites Red Sea',
-  'scuba diving sites Caribbean',
-  'scuba diving sites Indonesia',
-  'scuba diving sites Philippines',
-  'scuba diving sites Australia',
-  'scuba diving sites Hawaii',
-  'scuba diving sites Mexico',
+  'dive center Norway',
+  'dive center Sweden',
+  'dive center Mediterranean',
+  'dive center Red Sea',
+  'dive center Caribbean',
+  'dive center Indonesia',
+  'dive center Philippines',
+  'dive center Australia',
+  'dive center Hawaii',
+  'dive center Mexico',
 ];
 
 type GeoCircle = { type: 'Point'; coordinates: [number, number]; radiusKm: number };
@@ -177,14 +173,37 @@ function isDiveRelated(categoryName?: string): boolean {
   return lower.includes('dive') || lower.includes('scuba');
 }
 
-function mapPlace(place: ApifyPlace, index: number, seenSlugs: Set<string>): DiveSiteRow | null {
+/**
+ * A Google Maps dive centre is a business, not a dive site: it belongs in
+ * `operators`, next to the dashboard and membership tables that already model
+ * it. Rows land unclaimed, so a real owner can claim the listing later.
+ */
+interface OperatorRow {
+  name: string;
+  slug: string;
+  description: string | null;
+  website: string | null;
+  address: string | null;
+  location: ReturnType<typeof geographyPoint>;
+  country_code: string | null;
+  operator_type: 'dive_center' | 'liveaboard' | 'resort';
+  metadata: Record<string, unknown>;
+}
+
+function operatorType(place: ApifyPlace): OperatorRow['operator_type'] {
+  const hint = `${place.categoryName ?? ''} ${place.title ?? ''}`.toLowerCase();
+  if (hint.includes('liveaboard') || hint.includes('live-aboard')) return 'liveaboard';
+  if (hint.includes('resort') || hint.includes('hotel')) return 'resort';
+  return 'dive_center';
+}
+
+function mapPlace(place: ApifyPlace, index: number, seenSlugs: Set<string>): OperatorRow | null {
   const name = place.title?.trim();
   const lat = place.location?.lat;
   const lng = place.location?.lng;
   if (!name || lat == null || lng == null) return null;
   if (!isDiveRelated(place.categoryName)) return null;
 
-  const hint = `${place.description ?? ''} ${place.categoryName ?? ''} ${name}`;
   const baseSlug = slugify(name);
   const slug = uniqueSlug(`gmaps-${baseSlug}`, String(index), seenSlugs);
 
@@ -192,17 +211,14 @@ function mapPlace(place: ApifyPlace, index: number, seenSlugs: Set<string>): Div
     name,
     slug,
     description: place.description ?? null,
+    website: place.url ?? null,
+    address: place.address ?? null,
     location: geographyPoint(lng, lat),
-    country_code: normalizeCountryCode(place.countryCode),
-    region: place.address ?? null,
-    depth_min: 0,
-    depth_max: 30,
-    difficulty: normalizeDifficulty(undefined, hint),
-    site_type: normalizeSiteType(undefined),
-    access_type: normalizeAccessType(undefined, hint),
-    verified: false,
+    country_code: normalizeCountryCode(place.countryCode) ?? null,
+    operator_type: operatorType(place),
     metadata: {
       source: 'apify_google_maps',
+      unclaimed: true,
       google_maps_url: place.url,
       category: place.categoryName,
       address: place.address,
@@ -227,17 +243,17 @@ async function runSingleRegion(
   const places = await fetchDatasetItems(datasetId);
   logger.info(`Region "${label}" returned ${places.length} places`);
   const seenSlugs = new Set<string>();
-  const siteRows: DiveSiteRow[] = [];
+  const operatorRows: OperatorRow[] = [];
   let rejected = 0;
   places.forEach((place, index) => {
     if (!isDiveRelated(place.categoryName)) { rejected++; return; }
     const row = mapPlace(place, index, seenSlugs);
-    if (row) siteRows.push(row);
+    if (row) operatorRows.push(row);
   });
   if (rejected > 0) logger.info(`Region "${label}": ${rejected} places filtered out (not dive-related)`);
   const result = await upsertBatch(
-    'dive_sites',
-    siteRows as unknown as Record<string, unknown>[],
+    'operators',
+    operatorRows as unknown as Record<string, unknown>[],
     'slug',
   );
   logger.info(`Region "${label}": ${result.upserted} upserted, ${result.skipped} skipped`);
@@ -291,7 +307,7 @@ export async function runApifyGoogleMapsEtl(): Promise<void> {
 
   const searches = parseSearchList();
   const locationQuery = process.env.APIFY_SEARCH_LOCATION ?? '';
-  logger.info('Starting Apify Google Maps dive site ETL (legacy)', { searches: searches.length, locationQuery });
+  logger.info('Starting Apify Google Maps dive operator ETL (legacy)', { searches: searches.length, locationQuery });
   const result = await runSingleRegion('default', { locationQuery }, searches);
   logJobSummary('apify-google-maps', result);
   logger.info(`Apify Google Maps ETL finished in ${Date.now() - startedAt}ms`);

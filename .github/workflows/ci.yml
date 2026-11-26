@@ -58,6 +58,7 @@ jobs:
         with:
           node-version: 20
       - run: pnpm install || npm install
+      - run: pnpm typecheck
       - run: pnpm test || npx jest gbif/gbif.test.ts --passWithNoTests
 
   rls:
