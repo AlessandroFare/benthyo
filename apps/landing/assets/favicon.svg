@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Benthyo">
+  <rect width="64" height="64" fill="#041820" />
+  <g fill="none" stroke="#EAF6F7" stroke-width="5" stroke-linecap="round">
+    <path d="M7 20 C18 20 22 27 32 27 C42 27 46 20 57 20" />
+    <path d="M7 34 C18 34 22 41 32 41 C42 41 46 34 57 34" />
+    <path d="M7 48 C18 48 22 55 32 55 C42 55 46 48 57 48" />
+  </g>
+  <circle cx="32" cy="41" r="6" fill="#FF7A55" />
+</svg>

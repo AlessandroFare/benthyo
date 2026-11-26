@@ -1,0 +1,599 @@
+// Generate the marketing pages into dist/ at build time.
+//
+//   node scripts/pages.mjs        (from apps/landing, or via build.mjs)
+//
+// These pages are static and share one shell: same head, same nav/footer/dock
+// partials (build.mjs substitutes the <!--#nav--> placeholders). Keeping them
+// in one array means the nav can never drift page to page.
+//
+// Copy here is Benthyo's own; nothing is lifted from another site.
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const outDir = path.join(here, '..', 'dist');
+
+const SITE = 'https://benthyo.pages.dev';
+const FONTS =
+  '<link rel="preconnect" href="https://fonts.googleapis.com" />' +
+  '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />' +
+  '<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" />';
+
+// The app download block used on the marketing pages. No QR code: the store
+// listings are not live yet, so a code that scans to nothing would be worse
+// than none.
+const QR = `
+  <div class="qr-card">
+    <div>
+      <b>Get the app</b>
+      <span>Free on iPhone. Android is in closed testing. No ads, no subscription inside the app.</span>
+      <p style="margin-top:14px"><a class="btn btn-signal" href="/#get-the-app">Get the app</a></p>
+    </div>
+  </div>`;
+
+function head(title, description, canonical) {
+  return `    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${title}</title>
+    <meta name="description" content="${description}" />
+    <meta name="theme-color" content="#04161c" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="canonical" href="${SITE}${canonical}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="${title}" />
+    <meta property="og:description" content="${description}" />
+    <meta property="og:image" content="${SITE}/assets/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    ${FONTS}
+    <link rel="stylesheet" href="/assets/styles.css" />`;
+}
+
+function page({ path: urlPath, title, description, body }) {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+${head(title, description, urlPath)}
+  </head>
+  <body>
+    <!--#nav-->
+    <main id="top" class="page">
+${body}
+    </main>
+    <!--#footer-->
+    <!--#dock-->
+    <script src="/assets/site.js" defer></script>
+  </body>
+</html>
+`;
+}
+
+const head1 = (eyebrow, h1, lede) => `
+      <header class="page-head wrap">
+        <p class="eyebrow">${eyebrow}</p>
+        <h1>${h1}</h1>
+        ${lede ? `<p class="lede">${lede}</p>` : ''}
+      </header>`;
+
+// --------------------------------------------------------------------- pages
+
+const FEATURES = [
+  ['dive-sites', 'Dive sites', "50,012 dive sites on one chart, each with its depth range, its type and the source it came from."],
+  ['dive-trips', 'Dive trips', "Plan the trip, collect the dives on it, and see the whole thing on a map and a day-by-day line."],
+  ['dive-buddies', 'Dive buddies', "Dive with your people: their dives in your feed, the same site already filled in on your log."],
+  ['dive-centers', 'Dive centers', "Find a centre, club or liveaboard near the site you want, and keep the trip you booked with them."],
+  ['dive-computers', 'Dive computers', "Download the dive from your computer, or bring a whole logbook in from the app your dives are in now."],
+];
+
+const features = [];
+
+features.push({
+  path: '/features',
+  title: 'Features — Benthyo',
+  description: 'Everything the logbook should have done all along: a chart that works without a signal, a dive logged in under a minute, and the marine life you saw.',
+  body:
+    head1('Features', 'Everything your logbook should have done all along.',
+      "Dives logged in under a minute, trips that collect their own dives, buddies who get the dive already filled in, and a chart of dive sites that keeps working without a signal. All of it free.") +
+    `
+      <section class="wrap">
+        <h2 class="hub-sub">A closer look</h2>
+        <p class="hub-lede">The five parts of Benthyo, each with a page of its own.</p>
+        <div class="cards">
+          ${FEATURES.map(([slug, name, blurb], i) => `
+          <article class="card">
+            <p class="num">0${i + 1}</p>
+            <h3>${name}</h3>
+            <p>${blurb}</p>
+            <a class="go" href="/features/${slug}">More about ${name.toLowerCase()} →</a>
+          </article>`).join('')}
+        </div>
+      </section>
+
+      <section class="wrap">
+        <div class="split">
+          <div class="prose">
+            <h2>What Benthyo is not</h2>
+            <p>Benthyo is a companion, not a dive computer. It does not plan decompression,
+            mix gas or replace your training. It reads the water, keeps your logbook and
+            remembers what you saw.</p>
+            <h2>Where the data comes from</h2>
+            <p>Bathymetry, seamarks and currents come from public hydrographic and weather
+            services. Dive sites, wrecks and centres are compiled from open datasets and from
+            what divers contribute, and <strong>every record keeps the source it came from</strong>.
+            Nothing third-party is presented as ours.</p>
+          </div>
+          <aside>
+            ${QR}
+          </aside>
+        </div>
+      </section>`,
+});
+
+const FEATURE_BODIES = {
+  'dive-sites': {
+    title: '50,012 dive sites, on your phone — Benthyo',
+    description: 'A chart of 50,012 dive sites and 13,490 registry wrecks, searchable by country and region, working with no signal.',
+    eyebrow: 'Features › Dive sites',
+    h1: '50,012 dive sites, on your phone.',
+    lede: 'Dive sites, wrecks and centres from open datasets and from divers, on a chart that keeps working on a boat, on a remote beach or in a hotel with no wifi.',
+    show: 'dive-sites',
+  },
+  'dive-trips': {
+    title: 'Dive trips — Benthyo',
+    description: 'Plan a dive trip with its sites and buddies, then see the dives, the map and the day-by-day line.',
+    eyebrow: 'Features › Dive trips',
+    h1: 'Plan your dive trips, and remember them.',
+    lede: 'A dive trip is more than a list of dives: it is where you went, the days you spent there, the people you dived with and what you came back with. Benthyo keeps it together.',
+    show: 'dive-trips',
+  },
+  'dive-buddies': {
+    title: 'Dive buddies — Benthyo',
+    description: 'Your buddies’ dives in your feed, the same site and conditions already filled in on your log.',
+    eyebrow: 'Features › Dive buddies',
+    h1: 'Dive with your people.',
+    lede: "The divers you dive with see your dives, and you see theirs. Log a dive they were on and the site, the boat and the conditions are already in.",
+    show: 'dive-buddies',
+  },
+  'dive-centers': {
+    title: 'Dive centers — Benthyo',
+    description: 'Find a centre, club, resort or liveaboard near a site, keep the trip you booked, and claim your own listing.',
+    eyebrow: 'Features › Dive centers',
+    h1: 'Find the centre, keep the trip.',
+    lede: "2,965 dive centres, clubs, resorts and liveaboards, listed with the source they came from, beside the sites you actually want to dive.",
+    show: 'dive-centers',
+  },
+  'dive-computers': {
+    title: 'Dive computers and logbook import — Benthyo',
+    description: 'Download the dive from a compatible dive computer, or bring a whole logbook in from another app.',
+    eyebrow: 'Features › Dive computers',
+    h1: 'Download from your dive computer.',
+    lede: 'Read a compatible Bluetooth computer straight into the logbook, profile and all. Or bring the log you already keep somewhere else.',
+    show: 'dive-computers',
+  },
+};
+
+const FEATURE_SECTIONS = {
+  'dive-sites': `
+      <h2>A chart that works without a signal</h2>
+      <p>Every site is a point on a chart, gathered into clusters as you zoom out. Bathymetric
+      contours and two basemaps (a dark sea chart and a street map) sit over the same map, so
+      you can read the seabed before you book the boat. Tiles you have already opened stay cached, so
+      the chart keeps drawing after the signal goes.</p>
+      <h2>What each record carries</h2>
+      <p>Depth range, or a flag that the depth is only estimated: the site type, the region,
+      the country, and whether anyone has confirmed the site against a dive log or a second
+      source. Verified is earned, never bought: it comes from a dive being logged here or from
+      a second independent source, and an account alone never counts.</p>
+      <h2>Provenance you can check</h2>
+      <p>Sites come from open datasets and from divers. Each one shows its source in the
+      record, and the ones that came from a wreck registry rather than a diver are marked as
+      exactly that: recorded, not confirmed as a dive site. Wrecks stay in the chart but out
+      of the default browse view.</p>
+      <div class="cards">
+        <article class="card"><h3>Browse by country</h3><p>Country, then region, then the record. Every hub page is a real page.</p><a class="go" href="/dive-sites">Browse dive sites →</a></article>
+        <article class="card"><h3>Or open the chart</h3><p>Search by name, country or type and jump straight to the point on the map.</p><a class="go" href="/explore">Explore the chart →</a></article>
+        <article class="card"><h3>And the wrecks</h3><p>13,490 registry wrecks, one toggle away, each marked with where it came from.</p><a class="go" href="/explore">See the wrecks →</a></article>
+      </div>`,
+  'dive-trips': `
+      <h2>Plan it in three steps</h2>
+      <div class="steps">
+        <div class="step"><div><h3>Start the trip</h3><p>A name, dates and a destination, picked from the chart or straight off your bucket list.</p></div></div>
+        <div class="step"><div><h3>Line up the sites</h3><p>Each stop gets a day and a note of its own, so the plan survives the first morning of the holiday.</p></div></div>
+        <div class="step"><div><h3>Add your buddies</h3><p>Whoever is coming sees the plan, and their dives land on the same trip.</p></div></div>
+      </div>
+      <h2>While you are there</h2>
+      <p>Log a dive and it finds its trip by itself: the date and the site are enough. Photos
+      attach to the dive and the dive attaches to the day, so the trip writes itself as you go.</p>
+      <h2>The map and the recap</h2>
+      <p>When you get back, the trip is a route on a map and a day-by-day line, with the depth
+      profiles, the gas, the marine life and the photos already in place.</p>`,
+  'dive-buddies': `
+      <h2>The dive, already filled in</h2>
+      <p>Dive a site a buddy already logged and the site, the boat, the entry and the
+      conditions come across. You add your depth profile and your marine life; the parts that
+      were the same for everybody are not retyped.</p>
+      <h2>A feed that is only divers</h2>
+      <p>No ads, no suggested content. Dives and photos from the people you actually dive
+      with, newest first, and a tap to see the dive behind a photo.</p>
+      <h2>Credit where the sighting came from</h2>
+      <p>Marine life is attributed to the diver who logged it. If two of you saw the same
+      grouper, the record says so twice rather than merging you into one anonymous count.</p>`,
+  'dive-centers': `
+      <h2>Find a centre near the site</h2>
+      <p>Start from the dive site you want and see the centres, clubs, resorts and liveaboards
+      around it, not the other way round. Each listing shows the country, the type and the
+      source it was compiled from.</p>
+      <h2>Unclaimed, and said so</h2>
+      <p>Most listings come from open maps and directories and nobody has claimed them yet.
+      Those records say <em>unclaimed listing</em> plainly rather than pretending to be
+      verified. A centre can claim its listing and correct the details.</p>
+      <h2>Keep the trip you booked</h2>
+      <p>Attach the trip to the centre you booked it with, and the dives you do with them
+      collect on the same page as the plan.</p>
+      <div class="cards">
+        <article class="card"><h3>Browse centres</h3><p>2,965 centres and clubs, country by country, with the source on every record.</p><a class="go" href="/pages">Browse dive centres →</a></article>
+        <article class="card"><h3>Run a centre?</h3><p>Claim the listing and fix what is wrong with it.</p><a class="go" href="/contact">Claim a listing →</a></article>
+      </div>`,
+  'dive-computers': `
+      <h2>Download the dive</h2>
+      <p>Read a compatible Bluetooth dive computer straight into the logbook: the profile,
+      the temperatures, the gas and the surface intervals, on iPhone and Android.</p>
+      <p>Coverage is still being verified, model by model. Check yours before you rely on it.
+      We would rather say "not yet" than have you find out on the boat.</p>
+      <h2>Bring the logbook you already have</h2>
+      <p>Coming from another app or from a paper log? Import your log as a file and keep it:
+      the dives, the sites and the numbers come across, and nothing is thrown away.</p>
+      <div class="cards">
+        <article class="card"><h3>Convert a logbook</h3><p>What Benthyo reads, and how to get your dives out of where they are now.</p><a class="go" href="/dive-log-converter">Open the converter →</a></article>
+        <article class="card"><h3>Supported computers</h3><p>The list is being filled in as each model is tested.</p><a class="go" href="/support">Ask about your model →</a></article>
+      </div>`,
+};
+
+for (const [slug, f] of Object.entries(FEATURE_BODIES)) {
+  features.push({
+    path: `/features/${slug}`,
+    title: f.title,
+    description: f.description,
+    body:
+      head1(f.eyebrow, f.h1, f.lede) +
+      `
+      <section class="wrap">
+        <div class="split">
+          <div class="prose">${FEATURE_SECTIONS[f.show]}</div>
+          <aside>
+            ${QR}
+            <div class="cards" style="grid-template-columns:1fr;margin-top:20px">
+              <article class="card"><h3>More of Benthyo</h3>
+                <p>${FEATURES.filter(([s]) => s !== slug).map(([s, n]) => `<a href="/features/${s}">${n}</a>`).join(' · ')}</p>
+                <a class="go" href="/features">All features →</a>
+              </article>
+            </div>
+          </aside>
+        </div>
+      </section>`,
+  });
+}
+
+// ------------------------------------------------------------------- updates
+
+const UPDATES = [
+  ['November 2026', '0.9', [
+    ['Chart', 'Bathymetric contours', 'The chart now draws the seabed as contours, over a dark sea chart or a street map.'],
+    ['Logbook', 'Quick log: one slider, one tap', 'The common dive is logged with a slider for depth and one tap to save. Everything else is optional and stays optional.'],
+    ['Offline', 'A visible outbox', 'Edits and deletes queue on the phone and the queue is a list you can read, not a spinner.'],
+    ['Catalogue', 'Provenance on every record', 'Dive sites, wrecks and centres each show the source they were compiled from.'],
+    ['Species', 'Marine life with a photo and a depth range', 'Log what you saw and keep the life list, sighting by sighting.'],
+  ]],
+  ['October 2026', '0.8', [
+    ['Trips', 'The trip draws itself', 'A logged dive finds its trip by date and site, so the route and the day-by-day line fill in as you dive.'],
+    ['Wrecks', 'Registration wrecks kept apart', 'Wreck-registry records stay in the chart but out of the default view, and say what they are.'],
+    ['Species', 'Reconciled against WoRMS', 'Names are checked against the register of marine species, so one fish has one name.'],
+  ]],
+  ['September 2026', '0.7', [
+    ['Chart', 'Browse by country', 'Country, then region, then the record — 50,012 sites reachable without the map.'],
+    ['Centres', 'Dive centres and clubs listed', 'Clubs, resorts and liveaboards near the sites you want, marked unclaimed until they are.'],
+    ['Verification', 'Verified is earned', 'A site counts as verified when a dive is logged there or a second source agrees. An account alone never counts.'],
+  ]],
+  ['August 2026', '0.6', [
+    ['Import', 'Bring your logbook', 'Import the log you already keep, from another app or from a file, and keep the dives.'],
+    ['Chart', 'A chart that works without a signal', 'Tiles you have opened stay cached, so the chart keeps drawing offshore.'],
+  ]],
+];
+
+const updates = {
+  path: '/updates',
+  title: "What's new — Benthyo",
+  description: 'New features and improvements in Benthyo, month by month, newest first.',
+  body:
+    head1('Updates', "What's new in Benthyo",
+      'New features and improvements in the app and on the web, month by month, newest first.') +
+    `
+      <section class="wrap">
+        <div class="tl">
+          ${UPDATES.map(([month, ver, items]) => `
+          <section class="tl-month" id="${month.toLowerCase().replace(/ /g, '-')}">
+            <h2>${month}<span class="tl-ver">· v${ver}</span></h2>
+            <ul>
+              ${items.map(([kind, title, body]) => `<li><span class="kind">${kind}</span><p><strong>${title}.</strong> ${body}</p></li>`).join('')}
+            </ul>
+          </section>`).join('')}
+        </div>
+      </section>`,
+};
+
+// ------------------------------------------------------------------- compare
+
+const compare = {
+  path: '/compare',
+  title: 'Compare dive log apps — Benthyo',
+  description: 'How Benthyo compares with a typical dive log app and with paper: the chart, the offline logbook, the marine life and the price.',
+  body:
+    head1('Compare', 'What you get, and what it costs.',
+      'Benthyo is free, with no ads and no subscription inside the app. Here is how it sits against a typical dive log app and against the paper logbook it replaces.') +
+    `
+      <section class="wrap">
+        <div class="prose" style="max-width:none">
+          <table class="cmp">
+            <thead>
+              <tr><th>&nbsp;</th><th>Benthyo</th><th>A typical dive log app</th><th>Paper logbook</th></tr>
+            </thead>
+            <tbody>
+              <tr><th>Price</th><td class="yes">Free</td><td>Free, or a subscription</td><td>The cost of the book</td></tr>
+              <tr><th>Ads</th><td class="yes">None</td><td>Often</td><td class="yes">None</td></tr>
+              <tr><th>A chart of dive sites</th><td class="yes">50,012 sites, 13,490 wrecks</td><td>Some, or none</td><td class="no">None</td></tr>
+              <tr><th>Works with no signal</th><td class="yes">Log, edit and delete offline</td><td>Sometimes read-only</td><td class="yes">Always</td></tr>
+              <tr><th>Depth profile</th><td class="yes">From a compatible computer</td><td>Usually</td><td class="no">Drawn by hand</td></tr>
+              <tr><th>Marine life</th><td class="yes">7,450 species, sighting by sighting</td><td>Usually a list</td><td class="no">By hand, if at all</td></tr>
+              <tr><th>Provenance on site data</th><td class="yes">Source shown on every record</td><td class="no">Usually not</td><td class="no">—</td></tr>
+              <tr><th>Your data out</th><td class="yes">Export, and delete for good</td><td>Varies</td><td class="yes">It is yours</td></tr>
+              <tr><th>Plans decompression</th><td class="no">No. It is not a computer</td><td>Some do</td><td class="no">No</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="cards">
+          <article class="card"><h3>The chart</h3><p>50,012 dive sites and 13,490 registry wrecks, each with its source.</p><a class="go" href="/explore">Explore the chart →</a></article>
+          <article class="card"><h3>Bring your logbook</h3><p>Import the log you already keep instead of starting again.</p><a class="go" href="/dive-log-converter">Open the converter →</a></article>
+          <article class="card"><h3>Get the app</h3><p>Free on iPhone at launch; Android in closed testing.</p><a class="go" href="/#get-the-app">Get the app →</a></article>
+        </div>
+      </section>`,
+};
+
+// ---------------------------------------------------------------- converter
+
+const converter = {
+  path: '/dive-log-converter',
+  title: 'Dive log converter — Benthyo',
+  description: 'Move a dive log into Benthyo: what it reads, what it keeps, and how to export from where your dives are now.',
+  body:
+    head1('Dive log converter', 'Bring your logbook with you.',
+      'You have years of dives somewhere already. Benthyo reads a log file and keeps all of it: the dives, the sites, the numbers. Rather than asking you to start again.') +
+    `
+      <section class="wrap">
+        <div class="split">
+          <div class="prose">
+            <h2>What it reads</h2>
+            <ul>
+              <li><strong>CSV</strong> with a date column and, where you have them, depth, duration, site and gas.</li>
+              <li><strong>The export from common logbook apps</strong>, mapped to Benthyo's fields during import.</li>
+              <li><strong>UDDF</strong>, the interchange format dive computers and desktop software write.</li>
+            </ul>
+            <h2>What it keeps</h2>
+            <p>Every dive, in order, with its site matched to the chart where a site matches and
+            left as free text where it does not. Nothing is silently dropped: the import report
+            says what was matched, what was guessed and what needs your eye.</p>
+            <h2>What it will not do</h2>
+            <p>It will not invent a depth profile where the file has none, and it will not
+            overwrite a dive you already logged here. Import runs into an empty logbook, or
+            into one that only receives the dives it does not already have.</p>
+            <h2>How the import runs</h2>
+            <div class="steps">
+              <div class="step"><div><h3>Export from where your dives are</h3><p>Every app has an export; it is usually in Settings.</p></div></div>
+              <div class="step"><div><h3>Import into Benthyo</h3><p>Pick the file. You get a report before anything is saved.</p></div></div>
+              <div class="step"><div><h3>Check the report</h3><p>Fix the handful of sites it could not match, and you are done.</p></div></div>
+            </div>
+            <h2>Paper logbooks</h2>
+            <p>Photograph a page and type the dives in, or use the numbering and the counters
+            Benthyo keeps so your paper book and your phone agree on which dive is which.</p>
+          </div>
+          <aside>
+            ${QR}
+            <p class="prov" style="margin-top:18px">Import runs on the phone, in the app. There is no upload
+            page to leave your log on, and it is free, like the rest of it.</p>
+          </aside>
+        </div>
+      </section>`,
+};
+
+// ---------------------------------------------------------------------- blog
+
+const POSTS = [
+  {
+    slug: 'how-to-read-a-seabed',
+    kind: 'Chart',
+    date: '2026-11-18',
+    title: 'How to read a seabed before you book the boat',
+    lede: 'Contours, marks and the difference between a 12 m reef and a 40 m wall: what the chart is actually telling you.',
+    body: `
+      <p>A dive site is a shape. The chart's job is to show you that shape before you are on
+      the boat with your kit on.</p>
+      <h2>Contours are the whole story</h2>
+      <p>Bathymetric contours join points of equal depth. Where they crowd together, the
+      bottom is steep: a wall, a drop-off, a pinnacle. Where they spread out, the bottom is
+      flat and the dive is a swim rather than a descent. The single most useful thing on a
+      dive site record is not the maximum depth: it is whether 30 m is a wall you drift along
+      or a muddy plain you cross.</p>
+      <h2>Depth range, honestly labelled</h2>
+      <p>Benthyo shows a depth range and, where the numbers were inferred rather than
+      measured, marks the depth as estimated. A site with an estimated 40 m is not the same
+      claim as a site someone dropped a line on, and the record says which one you are
+      looking at.</p>
+      <h2>Marks and currents</h2>
+      <p>Seamarks tell you where the channel and the moorings are. Surface currents tell you
+      whether the drift is going to take you past the reef or away from the boat. Neither one
+      replaces a briefing from the skipper, but both make the briefing make sense.</p>
+      <h2>The record is not the briefing</h2>
+      <p>A chart record is compiled from open sources and from what divers logged. It is a
+      companion to the site briefing, not a substitute for it. If a record is wrong, the
+      source is shown on the record and you can tell us, and that is how it gets better.</p>`,
+  },
+  {
+    slug: 'where-the-sites-come-from',
+    kind: 'Catalogue',
+    date: '2026-11-05',
+    title: 'Where the 50,012 dive sites actually come from',
+    lede: 'Nine datasets, one wreck registry and a pile of diver contributions, and why every record shows its source.',
+    body: `
+      <p>Nobody dives 50,000 sites. So the catalogue is a compilation, and a compilation is
+      only as honest as its provenance.</p>
+      <h2>Open datasets</h2>
+      <p>The bulk comes from open datasets: Wikidata, OpenStreetMap and its dive-site
+      subsets, Wikivoyage, OpenDiveMap, OpenDiving Commons and the EMODnet shipwreck
+      registry. Each has its own licence and its own idea of what a dive site is.</p>
+      <h2>Registry wrecks are not dive sites</h2>
+      <p>The shipwreck registry is a record of where a wreck is, not a statement that it is
+      divable or reachable. Those records stay in the chart but out of the default browse
+      view, and each one says plainly that it is a registry entry.</p>
+      <h2>Businesses are not dive sites</h2>
+      <p>A dive centre is a business with an address. It belongs in the centres list, not in
+      the sites list, and it is kept there.</p>
+      <h2>Why the source is on the record</h2>
+      <p>Because the alternative is pretending we surveyed the seabed, and we did not. When a
+      record has a country field of <em>XX</em>, that is not a bug. It means the point sits in
+      no country's waters, or in an area the source did not place.</p>`,
+  },
+];
+
+const blog = {
+  path: '/blog',
+  title: 'Blog — Benthyo',
+  description: 'Notes on the chart, the logbook, marine life and the data behind them.',
+  body:
+    head1('Blog', 'Notes from the chart.',
+      'Longer pieces on the data, the seabed and the logbook. Written by us, not generated in bulk.') +
+    `
+      <section class="wrap">
+        <div class="posts">
+          ${POSTS.map((p) => `
+          <a class="post" href="/blog/${p.slug}">
+            <span class="kind">${p.kind}</span>
+            <h3>${p.title}</h3>
+            <p>${p.lede}</p>
+            <time datetime="${p.date}">${new Date(p.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</time>
+          </a>`).join('')}
+        </div>
+      </section>`,
+};
+
+const posts = POSTS.map((p) => ({
+  path: `/blog/${p.slug}`,
+  title: `${p.title} — Benthyo`,
+  description: p.lede,
+  body:
+    head1(p.kind + ' · ' + new Date(p.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), p.title, p.lede) +
+    `
+      <section class="wrap">
+        <div class="prose">${p.body}
+          <p style="margin-top:40px"><a href="/blog">← All posts</a></p>
+        </div>
+      </section>`,
+}));
+
+// ------------------------------------------------------------------ write/contact
+
+const writeWithUs = {
+  path: '/write-with-us',
+  title: 'Write with us — Benthyo',
+  description: 'Contribute a site, a sighting or a correction to the Benthyo chart and get the credit.',
+  body:
+    head1('Write with us', 'Help build the chart.',
+      'The catalogue is only as good as the people who dive it. There are three ways to add to it, and all three come with credit.') +
+    `
+      <section class="wrap">
+        <div class="cards">
+          <article class="card"><p class="num">01</p><h3>Log the dive</h3><p>Every dive adds to what is known about a site: how deep it really is, what the entry was like, what the conditions were that day.</p><a class="go" href="/#get-the-app">Get the app →</a></article>
+          <article class="card"><p class="num">02</p><h3>Correct a record</h3><p>Wrong name, wrong country, a depth that cannot be right — tell us and we will check it against the source that supplied it.</p><a class="go" href="/support">Send a correction →</a></article>
+          <article class="card"><p class="num">03</p><h3>Write a piece</h3><p>A dive site worth explaining, a seabed worth reading, a species people get wrong. Pitches by email, and you keep the byline.</p><a class="go" href="mailto:hello@benthyo.com?subject=Pitch">Pitch a piece →</a></article>
+        </div>
+        <div class="prose" style="margin-top:44px">
+          <h2>What we pay</h2>
+          <p>Nothing yet — Benthyo is free and has no ads, so there is no budget to pay from. What
+          you get instead is the byline, the credit on the sighting, and the record going in the
+          chart credited to you. If that changes, this page changes first.</p>
+          <h2>What we do not publish</h2>
+          <p>Anything copied from somewhere else without the right to publish it. Charts and
+          guides are licensed; we ask before we use them.</p>
+        </div>
+      </section>`,
+};
+
+const contact = {
+  path: '/contact',
+  title: 'Contact — Benthyo',
+  description: 'One address for support, corrections, listing claims and pitches: hello@benthyo.com.',
+  body:
+    head1('Contact', 'One address.',
+      'Support, corrections, claims and pitches all go to the same place, and one person reads it. The more of the detail you include, the fewer round trips it takes.') +
+    `
+      <section class="wrap">
+        <div class="split">
+          <div>
+            <form class="form" action="mailto:hello@benthyo.com" method="post" enctype="text/plain">
+              <div class="row">
+                <label>Full name<input name="name" autocomplete="name" required /></label>
+                <label>Your email<input type="email" name="email" autocomplete="email" required /></label>
+              </div>
+              <label>What is it about
+                <select name="topic">
+                  <option>A correction to a dive site</option>
+                  <option>A correction to a dive centre listing</option>
+                  <option>Claim my dive centre listing</option>
+                  <option>A question about my data or my account</option>
+                  <option>A bug in the app</option>
+                  <option>A pitch for the blog</option>
+                  <option>Something else</option>
+                </select>
+              </label>
+              <label>Details<textarea name="details" required placeholder="The site or listing name, the country, and what is wrong or what you need."></textarea></label>
+              <button class="btn btn-signal" type="submit">Send the message</button>
+              <p class="prov">This opens your mail app so the message comes from your own
+              address — nothing is sent from this page, and nothing is stored on it.</p>
+            </form>
+          </div>
+          <aside>
+            <div class="cards" style="grid-template-columns:1fr;margin-top:0">
+              <article class="card"><h3>hello@benthyo.com</h3>
+                <p>Support and corrections, within two working days. Data and deletion requests are answered within 30 days, usually much sooner.</p>
+                <a class="go" href="mailto:hello@benthyo.com">Email us →</a></article>
+              <article class="card"><h3>Delete your account</h3>
+                <p>In the app under Settings, or on the web.</p>
+                <a class="go" href="/account-deletion">Account deletion →</a></article>
+              <article class="card"><h3>Report a problem</h3>
+                <p>What to include so it gets fixed in one pass.</p>
+                <a class="go" href="/support">Support →</a></article>
+            </div>
+          </aside>
+        </div>
+      </section>`,
+};
+
+// ---------------------------------------------------------------------- write
+
+const pages = [ ...features, updates, compare, converter, blog, ...posts, writeWithUs, contact ];
+
+export function buildPages() {
+  fs.mkdirSync(outDir, { recursive: true });
+  let n = 0;
+  for (const p of pages) {
+    const rel = p.path === '/' ? 'index.html' : `${p.path.replace(/^\//, '')}/index.html`;
+    const file = path.join(outDir, rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, page(p));
+    n++;
+  }
+  return n;
+}
+
+if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}`) {
+  console.log(`pages: ${buildPages()} written to dist/`);
+}

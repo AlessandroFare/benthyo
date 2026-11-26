@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Benthyo share card</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      html, body { width: 1200px; height: 630px; overflow: hidden; }
+      body {
+        background: #041820;
+        color: #eaf6f7;
+        font-family: "Barlow", system-ui, sans-serif;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 0 72px;
+      }
+      .contours { position: absolute; inset: 0; }
+      .brand { display: flex; align-items: center; gap: 12px; font-family: "Barlow Condensed", sans-serif; font-size: 30px; font-weight: 600; }
+      .brand svg { width: 34px; height: 34px; }
+      h1 {
+        font-family: "Barlow Condensed", sans-serif;
+        font-weight: 700;
+        font-size: 92px;
+        line-height: 0.94;
+        letter-spacing: -0.02em;
+        max-width: 15ch;
+        margin-top: 30px;
+      }
+      p { margin-top: 26px; font-size: 26px; color: #a9c7ca; max-width: 30ch; line-height: 1.35; }
+      .phone { position: absolute; right: 78px; top: 52px; width: 238px; padding: 9px; border-radius: 33px; background: linear-gradient(154deg, #4a5155, #232a2d 40%, #30383b 70%, #171c1f); box-shadow: 0 26px 50px rgba(0,0,0,.5); }
+      .phone .win { border-radius: 25px; overflow: hidden; }
+      .phone img { width: 100%; display: block; }
+      .tick { position: absolute; left: 72px; bottom: 56px; width: 7px; height: 7px; background: #ff7a55; }
+      .rule { position: absolute; left: 72px; right: 72px; bottom: 59px; height: 1px; background: #143a44; }
+    </style>
+  </head>
+  <body>
+    <svg class="contours" viewBox="0 0 1200 630" aria-hidden="true">
+      <g fill="none" stroke="#4d7e77" stroke-opacity="0.3">
+        <g transform="translate(760,120) rotate(-8)">
+          <ellipse rx="360" ry="230" stroke-width="1.4" />
+          <ellipse rx="288" ry="184" stroke-width="1.4" />
+          <ellipse rx="216" ry="138" stroke-width="1.4" />
+          <ellipse rx="144" ry="92" stroke-width="1.4" />
+        </g>
+        <g transform="translate(120,560) rotate(6)">
+          <ellipse rx="300" ry="190" stroke-width="1.2" />
+          <ellipse rx="228" ry="144" stroke-width="1.2" />
+        </g>
+      </g>
+    </svg>
+
+    <div class="brand">
+      <svg viewBox="0 0 48 48" fill="none">
+        <g stroke="currentColor" stroke-width="3.4" stroke-linecap="round">
+          <path d="M5 16 C14 16 17 21 24 21 C31 21 34 16 43 16" />
+          <path d="M5 26 C14 26 17 31 24 31 C31 31 34 26 43 26" />
+          <path d="M5 36 C14 36 17 41 24 41 C31 41 34 36 43 36" />
+        </g>
+        <circle cx="24" cy="31" r="4.4" fill="#FF7A55" />
+      </svg>
+      Benthyo
+    </div>
+
+    <h1>Know what is below the surface.</h1>
+    <p>A dive chart with a logbook that works offshore.</p>
+
+    <div class="phone">
+      <div class="win"><img src="assets/shot-chart.jpg" alt="" /></div>
+    </div>
+
+    <div class="rule"></div>
+    <div class="tick"></div>
+  </body>
+</html>
