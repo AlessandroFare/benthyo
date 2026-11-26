@@ -9,10 +9,14 @@
 *.pem
 *.key
 *.p12
+*.bak
 
 # Node / pnpm
 node_modules/
 .pnpm-store/
+
+# Natural Earth boundary files (downloaded on first run, ~17 MB)
+etl/data/
 dist/
 build/
 .next/
@@ -86,3 +90,9 @@ brand/.icon-tools/
 # Landing: local render checks (shoot-landing.mjs output).
 apps/landing/shots/
 apps/dashboard/shots/
+
+# Design and launch artefacts: mockup renders, before/after screenshots, App
+# Store panels and the preview video. ~100 MB of binaries, regenerated on
+# demand, so they stay out of the history.
+design/
+launch/
