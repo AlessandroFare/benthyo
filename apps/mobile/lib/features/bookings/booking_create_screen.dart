@@ -22,7 +22,11 @@ class BookingCreateScreen extends ConsumerStatefulWidget {
 class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
   bool _loading = false;
   String? _error;
-  Map<String, dynamic>? _result;
+  bool _joined = false;
+
+  /// A paid seat is held, not paid: the API returns a Stripe client secret and
+  /// the webhook confirms it, but the app has no card entry yet.
+  bool _paymentPending = false;
 
   Future<void> _book() async {
     final token = ref.read(supabaseClientProvider).auth.currentSession?.accessToken;
@@ -31,7 +35,10 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
       return;
     }
 
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
 
     try {
       final res = await http.post(
@@ -50,13 +57,11 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
       }
 
       final data = jsonDecode(res.body) as Map<String, dynamic>;
-      final stripeData = data['stripe'] as Map<String, dynamic>?;
-
-      if (stripeData != null && stripeData['client_secret'] != null) {
-        setState(() => _result = {'stripe': stripeData, 'booking_id': data['booking_id']});
-      } else {
-        setState(() => _result = {'confirmed': true, 'booking_id': data['booking_id']});
-      }
+      final stripe = data['stripe'] as Map<String, dynamic>?;
+      setState(() {
+        _joined = true;
+        _paymentPending = stripe?['client_secret'] != null;
+      });
     } catch (e) {
       setState(() => _error = '$e');
     } finally {
@@ -66,52 +71,112 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
     return AppScaffold(
-      title: 'Confirm booking',
-      body: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Icon(Icons.scuba_diving, size: 64, color: AppColors.accent),
-            const SizedBox(height: AppSpacing.lg),
-            const Text(
-              'Ready to book this dive?',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            const Text(
-              'Your spot will be reserved. Payment is processed securely via Stripe.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            if (_result != null) ...[
-              const Icon(Icons.check_circle, size: 64, color: AppColors.success),
-              const SizedBox(height: AppSpacing.md),
-              const Text('Booking confirmed!', textAlign: TextAlign.center),
-              const SizedBox(height: AppSpacing.md),
-              FilledButton(
-                onPressed: () => context.go('/bookings'),
-                child: const Text('View my bookings'),
+      title: 'Join this dive',
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: scheme.outline),
+                  ),
+                  child: Icon(
+                    !_joined
+                        ? Icons.scuba_diving_outlined
+                        : _paymentPending
+                            ? Icons.schedule_outlined
+                            : Icons.check,
+                    size: 30,
+                    color: !_joined
+                        ? scheme.onSurface
+                        : _paymentPending
+                            ? scheme.onSurfaceVariant
+                            : scheme.primary,
+                  ),
+                ),
               ),
-            ] else ...[
-              if (_error != null) ...[
-                Text(_error!, style: const TextStyle(color: AppColors.error)),
-                const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                !_joined
+                    ? 'Join this dive?'
+                    : _paymentPending
+                        ? 'Seat held'
+                        : 'You are in',
+                style: textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                !_joined
+                    ? 'Your seat is reserved. A free departure is confirmed '
+                        'straight away; a paid one stays held until you settle '
+                        'it with the centre.'
+                    : _paymentPending
+                        ? 'Your seat is held. Payment is settled with the '
+                            'dive centre — taking a card in the app is not '
+                            'available yet.'
+                        : 'Your seat is confirmed. You will find it under '
+                            'My bookings.',
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              if (_joined)
+                FilledButton(
+                  onPressed: () => context.go('/bookings'),
+                  child: const Text('View my bookings'),
+                )
+              else ...[
+                if (_error != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.sm + 2),
+                    decoration: BoxDecoration(
+                      color: scheme.errorContainer,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      border: Border.all(
+                        color: scheme.error.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Text(
+                      _error!,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onErrorContainer,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+                FilledButton(
+                  onPressed: _loading ? null : _book,
+                  child: _loading
+                      ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: scheme.onTertiary,
+                          ),
+                        )
+                      : const Text('Confirm booking'),
+                ),
               ],
-              FilledButton(
-                onPressed: _loading ? null : _book,
-                child: _loading
-                    ? const SizedBox(
-                        width: 18, height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Confirm & pay'),
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );

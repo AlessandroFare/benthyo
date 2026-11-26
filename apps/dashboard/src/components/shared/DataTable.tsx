@@ -40,7 +40,7 @@ import { cn } from "@/lib/utils";
  *     ]}
  *     searchPlaceholder="Search species..."
  *     emptyState={<EmptyState ... />}
- *     rowClassName={(s) => s.conservation_status === "CR" ? "text-rose-300" : undefined}
+ *     rowClassName={(s) => s.conservation_status === "CR" ? "text-signal" : undefined}
  *   />
  */
 
@@ -182,7 +182,7 @@ export function DataTable<T extends { id?: Key }>({
 
       {processed.length === 0 ? (
         emptyState ?? (
-          <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+          <div className="rounded-sm border border-dashed border-border p-6 text-center text-[13px] text-muted-foreground">
             No data
           </div>
         )

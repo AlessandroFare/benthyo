@@ -34,12 +34,11 @@ class DeadLetterNotifier extends StateNotifier<List<SyncQueueItem>> {
     }
   }
 
-  /// Retry a single item by triggering a full sync cycle (the backend
-  /// server is authoritative about which items to retry). On success
-  /// the item drops out of the local dead-letter list.
+  /// Retry a single parked item: move it back into the active queue,
+  /// drain, then refresh the list.
   Future<bool> retry(SyncQueueItem item) async {
     try {
-      await _ref.read(syncManagerProvider).syncAll();
+      await _ref.read(syncManagerProvider).retryDeadLetter(item.id);
       await refresh();
       return true;
     } catch (err) {
@@ -49,8 +48,11 @@ class DeadLetterNotifier extends StateNotifier<List<SyncQueueItem>> {
   }
 
   Future<void> dismiss(SyncQueueItem item) async {
-    // Local-only dismissal: filter out of the state. The on-device
-    // backend does not store dismissed flags; this is a UI affordance.
+    try {
+      await _ref.read(syncManagerProvider).dismissDeadLetter(item.id);
+    } catch (err) {
+      debugPrint('deadLetter dismiss failed for ${item.id}: $err');
+    }
     if (mounted) {
       state = state.where((i) => i.id != item.id).toList();
     }
@@ -58,14 +60,22 @@ class DeadLetterNotifier extends StateNotifier<List<SyncQueueItem>> {
 
   Future<void> retryAll() async {
     try {
-      await _ref.read(syncManagerProvider).syncAll();
+      await _ref.read(syncManagerProvider).retryAllDeadLetters();
     } catch (err) {
-      debugPrint('deadLetter retryAll syncAll failed: $err');
+      debugPrint('deadLetter retryAll failed: $err');
     }
     await refresh();
   }
 
   Future<void> dismissAll() async {
+    final manager = _ref.read(syncManagerProvider);
+    for (final item in state) {
+      try {
+        await manager.dismissDeadLetter(item.id);
+      } catch (err) {
+        debugPrint('deadLetter dismissAll failed for ${item.id}: $err');
+      }
+    }
     if (mounted) state = const [];
   }
 }

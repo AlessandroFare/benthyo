@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../services/marine_currents_service.dart';
 import '../map_explore_providers.dart';
 
@@ -16,7 +17,11 @@ class CurrentArrowsLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (samples.isEmpty) return const SizedBox.shrink();
+    // At ocean scale the arrows are noise; they earn their place once the
+    // diver is looking at a coast.
+    if (samples.isEmpty || MapCamera.of(context).zoom < 8) {
+      return const SizedBox.shrink();
+    }
 
     return MarkerLayer(
       markers: samples
@@ -54,8 +59,13 @@ class _CurrentArrow extends StatelessWidget {
       child: Icon(
         Icons.arrow_upward_rounded,
         size: 22 * scale,
-        color: Colors.cyanAccent.withValues(alpha: 0.85),
-        shadows: const [Shadow(color: Colors.black54, blurRadius: 2)],
+        color: AppColors.data.withValues(alpha: 0.85),
+        shadows: const [
+          Shadow(
+            color: AppColors.chartGround,
+            blurRadius: 3,
+          ),
+        ],
       ),
     );
   }
@@ -75,7 +85,9 @@ class SpeciesHeatmapLayer extends StatelessWidget {
   Widget build(BuildContext context) {
     if (points.isEmpty) return const SizedBox.shrink();
 
-    final peak = maxCount ?? points.map((p) => p.sightingCount).reduce(math.max);
+    final peak =
+        maxCount ?? points.map((p) => p.sightingCount).reduce(math.max);
+    final scheme = Theme.of(context).colorScheme;
 
     return CircleLayer(
       circles: points
@@ -83,8 +95,8 @@ class SpeciesHeatmapLayer extends StatelessWidget {
             (p) => CircleMarker(
               point: p.location,
               radius: _radiusMeters(p.sightingCount, peak),
-              color: _heatColor(p.sightingCount, peak),
-              borderColor: Colors.white.withValues(alpha: 0.35),
+              color: _heatColor(scheme, p.sightingCount, peak),
+              borderColor: scheme.onSurface.withValues(alpha: 0.35),
               borderStrokeWidth: 1,
               useRadiusInMeter: true,
             ),
@@ -94,16 +106,12 @@ class SpeciesHeatmapLayer extends StatelessWidget {
   }
 
   double _radiusMeters(int count, int peak) {
-    final t = count / peak;
+    final t = peak <= 0 ? 0.0 : (count / peak).clamp(0.0, 1.0).toDouble();
     return 800 + t * 4200;
   }
 
-  Color _heatColor(int count, int peak) {
-    final t = count / peak;
-    return Color.lerp(
-      Colors.yellow.withValues(alpha: 0.25),
-      Colors.deepOrange.withValues(alpha: 0.55),
-      t,
-    )!;
+  Color _heatColor(ColorScheme scheme, int count, int peak) {
+    final t = peak <= 0 ? 0.0 : (count / peak).clamp(0.0, 1.0).toDouble();
+    return scheme.secondary.withValues(alpha: 0.18 + t * 0.42);
   }
 }

@@ -5,10 +5,15 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import 'auth_messages.dart';
 import 'auth_providers.dart';
+import 'widgets/legal_notice.dart';
 import 'widgets/social_sign_in_buttons.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.next});
+
+  /// Where to land after sign-in when a signed-out visitor was sent here from
+  /// an account-only screen. Null for a normal sign-in.
+  final String? next;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -42,7 +47,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     _slideIn = Tween<Offset>(
       begin: const Offset(0, 0.06),
       end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _entryController, curve: AppCurves.emphasized));
+    ).animate(
+      CurvedAnimation(parent: _entryController, curve: AppCurves.emphasized),
+    );
   }
 
   @override
@@ -84,7 +91,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             password: _passwordController.text,
           );
       if (!mounted) return;
-      context.go('/map');
+      context.go(_target);
     } catch (e) {
       setState(() {
         _error = friendlyAuthMessage(e);
@@ -96,245 +103,224 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     }
   }
 
+  /// Where to go after a successful sign-in: back to the screen that sent the
+  /// visitor here, or the chart for a normal sign-in.
+  String get _target {
+    final next = widget.next;
+    if (next != null && next.startsWith('/') && !next.startsWith('//')) {
+      return next;
+    }
+    return '/map';
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      body: Stack(
-        children: [
-          // Ocean gradient background
-          Container(
-            decoration: const BoxDecoration(gradient: AppColors.oceanGradient),
-          ),
-          // Subtle bubble decorations
-          ..._buildBubbles(),
-          // Main content
-          SafeArea(
-            child: FadeTransition(
-              opacity: _fadeIn,
-              child: SlideTransition(
-                position: _slideIn,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: SafeArea(
+        child: FadeTransition(
+          opacity: _fadeIn,
+          child: SlideTransition(
+            position: _slideIn,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.xl,
+                AppSpacing.lg,
+                AppSpacing.xl,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
                     children: [
-                      const SizedBox(height: AppSpacing.xl),
-                      // Logo mark
-                      Center(
-                        child: Container(
-                          width: 72,
-                          height: 72,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(AppRadius.xl),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.accent.withValues(alpha: 0.40),
-                                blurRadius: 28,
-                                spreadRadius: 4,
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        child: Image.asset(
+                          'assets/brand/icon-1024.png',
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text('Benthyo', style: textTheme.headlineMedium),
+                              Container(
+                                width: 6,
+                                height: 6,
+                                margin: const EdgeInsets.only(
+                                  left: 2,
+                                  bottom: 2,
+                                ),
+                                color: scheme.tertiary,
                               ),
                             ],
                           ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(AppRadius.xl),
-                            child: Image.asset(
-                              'assets/brand/icon-1024.png',
-                              width: 72,
-                              height: 72,
-                              fit: BoxFit.cover,
+                          Text(
+                            'DIVE LOG · SITES · SPECIES',
+                            style: textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              letterSpacing: 1.2,
                             ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      const Center(
-                        child: Text(
-                          'Welcome back',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 28,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Center(
-                        child: Text(
-                          'Log dives, track species, explore sites.',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.65),
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                      // Card form
-                      Card(
-                        elevation: 0,
-                        color: scheme.surface.withValues(alpha: 0.95),
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.xl),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(AppSpacing.lg),
-                          child: Form(
-                            key: _formKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                TextFormField(
-                                  controller: _emailController,
-                                  keyboardType: TextInputType.emailAddress,
-                                  autofillHints: const [AutofillHints.email],
-                                  decoration: const InputDecoration(
-                                    labelText: 'Email',
-                                    prefixIcon: Icon(Icons.email_outlined),
-                                  ),
-                                  validator: (v) =>
-                                      v != null && v.contains('@')
-                                          ? null
-                                          : 'Enter a valid email',
-                                ),
-                                const SizedBox(height: AppSpacing.md),
-                                TextFormField(
-                                  controller: _passwordController,
-                                  obscureText: _obscurePassword,
-                                  autofillHints: const [AutofillHints.password],
-                                  decoration: InputDecoration(
-                                    labelText: 'Password',
-                                    prefixIcon: const Icon(Icons.lock_outline),
-                                    suffixIcon: IconButton(
-                                      icon: Icon(
-                                        _obscurePassword
-                                            ? Icons.visibility_outlined
-                                            : Icons.visibility_off_outlined,
-                                      ),
-                                      onPressed: () => setState(
-                                        () => _obscurePassword =
-                                            !_obscurePassword,
-                                      ),
-                                    ),
-                                  ),
-                                  validator: (v) =>
-                                      v != null && v.length >= 6
-                                          ? null
-                                          : 'Min 6 characters',
-                                ),
-                                if (_error != null) ...[
-                                  const SizedBox(height: AppSpacing.md),
-                                  AnimatedSize(
-                                    duration: AppDurations.base,
-                                    child: Container(
-                                      padding: const EdgeInsets.all(AppSpacing.sm + 4),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.error
-                                            .withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(
-                                          AppRadius.md,
-                                        ),
-                                        border: Border.all(
-                                          color: AppColors.error
-                                              .withValues(alpha: 0.35),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.error_outline,
-                                            color: AppColors.error,
-                                            size: 16,
-                                          ),
-                                          const SizedBox(width: AppSpacing.xs),
-                                          Expanded(
-                                            child: Text(
-                                              _error!,
-                                              style: const TextStyle(
-                                                color: AppColors.error,
-                                                fontSize: 13,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                                if (_showResendHint) ...[
-                                  const SizedBox(height: AppSpacing.xs),
-                                  TextButton(
-                                    onPressed:
-                                        _loading ? null : _resendConfirmation,
-                                    child: const Text(
-                                      'Resend confirmation email',
-                                    ),
-                                  ),
-                                ],
-                                const SizedBox(height: AppSpacing.lg),
-                                FilledButton(
-                                  onPressed: _loading ? null : _submit,
-                                  child: _loading
-                                      ? const SizedBox(
-                                          height: 22,
-                                          width: 22,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2.5,
-                                            color: Colors.white,
-                                          ),
-                                        )
-                                      : const Text('Sign in'),
-                                ),
-                                const SizedBox(height: AppSpacing.md),
-                                const SocialSignInButtons(),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      TextButton(
-                        onPressed: () => context.go('/register'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.white,
-                        ),
-                        child: const Text('Create an account'),
+                        ],
                       ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Container(height: 1, color: scheme.outline),
+                  const SizedBox(height: AppSpacing.xl),
+                  Text('Sign in', style: textTheme.headlineLarge),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Log dives, track species, explore sites.',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          decoration: const InputDecoration(
+                            labelText: 'Email',
+                            prefixIcon: Icon(Icons.email_outlined),
+                          ),
+                          validator: (v) =>
+                              v != null && v.contains('@')
+                                  ? null
+                                  : 'Enter a valid email',
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        TextFormField(
+                          controller: _passwordController,
+                          obscureText: _obscurePassword,
+                          autofillHints: const [AutofillHints.password],
+                          decoration: InputDecoration(
+                            labelText: 'Password',
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword,
+                              ),
+                            ),
+                          ),
+                          validator: (v) =>
+                              v != null && v.length >= 6
+                                  ? null
+                                  : 'Min 6 characters',
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          AnimatedSize(
+                            duration: AppDurations.base,
+                            child: Container(
+                              padding: const EdgeInsets.all(AppSpacing.sm + 4),
+                              decoration: BoxDecoration(
+                                color: scheme.error.withValues(alpha: 0.08),
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.sm),
+                                border: Border.all(
+                                  color:
+                                      scheme.error.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.error_outline,
+                                    color: scheme.error,
+                                    size: 16,
+                                  ),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  Expanded(
+                                    child: Text(
+                                      _error!,
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: scheme.error,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (_showResendHint) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          TextButton(
+                            onPressed:
+                                _loading ? null : _resendConfirmation,
+                            child: const Text('Resend confirmation email'),
+                          ),
+                        ],
+                        const SizedBox(height: AppSpacing.lg),
+                        FilledButton(
+                          onPressed: _loading ? null : _submit,
+                          child: _loading
+                              ? SizedBox(
+                                  height: 22,
+                                  width: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    color: scheme.onTertiary,
+                                  ),
+                                )
+                              : const Text('Sign in'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  const SocialSignInButtons(),
+                  const SizedBox(height: AppSpacing.lg),
+                  OutlinedButton(
+                    onPressed: () => context.go('/register'),
+                    child: const Text('Create an account'),
+                  ),
+                  TextButton(
+                    onPressed: () => context.go('/map'),
+                    child: const Text('Browse the chart without an account'),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  const LegalFooter(),
+                  const SizedBox(height: AppSpacing.xl),
+                  Container(height: 1, color: scheme.outline),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'BENTHYO · HYDROGRAPHIC DIVING LOG',
+                    textAlign: TextAlign.center,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
-  }
-
-  List<Widget> _buildBubbles() {
-    const positions = [
-      (0.1, 0.15, 20.0),
-      (0.85, 0.08, 14.0),
-      (0.6, 0.25, 10.0),
-      (0.25, 0.72, 16.0),
-      (0.9, 0.6, 8.0),
-    ];
-    return positions
-        .map(
-          (p) => Positioned(
-            left: MediaQuery.sizeOf(context).width * p.$1,
-            top: MediaQuery.sizeOf(context).height * p.$2,
-            child: Container(
-              width: p.$3,
-              height: p.$3,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.06),
-              ),
-            ),
-          ),
-        )
-        .toList();
   }
 }

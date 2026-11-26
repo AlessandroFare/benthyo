@@ -45,7 +45,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDateTime, formatNumber } from "@/lib/utils";
+import { formatDateTime, formatNumber, monthLabel } from "@/lib/utils";
 
 const activityTypeLabels: Record<string, string> = {
   sighting: "Sighting",
@@ -121,9 +121,9 @@ export function DashboardPage() {
     <AnimatedPage>
       <AnimatedItem className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Dashboard</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            Overview of your dive operation performance
+          <p className="label-chart text-muted-foreground">All time</p>
+          <p className="mt-1 font-display text-[26px] leading-tight text-foreground">
+            The operation at a glance.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -141,7 +141,7 @@ export function DashboardPage() {
             onAction={() => kpisQuery.refetch()}
           />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-px border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">
             {kpiCards.map((card) => (
               <KpiCard key={card.label} {...card} />
             ))}
@@ -150,11 +150,11 @@ export function DashboardPage() {
       </AnimatedItem>
 
       <AnimatedItem>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card className="border-border bg-card text-foreground">
+        <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+          <Card>
             <CardHeader>
-              <CardTitle className="text-foreground">Sightings Trend</CardTitle>
-              <CardDescription className="text-muted-foreground">
+              <CardTitle>Sightings trend</CardTitle>
+              <CardDescription>
                 Monthly sightings over time
               </CardDescription>
             </CardHeader>
@@ -171,11 +171,11 @@ export function DashboardPage() {
               ) : charts?.sightings_trend.length ? (
                 <ResponsiveContainer width="100%" height={280}>
                   <BarChart data={charts.sightings_trend}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={chart.gridStroke} />
-                    <XAxis dataKey="label" tick={{ fontSize: 12, fill: chart.tickFill }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 12, fill: chart.tickFill }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={chart.tooltipStyle} labelStyle={chart.tooltipLabelStyle} />
-                    <Bar dataKey="value" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
+                    <CartesianGrid stroke={chart.gridStroke} vertical={false} />
+                    <XAxis dataKey="label" tickFormatter={(v: string) => monthLabel(v)} tick={{ fontSize: 11, fill: chart.tickFill }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 11, fill: chart.tickFill }} axisLine={false} tickLine={false} allowDecimals={false} />
+                    <Tooltip contentStyle={chart.tooltipStyle} labelStyle={chart.tooltipLabelStyle} cursor={{ fill: "transparent" }} />
+                    <Bar dataKey="value" fill={chart.dataStroke} />
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
@@ -189,10 +189,10 @@ export function DashboardPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-border bg-card text-foreground">
+          <Card>
             <CardHeader>
-              <CardTitle className="text-foreground">Dives by Site</CardTitle>
-              <CardDescription className="text-muted-foreground">
+              <CardTitle>Dives by site</CardTitle>
+              <CardDescription>
                 Top performing dive sites
               </CardDescription>
             </CardHeader>
@@ -209,11 +209,11 @@ export function DashboardPage() {
               ) : charts?.dives_by_site.length ? (
                 <ResponsiveContainer width="100%" height={280}>
                   <BarChart data={charts.dives_by_site}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={chart.gridStroke} />
+                    <CartesianGrid stroke={chart.gridStroke} vertical={false} />
                     <XAxis dataKey="label" tick={{ fontSize: 11, fill: chart.tickFill }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 12, fill: chart.tickFill }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={chart.tooltipStyle} labelStyle={chart.tooltipLabelStyle} />
-                    <Bar dataKey="value" fill="#38bdf8" radius={[4, 4, 0, 0]} />
+                    <YAxis tick={{ fontSize: 11, fill: chart.tickFill }} axisLine={false} tickLine={false} allowDecimals={false} />
+                    <Tooltip contentStyle={chart.tooltipStyle} labelStyle={chart.tooltipLabelStyle} cursor={{ fill: "transparent" }} />
+                    <Bar dataKey="value" fill={chart.dataStroke} />
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
@@ -230,10 +230,10 @@ export function DashboardPage() {
       </AnimatedItem>
 
       <AnimatedItem>
-        <Card className="border-border bg-card text-foreground">
+        <Card>
           <CardHeader>
-            <CardTitle className="text-foreground">Recent Activity</CardTitle>
-            <CardDescription className="text-muted-foreground">
+            <CardTitle>Recent activity</CardTitle>
+            <CardDescription>
               Latest events across your operation
             </CardDescription>
           </CardHeader>

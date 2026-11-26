@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// A lightweight shimmer effect with no external dependencies.
+/// A lightweight loading pulse with no external dependencies.
 ///
-/// Wrap any placeholder shapes in [ShimmerSkeleton] to give them a moving
-/// highlight while data loads.
+/// Wrap any placeholder shapes in [ShimmerSkeleton] to give them a soft
+/// opacity pulse while data loads. No gradient sweep: the chart is flat.
 class ShimmerSkeleton extends StatefulWidget {
   const ShimmerSkeleton({super.key, required this.child});
 
@@ -24,8 +24,8 @@ class _ShimmerSkeletonState extends State<ShimmerSkeleton>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    )..repeat();
+      duration: const Duration(milliseconds: 1100),
+    )..repeat(reverse: true);
   }
 
   @override
@@ -36,29 +36,11 @@ class _ShimmerSkeletonState extends State<ShimmerSkeleton>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final base = isDark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.black.withValues(alpha: 0.06);
-    final highlight = isDark
-        ? Colors.white.withValues(alpha: 0.14)
-        : Colors.black.withValues(alpha: 0.12);
-
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
-        return ShaderMask(
-          blendMode: BlendMode.srcATop,
-          shaderCallback: (bounds) {
-            final dx = (_controller.value * 2 - 1) * bounds.width * 2;
-            return LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [base, highlight, base],
-              stops: const [0.35, 0.5, 0.65],
-              transform: _SlideGradientTransform(dx),
-            ).createShader(bounds);
-          },
+        return Opacity(
+          opacity: 0.55 + 0.45 * Curves.easeInOut.transform(_controller.value),
           child: child,
         );
       },
@@ -67,18 +49,7 @@ class _ShimmerSkeletonState extends State<ShimmerSkeleton>
   }
 }
 
-class _SlideGradientTransform extends GradientTransform {
-  const _SlideGradientTransform(this.dx);
-
-  final double dx;
-
-  @override
-  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
-    return Matrix4.translationValues(dx, 0, 0);
-  }
-}
-
-/// A single skeleton block (rounded rectangle).
+/// A single skeleton block (square-cornered chart placeholder).
 class SkeletonBox extends StatelessWidget {
   const SkeletonBox({
     super.key,
@@ -93,22 +64,20 @@ class SkeletonBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.08)
-            : Colors.black.withValues(alpha: 0.08),
+        color: scheme.outline.withValues(alpha: 0.35),
         borderRadius: BorderRadius.circular(radius),
       ),
     );
   }
 }
 
-/// Ready-made skeleton for list screens: a column of card-shaped
-/// placeholders with a leading badge, two text lines and a trailing chip.
+/// Ready-made skeleton for list screens: ruled rows with a leading stamp,
+/// two text lines and a trailing marker.
 class ListSkeleton extends StatelessWidget {
   const ListSkeleton({super.key, this.itemCount = 6, this.hasLeading = true});
 
@@ -117,45 +86,46 @@ class ListSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return ShimmerSkeleton(
-      child: ListView.separated(
+      child: ListView.builder(
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
         itemCount: itemCount,
-        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
         itemBuilder: (context, index) {
           return Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm + 2,
+            ),
             decoration: BoxDecoration(
-              border: Border.all(
-                color: Theme.of(context)
-                    .colorScheme
-                    .outline
-                    .withValues(alpha: 0.15),
-              ),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border(bottom: BorderSide(color: scheme.outline)),
             ),
             child: Row(
               children: [
                 if (hasLeading) ...[
                   const SkeletonBox(
-                    width: 48,
-                    height: 48,
-                    radius: AppRadius.md,
+                    width: 40,
+                    height: 40,
+                    radius: AppRadius.sm,
                   ),
-                  const SizedBox(width: AppSpacing.md),
+                  const SizedBox(width: AppSpacing.sm),
                 ],
-                Expanded(
+                const Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
+                    children: [
                       SkeletonBox(width: 160, height: 16),
                       SizedBox(height: AppSpacing.sm),
                       SkeletonBox(width: 100, height: 12),
                     ],
                   ),
                 ),
-                const SkeletonBox(width: 56, height: 24, radius: AppRadius.full),
+                const SkeletonBox(
+                  width: 56,
+                  height: 24,
+                  radius: AppRadius.sm,
+                ),
               ],
             ),
           );

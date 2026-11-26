@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/models/enums.dart';
 import '../../core/ml/clip_providers.dart';
+import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -22,11 +23,15 @@ class AddSightingScreen extends ConsumerStatefulWidget {
     this.initialSiteId,
     this.initialSpeciesId,
     this.initialPhotoUrl,
+    this.initialDiveLogId,
   });
 
   final String? initialSiteId;
   final String? initialSpeciesId;
   final String? initialPhotoUrl;
+
+  /// When the sighting is logged from a dive, ties it to that dive log.
+  final String? initialDiveLogId;
 
   @override
   ConsumerState<AddSightingScreen> createState() => _AddSightingScreenState();
@@ -98,6 +103,13 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
     return _uploadedUrls;
   }
 
+  double? _depthMFromInput() {
+    final value = double.tryParse(_depthController.text);
+    return value == null
+        ? null
+        : ref.read(unitsProvider).depthFromDisplay(value);
+  }
+
   Future<void> _submit() async {
     final user = ref.read(currentUserProvider);
     if (user == null) return;
@@ -112,19 +124,26 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
     });
 
     try {
-      // Upload any pending photos first. If we're offline the upload will
-      // fail; we still let the user save the sighting — they'll just see
-      // an explanatory error and can retry when online.
-      final urls = await _uploadPendingPhotos();
+      // Upload pending photos first, but never lose the sighting because an
+      // upload failed (offline, R2 outage): save with whatever uploaded.
+      List<String> urls;
+      String? uploadWarning;
+      try {
+        urls = await _uploadPendingPhotos();
+      } catch (_) {
+        urls = List<String>.from(_uploadedUrls);
+        uploadWarning = 'Some photos could not be uploaded.';
+      }
 
       final sighting = await ref.read(sightingsRepositoryProvider).create(
             userId: user.id,
             diveSiteId: _siteId!,
             speciesId: _speciesId!,
+            diveLogId: widget.initialDiveLogId,
             observedAt: DateTime.now(),
             confidence: _confidence,
             count: int.tryParse(_countController.text) ?? 1,
-            depthM: double.tryParse(_depthController.text),
+            depthM: _depthMFromInput(),
             notes: _notesController.text.trim().isEmpty
                 ? null
                 : _notesController.text.trim(),
@@ -177,6 +196,11 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
       ref.invalidate(sightingsFeedProvider);
       ref.invalidate(userSightingsProvider);
       if (!mounted) return;
+      if (uploadWarning != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(uploadWarning)),
+        );
+      }
       context.pop();
     } catch (e) {
       setState(() => _error = e.toString());
@@ -189,6 +213,7 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
   Widget build(BuildContext context) {
     final sitesAsync = ref.watch(diveSitesProvider);
     final speciesAsync = ref.watch(speciesListProvider);
+    final units = ref.watch(unitsProvider);
 
     return AppScaffold(
       title: 'Report Sighting',
@@ -238,7 +263,7 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
                   .map(
                     (c) => DropdownMenuItem(
                       value: c,
-                      child: Text(c.dbValue),
+                      child: Text(c.label),
                     ),
                   )
                   .toList(),
@@ -256,7 +281,9 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
               controller: _depthController,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Depth (m)'),
+              decoration: InputDecoration(
+                labelText: 'Depth (${units.depthUnit})',
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             TextField(
@@ -281,7 +308,12 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
             ],
             if (_error != null) ...[
               const SizedBox(height: AppSpacing.md),
-              Text(_error!, style: const TextStyle(color: AppColors.error)),
+              Text(
+                _error!,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+              ),
             ],
             const SizedBox(height: AppSpacing.lg),
             FilledButton(
@@ -343,6 +375,7 @@ class _PhotoStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return SizedBox(
       height: 96,
       child: ListView.separated(
@@ -357,11 +390,14 @@ class _PhotoStrip extends StatelessWidget {
                 width: 96,
                 height: 96,
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceDark,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.white24),
+                  color: scheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(color: scheme.outline),
                 ),
-                child: const Icon(Icons.add_a_photo, color: Colors.white70),
+                child: Icon(
+                  Icons.add_a_photo_outlined,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             );
           }
@@ -369,7 +405,7 @@ class _PhotoStrip extends StatelessWidget {
           return Stack(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
                 child: Image.file(
                   file,
                   width: 96,
@@ -389,10 +425,18 @@ class _PhotoStrip extends StatelessWidget {
                     minWidth: 24,
                   ),
                   onPressed: () => onRemove(index),
-                  icon: const CircleAvatar(
-                    radius: 12,
-                    backgroundColor: Colors.black54,
-                    child: Icon(Icons.close, size: 14, color: Colors.white),
+                  icon: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: scheme.onSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                    ),
+                    child: Icon(
+                      Icons.close,
+                      size: 14,
+                      color: scheme.surface,
+                    ),
                   ),
                 ),
               ),

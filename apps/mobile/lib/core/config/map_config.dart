@@ -1,7 +1,8 @@
 /// Map tile configuration for dive-site exploration.
 ///
 /// Supports a hosted PMTiles raster on R2, public ocean/bathymetry layers
-/// (EMODnet isolines, Esri ocean base, OpenSeaMap seamarks), and OSM fallback.
+/// (EMODnet isolines, Esri ocean base, OpenSeaMap seamarks), and an Esri
+/// street fallback when PMTiles is not configured.
 library;
 
 enum DiveMapBasemap {
@@ -41,8 +42,10 @@ class MapConfig {
     defaultValue: '',
   );
 
-  static const openStreetMapUrl =
-      'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  /// Street fallback. OSM's public tile server forbids app-scale use, so the
+  /// standard basemap falls back to Esri's street layer instead.
+  static const esriStreetMapUrl =
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
 
   static const esriOceanBaseUrl =
       'https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}';
@@ -63,7 +66,7 @@ class MapConfig {
       'https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png';
 
   static String get tileUrlTemplate =>
-      pmtilesTileUrl.isNotEmpty ? pmtilesTileUrl : openStreetMapUrl;
+      pmtilesTileUrl.isNotEmpty ? pmtilesTileUrl : esriStreetMapUrl;
 
   static bool get usesPmtiles => pmtilesTileUrl.isNotEmpty;
 
@@ -85,7 +88,7 @@ class MapConfig {
           maxNativeZoom: usesPmtiles ? 14 : 19,
           attribution: usesPmtiles
               ? 'Benthyo'
-              : '© OpenStreetMap contributors',
+              : 'Esri, HERE, Garmin, © OpenStreetMap contributors',
         ),
       DiveMapBasemap.ocean => const MapLayerPreset(
           id: 'ocean',

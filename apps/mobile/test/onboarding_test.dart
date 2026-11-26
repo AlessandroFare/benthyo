@@ -61,7 +61,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Explore Dive Sites'), findsOneWidget);
+      expect(find.text('Explore dive sites'), findsOneWidget);
       expect(find.text('Skip'), findsOneWidget);
       expect(find.text('Next'), findsOneWidget);
     });
@@ -80,11 +80,11 @@ void main() {
       await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Track Your Journey'), findsOneWidget);
-      expect(find.text('Get Started'), findsOneWidget);
+      expect(find.text('Keep your record'), findsOneWidget);
+      expect(find.text('Get started'), findsOneWidget);
     });
 
-    testWidgets('Get Starts navigates to login after completion', (tester) async {
+    testWidgets('Get started navigates to login after completion', (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         ProviderScope(
@@ -99,8 +99,8 @@ void main() {
       await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Get Started'), findsOneWidget);
-      await tester.tap(find.text('Get Started'));
+      expect(find.text('Get started'), findsOneWidget);
+      await tester.tap(find.text('Get started'));
       await tester.pumpAndSettle();
     });
   });

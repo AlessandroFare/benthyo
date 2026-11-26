@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { SupabaseService } from '../database/supabase.service';
 import { assertNoError } from '../common/utils/supabase-error.util';
+import { parseLocation } from '../common/utils/geo.util';
 import { CreateTripDto } from '../gear/dto/gear.dto';
 
 @Injectable()
@@ -96,12 +97,21 @@ export class TripsService {
     const sites = assertNoError(
       await client
         .from('trip_sites')
-        .select('*, site:dive_sites(id, name, slug)')
+        .select('*, site:dive_sites(id, name, slug, location)')
         .eq('trip_id', tripId)
         .order('sort_order'),
     );
 
-    return { ...trip, members, sites };
+    // PostgREST hands back EWKB hex; the app needs a plain lat/lng to draw
+    // the trip route, and should not grow a PostGIS decoder of its own.
+    const sitesWithCoords = (sites ?? []).map((row: Record<string, unknown>) => {
+      const site = row.site as Record<string, unknown> | null;
+      if (!site) return row;
+      const { location: _location, ...rest } = site;
+      return { ...row, site: { ...rest, coordinates: parseLocation(site.location as never) } };
+    });
+
+    return { ...trip, members, sites: sitesWithCoords };
   }
 
   async getRecap(token: string, userId: string, tripId: string) {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, useInView } from "framer-motion";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 interface AnimatedNumberProps {
@@ -37,9 +37,14 @@ export function AnimatedNumber({
 }: AnimatedNumberProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const isInView = useInView(ref, { once: true, amount: 0.5 });
-  const [display, setDisplay] = useState(0);
+  const reduceMotion = useReducedMotion();
+  const [display, setDisplay] = useState(reduceMotion ? value : 0);
 
   useEffect(() => {
+    if (reduceMotion) {
+      setDisplay(value);
+      return;
+    }
     if (!isInView) return;
 
     const start = performance.now();
@@ -59,7 +64,7 @@ export function AnimatedNumber({
 
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [isInView, value, duration, triggerKey]);
+  }, [isInView, value, duration, triggerKey, reduceMotion]);
 
   const formatted = new Intl.NumberFormat(locale, {
     minimumFractionDigits: decimals,
@@ -69,7 +74,7 @@ export function AnimatedNumber({
   return (
     <motion.span
       ref={ref}
-      initial={{ opacity: 0, y: 6 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.32, ease: "easeOut" }}
       className={cn("tabular-nums", className)}

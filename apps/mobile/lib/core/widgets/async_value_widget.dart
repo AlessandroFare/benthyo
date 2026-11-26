@@ -27,8 +27,10 @@ class AsyncValueWidget<T> extends StatelessWidget {
     return value.when(
       loading: () =>
           loading ??
-          const Center(
-            child: CircularProgressIndicator(color: AppColors.accent),
+          Center(
+            child: CircularProgressIndicator(
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
           ),
       error: (err, stack) =>
           error?.call(err, stack) ??
@@ -38,10 +40,10 @@ class AsyncValueWidget<T> extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.error_outline,
                     size: 48,
-                    color: AppColors.error,
+                    color: Theme.of(context).colorScheme.error,
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Text(
@@ -53,7 +55,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
                     err.toString(),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                   ),
                 ],

@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException, BadRequestException, Unauthorize
 import { SupabaseService } from '../database/supabase.service';
 import { R2Service } from '../storage/r2.service';
 import { assertNoError } from '../common/utils/supabase-error.util';
+import { AppleRevokeService } from './apple-revoke.service';
 
 /**
  * GDPR Article 15 (right of access) and Article 17 (right to erasure)
@@ -30,6 +31,7 @@ export class GdprService {
   constructor(
     private readonly supabase: SupabaseService,
     private readonly r2: R2Service,
+    private readonly apple: AppleRevokeService,
   ) {}
 
   /**
@@ -80,6 +82,7 @@ export class GdprService {
     targetUserId: string,
     isAdmin: boolean,
     confirmation: string,
+    appleRefreshToken?: string,
   ): Promise<{
     ok: true;
     deleted_r2_objects: number;
@@ -97,6 +100,11 @@ export class GdprService {
     }
 
     const admin = this.supabase.serviceRole();
+
+    // App Store 5.1.1(v): revoke Sign in with Apple tokens before deleting the
+    // row, so the app disappears from the person's Apple ID settings. Best
+    // effort: never block a legally required erasure on Apple's endpoint.
+    await this.apple.revoke(appleRefreshToken);
 
     // 1. Best-effort soft-delete via the SECURITY DEFINER RPC.
     //    We don't fail the request if this fails; the auth delete

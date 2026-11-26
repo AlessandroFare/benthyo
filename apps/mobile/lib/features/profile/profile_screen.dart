@@ -4,20 +4,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/config/api_config.dart';
 import '../../core/models/citizen_science_impact.dart';
 import '../../core/models/dive_log.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/user_profile.dart';
+import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/main_navigation.dart';
-import '../../core/widgets/ocean_card.dart';
 import '../auth/auth_providers.dart';
 import '../dive_logs/dive_logs_providers.dart';
 import '../life_list/life_list_providers.dart';
 import '../sightings/sightings_providers.dart';
+import '../social/widgets/profile_qr_sheet.dart';
 import 'profile_providers.dart';
 
 // ─── Derived stats provider ───────────────────────────────────────────────────
@@ -29,7 +31,11 @@ final _profileDiveStatsProvider = Provider((ref) {
   return logsAsync.whenData((logs) {
     if (logs.isEmpty) {
       return _DiveStats(
-          maxDepthM: 0, totalMinutes: 0, streakDays: 0, recentLogs: []);
+        maxDepthM: 0,
+        totalMinutes: 0,
+        streakDays: 0,
+        recentLogs: [],
+      );
     }
 
     double maxDepth = 0;
@@ -40,11 +46,9 @@ final _profileDiveStatsProvider = Provider((ref) {
     }
 
     // Sort by date ascending to compute streak.
-    final sorted = [...logs]
-      ..sort((a, b) => a.diveDate.compareTo(b.diveDate));
+    final sorted = [...logs]..sort((a, b) => a.diveDate.compareTo(b.diveDate));
     final days = sorted
-        .map((l) =>
-            DateTime(l.diveDate.year, l.diveDate.month, l.diveDate.day))
+        .map((l) => DateTime(l.diveDate.year, l.diveDate.month, l.diveDate.day))
         .toSet()
         .toList()
       ..sort();
@@ -56,8 +60,8 @@ final _profileDiveStatsProvider = Provider((ref) {
     DateTime cursor = days.last == todayDate
         ? todayDate
         : (days.last == todayDate.subtract(const Duration(days: 1))
-            ? todayDate.subtract(const Duration(days: 1))
-            : null) ??
+                ? todayDate.subtract(const Duration(days: 1))
+                : null) ??
             DateTime(0);
 
     if (cursor.year > 1) {
@@ -108,247 +112,225 @@ class ProfileScreen extends ConsumerWidget {
     final lifeListAsync = ref.watch(lifeListProvider);
     final statsAsync = ref.watch(_profileDiveStatsProvider);
     final impactAsync = ref.watch(citizenScienceImpactProvider);
+    final units = ref.watch(unitsProvider);
 
     return AppScaffold(
       title: 'Profile',
       showBack: false,
+      bottomNavigationBar: const MainNavigationBar(currentRoute: '/profile'),
       actions: [
+        IconButton(
+          icon: const Icon(Icons.qr_code_2),
+          tooltip: 'My diver card',
+          onPressed: () => showProfileQrSheet(context, ref),
+        ),
         IconButton(
           icon: const Icon(Icons.settings_outlined),
           onPressed: () => context.push('/settings'),
         ),
       ],
-      body: Column(
-        children: [
-          Expanded(
-            child: AsyncValueWidget(
-              value: profileAsync,
-              data: (profile) {
-                if (profile == null) {
-                  return const EmptyState(
-                    icon: Icons.person_off_outlined,
-                    title: 'Profile not found',
-                    subtitle: 'Unable to load your profile data.',
-                  );
-                }
+      body: AsyncValueWidget(
+        value: profileAsync,
+        data: (profile) {
+          if (profile == null) {
+            return const EmptyState(
+              icon: Icons.person_off_outlined,
+              title: 'Profile not found',
+              subtitle: 'Unable to load your profile data.',
+            );
+          }
 
-                final speciesCount = lifeListAsync.whenOrNull(
-                      data: (ll) => ll.length,
-                    ) ??
-                    0;
+          final speciesCount =
+              lifeListAsync.whenOrNull(data: (ll) => ll.length) ?? 0;
+          final stats = statsAsync.whenOrNull(data: (s) => s);
 
-                final stats = statsAsync.whenOrNull(data: (s) => s);
-
-                return ListView(
-                  physics: const BouncingScrollPhysics(),
-                  children: [
-                    // ── Ocean gradient header ──
-                    _ProfileHeader(
-                      profile: profile,
-                      streakDays: stats?.streakDays ?? 0,
+          return ListView(
+            physics: const BouncingScrollPhysics(),
+            // The nav floats; let the last action clear it.
+            padding: const EdgeInsets.only(bottom: 104),
+            children: [
+              _ProfileHeader(
+                profile: profile,
+                streakDays: stats?.streakDays ?? 0,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: _StatsGrid(
+                  totalDives: profile.totalDives,
+                  speciesCount: speciesCount,
+                  maxDepthM: stats?.maxDepthM ?? 0,
+                  units: units,
+                  totalHours: ((stats?.totalMinutes ?? 0) / 60).floorToDouble(),
+                ),
+              ),
+              if (stats != null && stats.recentLogs.isNotEmpty) ...[
+                SectionHeader(
+                  title: 'Recent dives',
+                  trailing: TextButton(
+                    onPressed: () => context.push('/dive-logs'),
+                    child: const Text('See all'),
+                  ),
+                ),
+                SizedBox(
+                  height: 112,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
                     ),
-
-                    const SizedBox(height: AppSpacing.md),
-
-                    // ── 4-stat grid ──
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md),
-                      child: _StatsGrid(
-                        totalDives: profile.totalDives,
-                        speciesCount: speciesCount,
-                        maxDepthM: stats?.maxDepthM ?? 0,
-                        totalHours:
-                            ((stats?.totalMinutes ?? 0) / 60).floorToDouble(),
-                      ),
-                    ),
-
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // ── Recent dives ──
-                    if (stats != null && stats.recentLogs.isNotEmpty) ...[
-                      _SectionHeader(
-                        title: 'Recent dives',
-                        action: TextButton(
-                          onPressed: () => context.push('/dive-logs'),
-                          child: const Text('See all'),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      SizedBox(
-                        height: 112,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md),
-                          itemCount: stats.recentLogs.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(width: AppSpacing.sm),
-                          itemBuilder: (ctx, i) => _RecentDiveCard(
-                            log: stats.recentLogs[i],
-                            index: i,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                    ],
-
-                    // ── Citizen science impact banner ──
-                    impactAsync.whenOrNull(
-                      data: (impact) => impact != null &&
-                              impact.totalSightings > 0
-                          ? Padding(
-                              padding: const EdgeInsets.fromLTRB(
+                    itemCount: stats.recentLogs.length,
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(width: AppSpacing.sm),
+                    itemBuilder: (ctx, i) =>
+                        _RecentDiveCard(log: stats.recentLogs[i], units: units),
+                  ),
+                ),
+              ],
+              impactAsync.whenOrNull(
+                    data: (impact) =>
+                        impact != null && impact.totalSightings > 0
+                            ? Padding(
+                                padding: const EdgeInsets.fromLTRB(
                                   AppSpacing.md,
-                                  0,
                                   AppSpacing.md,
-                                  AppSpacing.lg),
-                              child: _CitizenScienceBanner(impact: impact),
-                            )
-                          : null,
-                    ) ??
-                        const SizedBox.shrink(),
-
-                    // ── My Activity ──
-                    _SectionHeader(
-                      title: 'My Activity',
-                      action: OutlinedButton.icon(
-                        onPressed: () => context.push('/life-list'),
-                        icon: const Icon(Icons.list, size: 16),
-                        label: const Text('Life list'),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    _NavItem(
-                      icon: Icons.store_outlined,
-                      label: 'Dive operators',
-                      onTap: () => context.push('/operators'),
-                    ),
-                    _NavItem(
-                      icon: Icons.luggage_outlined,
-                      label: 'Trips',
-                      onTap: () => context.push('/trips'),
-                    ),
-                    _NavItem(
-                      icon: Icons.calendar_today_outlined,
-                      label: 'Bookings',
-                      onTap: () => context.push('/bookings'),
-                    ),
-                    _NavItem(
-                      icon: Icons.scuba_diving_outlined,
-                      label: 'Gear & maintenance',
-                      onTap: () => context.push('/gear'),
-                    ),
-                    _NavItem(
-                      icon: Icons.public_outlined,
-                      label: 'Public logbook',
-                      subtitle: 'benthyo.com/u/${profile.username}',
-                      onTap: () => context.push('/u/${profile.username}'),
-                    ),
-
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // ── Badges ──
-                    _SectionHeader(title: 'Badges'),
-                    const SizedBox(height: AppSpacing.xs),
-                    AsyncValueWidget(
-                      value: badgesAsync,
-                      isEmpty: (badges) => badges.isEmpty,
-                      empty: const Padding(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: AppSpacing.sm),
-                        child: EmptyState(
-                          icon: Icons.military_tech_outlined,
-                          title: 'No badges yet',
-                          subtitle:
-                              'Complete dives and sightings to earn badges.',
-                        ),
-                      ),
-                      data: (badges) => Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md),
-                        child: Wrap(
-                          spacing: AppSpacing.sm,
-                          runSpacing: AppSpacing.sm,
-                          children: badges.asMap().entries.map((entry) {
-                            final i = entry.key;
-                            final ub = entry.value;
-                            final badge = ub.badge;
-                            if (badge == null) return const SizedBox.shrink();
-                            return TweenAnimationBuilder<double>(
-                              tween: Tween(begin: 0, end: 1),
-                              duration: AppDurations.slow +
-                                  Duration(
-                                      milliseconds: (i * 60).clamp(0, 600)),
-                              curve: AppCurves.spring,
-                              builder: (context, v, child) => Transform.scale(
-                                scale: v,
-                                child: Opacity(opacity: v, child: child),
+                                  AppSpacing.md,
+                                  AppSpacing.lg,
+                                ),
+                                child: _CitizenScienceBanner(impact: impact),
+                              )
+                            : null,
+                  ) ??
+                  const SizedBox.shrink(),
+              SectionHeader(
+                title: 'My Activity',
+                trailing: TextButton(
+                  onPressed: () => context.push('/life-list'),
+                  child: const Text('Life list'),
+                ),
+              ),
+              _NavItem(
+                icon: Icons.bookmark_border,
+                label: 'Saved sites',
+                onTap: () => context.push('/saved-sites'),
+              ),
+              _NavItem(
+                icon: Icons.store_outlined,
+                label: 'Dive operators',
+                onTap: () => context.push('/operators'),
+              ),
+              _NavItem(
+                icon: Icons.luggage_outlined,
+                label: 'Trips',
+                onTap: () => context.push('/trips'),
+              ),
+              _NavItem(
+                icon: Icons.sailing_outlined,
+                label: 'Departures',
+                subtitle: 'Join a dive centre trip',
+                onTap: () => context.push('/slots'),
+              ),
+              _NavItem(
+                icon: Icons.calendar_today_outlined,
+                label: 'Bookings',
+                onTap: () => context.push('/bookings'),
+              ),
+              _NavItem(
+                icon: Icons.scuba_diving_outlined,
+                label: 'Gear & maintenance',
+                onTap: () => context.push('/gear'),
+              ),
+              _NavItem(
+                icon: Icons.photo_library_outlined,
+                label: 'All photos',
+                onTap: () => context.push('/photos'),
+              ),
+              _NavItem(
+                icon: Icons.public_outlined,
+                label: 'Public logbook',
+                subtitle: ApiConfig.shareLink('/u/${profile.username}')
+                    .replaceFirst('https://', ''),
+                onTap: () => context.push('/u/${profile.username}'),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(title: 'Badges'),
+              AsyncValueWidget(
+                value: badgesAsync,
+                isEmpty: (badges) => badges.isEmpty,
+                empty: const Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  child: EmptyState(
+                    icon: Icons.military_tech_outlined,
+                    title: 'No badges yet',
+                    subtitle: 'Complete dives and sightings to earn badges.',
+                  ),
+                ),
+                data: (badges) => Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  child: Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: badges.map((ub) {
+                      final badge = ub.badge;
+                      if (badge == null) return const SizedBox.shrink();
+                      return ActionChip(
+                        avatar: badge.iconUrl != null
+                            ? ClipRRect(
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.sm),
+                                child: CachedNetworkImage(
+                                  imageUrl: badge.iconUrl!,
+                                  width: 20,
+                                  height: 20,
+                                  fit: BoxFit.cover,
+                                ),
+                              )
+                            : Icon(
+                                _tierIcon(ub.badge?.tier ?? 1),
+                                size: 16,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
-                              child: ActionChip(
-                                avatar: badge.iconUrl != null
-                                    ? CircleAvatar(
-                                        backgroundImage:
-                                            CachedNetworkImageProvider(
-                                                badge.iconUrl!),
-                                      )
-                                    : Icon(
-                                        _tierIcon(ub.badge?.tier ?? 1),
-                                        size: 18,
-                                        color: _tierColor(ub.badge?.tier ?? 1),
-                                      ),
-                                label: Text(badge.name),
-                                onPressed: () =>
-                                    context.push('/badges/${badge.id}'),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: AppSpacing.xl),
-
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md),
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          await ref.read(authRepositoryProvider).signOut();
-                          if (context.mounted) context.go('/login');
-                        },
-                        icon: const Icon(Icons.logout),
-                        label: const Text('Sign out'),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-                  ],
-                );
-              },
-            ),
-          ),
-          const MainNavigationBar(currentIndex: 5),
-        ],
+                        label: Text(badge.name),
+                        onPressed: () => context.push('/badges/${badge.id}'),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    await ref.read(authRepositoryProvider).signOut();
+                    if (context.mounted) context.go('/login');
+                  },
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Sign out'),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+            ],
+          );
+        },
       ),
     );
   }
+}
 
-  IconData _tierIcon(int tier) {
-    return switch (tier) {
-      3 => Icons.workspace_premium,
-      2 => Icons.star,
-      _ => Icons.military_tech,
-    };
-  }
-
-  Color _tierColor(int tier) {
-    return switch (tier) {
-      3 => const Color(0xFFFFD700), // gold
-      2 => const Color(0xFFC0C0C0), // silver
-      _ => const Color(0xFFCD7F32), // bronze
-    };
-  }
+IconData _tierIcon(int tier) {
+  return switch (tier) {
+    3 => Icons.workspace_premium_outlined,
+    2 => Icons.star_outline,
+    _ => Icons.military_tech_outlined,
+  };
 }
 
 // ─── Profile header ───────────────────────────────────────────────────────────
@@ -361,192 +343,163 @@ class _ProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        // Ocean gradient background
-        Container(
-          decoration: const BoxDecoration(gradient: AppColors.oceanGradient),
-          padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md, AppSpacing.lg, AppSpacing.md, AppSpacing.xl + 8),
-          child: Column(
+    final textTheme = Theme.of(context).textTheme;
+    final cert = profile.certificationLevel == CertLevel.none
+        ? 'NOT CERTIFIED'
+        : '${profile.certificationLevel.dbValue.toUpperCase()} · '
+            '${profile.certificationAgency.dbValue.toUpperCase()}';
+    // A diver is known by their name, not by their handle's first letter.
+    final nameParts = (profile.fullName ?? '').trim().split(RegExp(r'\s+'));
+    final initials = nameParts.first.isEmpty
+        ? profile.username[0].toUpperCase()
+        : nameParts.take(2).map((p) => p[0]).join().toUpperCase();
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        0,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.chartPanel,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.data.withValues(alpha: 0.16)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Animated avatar ring
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0.85, end: 1.0),
-                    duration: AppDurations.slow,
-                    curve: AppCurves.spring,
-                    builder: (context, v, child) =>
-                        Transform.scale(scale: v, child: child),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // Sweep gradient ring
-                        Container(
-                          width: 82,
-                          height: 82,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: SweepGradient(
-                              colors: [
-                                AppColors.accent,
-                                AppColors.oceanShallow,
-                                AppColors.accent
-                              ],
-                            ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  color: AppColors.chartInset,
+                  child: profile.avatarUrl != null
+                      ? Image(
+                          image: CachedNetworkImageProvider(
+                            profile.avatarUrl!,
                           ),
-                        ),
-                        CircleAvatar(
-                          radius: 37,
-                          backgroundColor: AppColors.surfaceDark,
-                          backgroundImage: profile.avatarUrl != null
-                              ? CachedNetworkImageProvider(profile.avatarUrl!)
-                              : null,
-                          child: profile.avatarUrl == null
-                              ? Text(
-                                  (profile.username as String)[0].toUpperCase(),
-                                  style: const TextStyle(
-                                    fontSize: 28,
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                )
-                              : null,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          profile.fullName ?? profile.username,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          '@${profile.username}',
-                          style: const TextStyle(
-                              color: Colors.white70, fontSize: 13),
-                        ),
-                        const SizedBox(height: 5),
-                        // Cert badge
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppColors.accent.withValues(alpha: 0.2),
-                            borderRadius:
-                                BorderRadius.circular(AppRadius.full),
-                            border: Border.all(
-                                color:
-                                    AppColors.accent.withValues(alpha: 0.5)),
-                          ),
+                          width: 64,
+                          height: 64,
+                          fit: BoxFit.cover,
+                        )
+                      : Center(
                           child: Text(
-                            '${profile.certificationLevel.dbValue} · ${profile.certificationAgency.dbValue}',
-                            style: const TextStyle(
-                              color: AppColors.accent,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
+                            initials,
+                            style: textTheme.headlineLarge?.copyWith(
+                              color: AppColors.chartInk,
                             ),
                           ),
                         ),
-                        if (profile.bio != null) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            profile.bio!,
-                            style: const TextStyle(
-                                color: Colors.white70, fontSize: 13),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'DIVER',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: AppColors.data,
+                        letterSpacing: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      profile.fullName ?? profile.username,
+                      style: textTheme.headlineLarge?.copyWith(
+                        color: AppColors.chartInk,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      '@${profile.username}',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.chartInk2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (profile.bio != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              profile.bio!,
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.chartInk2,
+                height: 1.4,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: AppColors.chartRule)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    cert,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: AppColors.chartInk2,
+                      letterSpacing: 1.2,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (streakDays > 0) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  Container(
+                    width: 6,
+                    height: 6,
+                    color: AppColors.signal,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '$streakDays-DAY STREAK',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: AppColors.chartInk,
+                      letterSpacing: 1.2,
                     ),
                   ),
                 ],
-              ),
-
-              // ── Streak pill (shown only when active) ──
-              if (streakDays > 0) ...[
-                const SizedBox(height: AppSpacing.md),
-                TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: 1),
-                  duration: const Duration(milliseconds: 600),
-                  curve: AppCurves.spring,
-                  builder: (context, v, child) => Transform.scale(
-                      scale: v,
-                      child: Opacity(opacity: v, child: child)),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: AppColors.warning.withValues(alpha: 0.18),
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.full),
-                          border: Border.all(
-                              color:
-                                  AppColors.warning.withValues(alpha: 0.55)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.local_fire_department,
-                                color: AppColors.warning, size: 17),
-                            const SizedBox(width: 6),
-                            Text(
-                              '$streakDays-day dive streak',
-                              style: const TextStyle(
-                                color: AppColors.warning,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ],
-            ],
+            ),
           ),
-        ),
-
-        // Quick-log FAB pinned to top-right of header
-        Positioned(
-          right: AppSpacing.md,
-          bottom: 0,
-          child: Transform.translate(
-            offset: const Offset(0, 24),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: 1),
-              duration: const Duration(milliseconds: 500),
-              curve: AppCurves.spring,
-              builder: (context, v, child) =>
-                  Transform.scale(scale: v, child: child),
-              child: FloatingActionButton.extended(
-                heroTag: 'profile_quick_log',
-                onPressed: () => context.push('/dive-logs/quick'),
-                icon: const Icon(Icons.add, size: 20),
-                label: const Text('Quick log',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-                elevation: 4,
+          const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            height: 44,
+            child: OutlinedButton.icon(
+              onPressed: () => context.push('/dive-logs/quick'),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Quick log'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.chartInk,
+                side: const BorderSide(color: AppColors.chartRule),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                textStyle: textTheme.labelLarge?.copyWith(fontSize: 15),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -558,116 +511,82 @@ class _StatsGrid extends StatelessWidget {
     required this.totalDives,
     required this.speciesCount,
     required this.maxDepthM,
+    required this.units,
     required this.totalHours,
   });
 
   final int totalDives;
   final int speciesCount;
   final double maxDepthM;
+  final Units units;
   final double totalHours;
 
   @override
   Widget build(BuildContext context) {
-    // Reserve space for the FAB that overlaps from the header.
+    final tiles = [
+      _StatTile(label: 'DIVES', value: '$totalDives'),
+      _StatTile(label: 'SPECIES', value: '$speciesCount'),
+      _StatTile(
+        label: 'MAX DEPTH',
+        value: '${units.displayDepth(maxDepthM)} ${units.depthUnit}',
+      ),
+      _StatTile(label: 'HOURS', value: '${totalHours.toInt()}'),
+    ];
+
     return Padding(
-      padding: const EdgeInsets.only(top: 28),
-      child: Row(
-        children: [
-          Expanded(
-            child: _StatTile(
-              label: 'Dives',
-              value: totalDives,
-              icon: Icons.water,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? AppColors.accent
-                  : AppColors.oceanMid,   // <-- cambiato da AppColors.accent fisso
-            ),
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: Container(
+        decoration: const BoxDecoration(
+          border: Border(
+            top: BorderSide(color: AppColors.rule),
+            bottom: BorderSide(color: AppColors.rule),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: _StatTile(
-              label: 'Species',
-              value: speciesCount,
-              icon: Icons.biotech_outlined,
-              color: AppColors.success,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: _StatTile(
-              label: 'Max depth',
-              value: maxDepthM.toInt(),
-              unit: 'm',
-              icon: Icons.keyboard_double_arrow_down_outlined,
-              color: AppColors.oceanMid,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: _StatTile(
-              label: 'Hours',
-              value: totalHours.toInt(),
-              icon: Icons.schedule_outlined,
-              color: AppColors.info,
-            ),
-          ),
-        ],
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < tiles.length; i++) ...[
+              Expanded(child: tiles[i]),
+              if (i < tiles.length - 1)
+                Container(width: 1, height: 40, color: AppColors.rule),
+            ],
+          ],
+        ),
       ),
     );
   }
 }
 
 class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-    this.unit,
-  });
+  const _StatTile({required this.label, required this.value});
 
   final String label;
-  final int value;
-  final IconData icon;
-  final Color color;
-  final String? unit;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
-    return OceanCard(
+    final text = Theme.of(context).textTheme;
+    return Padding(
       padding: const EdgeInsets.symmetric(
-          vertical: AppSpacing.sm + 2, horizontal: AppSpacing.xs),
+        vertical: AppSpacing.md,
+        horizontal: AppSpacing.xs,
+      ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Icon(icon, size: 16, color: color),
-          ),
-          const SizedBox(height: 6),
-          TweenAnimationBuilder<int>(
-            tween: IntTween(begin: 0, end: value),
-            duration: AppDurations.slow,
-            curve: AppCurves.emphasized,
-            builder: (_, v, __) => Text(
-              unit != null ? '$v$unit' : '$v',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 18,
-                  ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: text.displayMedium,
+              maxLines: 1,
             ),
           ),
+          const SizedBox(height: 4),
           Text(
             label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                  fontSize: 10.5,
-                ),
+            style: text.labelSmall?.copyWith(
+              color: AppColors.ink3,
+              letterSpacing: 0.8,
+            ),
             textAlign: TextAlign.center,
           ),
         ],
@@ -679,151 +598,75 @@ class _StatTile extends StatelessWidget {
 // ─── Recent dive card (horizontal scroll) ────────────────────────────────────
 
 class _RecentDiveCard extends StatelessWidget {
-  const _RecentDiveCard({required this.log, required this.index});
+  const _RecentDiveCard({required this.log, required this.units});
 
   final DiveLog log;
-  final int index;
+  final Units units;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final depthColor = AppColors.depthColor(log.maxDepthM);
+    final textTheme = Theme.of(context).textTheme;
+    final date = '${log.diveDate.day.toString().padLeft(2, '0')}/'
+        '${log.diveDate.month.toString().padLeft(2, '0')}/'
+        '${log.diveDate.year}';
 
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration:
-          AppDurations.base + Duration(milliseconds: index * 80),
-      curve: AppCurves.emphasized,
-      builder: (context, v, child) => Transform.translate(
-        offset: Offset(0, 12 * (1 - v)),
-        child: Opacity(opacity: v, child: child),
+    return Container(
+      width: 130,
+      padding: const EdgeInsets.all(AppSpacing.sm + 2),
+      decoration: BoxDecoration(
+        color: AppColors.raised,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.rule),
       ),
-      child: OceanCard(
-        padding: const EdgeInsets.all(AppSpacing.sm + 2),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            depthColor.withValues(alpha: isDark ? 0.18 : 0.08),
-            isDark ? AppColors.surfaceDark : Colors.white,
-          ],
-        ),
-        borderColor: depthColor.withValues(alpha: 0.35),
-        child: SizedBox(
-          width: 130,
-          child: Column(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            date,
+            style: textTheme.labelSmall?.copyWith(
+              color: AppColors.ink3,
+              letterSpacing: 0.4,
+            ),
+          ),
+          Text(
+            units.depth(log.maxDepthM),
+            style: textTheme.displayMedium,
+          ),
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: depthColor,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    '${log.diveDate.day.toString().padLeft(2, '0')}/'
-                    '${log.diveDate.month.toString().padLeft(2, '0')}/'
-                    '${log.diveDate.year}',
-                    style: Theme.of(context)
-                        .textTheme
-                        .labelSmall
-                        ?.copyWith(color: AppColors.textSecondary),
-                  ),
-                ],
+              Text(
+                '${log.durationMin} min',
+                style: textTheme.labelSmall?.copyWith(
+                  color: AppColors.ink2,
+                ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${log.maxDepthM.toStringAsFixed(1)} m',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: depthColor,
-                        ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${log.durationMin} min',
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: AppColors.textSecondary),
-                  ),
-                ],
-              ),
-              // Depth bar
-              _DepthBar(depthM: log.maxDepthM, color: depthColor),
+              const SizedBox(height: 6),
+              _DepthBar(depthM: log.maxDepthM),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
-/// A 5-segment bar showing depth relative to 40 m max.
 class _DepthBar extends StatelessWidget {
-  const _DepthBar({required this.depthM, required this.color});
+  const _DepthBar({required this.depthM});
 
   final double depthM;
-  final Color color;
 
   @override
   Widget build(BuildContext context) {
     final fill = (depthM / 40).clamp(0.0, 1.0);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.full),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
       child: LinearProgressIndicator(
         value: fill,
-        minHeight: 4,
-        backgroundColor: color.withValues(alpha: 0.15),
-        valueColor: AlwaysStoppedAnimation<Color>(color),
-      ),
-    );
-  }
-}
-
-// ─── Section header ───────────────────────────────────────────────────────────
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, this.action});
-
-  final String title;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md, 0, AppSpacing.md, 0),
-      child: Row(
-        children: [
-          // Accent bar
-          Container(
-            width: 3,
-            height: 18,
-            decoration: BoxDecoration(
-              gradient: AppColors.accentGradient,
-              borderRadius: BorderRadius.circular(AppRadius.full),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.3,
-                ),
-          ),
-          const Spacer(),
-          if (action != null) action!,
-        ],
+        minHeight: 2,
+        backgroundColor: AppColors.rule,
+        valueColor: const AlwaysStoppedAnimation<Color>(AppColors.deep),
       ),
     );
   }
@@ -836,77 +679,56 @@ class _NavItem extends StatelessWidget {
     required this.icon,
     required this.label,
     this.subtitle,
-    this.badge,
     this.onTap,
   });
 
   final IconData icon;
   final String label;
   final String? subtitle;
-  final String? badge;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final iconColor = isDark ? AppColors.accent : AppColors.oceanMid;
-
-    return OceanCard(
-      onTap: onTap,
-      margin: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.xs),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Icon(icon, size: 18, color: iconColor),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm + 2,
           ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w600, fontSize: 14.5),
-                ),
-                if (subtitle != null)
-                  Text(
-                    subtitle!,
-                    style: const TextStyle(
-                        color: AppColors.textSecondary, fontSize: 12),
-                  ),
-              ],
-            ),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.rule)),
           ),
-          if (badge != null) ...[
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(AppRadius.full),
-              ),
-              child: Text(
-                badge!,
-                style: TextStyle(
-                  color: iconColor,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: AppColors.ink3),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(label, style: Theme.of(context).textTheme.bodyMedium),
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: AppColors.ink3,
+                            ),
+                      ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-          ],
-          Icon(Icons.chevron_right, color: AppColors.textSecondary, size: 20),
-        ],
+              const Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: AppColors.ink3,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -914,47 +736,12 @@ class _NavItem extends StatelessWidget {
 
 // ─── Citizen science impact banner ────────────────────────────────────────────
 
-class _CitizenScienceBanner extends StatefulWidget {
+class _CitizenScienceBanner extends StatelessWidget {
   const _CitizenScienceBanner({required this.impact});
 
   final CitizenScienceImpact impact;
 
-  @override
-  State<_CitizenScienceBanner> createState() => _CitizenScienceBannerState();
-}
-
-class _CitizenScienceBannerState extends State<_CitizenScienceBanner>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<Offset> _slide;
-  late final Animation<double> _fade;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    );
-    _slide = Tween<Offset>(
-      begin: const Offset(0, 0.12),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _ctrl, curve: AppCurves.emphasized));
-    _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
-    // Small delay so it enters after the stats grid settles.
-    Future.delayed(const Duration(milliseconds: 180), () {
-      if (mounted) _ctrl.forward();
-    });
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
   void _share() {
-    final impact = widget.impact;
     final parts = <String>[];
     if (impact.inatContributed > 0) {
       parts.add('${impact.inatContributed} to iNaturalist');
@@ -978,230 +765,85 @@ class _CitizenScienceBannerState extends State<_CitizenScienceBanner>
 
   @override
   Widget build(BuildContext context) {
-    final impact = widget.impact;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textTheme = Theme.of(context).textTheme;
 
-    return FadeTransition(
-      opacity: _fade,
-      child: SlideTransition(
-        position: _slide,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isDark
-                  ? [
-                      AppColors.oceanMid.withValues(alpha: 0.45),
-                      AppColors.oceanDeep.withValues(alpha: 0.75),
-                    ]
-                  : [
-                      AppColors.oceanShallow.withValues(alpha: 0.12),
-                      AppColors.oceanMid.withValues(alpha: 0.22),
-                    ],
-            ),
-            border: Border.all(
-              color: isDark
-                  ? AppColors.accent.withValues(alpha: 0.22)
-                  : AppColors.oceanMid.withValues(alpha: 0.35),
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.chartPanel,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.data.withValues(alpha: 0.16)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'CITIZEN SCIENCE',
+            style: textTheme.labelMedium?.copyWith(
+              color: AppColors.data,
             ),
           ),
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              // ── Header row ──
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                          color: AppColors.accent.withValues(alpha: 0.35)),
-                    ),
-                    child: const Icon(
-                      Icons.public,
-                      size: 18,
-                      color: AppColors.accent,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Your science impact',
-                          style:
-                              Theme.of(context).textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: isDark
-                                        ? Colors.white
-                                        : AppColors.oceanDeep,
-                                  ),
-                        ),
-                        Text(
-                          'Contributing to global ocean research',
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: isDark
-                                        ? Colors.white60
-                                        : AppColors.textSecondary,
-                                  ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: AppSpacing.md),
-
-              // ── Animated headline count ──
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  TweenAnimationBuilder<int>(
-                    tween: IntTween(begin: 0, end: impact.totalSightings),
-                    duration: AppDurations.slow +
-                        const Duration(milliseconds: 200),
-                    curve: AppCurves.emphasized,
-                    builder: (_, v, __) => Text(
-                      '$v',
-                      style: Theme.of(context)
-                          .textTheme
-                          .displaySmall
-                          ?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color:
-                                isDark ? AppColors.accent : AppColors.oceanMid,
-                            height: 1,
-                          ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text(
-                      'marine sightings logged',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: isDark
-                                ? Colors.white70
-                                : AppColors.oceanDeep,
-                            fontWeight: FontWeight.w500,
-                          ),
-                    ),
-                  ),
-                ],
-              ),
-
-              // ── Platform chips ──
-              if (impact.hasContributed) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    if (impact.inatContributed > 0)
-                      _ImpactChip(
-                        label: 'iNaturalist',
-                        count: impact.inatContributed,
-                        color: const Color(0xFF74AC00),
-                      ),
-                    if (impact.gbifContributed > 0)
-                      _ImpactChip(
-                        label: 'GBIF',
-                        count: impact.gbifContributed,
-                        color: const Color(0xFFE1932C),
-                      ),
-                  ],
+              Text(
+                '${impact.totalSightings}',
+                style: textTheme.headlineLarge?.copyWith(
+                  color: AppColors.chartInk,
                 ),
-              ] else ...[
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Enable data sharing in Settings to contribute to '
-                  'iNaturalist and GBIF.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: isDark
-                            ? Colors.white54
-                            : AppColors.textSecondary,
-                        fontStyle: FontStyle.italic,
-                      ),
-                ),
-              ],
-
-              const SizedBox(height: AppSpacing.md),
-
-              // ── Share button ──
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: _share,
-                  icon: const Icon(Icons.share_outlined, size: 16),
-                  label: const Text('Share your impact'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor:
-                        isDark ? AppColors.accent : AppColors.oceanMid,
-                    side: BorderSide(
-                      color: isDark
-                          ? AppColors.accent.withValues(alpha: 0.5)
-                          : AppColors.oceanMid.withValues(alpha: 0.5),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    'marine sightings logged',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.chartInk2,
                     ),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    textStyle: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A small pill chip showing a platform name and how many sightings were
-/// contributed to that platform.
-class _ImpactChip extends StatelessWidget {
-  const _ImpactChip({
-    required this.label,
-    required this.count,
-    required this.color,
-  });
-
-  final String label;
-  final int count;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppRadius.full),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 5),
-          Text(
-            '$count to $label',
-            style: TextStyle(
-              color: color,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+          const SizedBox(height: AppSpacing.sm),
+          if (impact.hasContributed)
+            Text(
+              [
+                if (impact.inatContributed > 0)
+                  'iNaturalist · ${impact.inatContributed}',
+                if (impact.gbifContributed > 0)
+                  'GBIF · ${impact.gbifContributed}',
+              ].join('    '),
+              style: textTheme.labelSmall?.copyWith(
+                color: AppColors.chartInk2,
+                letterSpacing: 0.4,
+              ),
+            )
+          else
+            Text(
+              'Enable data sharing in Settings to contribute to iNaturalist and GBIF.',
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.chartInk2,
+              ),
+            ),
+          const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            width: double.infinity,
+            height: 44,
+            child: OutlinedButton.icon(
+              onPressed: _share,
+              icon: const Icon(Icons.share_outlined, size: 16),
+              label: const Text('Share your impact'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.chartInk,
+                side: const BorderSide(color: AppColors.chartRule),
+                textStyle: textTheme.labelLarge?.copyWith(fontSize: 15),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+              ),
             ),
           ),
         ],
@@ -1209,8 +851,3 @@ class _ImpactChip extends StatelessWidget {
     );
   }
 }
-
-// ─── Dive stats model ─────────────────────────────────────────────────────────
-
-// (Unused arc painter kept for potential future use — removed to keep
-// the file lean. The streak logic above is the primary addition.)

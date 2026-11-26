@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/models/dive_log.dart';
 import '../../core/models/enums.dart';
+import '../../core/offline/dive_log_cache.dart';
 import '../../core/offline/sync_manager.dart';
 import '../../core/supabase/supabase_client.dart';
 
@@ -60,6 +61,23 @@ DiveLogValidationResult validateDiveLogInput({
 DateTime dateOnly(DateTime value) =>
     DateTime(value.year, value.month, value.day);
 
+/// Surface air consumption (SAC/RMV) in litres per minute.
+///
+/// Gas used × tank size ÷ minutes ÷ ambient pressure. Needs an average depth:
+/// max depth would overstate the rate. Null when the inputs cannot support it.
+double? calculateSacLpm({
+  required int durationMin,
+  required double tankStartBar,
+  required double tankEndBar,
+  required double tankSizeL,
+  required double avgDepthM,
+}) {
+  final used = tankStartBar - tankEndBar;
+  if (used <= 0 || durationMin <= 0) return null;
+  final ambientBar = 1 + avgDepthM / 10;
+  return used * tankSizeL / durationMin / ambientBar;
+}
+
 class DiveLogCreateInput {
   const DiveLogCreateInput({
     required this.diveDate,
@@ -68,11 +86,21 @@ class DiveLogCreateInput {
     this.diveSiteId,
     this.operatorId,
     this.diveNumber,
+    this.diveType = DiveType.scuba,
+    this.entryTime,
+    this.exitTime,
     this.avgDepthM,
     this.waterTempSurfaceC,
     this.waterTempBottomC,
     this.visibilityM,
     this.currentStrength,
+    this.airTempC,
+    this.sky,
+    this.windStrength,
+    this.swellM,
+    this.suitType,
+    this.weightKg,
+    this.gearItemIds = const [],
     this.tankStartBar,
     this.tankEndBar,
     this.tankSizeL,
@@ -80,6 +108,7 @@ class DiveLogCreateInput {
     this.buddyName,
     this.notes,
     this.rating,
+    this.profileSamples = const [],
   });
 
   final DateTime diveDate;
@@ -88,11 +117,21 @@ class DiveLogCreateInput {
   final String? diveSiteId;
   final String? operatorId;
   final int? diveNumber;
+  final DiveType diveType;
+  final DateTime? entryTime;
+  final DateTime? exitTime;
   final double? avgDepthM;
   final double? waterTempSurfaceC;
   final double? waterTempBottomC;
   final double? visibilityM;
   final CurrentStrength? currentStrength;
+  final double? airTempC;
+  final SkyCondition? sky;
+  final WindStrength? windStrength;
+  final double? swellM;
+  final SuitType? suitType;
+  final double? weightKg;
+  final List<String> gearItemIds;
   final double? tankStartBar;
   final double? tankEndBar;
   final double? tankSizeL;
@@ -101,7 +140,17 @@ class DiveLogCreateInput {
   final String? notes;
   final int? rating;
 
-  Map<String, dynamic> toPayload(String userId, String id) => {
+  /// DB shape: `{t_sec, depth_m, temp_c?}`. Carried so an edit never wipes the
+  /// dive computer's profile and so imports can store it.
+  final List<Map<String, dynamic>> profileSamples;
+
+  /// [synced] is false for queued writes so the UI can show PENDING SYNC.
+  Map<String, dynamic> toPayload(
+    String userId,
+    String id, {
+    bool synced = true,
+  }) =>
+      {
         'id': id,
         'user_id': userId,
         'dive_site_id': diveSiteId,
@@ -109,6 +158,9 @@ class DiveLogCreateInput {
         'dive_date':
             '${diveDate.year.toString().padLeft(4, '0')}-${diveDate.month.toString().padLeft(2, '0')}-${diveDate.day.toString().padLeft(2, '0')}',
         'dive_number': diveNumber,
+        'dive_type': diveType.dbValue,
+        'entry_time': entryTime?.toIso8601String(),
+        'exit_time': exitTime?.toIso8601String(),
         'max_depth_m': maxDepthM,
         'avg_depth_m': avgDepthM,
         'duration_min': durationMin,
@@ -116,6 +168,13 @@ class DiveLogCreateInput {
         'water_temp_bottom_c': waterTempBottomC,
         'visibility_m': visibilityM,
         'current_strength': currentStrength?.dbValue,
+        'air_temp_c': airTempC,
+        'sky': sky?.dbValue,
+        'wind_strength': windStrength?.dbValue,
+        'swell_m': swellM,
+        'suit_type': suitType?.dbValue,
+        'weight_kg': weightKg,
+        'gear_item_ids': gearItemIds,
         'tank_start_bar': tankStartBar,
         'tank_end_bar': tankEndBar,
         'tank_size_l': tankSizeL,
@@ -123,8 +182,20 @@ class DiveLogCreateInput {
         'buddy_name': buddyName,
         'notes': notes,
         'rating': rating,
-        'synced_at': DateTime.now().toIso8601String(),
+        if (profileSamples.isNotEmpty) 'profile_samples': profileSamples,
+        if (synced) 'synced_at': DateTime.now().toIso8601String(),
       };
+}
+
+/// Thrown when the logbook cannot reach the server and has nothing cached.
+/// The message is shown to the diver as-is.
+class OfflineLogbookException implements Exception {
+  const OfflineLogbookException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
 }
 
 class DiveLogsRepository {
@@ -135,27 +206,176 @@ class DiveLogsRepository {
   final _uuid = const Uuid();
 
   Future<List<DiveLog>> fetchForUser(String userId) async {
-    final data = await _client
-        .from('dive_logs')
-        .select()
-        .eq('user_id', userId)
-        .order('dive_date', ascending: false);
-    final rows = (data as List).cast<Map<String, dynamic>>();
-    return rows.map(DiveLog.fromJson).toList();
+    if (!await _syncManager.isOnline()) return _offlineLogs(userId);
+    try {
+      final data = await _client
+          .from('dive_logs')
+          .select()
+          .eq('user_id', userId)
+          .order('dive_date', ascending: false);
+      final rows = (data as List).cast<Map<String, dynamic>>();
+      await DiveLogCache.write(userId, rows);
+      return rows.map(DiveLog.fromJson).toList();
+    } catch (_) {
+      return _offlineLogs(userId);
+    }
   }
 
-  Future<DiveLog?> fetchById(String id) async {
-    final data =
-        await _client.from('dive_logs').select().eq('id', id).maybeSingle();
-    if (data == null) return null;
-    return DiveLog.fromJson(data);
+  /// [userId] is null when a shared link is opened by a visitor; the offline
+  /// cache is per diver, so there is nothing to fall back to then.
+  Future<DiveLog?> fetchById(String id, String? userId) async {
+    if (await _syncManager.isOnline()) {
+      try {
+        final data = await _client
+            .from('dive_logs')
+            .select()
+            .eq('id', id)
+            .maybeSingle();
+        if (data == null) return null;
+        return DiveLog.fromJson(data);
+      } catch (_) {
+        // Fall through to the cache.
+      }
+    }
+    if (userId == null) return null;
+    for (final log in await _cachedAndPending(userId)) {
+      if (log.id == id) return log;
+    }
+    throw const OfflineLogbookException(
+      'Offline: this dive is not saved on this device yet',
+    );
+  }
+
+  Future<List<DiveLog>> _offlineLogs(String userId) async {
+    final logs = await _cachedAndPending(userId);
+    // Never present an empty logbook as fact when the server is unreachable.
+    if (logs.isEmpty) {
+      throw const OfflineLogbookException(
+        'Offline: no saved dives on this device yet',
+      );
+    }
+    return logs;
+  }
+
+  Future<List<DiveLog>> _cachedAndPending(String userId) async {
+    return mergeCachedDiveLogs(
+      await DiveLogCache.read(userId),
+      await _syncManager.pendingItems(),
+    );
   }
 
   Future<DiveLog> create({
     required String userId,
     required DiveLogCreateInput input,
     required bool isOnline,
+  }) {
+    _validate(input);
+    final id = _uuid.v4();
+    return _insert(
+      payload: input.toPayload(userId, id, synced: false),
+      isOnline: isOnline,
+    );
+  }
+
+  /// Inserts a dive that was logged before this device had an account. The
+  /// draft is a ready `dive_logs` payload; only its owner is missing.
+  Future<DiveLog> adoptDraft({
+    required String userId,
+    required Map<String, dynamic> draft,
+    required bool isOnline,
+  }) {
+    final id = draft['id'];
+    if (id is! String || id.isEmpty) {
+      throw ArgumentError('A guest draft must carry its own id');
+    }
+    return _insert(payload: {...draft, 'user_id': userId}, isOnline: isOnline);
+  }
+
+  Future<DiveLog> _insert({
+    required Map<String, dynamic> payload,
+    required bool isOnline,
   }) async {
+    if (isOnline) {
+      try {
+        // A row that reached the server carries its sync stamp; the queued
+        // copy below must not, or the logbook would show PENDING SYNC.
+        final data = await _client
+            .from('dive_logs')
+            .insert({
+              ...payload,
+              'synced_at': DateTime.now().toIso8601String(),
+            })
+            .select()
+            .single();
+        return DiveLog.fromJson(data);
+      } catch (_) {
+        // Connection dropped mid-submit: fall through to the queue so the
+        // dive is not lost. The client-generated id makes the retry safe.
+      }
+    }
+
+    await _syncManager.enqueue(
+      SyncEntityType.diveLog,
+      payload,
+      tableName: 'dive_logs',
+      operation: SyncOperationType.insert,
+    );
+
+    return DiveLog.fromJson({
+      ...payload,
+      'created_at': DateTime.now().toIso8601String(),
+      'updated_at': DateTime.now().toIso8601String(),
+    });
+  }
+
+  Future<void> update({
+    required String userId,
+    required String id,
+    required DiveLogCreateInput input,
+    required bool isOnline,
+  }) async {
+    _validate(input);
+    final payload = input.toPayload(userId, id);
+
+    if (isOnline) {
+      try {
+        await _client.from('dive_logs').update(payload).eq('id', id);
+        return;
+      } catch (_) {
+        // Offline mid-save: queue the update instead of losing the edit.
+      }
+    }
+
+    await _syncManager.enqueue(
+      SyncEntityType.diveLog,
+      input.toPayload(userId, id, synced: false),
+      tableName: 'dive_logs',
+      operation: SyncOperationType.update,
+    );
+  }
+
+  Future<void> delete({
+    required String id,
+    required bool isOnline,
+  }) async {
+    if (isOnline) {
+      try {
+        await _client.from('dive_logs').delete().eq('id', id);
+        return;
+      } catch (_) {
+        // Offline: queue the delete.
+      }
+    }
+
+    await _syncManager.enqueue(
+      SyncEntityType.diveLog,
+      {'id': id},
+      tableName: 'dive_logs',
+      operation: SyncOperationType.delete,
+    );
+  }
+
+  void _validate(DiveLogCreateInput input) {
     final validation = validateDiveLogInput(
       diveDate: input.diveDate,
       maxDepthM: input.maxDepthM,
@@ -168,30 +388,6 @@ class DiveLogsRepository {
     if (!validation.isValid) {
       throw ArgumentError(validation.errors.values.join(', '));
     }
-
-    final id = _uuid.v4();
-    final payload = input.toPayload(userId, id);
-
-    if (isOnline) {
-      final data =
-          await _client.from('dive_logs').insert(payload).select().single();
-      return DiveLog.fromJson(data);
-    }
-
-    await _syncManager.enqueue(
-      SyncEntityType.diveLog,
-      payload,
-      tableName: 'dive_logs',
-      operation: SyncOperationType.insert,
-    );
-
-    return DiveLog.fromJson({
-      ...payload,
-      'entry_time': null,
-      'exit_time': null,
-      'created_at': DateTime.now().toIso8601String(),
-      'updated_at': DateTime.now().toIso8601String(),
-    });
   }
 }
 
@@ -203,11 +399,17 @@ final diveLogsRepositoryProvider = Provider<DiveLogsRepository>((ref) {
 });
 
 final diveLogsProvider = FutureProvider<List<DiveLog>>((ref) async {
+  // Refetch once the offline queue drains, so PENDING SYNC clears by itself.
+  ref.watch(syncEpochProvider);
   final user = ref.watch(currentUserProvider);
   if (user == null) return [];
   return ref.watch(diveLogsRepositoryProvider).fetchForUser(user.id);
 });
 
 final diveLogProvider = FutureProvider.family<DiveLog?, String>((ref, id) {
-  return ref.watch(diveLogsRepositoryProvider).fetchById(id);
+  // A shared link carries only the id. RLS decides what this viewer may
+  // read: their own dive, or any dive whose diver keeps a public logbook.
+  return ref
+      .watch(diveLogsRepositoryProvider)
+      .fetchById(id, ref.watch(currentUserProvider)?.id);
 });

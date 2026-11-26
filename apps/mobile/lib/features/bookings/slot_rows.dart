@@ -1,0 +1,214 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/theme/app_theme.dart';
+
+/// A dive site drawn from a slot: the linked catalogue site when the operator
+/// pinned one, otherwise the free-text label they typed.
+String slotSiteName(Map<String, dynamic> slot) {
+  final site = slot['dive_site'] as Map<String, dynamic>?;
+  return site?['name'] as String? ??
+      slot['site_label'] as String? ??
+      'Dive site';
+}
+
+/// A seat price. Zero is "Free" rather than "0.00": a centre running a
+/// course trip or a club dive charges nothing to join.
+String slotPriceLabel(int cents, String currency) {
+  if (cents <= 0) return 'Free';
+  final symbol = switch (currency) {
+    'eur' => '\u20AC',
+    'usd' => '\$',
+    'gbp' => '\u00A3',
+    _ => '$currency ',
+  };
+  return '$symbol${(cents / 100).toStringAsFixed(2)}';
+}
+
+/// The departure rows, shared by the global slot browser and a centre's page
+/// (which hides the operator name — it is the page's own name).
+class SlotRows extends StatelessWidget {
+  const SlotRows({
+    super.key,
+    required this.slots,
+    required this.onBook,
+    this.showOperator = true,
+  });
+
+  final List<Map<String, dynamic>> slots;
+
+  /// Called with the slot id. Null on a row means it is full.
+  final void Function(String slotId) onBook;
+  final bool showOperator;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final slot in slots)
+          _SlotRow(
+            siteName: slotSiteName(slot),
+            operatorName: showOperator
+                ? ((slot['operator'] as Map<String, dynamic>?)?['name']
+                        as String? ??
+                    'Operator')
+                : null,
+            date: _parseDate(slot['trip_date'] as String?),
+            departTime: _departTime(slot['depart_at'] as String?),
+            priceLabel: slotPriceLabel(
+              (slot['price_cents'] as num?)?.toInt() ?? 0,
+              slot['currency'] as String? ?? 'eur',
+            ),
+            capacityLabel:
+                '${(slot['booked_count'] as num?)?.toInt() ?? 0}/'
+                '${(slot['max_capacity'] as num?)?.toInt() ?? 0} booked',
+            full: ((slot['booked_count'] as num?)?.toInt() ?? 0) >=
+                ((slot['max_capacity'] as num?)?.toInt() ?? 0),
+            onBook: () => onBook(slot['id'] as String),
+          ),
+      ],
+    );
+  }
+
+  DateTime? _parseDate(String? value) =>
+      value == null || value.isEmpty ? null : DateTime.tryParse(value);
+
+  String? _departTime(String? departAt) {
+    if (departAt == null || !departAt.contains('T')) return null;
+    final time = departAt.split('T')[1];
+    return time.length >= 5 ? time.substring(0, 5) : null;
+  }
+}
+
+class _SlotRow extends StatelessWidget {
+  const _SlotRow({
+    required this.siteName,
+    required this.operatorName,
+    required this.date,
+    required this.departTime,
+    required this.priceLabel,
+    required this.capacityLabel,
+    required this.full,
+    this.onBook,
+  });
+
+  final String siteName;
+  final String? operatorName;
+  final DateTime? date;
+  final String? departTime;
+  final String priceLabel;
+  final String capacityLabel;
+  final bool full;
+  final VoidCallback? onBook;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm + 2,
+      ),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: scheme.outline)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: scheme.outline),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  date != null ? DateFormat.d().format(date!) : '—',
+                  style: textTheme.titleMedium,
+                ),
+                if (date != null)
+                  Text(
+                    DateFormat.MMM().format(date!).toUpperCase(),
+                    style: textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 9,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  siteName,
+                  style: textTheme.titleMedium,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (operatorName != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    operatorName!,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+                const SizedBox(height: 6),
+                Text(
+                  '${date != null ? DateFormat.yMMMd().format(date!) : 'Date TBC'}'
+                  '${departTime != null ? ' · $departTime' : ''}',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '$priceLabel · $capacityLabel',
+                        style: textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      height: 36,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                          ),
+                          minimumSize: const Size(0, 36),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                          ),
+                        ),
+                        onPressed: full ? null : onBook,
+                        child: Text(full ? 'Full' : 'Join'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

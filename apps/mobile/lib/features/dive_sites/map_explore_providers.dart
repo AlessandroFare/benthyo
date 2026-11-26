@@ -16,6 +16,22 @@ final marineCurrentsGridProvider = FutureProvider.family<
   return ref.watch(marineCurrentsServiceProvider).fetchGrid(bounds);
 });
 
+final seaConditionsProvider =
+    FutureProvider.family<SeaConditions, LatLng>((ref, point) {
+  return ref.watch(marineCurrentsServiceProvider).fetchSeaConditions(point);
+});
+
+/// Camera + zoom kept outside [MapScreen] so switching tabs (which disposes
+/// the route) returns the diver to the same place on the chart.
+class MapViewState {
+  const MapViewState({required this.center, required this.zoom});
+
+  final LatLng center;
+  final double zoom;
+}
+
+final mapViewStateProvider = StateProvider<MapViewState?>((ref) => null);
+
 final siteLiveCurrentProvider =
     FutureProvider.family<MarineCurrentSample?, LatLng>((ref, point) {
   return ref.watch(marineCurrentsServiceProvider).fetchPoint(point);

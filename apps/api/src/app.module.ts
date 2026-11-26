@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { ThrottlerModule } from '@nestjs/throttler';
-import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { join } from 'path';
 import supabaseConfig from './config/supabase.config';
 import r2Config from './config/r2.config';
@@ -36,7 +36,9 @@ import { SocialModule } from './social/social.module';
 import { MarketplaceModule } from './marketplace/marketplace.module';
 import { BleSyncModule } from './ble-sync/ble-sync.module';
 import { AdminModule } from './admin/admin.module';
+import { SiteSubmissionsModule } from './site-submissions/site-submissions.module';
 import { BookingsModule } from './bookings/bookings.module';
+import { OperatorClaimsModule } from './operator-claims/operator-claims.module';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
@@ -47,7 +49,8 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
       envFilePath: [
         join(process.cwd(), '.env'),
         join(process.cwd(), '..', '.env'),
-        join(__dirname, '..', '..', '.env'),
+        join(process.cwd(), '..', '..', '.env'),
+        join(__dirname, '..', '..', '..', '.env'),
       ],
       load: [supabaseConfig, r2Config, resendConfig, aiVisionConfig],
     }),
@@ -86,9 +89,15 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
     MarketplaceModule,
     BleSyncModule,
     AdminModule,
+    SiteSubmissionsModule,
     BookingsModule,
+    OperatorClaimsModule,
   ],
   providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
     {
       provide: APP_INTERCEPTOR,
       useClass: LoggingInterceptor,

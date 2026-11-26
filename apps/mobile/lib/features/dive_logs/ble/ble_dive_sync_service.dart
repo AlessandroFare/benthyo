@@ -4,6 +4,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/config/api_config.dart';
+import 'dive_computer_catalog.dart';
 import 'gatt_dive_parser.dart';
 import 'shearwater_gatt_parser.dart';
 import 'suunto_gatt_parser.dart';
@@ -43,7 +44,17 @@ class BleDiveSyncService {
       final services = await device.discoverServices();
       final parser = _resolveParser(device, services);
       if (parser == null) {
-        throw StateError('Unsupported dive computer — try UDDF file import');
+        // The catalogue knows most computers; tell the diver the route for
+        // theirs instead of a dead end.
+        final match = matchDiveComputer(device.platformName);
+        if (match != null) {
+          throw StateError(
+            '${match.label} is not read over Bluetooth — ${match.path.hint}',
+          );
+        }
+        throw StateError(
+          'Unrecognised dive computer — import a UDDF or CSV export instead',
+        );
       }
 
       final dives = await parser.readDives(device, services);

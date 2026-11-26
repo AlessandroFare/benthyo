@@ -1,0 +1,151 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/supabase/supabase_client.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_scaffold.dart';
+import 'operator_claim_providers.dart';
+import 'operators_providers.dart';
+
+/// Ask to manage a centre that is already listed. The claim is reviewed before
+/// it grants anything, so the form collects what a moderator needs to check it.
+class OperatorClaimScreen extends ConsumerStatefulWidget {
+  const OperatorClaimScreen({super.key, required this.operatorId});
+
+  final String operatorId;
+
+  @override
+  ConsumerState<OperatorClaimScreen> createState() =>
+      _OperatorClaimScreenState();
+}
+
+class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _role = TextEditingController();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _phone = TextEditingController();
+  final _evidence = TextEditingController();
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _email.text = ref.read(supabaseClientProvider).auth.currentUser?.email ?? '';
+  }
+
+  @override
+  void dispose() {
+    _role.dispose();
+    _name.dispose();
+    _email.dispose();
+    _phone.dispose();
+    _evidence.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _sending = true);
+    try {
+      await ref.read(operatorClaimsRepositoryProvider).submit(
+            operatorId: widget.operatorId,
+            roleTitle: _role.text.trim(),
+            fullName: _name.text.trim().isEmpty ? null : _name.text.trim(),
+            email: _email.text.trim().isEmpty ? null : _email.text.trim(),
+            phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+            evidence:
+                _evidence.text.trim().isEmpty ? null : _evidence.text.trim(),
+          );
+      ref.invalidate(myOperatorClaimProvider(widget.operatorId));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Claim sent for review.')),
+        );
+        context.pop();
+      }
+    } catch (e) {
+      setState(() => _sending = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final operatorName =
+        ref.watch(operatorProvider(widget.operatorId)).valueOrNull?.name;
+
+    return AppScaffold(
+      title: 'Claim this listing',
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          children: [
+            Text(
+              operatorName == null
+                  ? 'Ask to manage this dive centre. A moderator checks every '
+                      'claim before access is granted.'
+                  : 'Ask to manage $operatorName. A moderator checks every '
+                      'claim before access is granted.',
+              style: textTheme.bodyMedium,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            TextFormField(
+              controller: _role,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'Your role at the centre',
+                hintText: 'Owner, manager, instructor...',
+              ),
+              validator: (v) =>
+                  (v == null || v.trim().length < 2) ? 'Tell us your role' : null,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextFormField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Your full name'),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextFormField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Email'),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextFormField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Phone'),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextFormField(
+              controller: _evidence,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'How can we verify this? (for the reviewer)',
+                hintText: 'Registration number, a booking confirmation, '
+                    'the centre website where you are listed...',
+              ),
+              validator: (v) => (v == null || v.trim().length < 10)
+                  ? 'Give the reviewer something to check'
+                  : null,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton(
+              onPressed: _sending ? null : _submit,
+              child: Text(_sending ? 'Sending...' : 'Send claim'),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+          ],
+        ),
+      ),
+    );
+  }
+}

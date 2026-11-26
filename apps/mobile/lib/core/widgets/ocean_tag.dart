@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
+/// Compact chart stamp. Square by default, with an optional tonal fill.
 class OceanTag extends StatelessWidget {
   const OceanTag({
     super.key,
@@ -16,27 +17,24 @@ class OceanTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final resolvedColor = color ??
-        (isDark
-            ? AppColors.accent.withValues(alpha: 0.15)
-            : AppColors.primary.withValues(alpha: 0.12));
-    final resolvedTextColor =
-        textColor ?? (isDark ? AppColors.accent : AppColors.primary);
+    final scheme = Theme.of(context).colorScheme;
+    final resolvedColor = color ?? scheme.secondaryContainer;
+    final resolvedTextColor = textColor ?? scheme.onSecondaryContainer;
 
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm + 2,
-        vertical: AppSpacing.xs + 2,
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
       ),
       decoration: BoxDecoration(
         color: resolvedColor,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: resolvedTextColor,
+              letterSpacing: 0.6,
               fontWeight: FontWeight.w600,
             ),
       ),

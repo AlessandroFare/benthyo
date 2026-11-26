@@ -9,12 +9,16 @@ class SpeciesPickerSheet extends ConsumerStatefulWidget {
   const SpeciesPickerSheet({super.key});
 
   static Future<Species?> pick(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return showModalBottomSheet<Species>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      showDragHandle: true,
+      backgroundColor: scheme.surfaceContainerHighest,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.lg),
+        ),
       ),
       builder: (context) => const SpeciesPickerSheet(),
     );
@@ -32,40 +36,33 @@ class _SpeciesPickerSheetState extends ConsumerState<SpeciesPickerSheet> {
     final speciesAsync = _query.isEmpty
         ? ref.watch(speciesListProvider)
         : ref.watch(speciesSearchProvider(_query));
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.only(
-          left: AppSpacing.lg,
-          right: AppSpacing.lg,
+          left: AppSpacing.md,
+          right: AppSpacing.md,
           top: AppSpacing.sm,
-          bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
+          bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.black12,
-                  borderRadius: BorderRadius.circular(999),
-                ),
+            Text(
+              'SPECIES',
+              style: textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                letterSpacing: 1.2,
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'Species heatmap',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
+            Text('Choose a species', style: textTheme.headlineSmall),
             const SizedBox(height: AppSpacing.sm),
             TextField(
               decoration: const InputDecoration(
-                hintText: 'Search species...',
+                hintText: 'Search species',
                 prefixIcon: Icon(Icons.search),
               ),
               onChanged: (value) => setState(() => _query = value.trim()),
@@ -74,19 +71,69 @@ class _SpeciesPickerSheetState extends ConsumerState<SpeciesPickerSheet> {
             Flexible(
               child: speciesAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Text('$e'),
-                data: (species) => ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: species.length.clamp(0, 30),
-                  itemBuilder: (context, index) {
-                    final s = species[index];
-                    return ListTile(
-                      title: Text(s.displayName()),
-                      subtitle: Text(s.scientificName),
-                      onTap: () => Navigator.pop(context, s),
-                    );
-                  },
+                error: (e, _) => Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Text(
+                    'Could not load species.',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: scheme.error,
+                    ),
+                  ),
                 ),
+                data: (species) {
+                  final count = species.length > 30 ? 30 : species.length;
+                  return ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: count,
+                    itemBuilder: (context, index) {
+                      final s = species[index];
+                      return Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => Navigator.pop(context, s),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpacing.sm + 2,
+                            ),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(color: scheme.outline),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        s.displayName(),
+                                        style: textTheme.bodyMedium,
+                                      ),
+                                      Text(
+                                        s.scientificName,
+                                        style: textTheme.labelSmall?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                          fontStyle: FontStyle.italic,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right,
+                                  size: 18,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
               ),
             ),
           ],

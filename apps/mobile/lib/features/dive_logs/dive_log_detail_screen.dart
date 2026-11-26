@@ -1,15 +1,74 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 
+import '../../core/config/api_config.dart';
 import '../../core/models/dive_log.dart';
 import '../../core/models/enums.dart';
+import '../../core/models/sighting.dart';
+import '../../core/settings/units.dart';
+import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/species_thumb.dart';
+import '../../core/widgets/video_player_screen.dart';
+import '../../core/widgets/wheel_picker_sheet.dart';
+import '../dive_sites/dive_sites_providers.dart';
+import '../gear/gear_providers.dart';
+import '../sightings/sightings_providers.dart';
+import '../social/widgets/send_dive_sheet.dart';
+import '../uploads/uploads_repository.dart';
+import 'dive_logs_providers.dart';
 import 'export/dive_export_service.dart';
 import 'widgets/dive_profile_chart.dart';
-import 'dive_logs_providers.dart';
+
+/// The photos a diver has placed on the profile, in chart coordinates.
+List<DiveProfilePin> _pinsFor(DiveLog log) {
+  final pins = <DiveProfilePin>[];
+  for (var i = 0; i < log.mediaUrls.length; i++) {
+    final url = log.mediaUrls[i];
+    final minutes = i < log.mediaTimes.length ? log.mediaTimes[i] : null;
+    if (minutes == null || isVideoUrl(url)) continue;
+    pins.add(DiveProfilePin(timeSec: minutes * 60, url: url));
+  }
+  return pins;
+}
+
+/// Opens one dive photo full screen, or plays a video. Shared by the photo
+/// strip and the thumbnails on the profile.
+void showDiveMedia(BuildContext context, String url) {
+  if (isVideoUrl(url)) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => VideoPlayerScreen(url: url)),
+    );
+    return;
+  }
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => Dialog(
+      insetPadding: const EdgeInsets.all(AppSpacing.md),
+      backgroundColor: AppColors.chartGround,
+      child: InteractiveViewer(
+        child: Image.network(
+          url,
+          fit: BoxFit.contain,
+          webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+          errorBuilder: (_, __, ___) => const SizedBox(
+            height: 200,
+            child: Center(
+              child: Icon(Icons.broken_image_outlined, color: AppColors.ink3),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 class DiveLogDetailScreen extends ConsumerWidget {
   const DiveLogDetailScreen({super.key, required this.logId});
@@ -19,7 +78,11 @@ class DiveLogDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final logAsync = ref.watch(diveLogProvider(logId));
+    final units = ref.watch(unitsProvider);
     final dateFormat = DateFormat.yMMMMd();
+    final textTheme = Theme.of(context).textTheme;
+
+    final me = ref.watch(currentUserProvider);
 
     return AppScaffold(
       title: 'Dive Log',
@@ -27,10 +90,51 @@ class DiveLogDetailScreen extends ConsumerWidget {
         logAsync.when(
           data: (log) => log == null
               ? const SizedBox.shrink()
-              : IconButton(
-                  tooltip: 'Export dive log',
-                  icon: const Icon(Icons.upload_file_outlined),
-                  onPressed: () => _showExportSheet(context, log),
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Share dive',
+                      icon: const Icon(Icons.ios_share),
+                      onPressed: () => _shareDive(context, ref, log),
+                    ),
+                    // Edit, export and delete belong to the diver who wrote
+                    // the log; a shared public log shows the dive alone.
+                    if (me != null && log.userId == me.id) ...[
+                      IconButton(
+                        tooltip: 'Edit dive log',
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () =>
+                            context.push('/dive-logs/${log.id}/edit'),
+                      ),
+                      IconButton(
+                        tooltip: 'Export dive log',
+                        icon: const Icon(Icons.upload_file_outlined),
+                        onPressed: () => _showExportSheet(context, ref, log),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: 'More actions',
+                        onSelected: (value) {
+                          if (value == 'delete') {
+                            _confirmDelete(context, ref, log);
+                          }
+                          if (value == 'send') {
+                            _sendToBuddy(context, ref, log);
+                          }
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: 'send',
+                            child: Text('Send to a buddy'),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Delete dive'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
                 ),
           loading: () => const SizedBox.shrink(),
           error: (_, __) => const SizedBox.shrink(),
@@ -42,55 +146,179 @@ class DiveLogDetailScreen extends ConsumerWidget {
           if (log == null) {
             return const Center(child: Text('Dive log not found'));
           }
+          final sac = _sacLpm(log);
+          final gearNames = ref
+              .watch(gearItemsProvider)
+              .valueOrNull
+              ?.where((g) => log.gearItemIds.contains(g.id))
+              .map((g) => g.name)
+              .toList() ??
+              const <String>[];
+          // The log stores only the site id; the name belongs in the header.
+          final site = log.diveSiteId == null
+              ? null
+              : ref.watch(diveSiteProvider(log.diveSiteId!)).valueOrNull;
           return ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.only(bottom: AppSpacing.xl),
             children: [
-              Text(
-                dateFormat.format(log.diveDate),
-                style: Theme.of(context).textTheme.headlineMedium,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            dateFormat.format(log.diveDate),
+                            style: textTheme.displaySmall,
+                          ),
+                          if (site != null)
+                            Padding(
+                              padding:
+                                  const EdgeInsets.only(top: AppSpacing.xs),
+                              child: Text(
+                                site.name,
+                                style: textTheme.bodyMedium?.copyWith(
+                                  color: AppColors.ink2,
+                                ),
+                              ),
+                            ),
+                          if (log.diveNumber != null)
+                            Text(
+                              'DIVE #${log.diveNumber}',
+                              style: textTheme.labelMedium?.copyWith(
+                                color: AppColors.ink3,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${units.displayDepth(log.maxDepthM)}',
+                          style: textTheme.displayLarge,
+                        ),
+                        Text(
+                          units.isMetric ? 'M MAX' : 'FT MAX',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: AppColors.ink3,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              if (log.diveNumber != null)
-                Text(
-                  'Dive #${log.diveNumber}',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              const SizedBox(height: AppSpacing.lg),
-              _DetailTile('Max depth', '${log.maxDepthM} m'),
-              if (log.avgDepthM != null)
-                _DetailTile('Avg depth', '${log.avgDepthM} m'),
-              _DetailTile('Duration', '${log.durationMin} min'),
-              _DetailTile('Gas mix', log.gasMix.dbValue),
-              if (log.visibilityM != null)
-                _DetailTile('Visibility', '${log.visibilityM} m'),
-              if (log.currentStrength != null)
-                _DetailTile('Current', log.currentStrength!.dbValue),
-              if (log.waterTempSurfaceC != null)
-                _DetailTile('Surface temp', '${log.waterTempSurfaceC} °C'),
-              if (log.waterTempBottomC != null)
-                _DetailTile('Bottom temp', '${log.waterTempBottomC} °C'),
-              if (log.tankStartBar != null)
-                _DetailTile('Start pressure', '${log.tankStartBar} bar'),
-              if (log.tankEndBar != null)
-                _DetailTile('End pressure', '${log.tankEndBar} bar'),
-              if (log.buddyName != null) _DetailTile('Buddy', log.buddyName!),
-              if (log.rating != null) _DetailTile('Rating', '${log.rating}/5'),
-              if (log.syncedAt == null)
-                const ListTile(
-                  leading: Icon(Icons.cloud_off, color: AppColors.error),
-                  title: Text('Saved on device — will sync when online'),
-                  subtitle: Text('Pending sync'),
-                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: Container(height: 1, color: AppColors.rule),
+              ),
               if (log.profileSamples.length >= 2)
-                DiveProfileChart(
-                  samples: log.profileSamples
-                      .map(DiveProfileSample.fromJson)
-                      .toList(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    0,
+                  ),
+                  child: DiveProfileChart(
+                    samples: log.profileSamples
+                        .map(DiveProfileSample.fromJson)
+                        .toList(),
+                    units: units,
+                    pins: _pinsFor(log),
+                    onTapPin: (pin) => showDiveMedia(context, pin.url),
+                  ),
                 ),
+              _MediaSection(log: log),
+              _MarineLifeSection(log: log),
+              const SectionHeader(title: 'Dive'),
+              _DetailRow('Type', log.diveType.label),
+              if (log.entryTime != null)
+                _DetailRow('Entry', _hm(log.entryTime!)),
+              if (log.exitTime != null) _DetailRow('Exit', _hm(log.exitTime!)),
+              if (log.avgDepthM != null)
+                _DetailRow('Avg depth', units.depth(log.avgDepthM!)),
+              _DetailRow('Duration', '${log.durationMin} min'),
+              if (log.diveType == DiveType.scuba) ...[
+                _DetailRow('Gas mix', log.gasMix.label),
+                if (log.tankSizeL != null)
+                  _DetailRow('Tank', units.volume(log.tankSizeL!)),
+              ],
+              const SectionHeader(title: 'Conditions'),
+              if (log.visibilityM != null)
+                _DetailRow('Visibility', units.depth(log.visibilityM!)),
+              if (log.currentStrength != null)
+                _DetailRow('Current', log.currentStrength!.label),
+              if (log.waterTempSurfaceC != null)
+                _DetailRow(
+                  'Surface temp',
+                  units.temperature(log.waterTempSurfaceC!),
+                ),
+              if (log.waterTempBottomC != null)
+                _DetailRow(
+                  'Bottom temp',
+                  units.temperature(log.waterTempBottomC!),
+                ),
+              if (log.diveType == DiveType.scuba) ...[
+                if (log.tankStartBar != null)
+                  _DetailRow(
+                    'Start pressure',
+                    units.pressure(log.tankStartBar!),
+                  ),
+                if (log.tankEndBar != null)
+                  _DetailRow('End pressure', units.pressure(log.tankEndBar!)),
+                if (sac != null) _DetailRow('SAC / RMV', units.sac(sac)),
+              ],
+              if (log.sky != null ||
+                  log.airTempC != null ||
+                  log.windStrength != null ||
+                  log.swellM != null)
+                const SectionHeader(title: 'Weather'),
+              if (log.sky != null) _DetailRow('Sky', log.sky!.label),
+              if (log.airTempC != null)
+                _DetailRow('Air temp', units.temperature(log.airTempC!)),
+              if (log.windStrength != null)
+                _DetailRow('Wind', log.windStrength!.label),
+              if (log.swellM != null)
+                _DetailRow('Swell', units.waveHeight(log.swellM!)),
+              if (log.suitType != null ||
+                  log.weightKg != null ||
+                  gearNames.isNotEmpty)
+                const SectionHeader(title: 'Exposure & gear'),
+              if (log.suitType != null)
+                _DetailRow('Suit', log.suitType!.label),
+              if (log.weightKg != null)
+                _DetailRow('Weight', units.weight(log.weightKg!)),
+              if (gearNames.isNotEmpty)
+                _DetailRow('Gear', gearNames.join(', ')),
+              if (log.buddyName != null || log.rating != null)
+                const SectionHeader(title: 'Buddy & rating'),
+              if (log.buddyName != null) _DetailRow('Buddy', log.buddyName!),
+              if (log.rating != null) _DetailRow('Rating', '${log.rating}/5'),
+              if (log.syncedAt == null) const _PendingSyncNotice(),
               if (log.notes != null) ...[
-                const SizedBox(height: AppSpacing.lg),
-                Text('Notes', style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: AppSpacing.sm),
-                Text(log.notes!),
+                const SectionHeader(title: 'Notes'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  child: Text(
+                    log.notes!,
+                    style: textTheme.bodyMedium?.copyWith(height: 1.5),
+                  ),
+                ),
               ],
             ],
           );
@@ -100,9 +328,45 @@ class DiveLogDetailScreen extends ConsumerWidget {
   }
 }
 
-void _showExportSheet(BuildContext context, DiveLog log) {
+/// A one-line summary plus the dive's link, for the system share sheet.
+Future<void> _shareDive(
+  BuildContext context,
+  WidgetRef ref,
+  DiveLog log,
+) async {
+  final site = log.diveSiteId == null
+      ? null
+      : await ref.read(diveSiteProvider(log.diveSiteId!).future);
+  if (!context.mounted) return;
+  final units = ref.read(unitsProvider);
+  final where = site?.name ?? 'a dive';
+  SharePlus.instance.share(
+    ShareParams(
+      text: 'I logged $where \u00b7 ${units.depth(log.maxDepthM)} \u00b7 '
+          '${log.durationMin} min \u00b7 '
+          '${DateFormat.yMMMd().format(log.diveDate)}\n'
+          '${ApiConfig.shareLink('/dive-logs/${log.id}')}',
+      subject: 'Dive on Benthyo',
+    ),
+  );
+}
+
+Future<void> _sendToBuddy(
+  BuildContext context,
+  WidgetRef ref,
+  DiveLog log,
+) async {
+  final site = log.diveSiteId == null
+      ? null
+      : await ref.read(diveSiteProvider(log.diveSiteId!).future);
+  if (!context.mounted) return;
+  await showSendDiveSheet(context, ref, log, siteName: site?.name);
+}
+
+void _showExportSheet(BuildContext context, WidgetRef ref, DiveLog log) {
   showModalBottomSheet<void>(
     context: context,
+    showDragHandle: true,
     builder: (sheetCtx) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -120,29 +384,73 @@ void _showExportSheet(BuildContext context, DiveLog log) {
               ),
               child: Text(
                 'Export dive log',
-                style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(sheetCtx).textTheme.titleLarge,
               ),
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.map_outlined),
               title: const Text('GPX (GPS Exchange Format)'),
-              subtitle: const Text('Compatible with Subsurface, Garmin Connect'),
-              onTap: () {
+              subtitle:
+                  const Text('Compatible with Subsurface, Garmin Connect'),
+              onTap: () async {
                 Navigator.pop(sheetCtx);
-                DiveExportService.share(log, DiveExportFormat.gpx);
+                double? latitude;
+                double? longitude;
+                final siteId = log.diveSiteId;
+                if (siteId != null) {
+                  try {
+                    final site =
+                        await ref.read(diveSiteProvider(siteId).future);
+                    latitude = site?.location.latitude;
+                    longitude = site?.location.longitude;
+                  } catch (_) {
+                    // Site lookup failed (offline): export without GPS.
+                  }
+                }
+                await DiveExportService.share(
+                  log,
+                  DiveExportFormat.gpx,
+                  latitude: latitude,
+                  longitude: longitude,
+                );
               },
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.scuba_diving_outlined),
               title: const Text('UDDF (Universal Dive Data Format)'),
-              subtitle: const Text('Compatible with Subsurface, DivingLog, Dive+'),
+              subtitle:
+                  const Text('Compatible with Subsurface, DivingLog, Dive+'),
               onTap: () {
                 Navigator.pop(sheetCtx);
                 DiveExportService.share(log, DiveExportFormat.uddf);
+              },
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.table_chart_outlined),
+              title: const Text('CSV (spreadsheet)'),
+              subtitle: const Text(
+                'One row, metric units — Excel, Numbers, Sheets',
+              ),
+              onTap: () async {
+                Navigator.pop(sheetCtx);
+                String? name;
+                final siteId = log.diveSiteId;
+                if (siteId != null) {
+                  try {
+                    name =
+                        (await ref.read(diveSiteProvider(siteId).future))?.name;
+                  } catch (_) {
+                    // Site lookup failed (offline): export without the name.
+                  }
+                }
+                await DiveExportService.share(
+                  log,
+                  DiveExportFormat.csv,
+                  siteName: name,
+                );
               },
             ),
           ],
@@ -152,18 +460,628 @@ void _showExportSheet(BuildContext context, DiveLog log) {
   );
 }
 
-class _DetailTile extends StatelessWidget {
-  const _DetailTile(this.label, this.value);
+Future<void> _confirmDelete(
+  BuildContext context,
+  WidgetRef ref,
+  DiveLog log,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Delete this dive?'),
+      content: const Text(
+        'The log is removed from your logbook. This cannot be undone.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+
+  try {
+    await ref.read(diveLogsRepositoryProvider).delete(
+          id: log.id,
+          isOnline: await ref.read(isOnlineProvider.future),
+        );
+    ref.invalidate(diveLogsProvider);
+    ref.invalidate(diveLogProvider(log.id));
+    if (!context.mounted) return;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/dive-logs');
+    }
+  } catch (error) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Could not delete the dive: $error')),
+    );
+  }
+}
+
+String _hm(DateTime time) => DateFormat.Hm().format(time.toLocal());
+
+/// Surface air consumption in litres per minute. Needs the tank and an
+/// average depth: using max depth would overstate the rate.
+double? _sacLpm(DiveLog log) {
+  final start = log.tankStartBar;
+  final end = log.tankEndBar;
+  final size = log.tankSizeL;
+  final avg = log.avgDepthM;
+  if (start == null || end == null || size == null || avg == null) return null;
+  return calculateSacLpm(
+    durationMin: log.durationMin,
+    tankStartBar: start,
+    tankEndBar: end,
+    tankSizeL: size,
+    avgDepthM: avg,
+  );
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow(this.label, this.value);
 
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(label, style: Theme.of(context).textTheme.bodySmall),
-      subtitle: Text(value, style: Theme.of(context).textTheme.titleMedium),
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm + 4,
+      ),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.rule)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label.toUpperCase(),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: AppColors.ink3,
+                    letterSpacing: 1.2,
+                  ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Flexible(
+            child: Text(
+              value,
+              style: Theme.of(context).textTheme.bodyMedium,
+              textAlign: TextAlign.right,
+            ),
+          ),
+        ],
+      ),
     );
+  }
+}
+
+/// Marine life recorded on this dive (the ScubaSpot "AI-spotted" panel), read
+/// from `sightings.dive_log_id`. Adding here pre-fills the site and the dive.
+class _MarineLifeSection extends ConsumerWidget {
+  const _MarineLifeSection({required this.log});
+
+  final DiveLog log;
+
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final params = <String, String>{
+      'diveLogId': log.id,
+      if (log.diveSiteId != null) 'siteId': log.diveSiteId!,
+    };
+    final query = Uri(queryParameters: params).query;
+    await context.push('/sightings/add?$query');
+    ref.invalidate(sightingsForDiveProvider(log.id));
+    ref.invalidate(userSightingsProvider);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sightingsAsync = ref.watch(sightingsForDiveProvider(log.id));
+    final textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: 'Marine life',
+          trailing: TextButton.icon(
+            onPressed: () => _add(context, ref),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Spot'),
+          ),
+        ),
+        AsyncValueWidget(
+          value: sightingsAsync,
+          isEmpty: (items) => items.isEmpty,
+          empty: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              0,
+            ),
+            child: Text(
+              'Nothing spotted yet. Add the species you saw on this dive.',
+              style: textTheme.bodySmall?.copyWith(color: AppColors.ink3),
+            ),
+          ),
+          data: (items) => Column(
+            children: [
+              for (var i = 0; i < items.length; i++)
+                _MarineLifeRow(sighting: items[i], variant: i),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MarineLifeRow extends StatelessWidget {
+  const _MarineLifeRow({required this.sighting, required this.variant});
+
+  final SightingWithDetails sighting;
+  final int variant;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final imageUrl = sighting.speciesImageUrl;
+    final title = sighting.speciesName ?? sighting.speciesScientificName ?? 'Species';
+    final (confidenceLabel, color) =
+        switch (sighting.confidenceLevel) {
+      ConfidenceLevel.certain => ('CERTAIN', AppColors.deep),
+      ConfidenceLevel.likely => ('LIKELY', AppColors.deep),
+      ConfidenceLevel.uncertain => ('UNCERTAIN', AppColors.ink3),
+    };
+    final verified = sighting.verifiedBy != null;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm + 2,
+      ),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.rule)),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: imageUrl != null
+                  ? CachedNetworkImage(
+                      imageUrl: imageUrl,
+                      fit: BoxFit.cover,
+                      // R2 has no CORS headers yet, so web needs the <img>
+                      // fallback rather than a CanvasKit fetch.
+                      errorWidget: (_, __, ___) =>
+                          SpeciesThumb(width: 48, height: 48, variant: variant),
+                    )
+                  : SpeciesThumb(width: 48, height: 48, variant: variant),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: textTheme.bodyMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (sighting.speciesScientificName != null &&
+                    sighting.speciesName != null)
+                  Text(
+                    sighting.speciesScientificName!,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: AppColors.ink3,
+                      fontStyle: FontStyle.italic,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    if (sighting.count > 1) ...[
+                      Text(
+                        '×${sighting.count}',
+                        style: textTheme.labelSmall?.copyWith(color: color),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    Text(
+                      verified ? 'VERIFIED' : confidenceLabel,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: verified ? AppColors.signal : color,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PendingSyncNotice extends StatelessWidget {
+  const _PendingSyncNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        0,
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.sm + 4),
+        decoration: BoxDecoration(
+          color: AppColors.data.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          border: Border.all(color: AppColors.deep.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.sync_outlined, size: 16, color: AppColors.deep),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                'Saved on device — will sync when online.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.deep,
+                    ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One photo or video in the strip. A photo that has been placed on the dive
+/// profile carries a small minute badge; long-pressing it moves or clears that
+/// placement.
+class _MediaTile extends StatelessWidget {
+  const _MediaTile({
+    required this.url,
+    required this.minutes,
+    required this.onTap,
+    this.onLongPress,
+  });
+
+  final String url;
+  final int? minutes;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final tile = ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: isVideoUrl(url) ? _video() : _photo(),
+    );
+    final child = minutes == null
+        ? tile
+        : Stack(
+            children: [
+              tile,
+              Positioned(
+                left: 4,
+                bottom: 4,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  color: AppColors.chartGround.withValues(alpha: 0.82),
+                  child: Text(
+                    '$minutes min',
+                    style: const TextStyle(
+                      color: AppColors.chartInk,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: child,
+    );
+  }
+
+  Widget _photo() {
+    return Image.network(
+      url,
+      width: 104,
+      height: 104,
+      fit: BoxFit.cover,
+      // R2 serves images without CORS headers, so on web the CanvasKit fetch
+      // fails; the HTML <img> fallback is not subject to same-origin policy.
+      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+      errorBuilder: (_, __, ___) => Container(
+        width: 104,
+        height: 104,
+        color: AppColors.rule,
+        child: const Icon(Icons.broken_image_outlined, color: AppColors.ink3),
+      ),
+    );
+  }
+
+  /// A video tile: the app cannot cheaply render a first frame, so the tile is
+  /// a labelled play badge; the tap opens the player.
+  Widget _video() {
+    return Container(
+      width: 104,
+      height: 104,
+      color: AppColors.deep,
+      child: const Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.play_circle_fill, color: Colors.white, size: 36),
+          SizedBox(height: AppSpacing.xs),
+          Text('Video', style: TextStyle(color: Colors.white, fontSize: 11)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Photos and video on the dive. Uploads go to R2 when the API presign is
+/// reachable and to Supabase Storage when it is not; the resulting URLs are
+/// appended to the log's `media_urls`.
+class _MediaSection extends ConsumerStatefulWidget {
+  const _MediaSection({required this.log});
+
+  final DiveLog log;
+
+  @override
+  ConsumerState<_MediaSection> createState() => _MediaSectionState();
+}
+
+class _MediaSectionState extends ConsumerState<_MediaSection> {
+  bool _busy = false;
+
+  Future<void> _add() async {
+    final picked = await ImagePicker().pickMultiImage(
+      imageQuality: 82,
+      maxWidth: 2000,
+    );
+    if (picked.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      final repo = ref.read(uploadsRepositoryProvider);
+      final urls = <String>[];
+      for (final file in picked.take(6)) {
+        urls.add(
+          await repo.uploadBytes(
+            bytes: await file.readAsBytes(),
+            contentType: contentTypeForPath(file.name),
+            folder: 'dive-logs',
+          ),
+        );
+      }
+      // Append without touching the rest of the log: an edit elsewhere must
+      // never wipe the photos.
+      await _appendUrls(urls);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not add photos: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _addVideo() async {
+    final picked = await ImagePicker().pickVideo(
+      source: ImageSource.gallery,
+      maxDuration: const Duration(minutes: 5),
+    );
+    if (picked == null) return;
+    setState(() => _busy = true);
+    try {
+      final url = await ref.read(uploadsRepositoryProvider).uploadBytes(
+            bytes: await picked.readAsBytes(),
+            contentType: picked.mimeType ?? contentTypeForPath(picked.name),
+            folder: 'dive-logs',
+          );
+      await _appendUrls([url]);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not add the video: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _appendUrls(List<String> urls) async {
+    final client = ref.read(supabaseClientProvider);
+    final row = await client
+        .from('dive_logs')
+        .select('media_urls, media_times')
+        .eq('id', widget.log.id)
+        .maybeSingle();
+    final current = (row?['media_urls'] as List<dynamic>? ?? [])
+        .map((e) => e as String)
+        .toList();
+    // `media_times` is index-aligned with `media_urls`; a new photo starts
+    // unplaced, so the array is padded to match.
+    final times = (row?['media_times'] as List<dynamic>? ?? [])
+        .map((e) => (e as num?)?.toInt())
+        .toList();
+    while (times.length < current.length) {
+      times.add(null);
+    }
+    await client.from('dive_logs').update({
+      'media_urls': [...current, ...urls],
+      'media_times': [...times, ...List<int?>.filled(urls.length, null)],
+    }).eq('id', widget.log.id);
+    ref.invalidate(diveLogProvider(widget.log.id));
+    ref.invalidate(diveLogsProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final urls = widget.log.mediaUrls;
+    final times = _paddedTimes();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: 'Photos & video',
+          trailing: _busy
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton.icon(
+                      onPressed: _add,
+                      icon: const Icon(
+                        Icons.add_photo_alternate_outlined,
+                        size: 18,
+                      ),
+                      label: const Text('Add'),
+                    ),
+                    TextButton.icon(
+                      onPressed: _addVideo,
+                      icon: const Icon(Icons.videocam_outlined, size: 18),
+                      label: const Text('Video'),
+                    ),
+                  ],
+                ),
+        ),
+        if (urls.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              0,
+            ),
+            child: Text(
+              'No photos yet. Add the ones from the boat.',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: AppColors.ink3),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              0,
+            ),
+            child: Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (var i = 0; i < urls.length; i++)
+                  _MediaTile(
+                    url: urls[i],
+                    minutes: i < times.length ? times[i] : null,
+                    onTap: () => _open(context, urls[i]),
+                    // Only a still can go on the profile; a video has no
+                    // single moment to pin.
+                    onLongPress: isVideoUrl(urls[i])
+                        ? null
+                        : () => _placeOnProfile(i),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _open(BuildContext context, String url) => showDiveMedia(context, url);
+
+  /// Index-aligned copy of `media_times`, long enough for every URL.
+  List<int?> _paddedTimes() {
+    final times = [...widget.log.mediaTimes];
+    while (times.length < widget.log.mediaUrls.length) {
+      times.add(null);
+    }
+    return times;
+  }
+
+  Future<void> _saveTimes(List<int?> times) async {
+    await ref
+        .read(supabaseClientProvider)
+        .from('dive_logs')
+        .update({'media_times': times}).eq('id', widget.log.id);
+    ref.invalidate(diveLogProvider(widget.log.id));
+    ref.invalidate(diveLogsProvider);
+  }
+
+  /// Place a photo at a minute on the profile, or take it off again. Photos
+  /// are added the day after the dive, so the diver tells us when it was.
+  Future<void> _placeOnProfile(int index) async {
+    final times = _paddedTimes();
+    final placed = index < times.length ? times[index] : null;
+    final duration = widget.log.durationMin > 0 ? widget.log.durationMin : 60;
+    final action = await showOptionSheet<String>(
+      context: context,
+      title: 'On the dive profile',
+      options: [if (placed != null) 'clear', 'place'],
+      labelBuilder: (option) => switch (option) {
+        'clear' => 'Remove from the profile',
+        _ => placed == null
+            ? 'Place on the profile'
+            : 'Move from minute $placed',
+      },
+    );
+    if (action == null || !mounted) return;
+    if (action == 'clear') {
+      times[index] = null;
+      await _saveTimes(times);
+      return;
+    }
+    final picked = await showWheelPickerSheet<int>(
+      context: context,
+      title: 'Minutes into the dive',
+      values: List.generate(duration + 1, (i) => i),
+      initialValue: placed ?? (duration ~/ 2),
+      labelBuilder: (v) => '$v min',
+    );
+    if (picked == null) return;
+    times[index] = picked;
+    await _saveTimes(times);
   }
 }

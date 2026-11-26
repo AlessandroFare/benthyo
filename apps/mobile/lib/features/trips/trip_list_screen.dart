@@ -1,57 +1,13 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
-import '../../core/config/api_config.dart';
-import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
-
-final tripsProvider = FutureProvider<List<TripSummary>>((ref) async {
-  final supabase = ref.watch(supabaseClientProvider);
-  final token = supabase.auth.currentSession?.accessToken;
-  if (token == null) return [];
-
-  final res = await http.get(
-    Uri.parse('${ApiConfig.baseUrl}/trips'),
-    headers: {'Authorization': 'Bearer $token'},
-  );
-  if (res.statusCode != 200) throw Exception('Failed to load trips');
-  final body = jsonDecode(res.body) as dynamic;
-  final list = body is List ? body : ((body as Map<String, dynamic>)['data'] as List<dynamic>? ?? []);
-  return list
-      .map((e) => TripSummary.fromJson(e as Map<String, dynamic>))
-      .toList();
-});
-
-class TripSummary {
-  const TripSummary({
-    required this.id,
-    required this.name,
-    required this.startDate,
-    required this.endDate,
-    this.region,
-  });
-
-  final String id;
-  final String name;
-  final DateTime startDate;
-  final DateTime endDate;
-  final String? region;
-
-  factory TripSummary.fromJson(Map<String, dynamic> json) => TripSummary(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        startDate: DateTime.parse(json['start_date'] as String),
-        endDate: DateTime.parse(json['end_date'] as String),
-        region: json['region'] as String?,
-      );
-}
+import '../../core/widgets/empty_state.dart';
+import 'trip_providers.dart';
 
 class TripListScreen extends ConsumerWidget {
   const TripListScreen({super.key});
@@ -66,79 +22,297 @@ class TripListScreen extends ConsumerWidget {
       body: AsyncValueWidget(
         value: tripsAsync,
         isEmpty: (trips) => trips.isEmpty,
-        empty: const Center(
-          child: Text(
-            'Plan a group trip — collect waivers, share itinerary, track gear.',
-          ),
+        empty: EmptyState(
+          icon: Icons.sailing_outlined,
+          title: 'No trips yet',
+          subtitle: 'Plan a group trip — collect waivers, share the '
+              'itinerary, track gear.',
+          actionLabel: 'Plan a trip',
+          onAction: () => _createTrip(context, ref),
         ),
-        data: (trips) => ListView.separated(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          itemCount: trips.length,
-          separatorBuilder: (_, __) => const Divider(height: 1),
-          itemBuilder: (context, index) {
-            final trip = trips[index];
-            return ListTile(
-              title: Text(trip.name),
-              subtitle: Text(
-                '${dateFormat.format(trip.startDate)} – ${dateFormat.format(trip.endDate)}'
-                '${trip.region != null ? ' · ${trip.region}' : ''}',
+        data: (trips) {
+          final text = Theme.of(context).textTheme;
+          return ListView(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'DIVE TRIPS',
+                                style: text.labelMedium?.copyWith(
+                                  color: AppColors.ink3,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${trips.length} '
+                                '${trips.length == 1 ? 'trip' : 'trips'} planned',
+                                style: text.titleSmall?.copyWith(
+                                  color: AppColors.ink2,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        FilledButton(
+                          onPressed: () => _createTrip(context, ref),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            backgroundColor: AppColors.signal,
+                            foregroundColor: AppColors.onSignal,
+                            textStyle: text.labelLarge?.copyWith(
+                              fontSize: 15,
+                              color: AppColors.onSignal,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.add, size: 18),
+                              SizedBox(width: 4),
+                              Text('Plan a trip'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Container(height: 1, color: AppColors.rule),
+                  ],
+                ),
               ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push('/trips/${trip.id}'),
-            );
-          },
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _createTrip(context, ref),
-        child: const Icon(Icons.add),
+              for (final trip in trips)
+                _TripRow(
+                  trip: trip,
+                  dates: '${dateFormat.format(trip.startDate)} – '
+                      '${dateFormat.format(trip.endDate)}',
+                  onTap: () => context.push('/trips/${trip.id}'),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
 
   Future<void> _createTrip(BuildContext context, WidgetRef ref) async {
     final nameController = TextEditingController(text: 'Dive trip');
+    final regionController = TextEditingController();
     final now = DateTime.now();
-    final start = DateTime(now.year, now.month, now.day + 7);
-    final end = start.add(const Duration(days: 6));
+    var start = DateTime(now.year, now.month, now.day + 7);
+    var end = start.add(const Duration(days: 6));
 
     final result = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New trip'),
-        content: TextField(
-          controller: nameController,
-          decoration: const InputDecoration(labelText: 'Trip name'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Create'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('New trip'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'Trip name'),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: regionController,
+                decoration: const InputDecoration(labelText: 'Region'),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.event_outlined, size: 18),
+                      label: Text(DateFormat.yMMMd().format(start)),
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: ctx,
+                          initialDate: start,
+                          firstDate: DateTime(now.year - 1),
+                          lastDate: DateTime(now.year + 5),
+                        );
+                        if (picked == null) return;
+                        setLocal(() {
+                          start = picked;
+                          if (end.isBefore(start)) end = start;
+                        });
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.event_available_outlined, size: 18),
+                      label: Text(DateFormat.yMMMd().format(end)),
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: ctx,
+                          initialDate: end.isBefore(start) ? start : end,
+                          firstDate: start,
+                          lastDate: DateTime(now.year + 5),
+                        );
+                        if (picked != null) setLocal(() => end = picked);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Create'),
+            ),
+          ],
+        ),
       ),
     );
-    if (result != true) return;
+    if (result != true || !context.mounted) return;
 
-    final supabase = ref.read(supabaseClientProvider);
-    final token = supabase.auth.currentSession?.accessToken;
-    if (token == null) return;
-
-    final res = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/trips'),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({
-        'name': nameController.text.trim(),
-        'start_date': start.toIso8601String().split('T').first,
-        'end_date': end.toIso8601String().split('T').first,
-      }),
-    );
-    if (res.statusCode >= 200 && res.statusCode < 300) {
-      ref.invalidate(tripsProvider);
+    try {
+      final id = await ref.read(tripRepositoryProvider).create(
+            name: nameController.text.trim().isEmpty
+                ? 'Dive trip'
+                : nameController.text.trim(),
+            start: start,
+            end: end,
+            region: regionController.text.trim().isEmpty
+                ? null
+                : regionController.text.trim(),
+          );
+      if (context.mounted && id != null) context.push('/trips/$id');
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not create the trip: $error')),
+        );
+      }
     }
+  }
+}
+
+class _TripRow extends StatelessWidget {
+  const _TripRow({
+    required this.trip,
+    required this.dates,
+    required this.onTap,
+  });
+
+  final TripSummary trip;
+  final String dates;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            14,
+            AppSpacing.md,
+            14,
+          ),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.rule)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.chartPanel,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(
+                    color: AppColors.data.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      DateFormat.MMM().format(trip.startDate).toUpperCase(),
+                      style: text.labelSmall?.copyWith(
+                        color: AppColors.data,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      DateFormat.d().format(trip.startDate),
+                      style: text.headlineLarge?.copyWith(
+                        fontSize: 20,
+                        color: AppColors.chartInk,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      trip.name,
+                      style: text.headlineLarge?.copyWith(fontSize: 20),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      dates,
+                      style: text.labelSmall?.copyWith(color: AppColors.ink2),
+                    ),
+                    if (trip.region != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        trip.region!.toUpperCase(),
+                        style: text.labelSmall?.copyWith(
+                          color: AppColors.ink3,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              const Icon(Icons.chevron_right, size: 18, color: AppColors.ink3),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

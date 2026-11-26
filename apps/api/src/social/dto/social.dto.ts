@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 
 export class SendMessageDto {
   @IsUUID()
@@ -27,4 +27,31 @@ export class CreateFeedPostDto {
   @IsOptional()
   @IsString()
   photo_url?: string;
+}
+
+export class BlockUserDto {
+  @IsUUID()
+  blocked_id!: string;
+}
+
+export class CreateReportDto {
+  @IsIn(['feed_post', 'message', 'review', 'sighting', 'user', 'dive_site'])
+  target_type!:
+    | 'feed_post'
+    | 'message'
+    | 'review'
+    | 'sighting'
+    | 'user'
+    | 'dive_site';
+
+  @IsUUID()
+  target_id!: string;
+
+  @IsIn(['spam', 'harassment', 'nudity', 'misinformation', 'other'])
+  reason!: 'spam' | 'harassment' | 'nudity' | 'misinformation' | 'other';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  details?: string;
 }

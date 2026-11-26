@@ -1,4 +1,4 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, AccessToken } from '../common/decorators/current-user.decorator';
 import { AuthUser } from '../common/types/auth-user.interface';
@@ -9,6 +9,13 @@ import { ParseCertCardDto, SaveCertCardDto } from './dto/cert-card.dto';
 @Controller('cert-cards')
 export class CertCardsController {
   constructor(private readonly certCards: CertCardsService) {}
+
+  @Get()
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'List own certification card records' })
+  list(@CurrentUser() user: AuthUser, @AccessToken() token: string) {
+    return this.certCards.list(token, user.id);
+  }
 
   @Post('parse')
   @ApiBearerAuth()

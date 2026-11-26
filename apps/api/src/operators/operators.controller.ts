@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -103,6 +104,19 @@ export class OperatorsController {
     );
   }
 
+  @Get('me/customers/:id')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Customer detail for current operator' })
+  getMyCustomer(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.operatorsService.getMyOperator(token, user.id).then((op) =>
+      this.operatorsService.getCustomerDetail(op.id, id),
+    );
+  }
+
   @Get('me/species')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Paginated species rankings for current operator' })
@@ -113,6 +127,19 @@ export class OperatorsController {
   ) {
     return this.operatorsService.getMyOperator(token, user.id).then((op) =>
       this.operatorsService.getSpeciesRanked(token, op.id, query),
+    );
+  }
+
+  @Get('me/species/:id')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Species detail for current operator' })
+  getMySpeciesDetail(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.operatorsService.getMyOperator(token, user.id).then((op) =>
+      this.operatorsService.getSpeciesDetail(op.id, id),
     );
   }
 

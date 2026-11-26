@@ -1,9 +1,6 @@
-import 'dart:convert';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/config/api_config.dart';
 import '../../core/models/enums.dart';
 import '../../core/supabase/supabase_client.dart';
 
@@ -30,10 +27,7 @@ class PublicDiveSummary {
 }
 
 class LifeListEntry {
-  const LifeListEntry({
-    required this.scientificName,
-    this.commonName,
-  });
+  const LifeListEntry({required this.scientificName, this.commonName});
 
   final String scientificName;
   final String? commonName;
@@ -65,6 +59,7 @@ class PublicLogbookData {
 
 class PublicProfile {
   const PublicProfile({
+    this.id,
     required this.username,
     this.fullName,
     this.avatarUrl,
@@ -72,6 +67,7 @@ class PublicProfile {
     required this.certificationLevel,
   });
 
+  final String? id;
   final String username;
   final String? fullName;
   final String? avatarUrl;
@@ -79,6 +75,7 @@ class PublicProfile {
   final CertLevel certificationLevel;
 
   factory PublicProfile.fromJson(Map<String, dynamic> json) => PublicProfile(
+        id: json['id'] as String?,
         username: json['username'] as String,
         fullName: json['full_name'] as String?,
         avatarUrl: json['avatar_url'] as String?,
@@ -97,37 +94,191 @@ class PublicVerification {
       PublicVerification(level: (json['level'] as num?)?.toInt() ?? 1);
 }
 
+/// The public profile, read straight from Supabase. The old API route was the
+/// only reader and it is not deployed, so the page was blank in production.
 final publicLogbookProvider =
     FutureProvider.family<PublicLogbookData?, String>((ref, username) async {
-  final supabase = ref.watch(supabaseClientProvider);
-  final token = supabase.auth.currentSession?.accessToken;
-  final headers = <String, String>{
-    'Content-Type': 'application/json',
-    if (token != null) 'Authorization': 'Bearer $token',
-  };
-  final res = await http.get(
-    Uri.parse('${ApiConfig.baseUrl}/users/$username/logbook'),
-    headers: headers,
-  );
-  if (res.statusCode == 404) return null;
-  if (res.statusCode != 200) {
-    throw Exception('Failed to load logbook (${res.statusCode})');
+  final client = ref.watch(supabaseClientProvider);
+  final row = await client
+      .from('users')
+      .select()
+      .eq('username', username)
+      .maybeSingle();
+  if (row == null) return null;
+
+  final profile = PublicProfile.fromJson(row);
+  final isPublic = row['public_logbook'] == true;
+  if (!isPublic) {
+    return PublicLogbookData(
+      profile: profile,
+      isPublic: false,
+      dives: const [],
+      lifeList: const [],
+    );
   }
-  final body = jsonDecode(res.body) as Map<String, dynamic>;
-  final data = body['data'] as Map<String, dynamic>? ?? body;
+
+  final dives = await client
+      .from('dive_logs')
+      .select('id, dive_date, max_depth_m, duration_min')
+      .eq('user_id', profile.id!)
+      .order('dive_date', ascending: false)
+      .limit(20);
+  final lifeList = await client
+      .from('user_life_list')
+      .select('*, species:species(id, scientific_name, common_name)')
+      .eq('user_id', profile.id!)
+      .order('first_seen_at', ascending: false)
+      .limit(50);
+
+  Map<String, dynamic>? verification;
+  try {
+    final rpc = await client.rpc<dynamic>(
+      'diver_verification_level',
+      params: {'p_user_id': profile.id},
+    );
+    if (rpc is Map) verification = Map<String, dynamic>.from(rpc);
+  } catch (_) {
+    // Level is decoration; the page still reads without it.
+  }
+
   return PublicLogbookData(
-    profile: PublicProfile.fromJson(data['profile'] as Map<String, dynamic>),
-    isPublic: data['public'] as bool? ?? true,
-    dives: (data['dives'] as List<dynamic>? ?? [])
+    profile: profile,
+    isPublic: true,
+    dives: (dives as List)
         .map((e) => PublicDiveSummary.fromJson(e as Map<String, dynamic>))
         .toList(),
-    lifeList: (data['life_list'] as List<dynamic>? ?? [])
+    lifeList: (lifeList as List)
         .map((e) => LifeListEntry.fromJson(e as Map<String, dynamic>))
         .toList(),
-    verification: data['verification'] != null
-        ? PublicVerification.fromJson(
-            data['verification'] as Map<String, dynamic>,
-          )
+    verification: verification != null
+        ? PublicVerification.fromJson(verification)
         : null,
   );
 });
+
+/// A diver's feed posts, for the Posts tab.
+final publicPostsProvider = FutureProvider.family<List<Map<String, dynamic>>,
+    String>((ref, username) async {
+  final profile = (await ref.watch(publicLogbookProvider(username).future))?.profile;
+  if (profile?.id == null) return const [];
+  final client = ref.watch(supabaseClientProvider);
+  final data = await client
+      .from('social_feed_posts')
+      .select('*, site:dive_sites(name, slug)')
+      .eq('user_id', profile!.id!)
+      .order('created_at', ascending: false)
+      .limit(30);
+  return (data as List).cast<Map<String, dynamic>>();
+});
+
+/// Every photo this diver has shared: dive media and feed photos together.
+final publicPhotosProvider = FutureProvider.family<List<String>, String>(
+  (ref, username) async {
+    final profile =
+        (await ref.watch(publicLogbookProvider(username).future))?.profile;
+    if (profile?.id == null) return const [];
+    final client = ref.watch(supabaseClientProvider);
+
+    final divePhotos = await client
+        .from('dive_logs')
+        .select('media_urls')
+        .eq('user_id', profile!.id!)
+        .not('media_urls', 'is', null)
+        .order('dive_date', ascending: false)
+        .limit(60);
+    final postPhotos = await client
+        .from('social_feed_posts')
+        .select('photo_url')
+        .eq('user_id', profile.id!)
+        .not('photo_url', 'is', null)
+        .order('created_at', ascending: false)
+        .limit(60);
+
+    final urls = <String>[];
+    for (final row in (divePhotos as List).cast<Map<String, dynamic>>()) {
+      for (final url in (row['media_urls'] as List<dynamic>? ?? [])) {
+        if (url is String && url.isNotEmpty) urls.add(url);
+      }
+    }
+    for (final row in (postPhotos as List).cast<Map<String, dynamic>>()) {
+      final url = row['photo_url'] as String?;
+      if (url != null && url.isNotEmpty) urls.add(url);
+    }
+    return urls;
+  },
+);
+
+class FollowState {
+  const FollowState({
+    required this.followers,
+    required this.following,
+    required this.isFollowing,
+  });
+
+  final int followers;
+  final int following;
+  final bool isFollowing;
+
+  static const empty = FollowState(followers: 0, following: 0, isFollowing: false);
+}
+
+final followStateProvider =
+    FutureProvider.family<FollowState, String>((ref, username) async {
+  final profile =
+      (await ref.watch(publicLogbookProvider(username).future))?.profile;
+  if (profile?.id == null) return FollowState.empty;
+  final client = ref.watch(supabaseClientProvider);
+  final me = ref.watch(currentUserProvider);
+
+  final followerRows = await client
+      .from('user_follows')
+      .select('follower_id')
+      .eq('following_id', profile!.id!);
+  final followingRows = await client
+      .from('user_follows')
+      .select('following_id')
+      .eq('follower_id', profile.id!);
+
+  final followers = (followerRows as List).length;
+  final following = (followingRows as List).length;
+  final isFollowing = me != null &&
+      (followerRows as List)
+          .cast<Map<String, dynamic>>()
+          .any((r) => r['follower_id'] == me.id);
+
+  return FollowState(
+    followers: followers,
+    following: following,
+    isFollowing: isFollowing,
+  );
+});
+
+final followRepositoryProvider = Provider<FollowRepository>(
+  (ref) => FollowRepository(ref),
+);
+
+class FollowRepository {
+  FollowRepository(this._ref);
+
+  final Ref _ref;
+
+  SupabaseClient get _client => _ref.read(supabaseClientProvider);
+
+  Future<void> setFollowing(String targetUserId, bool following) async {
+    final me = _ref.read(currentUserProvider);
+    if (me == null || me.id == targetUserId) return;
+    if (following) {
+      await _client.from('user_follows').upsert({
+        'follower_id': me.id,
+        'following_id': targetUserId,
+      });
+    } else {
+      await _client
+          .from('user_follows')
+          .delete()
+          .eq('follower_id', me.id)
+          .eq('following_id', targetUserId);
+    }
+    _ref.invalidate(followStateProvider);
+  }
+}

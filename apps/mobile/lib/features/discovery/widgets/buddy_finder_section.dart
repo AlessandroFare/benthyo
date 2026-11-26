@@ -15,6 +15,8 @@ class BuddyFinderSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final diversAsync = ref.watch(recentDiversAtSiteProvider(siteId));
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return Card(
       child: Padding(
@@ -22,62 +24,110 @@ class BuddyFinderSection extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Buddy finder',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
+            Text('Buddy finder', style: textTheme.titleMedium),
             const SizedBox(height: AppSpacing.xs),
             Text(
               'Divers who logged here in the last 90 days (opt-in only).',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
             AsyncValueWidget(
               value: diversAsync,
               isEmpty: (list) => list.isEmpty,
-              empty: const Text('No recent divers visible at this site yet.'),
+              empty: Text(
+                'No recent divers visible at this site yet.',
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
               data: (divers) => Column(
-                children: divers
-                    .map(
-                      (d) => ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: CircleAvatar(
-                          backgroundImage: d.avatarUrl != null
-                              ? NetworkImage(d.avatarUrl!)
-                              : null,
+                children: divers.map((d) {
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: scheme.outline),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHighest,
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.sm),
+                            border: Border.all(color: scheme.outline),
+                            image: d.avatarUrl != null
+                                ? DecorationImage(
+                                    image: NetworkImage(d.avatarUrl!),
+                                    fit: BoxFit.cover,
+                                  )
+                                : null,
+                          ),
                           child: d.avatarUrl == null
                               ? Text(
                                   d.username.isNotEmpty
                                       ? d.username[0].toUpperCase()
                                       : '?',
+                                  style: textTheme.titleMedium,
                                 )
                               : null,
                         ),
-                        title: Text(d.displayName()),
-                        subtitle: Text(
-                          '@${d.username} · ${d.certLevel.dbValue} · ${d.diveCount} dives',
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                d.displayName(),
+                                style: textTheme.bodyMedium,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '@${d.username} · ${d.certLevel.label} · '
+                                '${d.diveCount} dives',
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
                         ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.chat_bubble_outline),
-                              tooltip: 'Message',
-                              onPressed: () => context.push('/messages/${d.userId}'),
-                            ),
-                            Text(
-                              '${d.lastDiveDate.year}-${d.lastDiveDate.month.toString().padLeft(2, '0')}-${d.lastDiveDate.day.toString().padLeft(2, '0')}',
-                              style: Theme.of(context).textTheme.labelSmall,
-                            ),
-                          ],
+                        IconButton(
+                          icon: Icon(
+                            Icons.chat_bubble_outline,
+                            size: 18,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          tooltip: 'Message',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () =>
+                              context.push('/messages/${d.userId}'),
                         ),
-                      ),
-                    )
-                    .toList(),
+                        Text(
+                          '${d.lastDiveDate.year}-'
+                          '${d.lastDiveDate.month.toString().padLeft(2, '0')}-'
+                          '${d.lastDiveDate.day.toString().padLeft(2, '0')}',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
               ),
             ),
           ],

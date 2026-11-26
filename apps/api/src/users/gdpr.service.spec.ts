@@ -1,5 +1,6 @@
 import { InternalServerErrorException } from '@nestjs/common';
 import { GdprService } from './gdpr.service';
+import { AppleRevokeService } from './apple-revoke.service';
 import { SupabaseService } from '../database/supabase.service';
 import { R2Service } from '../storage/r2.service';
 
@@ -38,9 +39,13 @@ describe('GdprService.eraseUser', () => {
     deletePrefix: jest.fn().mockResolvedValue(0),
   } as unknown as R2Service;
 
+  const apple = {
+    revoke: jest.fn().mockResolvedValue(false),
+  } as unknown as AppleRevokeService;
+
   it('throws when the canonical auth delete fails', async () => {
     const supabase = buildSupabase({ authError: { message: 'boom' } });
-    const service = new GdprService(supabase, r2);
+    const service = new GdprService(supabase, r2, apple);
     await expect(
       service.eraseUser('user-1', 'user-1', false, 'DELETE MY ACCOUNT'),
     ).rejects.toThrow(InternalServerErrorException);
@@ -51,7 +56,7 @@ describe('GdprService.eraseUser', () => {
       authError: null,
       inatIds: [{ inat_observation_id: 111 }, { inat_observation_id: 222 }],
     });
-    const service = new GdprService(supabase, r2);
+    const service = new GdprService(supabase, r2, apple);
     const result = await service.eraseUser(
       'user-1',
       'user-1',

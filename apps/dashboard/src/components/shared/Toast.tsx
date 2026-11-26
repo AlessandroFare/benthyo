@@ -46,15 +46,15 @@ const VARIANT_ICON: Record<ToastVariant, LucideIcon> = {
 };
 
 const VARIANT_BORDER: Record<ToastVariant, string> = {
-  info: "border-sky-500/40",
-  success: "border-emerald-500/40",
-  error: "border-rose-500/40",
+  info: "border-border",
+  success: "border-primary/40",
+  error: "border-signal/50",
 };
 
 const VARIANT_TEXT: Record<ToastVariant, string> = {
-  info: "text-sky-300",
-  success: "text-emerald-300",
-  error: "text-rose-300",
+  info: "text-muted-foreground",
+  success: "text-primary",
+  error: "text-signal",
 };
 
 const DEFAULT_DURATION = 4500;
@@ -107,21 +107,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 exit={{ opacity: 0, x: 32, scale: 0.96 }}
                 transition={{ type: "spring", stiffness: 320, damping: 26 }}
                 className={cn(
-                  "pointer-events-auto relative flex items-start gap-3 rounded-lg border bg-popover/95 p-3 pr-8 text-popover-foreground shadow-lg backdrop-blur",
+                  "pointer-events-auto relative flex items-start gap-3 rounded-sm border bg-popover p-3 pr-8 text-popover-foreground shadow-[0_18px_48px_-24px_rgba(19,37,42,0.45)]",
                   VARIANT_BORDER[t.variant],
                 )}
                 role="status"
               >
-                <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", VARIANT_TEXT[t.variant])} />
+                <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", VARIANT_TEXT[t.variant])} strokeWidth={1.5} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium leading-snug">{t.title}</p>
+                  <p className="text-[13px] font-medium leading-snug">{t.title}</p>
                   {t.description && (
-                    <p className="mt-0.5 text-xs text-muted-foreground">{t.description}</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t.description}</p>
                   )}
                 </div>
                 <button
                   onClick={() => dismiss(t.id)}
-                  className="absolute right-1.5 top-1.5 rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  className="absolute right-1.5 top-1.5 rounded-sm p-1 text-muted-foreground transition-colors hover:bg-water/60 hover:text-foreground"
                   aria-label="Dismiss"
                 >
                   <X className="h-3.5 w-3.5" />

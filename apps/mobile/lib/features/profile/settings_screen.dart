@@ -1,17 +1,25 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/offline/sync_manager.dart';
+import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/wheel_picker_sheet.dart';
 import '../auth/auth_providers.dart';
+import '../dive_logs/paper_logbook_providers.dart';
+import '../species/species_identify_providers.dart';
 import '../sync/dead_letter_banner.dart';
 import 'profile_providers.dart';
 
@@ -26,6 +34,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool? _gbifOptIn;
   bool? _digestOptIn;
   bool? _conservationOptIn;
+  bool? _publicLogbook;
+  bool? _notifyLikes;
+  bool? _notifyComments;
+  bool? _notifyMentions;
+  bool? _notifyFollows;
+  bool? _notifyPosts;
+  bool? _notifyReviews;
   bool _prefsLoading = true;
 
   @override
@@ -37,16 +52,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _loadPrefs() async {
     final user = ref.read(supabaseClientProvider).auth.currentUser;
     if (user == null) return;
-    final row = await ref.read(supabaseClientProvider).from('users').select(
-          'gbif_export_opt_in, weekly_digest_opt_in, conservation_alerts_opt_in',
-        ).eq('id', user.id).maybeSingle();
-    if (row != null && mounted) {
+    try {
+      final row = await ref.read(supabaseClientProvider).from('users').select(
+            'gbif_export_opt_in, weekly_digest_opt_in, conservation_alerts_opt_in, '
+            'public_logbook, notify_likes, notify_comments, notify_mentions, '
+            'notify_follows, notify_posts, notify_reviews',
+          ).eq('id', user.id).maybeSingle();
+      if (!mounted) return;
       setState(() {
-        _gbifOptIn = row['gbif_export_opt_in'] as bool? ?? false;
-        _digestOptIn = row['weekly_digest_opt_in'] as bool? ?? true;
-        _conservationOptIn = row['conservation_alerts_opt_in'] as bool? ?? true;
+        _gbifOptIn = row?['gbif_export_opt_in'] as bool? ?? false;
+        _digestOptIn = row?['weekly_digest_opt_in'] as bool? ?? true;
+        _conservationOptIn =
+            row?['conservation_alerts_opt_in'] as bool? ?? true;
+        _publicLogbook = row?['public_logbook'] as bool? ?? false;
+        _notifyLikes = row?['notify_likes'] as bool? ?? true;
+        _notifyComments = row?['notify_comments'] as bool? ?? true;
+        _notifyMentions = row?['notify_mentions'] as bool? ?? true;
+        _notifyFollows = row?['notify_follows'] as bool? ?? true;
+        _notifyPosts = row?['notify_posts'] as bool? ?? true;
+        _notifyReviews = row?['notify_reviews'] as bool? ?? true;
         _prefsLoading = false;
       });
+    } catch (_) {
+      // Offline or row missing: show the switches with their defaults rather
+      // than hiding the section forever.
+      if (mounted) setState(() => _prefsLoading = false);
     }
   }
 
@@ -54,15 +84,86 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final token =
         ref.read(supabaseClientProvider).auth.currentSession?.accessToken;
     if (token == null) return;
-    await http.patch(
-      Uri.parse('${ApiConfig.baseUrl}/users/me'),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({field: value}),
-    );
+    bool ok;
+    try {
+      final res = await http.patch(
+        Uri.parse('${ApiConfig.baseUrl}/users/me'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({field: value}),
+      );
+      ok = res.statusCode >= 200 && res.statusCode < 300;
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok) {
+      if (!mounted) return;
+      setState(() {
+        if (field == 'weekly_digest_opt_in') _digestOptIn = !value;
+        if (field == 'conservation_alerts_opt_in') _conservationOptIn = !value;
+        if (field == 'gbif_export_opt_in') _gbifOptIn = !value;
+        if (field == 'public_logbook') _publicLogbook = !value;
+        if (field == 'notify_likes') _notifyLikes = !value;
+        if (field == 'notify_comments') _notifyComments = !value;
+        if (field == 'notify_mentions') _notifyMentions = !value;
+        if (field == 'notify_follows') _notifyFollows = !value;
+        if (field == 'notify_posts') _notifyPosts = !value;
+        if (field == 'notify_reviews') _notifyReviews = !value;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save preference')),
+      );
+      return;
+    }
     ref.invalidate(userProfileProvider);
+  }
+
+  /// One per-type notification switch: optimistic, rolled back by [_patchPref].
+  Widget _notifyRow(
+    String title,
+    String field,
+    bool? value,
+    void Function(bool) assign,
+  ) {
+    return _ChartRow(
+      title: title,
+      onTap: value == null
+          ? null
+          : () {
+              assign(!value);
+              _patchPref(field, !value);
+            },
+      trailing: Switch(
+        value: value ?? true,
+        onChanged: value == null
+            ? null
+            : (v) {
+                assign(v);
+                _patchPref(field, v);
+              },
+      ),
+    );
+  }
+
+  Future<void> _setPhotoConsent(bool value) async {
+    final notifier = ref.read(photoIdentifyConsentProvider.notifier);
+    if (value) {
+      await notifier.grant();
+    } else {
+      await notifier.revoke();
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          value
+              ? 'Photo identification consent granted'
+              : 'Photo identification consent withdrawn',
+        ),
+      ),
+    );
   }
 
   @override
@@ -87,25 +188,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Column(
               children: AppThemeMode.values
                   .map(
-                    (mode) => RadioListTile<AppThemeMode>(
+                    (mode) => _ChartRow(
                       key: ValueKey('theme_${mode.name}'),
-                      title: Text(
-                        mode.name[0].toUpperCase() + mode.name.substring(1),
-                      ),
-                      value: mode,
+                      title:
+                          mode.name[0].toUpperCase() + mode.name.substring(1),
+                      onTap: () => ref
+                          .read(settingsProvider.notifier)
+                          .setThemeMode(mode),
+                      trailing: Radio<AppThemeMode>(value: mode),
                     ),
                   )
                   .toList(growable: false),
             ),
           ),
-          const Divider(),
+          _ChartRow(
+            icon: Icons.straighten,
+            title: 'Measurement system',
+            subtitle: ref.watch(unitSystemProvider) == UnitSystem.metric
+                ? 'Metric · metres, bar, °C'
+                : 'Imperial · feet, psi, °F',
+            onTap: () async {
+              final picked = await showOptionSheet<UnitSystem>(
+                context: context,
+                title: 'Measurement system',
+                options: UnitSystem.values,
+                selected: ref.read(unitSystemProvider),
+                labelBuilder: (system) => system == UnitSystem.metric
+                    ? 'Metric · m, bar, °C'
+                    : 'Imperial · ft, psi, °F',
+              );
+              if (picked != null) {
+                await ref.read(unitSystemProvider.notifier).select(picked);
+              }
+            },
+          ),
           const SectionHeader(title: 'Offline sync'),
           AsyncValueWidget(
             value: pendingAsync,
-            data: (count) => ListTile(
-              leading: const Icon(Icons.sync),
-              title: const Text('Pending changes'),
-              subtitle: Text('$count items in queue'),
+            data: (count) => _ChartRow(
+              icon: Icons.sync_outlined,
+              title: 'Pending changes',
+              subtitle: '$count items in queue',
               trailing: SizedBox(
                 width: 96,
                 child: ElevatedButton(
@@ -116,6 +239,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               await ref.read(syncManagerProvider).syncPending();
                           ref.invalidate(pendingSyncCountProvider);
                           ref.invalidate(pendingSyncItemsProvider);
+                          ref.read(syncEpochProvider.notifier).state++;
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(content: Text('Synced $synced items')),
@@ -134,60 +258,75 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               return Column(
                 children: items
                     .map(
-                      (item) => ListTile(
+                      (item) => _ChartRow(
                         dense: true,
-                        leading: Icon(
-                          item.type == SyncEntityType.diveLog
-                              ? Icons.book
-                              : Icons.visibility,
-                        ),
-                        title: Text(
-                          item.type == SyncEntityType.diveLog
-                              ? 'Dive log'
-                              : 'Sighting',
-                        ),
-                        subtitle: Text(
-                          'Queued ${item.createdAt.toLocal()} · '
-                          '${item.operation.name}',
-                        ),
+                        icon: item.type == SyncEntityType.diveLog
+                            ? Icons.menu_book_outlined
+                            : Icons.visibility_outlined,
+                        title: item.type == SyncEntityType.diveLog
+                            ? 'Dive log'
+                            : 'Sighting',
+                        subtitle:
+                            'Queued ${item.createdAt.toLocal()} · '
+                            '${item.operation.name}',
                       ),
                     )
                     .toList(),
               );
             },
           ),
-          const Divider(),
           const SectionHeader(title: 'Notifications & data'),
           if (!_prefsLoading) ...[
-            SwitchListTile(
-              title: const Text('Weekly email digest'),
-              value: _digestOptIn ?? true,
-              onChanged: (v) {
+            _ChartRow(
+              title: 'Weekly email digest',
+              onTap: () {
+                final v = !(_digestOptIn ?? true);
                 setState(() => _digestOptIn = v);
                 _patchPref('weekly_digest_opt_in', v);
               },
+              trailing: Switch(
+                value: _digestOptIn ?? true,
+                onChanged: (v) {
+                  setState(() => _digestOptIn = v);
+                  _patchPref('weekly_digest_opt_in', v);
+                },
+              ),
             ),
-            SwitchListTile(
-              title: const Text('Conservation alerts'),
-              subtitle: const Text('CR/EN species near your dive regions'),
-              value: _conservationOptIn ?? true,
-              onChanged: (v) {
+            _ChartRow(
+              title: 'Conservation alerts',
+              subtitle: 'CR/EN species near your dive regions',
+              onTap: () {
+                final v = !(_conservationOptIn ?? true);
                 setState(() => _conservationOptIn = v);
                 _patchPref('conservation_alerts_opt_in', v);
               },
+              trailing: Switch(
+                value: _conservationOptIn ?? true,
+                onChanged: (v) {
+                  setState(() => _conservationOptIn = v);
+                  _patchPref('conservation_alerts_opt_in', v);
+                },
+              ),
             ),
-            SwitchListTile(
-              title: const Text('GBIF export opt-in'),
-              subtitle: const Text('Share verified sightings with GBIF'),
-              value: _gbifOptIn ?? false,
-              onChanged: (v) {
+            _ChartRow(
+              title: 'GBIF export opt-in',
+              subtitle: 'Share verified sightings with GBIF',
+              onTap: () {
+                final v = !(_gbifOptIn ?? false);
                 setState(() => _gbifOptIn = v);
                 _patchPref('gbif_export_opt_in', v);
               },
+              trailing: Switch(
+                value: _gbifOptIn ?? false,
+                onChanged: (v) {
+                  setState(() => _gbifOptIn = v);
+                  _patchPref('gbif_export_opt_in', v);
+                },
+              ),
             ),
-            ListTile(
-              leading: const Icon(Icons.cloud_upload),
-              title: const Text('Push GBIF export now'),
+            _ChartRow(
+              icon: Icons.cloud_upload_outlined,
+              title: 'Push GBIF export now',
               onTap: () async {
                 final token = ref
                     .read(supabaseClientProvider)
@@ -213,77 +352,140 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               },
             ),
           ],
-          const Divider(),
-          const SectionHeader(title: 'Tools'),
-          ListTile(
-            leading: const Icon(Icons.speed),
-            title: const Text('Quick log dive'),
-            onTap: () => context.push('/dive-logs/quick'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.badge),
-            title: const Text('Scan certification card'),
-            onTap: () => context.push('/cert-card'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.quiz),
-            title: const Text('Species ID quiz'),
-            onTap: () => context.push('/species/quiz'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.bluetooth),
-            title: const Text('BLE dive computer sync'),
-            onTap: () => context.push('/dive-logs/ble'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.dynamic_feed),
-            title: const Text('Dive social feed'),
-            onTap: () => context.push('/feed'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.storefront),
-            title: const Text('Operator marketplace'),
-            onTap: () => context.push('/marketplace'),
-          ),
-          const Divider(),
-          const SectionHeader(title: 'Onboarding'),
-          ListTile(
-            leading: const Icon(Icons.waving_hand),
-            title: const Text('Show onboarding intro'),
-            subtitle: const Text('Replay the welcome cards'),
-            onTap: () => context.push('/onboarding'),
-          ),
-          const Divider(),
-          const SectionHeader(title: 'Data export'),
-          ListTile(
-            leading: const Icon(Icons.science),
-            title: const Text('Darwin Core export'),
-            subtitle: const Text(
-              'GBIF export runs on a server schedule (not from the app)',
+          const _PaperLogbookSection(),
+          const SectionHeader(title: 'In-app notifications'),          if (!_prefsLoading) ...[
+            _ChartRow(
+              icon: Icons.inbox_outlined,
+              title: 'Open notifications',
+              onTap: () => context.push('/notifications'),
             ),
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Verified sightings are exported nightly by the '
-                    'darwin-core-export Edge Function for GBIF. '
-                    'Operators can download CSV from Supabase Functions logs.',
-                  ),
-                  duration: Duration(seconds: 6),
+            _notifyRow(
+              'Likes on my posts',
+              'notify_likes',
+              _notifyLikes,
+              (v) => setState(() => _notifyLikes = v),
+            ),
+            _notifyRow(
+              'Comments and replies',
+              'notify_comments',
+              _notifyComments,
+              (v) => setState(() => _notifyComments = v),
+            ),
+            _notifyRow(
+              'Mentions of me',
+              'notify_mentions',
+              _notifyMentions,
+              (v) => setState(() => _notifyMentions = v),
+            ),
+            _notifyRow(
+              'New followers',
+              'notify_follows',
+              _notifyFollows,
+              (v) => setState(() => _notifyFollows = v),
+            ),
+            _notifyRow(
+              'Highlights from people I follow',
+              'notify_posts',
+              _notifyPosts,
+              (v) => setState(() => _notifyPosts = v),
+            ),
+            _notifyRow(
+              'Decisions on my suggestions and claims',
+              'notify_reviews',
+              _notifyReviews,
+              (v) => setState(() => _notifyReviews = v),
+            ),
+          ],
+          const SectionHeader(title: 'Privacy'),
+          Builder(
+            builder: (context) {
+              final consent = ref.watch(photoIdentifyConsentProvider);
+              return _ChartRow(
+                icon: Icons.photo_camera_outlined,
+                title: 'Photo identification consent',
+                subtitle: consent == true
+                    ? 'On · photos go to Groq and iNaturalist'
+                    : 'Off · photos stay on the device',
+                onTap: consent == null
+                    ? null
+                    : () => _setPhotoConsent(!consent),
+                trailing: Switch(
+                  value: consent ?? false,
+                  onChanged:
+                      consent == null ? null : (value) => _setPhotoConsent(value),
                 ),
               );
             },
           ),
-          ListTile(
-            leading: const Icon(Icons.medical_information),
-            title: const Text('Medical statement'),
+          _ChartRow(
+            icon: Icons.public_outlined,
+            title: 'Public logbook',
+            subtitle: _publicLogbook == true
+                ? 'On \u00b7 a shared dive opens for anyone with the link'
+                : 'Off \u00b7 shared dive links need a signed-in diver',
+            onTap: _publicLogbook == null
+                ? null
+                : () => _patchPref('public_logbook', !_publicLogbook!),
+            trailing: Switch(
+              value: _publicLogbook ?? false,
+              onChanged: _publicLogbook == null
+                  ? null
+                  : (value) => _patchPref('public_logbook', value),
+            ),
+          ),
+          const SectionHeader(title: 'Tools'),
+          _ChartRow(
+            icon: Icons.speed_outlined,
+            title: 'Quick log dive',
+            onTap: () => context.push('/dive-logs/quick'),
+          ),
+          _ChartRow(
+            icon: Icons.workspace_premium_outlined,
+            title: 'Certifications & expiry',
+            onTap: () => context.push('/certifications'),
+          ),
+          _ChartRow(
+            icon: Icons.badge_outlined,
+            title: 'Scan certification card',
+            onTap: () => context.push('/cert-card'),
+          ),
+          _ChartRow(
+            icon: Icons.quiz_outlined,
+            title: 'Species ID quiz',
+            onTap: () => context.push('/species/quiz'),
+          ),
+          _ChartRow(
+            icon: Icons.bluetooth_outlined,
+            title: 'BLE dive computer sync',
+            onTap: () => context.push('/dive-logs/ble'),
+          ),
+          _ChartRow(
+            icon: Icons.dynamic_feed_outlined,
+            title: 'Dive social feed',
+            onTap: () => context.push('/feed'),
+          ),
+          _ChartRow(
+            icon: Icons.storefront_outlined,
+            title: 'Operator marketplace',
+            onTap: () => context.push('/marketplace'),
+          ),
+          _ChartRow(
+            icon: Icons.medical_information_outlined,
+            title: 'Medical statement',
             onTap: () => context.push('/medical'),
           ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: const Text('About Benthyo'),
-            subtitle: const Text('Version 1.0.0'),
+          const SectionHeader(title: 'Onboarding'),
+          _ChartRow(
+            icon: Icons.waving_hand_outlined,
+            title: 'Show onboarding intro',
+            subtitle: 'Replay the welcome cards',
+            onTap: () => context.push('/onboarding'),
+          ),
+          const SectionHeader(title: 'About'),
+          _ChartRow(
+            icon: Icons.info_outline,
+            title: 'About Benthyo',
+            subtitle: 'Version 1.0.0',
             onTap: () => showAboutDialog(
               context: context,
               applicationName: 'Benthyo',
@@ -301,23 +503,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
             ),
           ),
-          const Divider(),
+          _ChartRow(
+            icon: Icons.privacy_tip_outlined,
+            title: 'Privacy Policy',
+            onTap: () => _openLegal(context, '/privacy'),
+          ),
+          _ChartRow(
+            icon: Icons.gavel_outlined,
+            title: 'Terms & community rules',
+            subtitle: 'Zero tolerance for abusive content',
+            onTap: () => _openLegal(context, '/terms'),
+          ),
           const SectionHeader(title: 'Account'),
-          ListTile(
-            leading: const Icon(Icons.file_download),
-            title: const Text('Download my data (GDPR)'),
-            subtitle: const Text('Receive a JSON file with everything we store about you'),
+          _ChartRow(
+            icon: Icons.file_download_outlined,
+            title: 'Download my data (GDPR)',
+            subtitle:
+                'Receive a JSON file with everything we store about you',
             onTap: () => _downloadData(context, ref),
           ),
-          ListTile(
-            leading: const Icon(Icons.delete_forever, color: Colors.redAccent),
-            title: const Text(
-              'Delete my account',
-              style: TextStyle(color: Colors.redAccent),
-            ),
-            subtitle: const Text(
-              'Permanently removes your account, sightings, and dive logs.',
-            ),
+          _ChartRow(
+            icon: Icons.delete_forever_outlined,
+            title: 'Delete my account',
+            subtitle:
+                'Permanently removes your account, sightings, and dive logs.',
+            destructive: true,
             onTap: () => _confirmDeleteAccount(context, ref),
           ),
         ],
@@ -325,25 +535,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Future<void> _openLegal(BuildContext context, String path) async {
+    final uri = Uri.parse('${ApiConfig.webBaseUrl}$path');
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open $uri')),
+      );
+    }
+  }
+
   Future<void> _downloadData(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
     final session = ref.read(supabaseClientProvider).auth.currentSession;
     if (session == null) return;
-    final res = await http.get(
-      Uri.parse('${ApiConfig.baseUrl}/users/me/export'),
-      headers: {'Authorization': 'Bearer ${session.accessToken}'},
-    );
-    if (!context.mounted) return;
-    if (res.statusCode == 200) {
-      await Clipboard.setData(ClipboardData(text: res.body));
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Export ready — copied to clipboard (paste to save)'),
-        ),
+    try {
+      final res = await http.get(
+        Uri.parse('${ApiConfig.baseUrl}/users/me/export'),
+        headers: {'Authorization': 'Bearer ${session.accessToken}'},
       );
-    } else {
+      if (!context.mounted) return;
+      if (res.statusCode == 200) {
+        final dir = await getTemporaryDirectory();
+        final file = File('${dir.path}/benthyo_export.json');
+        await file.writeAsString(res.body, flush: true);
+        await Share.shareXFiles(
+          [XFile(file.path, mimeType: 'application/json')],
+          subject: 'benthyo_export.json',
+        );
+      } else {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Export failed: HTTP ${res.statusCode}')),
+        );
+      }
+    } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Export failed: HTTP ${res.statusCode}')),
+        SnackBar(content: Text('Export failed: $e')),
       );
     }
   }
@@ -387,10 +614,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               onPressed: () => Navigator.of(ctx).pop('cancel'),
               child: const Text('Cancel'),
             ),
-            FilledButton.tonal(
+            FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.redAccent,
-                foregroundColor: Colors.white,
+                backgroundColor: Theme.of(ctx).colorScheme.error,
+                foregroundColor: Theme.of(ctx).colorScheme.onError,
               ),
               onPressed: () =>
                   Navigator.of(ctx).pop(confirmController.text.trim()),
@@ -413,11 +640,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         'Authorization': 'Bearer ${session.accessToken}',
         'Content-Type': 'application/json',
       },
-      body: jsonEncode({'confirm': 'DELETE MY ACCOUNT'}),
+      body: jsonEncode({
+        'confirm': 'DELETE MY ACCOUNT',
+        if (session.user.appMetadata['provider'] == 'apple' &&
+            session.providerRefreshToken != null)
+          'apple_refresh_token': session.providerRefreshToken,
+      }),
     );
     if (res.statusCode >= 200 && res.statusCode < 300) {
-      // Sign out and send the user back to the login screen.
-      await ref.read(supabaseClientProvider).auth.signOut();
+      // Sign out and send the user back to the login screen. Use the
+      // repository so the offline queue is wiped like every other
+      // sign-out path.
+      await ref.read(authRepositoryProvider).signOut();
       if (!context.mounted) return;
       messenger.showSnackBar(
         const SnackBar(content: Text('Your account has been deleted.')),
@@ -428,5 +662,165 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         SnackBar(content: Text('Deletion failed: HTTP ${res.statusCode}')),
       );
     }
+  }
+}
+
+/// One ruled settings row: ink icon, title, optional subtitle, trailing
+/// control or chevron. The rule is the row's only container.
+class _ChartRow extends StatelessWidget {
+  const _ChartRow({
+    super.key,
+    this.icon,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.destructive = false,
+    this.dense = false,
+  });
+
+  final IconData? icon;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool destructive;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: dense ? AppSpacing.sm : 14,
+          ),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: scheme.outline)),
+          ),
+          child: Row(
+            children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: 20,
+                  color: destructive ? scheme.error : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: AppSpacing.md),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: textTheme.bodyLarge?.copyWith(
+                        color: destructive ? scheme.error : scheme.onSurface,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: AppSpacing.sm),
+                trailing!,
+              ] else if (onTap != null) ...[
+                const SizedBox(width: AppSpacing.sm),
+                Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The dives a diver already has on paper. Numbering and lifetime totals start
+/// from here, so nobody retypes a count they have written down at home.
+class _PaperLogbookSection extends ConsumerWidget {
+  const _PaperLogbookSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final paper = ref.watch(paperLogbookProvider).valueOrNull;
+    final value = paper ?? PaperLogbook.empty;
+    final hours = (value.priorBottomTimeMinutes / 60).round();
+
+    Future<void> edit({
+      required String title,
+      required int initial,
+      required Future<void> Function(int) onSave,
+    }) async {
+      final picked = await showWheelPickerSheet<int>(
+        context: context,
+        title: title,
+        values: List.generate(2001, (i) => i),
+        initialValue: initial > 2000 ? 2000 : initial,
+        labelBuilder: (v) => '$v',
+      );
+      if (picked != null) await onSave(picked);
+    }
+
+    final repo = ref.read(paperLogbookRepositoryProvider);
+
+    return Column(
+      children: [
+        const SectionHeader(title: 'Paper logbook'),
+        _ChartRow(
+          title: 'Dives before Benthyo',
+          subtitle: value.priorDives == 0
+              ? 'None - numbering starts at 1'
+              : '${value.priorDives} dives',
+          onTap: paper == null
+              ? null
+              : () => edit(
+                    title: 'Dives before Benthyo',
+                    initial: value.priorDives,
+                    onSave: (v) => repo.save(
+                          priorDives: v,
+                          priorBottomTimeMinutes: value.priorBottomTimeMinutes,
+                        ),
+                  ),
+        ),
+        _ChartRow(
+          title: 'Bottom time before Benthyo',
+          subtitle: value.priorBottomTimeMinutes == 0
+              ? 'None'
+              : '$hours h',
+          onTap: paper == null
+              ? null
+              : () => edit(
+                    title: 'Hours before Benthyo',
+                    initial: hours,
+                    onSave: (v) => repo.save(
+                          priorDives: value.priorDives,
+                          priorBottomTimeMinutes: v * 60,
+                        ),
+                  ),
+        ),
+      ],
+    );
   }
 }

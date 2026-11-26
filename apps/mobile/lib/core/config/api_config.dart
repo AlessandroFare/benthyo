@@ -1,13 +1,35 @@
-/// API and web base URLs from `--dart-define`.
+/// API and web base URLs. The API defaults to production; the web base points
+/// at the live Cloudflare Pages site until `app.benthyo.com` exists. Override
+/// either with `--dart-define=...` for local work.
 class ApiConfig {
   static const String baseUrl = String.fromEnvironment(
     'API_URL',
-    defaultValue: 'http://localhost:3000/api/v1',
+    defaultValue: 'https://api.benthyo.com/api/v1',
   );
 
-  /// Dashboard / embed pages (override in production builds).
+  /// Dashboard / embed pages.
+  ///
+  /// Points at the live Cloudflare Pages deployment until `benthyo.com` is
+  /// registered and `app.benthyo.com` is attached. Override with
+  /// `--dart-define=WEB_BASE_URL=https://app.benthyo.com` once it is live.
   static const String webBaseUrl = String.fromEnvironment(
     'WEB_BASE_URL',
-    defaultValue: 'http://localhost:5173',
+    defaultValue: 'https://benthyo-dashboard.pages.dev',
   );
+
+  /// Public web host carried by share links (`/u/:username`, `/dive-logs/:id`,
+  /// `/feed/post/:id`, `/trips/:id`). The mobile app is served from here once
+  /// the domain is registered; meanwhile the links are the brand form.
+  static const String publicWebUrl = String.fromEnvironment(
+    'PUBLIC_WEB_URL',
+    defaultValue: 'https://benthyo.com',
+  );
+
+  /// A share link to an app route. The Flutter web build uses hash routing
+  /// (no URL strategy is set and `web/` ships no `_redirects`), so the route
+  /// rides behind `/#`.
+  static String shareLink(String path) {
+    final route = path.startsWith('/') ? path : '/$path';
+    return '$publicWebUrl/#$route';
+  }
 }

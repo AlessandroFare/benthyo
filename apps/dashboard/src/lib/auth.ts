@@ -47,9 +47,12 @@ export async function getAccessToken(): Promise<string | null> {
 export async function signInWithEmail(
   email: string,
   password: string,
-): Promise<{ error: string | null }> {
+): Promise<{ error: string | null; code: string | null }> {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  return { error: error ? friendlyAuthMessage(error) : null };
+  return {
+    error: error ? friendlyAuthMessage(error) : null,
+    code: error?.code ?? null,
+  };
 }
 
 export async function signInWithGoogle(): Promise<{ error: string | null }> {

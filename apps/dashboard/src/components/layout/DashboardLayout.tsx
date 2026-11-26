@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
+import { Anchor } from "lucide-react";
 import type { AuthUser } from "@/lib/auth";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopBar } from "@/components/layout/TopBar";
 import { ToastProvider } from "@/components/shared/Toast";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { PageSkeleton } from "@/components/shared/LoadingSkeleton";
+import { useOperator } from "@/hooks/useOperator";
 
 interface DashboardLayoutProps {
   user: AuthUser | null;
@@ -13,6 +17,11 @@ interface DashboardLayoutProps {
 export function DashboardLayout({ user }: DashboardLayoutProps) {
   const location = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const reduceMotion = useReducedMotion();
+
+  // Every page below reads the operator; when it does not load, the pages would
+  // otherwise describe an empty dive center instead of an unreachable one.
+  const operator = useOperator();
 
   return (
     <ToastProvider>
@@ -23,14 +32,27 @@ export function DashboardLayout({ user }: DashboardLayoutProps) {
         />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <TopBar user={user} onOpenMobileNav={() => setMobileNavOpen(true)} />
-          <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6">
+          <main className="flex-1 overflow-y-auto">
             <motion.div
               key={location.pathname}
-              initial={{ opacity: 0 }}
+              initial={reduceMotion ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ duration: 0.15 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8"
             >
-              <Outlet />
+              {operator.isError ? (
+                <EmptyState
+                  icon={Anchor}
+                  title="Couldn't load your dive center"
+                  description="The operator details did not load, so there is nothing to show here yet."
+                  actionLabel="Retry"
+                  onAction={() => operator.refetch()}
+                />
+              ) : operator.isPending ? (
+                <PageSkeleton />
+              ) : (
+                <Outlet />
+              )}
             </motion.div>
           </main>
         </div>

@@ -1,12 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  CreditCard,
-  Download,
-  FileSignature,
-  Settings,
-  UserPlus,
-  Users,
-} from "lucide-react";
+import { CreditCard, FileSignature, QrCode, Settings, UserPlus, Users } from "lucide-react";
 import {
   useCreatePaymentLink,
   useOperatorWaiver,
@@ -14,13 +7,13 @@ import {
   useUpsertWaiver,
 } from "@/hooks/useCompliance";
 import {
-  useExportCsv,
   useInviteTeamMember,
   useSettings,
   useUpdateOperator,
 } from "@/hooks/useSettings";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageSkeleton } from "@/components/shared/LoadingSkeleton";
+import { QrPoster } from "@/components/shared/QrPoster";
 import { AnimatedPage } from "@/components/shared/AnimatedPage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -70,6 +63,11 @@ const tierLabels: Record<string, string> = {
   enterprise: "Enterprise",
 };
 
+// invited_at/accepted_at are null for the operator's own seeded row, so
+// gating on accepted_at alone would show the owner themself as "Pending".
+const isActiveMember = (member: TeamMember) =>
+  member.role === "owner" || Boolean(member.accepted_at);
+
 const statusVariants: Record<string, "success" | "warning" | "destructive" | "secondary"> = {
   active: "success",
   trialing: "secondary",
@@ -81,7 +79,6 @@ export function SettingsPage() {
   const { data, isLoading, isError, refetch } = useSettings();
   const updateOperator = useUpdateOperator();
   const inviteMember = useInviteTeamMember();
-  const exportCsv = useExportCsv();
   const waiverQuery = useOperatorWaiver();
   const upsertWaiver = useUpsertWaiver();
   const paymentLinks = usePaymentLinks();
@@ -92,30 +89,6 @@ export function SettingsPage() {
   const [payAmount, setPayAmount] = useState("5000");
   const [payDesc, setPayDesc] = useState("Dive deposit");
   const [payUrl, setPayUrl] = useState("");
-  const [stripeWebhookUrl, setStripeWebhookUrl] = useState("");
-  const [stripeWebhookErr, setStripeWebhookErr] = useState<string | null>(null);
-
-  // Validate the webhook URL on every keystroke. Only `https://` and a
-  // `stripe.com` host (or subdomains) are accepted; this prevents a
-  // operator from accidentally pasting a phishing link here.
-  function validateWebhookUrl(raw: string): string | null {
-    if (raw.length === 0) return null;
-    let parsed: URL;
-    try {
-      parsed = new URL(raw);
-    } catch {
-      return 'Must be a valid URL';
-    }
-    if (parsed.protocol !== 'https:') {
-      return 'Webhook URL must use HTTPS';
-    }
-    const host = parsed.hostname.toLowerCase();
-    const allowed = host === 'stripe.com' || host.endsWith('.stripe.com');
-    if (!allowed) {
-      return 'Webhook URL must be on stripe.com';
-    }
-    return null;
-  }
 
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteUserId, setInviteUserId] = useState("");
@@ -129,7 +102,7 @@ export function SettingsPage() {
     if (data) {
       setName(data.operator.name);
       setWebsite(data.operator.website ?? "");
-      setRegion(data.operator.region);
+      setRegion(data.operator.region ?? "");
     }
   }, [data]);
 
@@ -174,28 +147,20 @@ export function SettingsPage() {
     setInviteOpen(false);
   }
 
-  async function handleExport(type: "customers" | "sightings" | "dives") {
-    const result = await exportCsv.mutateAsync(type);
-    if (result.download_url) {
-      window.open(result.download_url, "_blank");
-    }
-  }
-
   return (
     <AnimatedPage>
       <Tabs defaultValue="profile">
         <TabsList>
-          <TabsTrigger value="profile">Operator Profile</TabsTrigger>
+          <TabsTrigger value="profile">Operator profile</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
           <TabsTrigger value="subscription">Subscription</TabsTrigger>
-          <TabsTrigger value="export">CSV Export</TabsTrigger>
           <TabsTrigger value="compliance">Compliance</TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile" className="mt-6">
           <Card>
             <CardHeader>
-              <CardTitle>Operator Profile</CardTitle>
+              <CardTitle>Operator profile</CardTitle>
               <CardDescription>
                 Update your dive center information
               </CardDescription>
@@ -237,14 +202,15 @@ export function SettingsPage() {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Country</Label>
-                <Input value={data.operator.country_code ?? ""} disabled />
+                <Label htmlFor="country">Country</Label>
+                <Input id="country" value={data.operator.country_code ?? ""} disabled />
               </div>
               <Button
+                variant="signal"
                 onClick={handleSaveProfile}
                 disabled={updateOperator.isPending}
               >
-                {updateOperator.isPending ? "Saving..." : "Save Changes"}
+                {updateOperator.isPending ? "Saving..." : "Save changes"}
               </Button>
             </CardContent>
           </Card>
@@ -254,21 +220,21 @@ export function SettingsPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle>Team Members</CardTitle>
+                <CardTitle>Team members</CardTitle>
                 <CardDescription>
                   Manage who has access to this dashboard
                 </CardDescription>
               </div>
               <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
                 <DialogTrigger asChild>
-                  <Button className="gap-2">
+                  <Button variant="outline" className="gap-2">
                     <UserPlus className="h-4 w-4" />
                     Invite
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Invite Team Member</DialogTitle>
+                    <DialogTitle>Invite team member</DialogTitle>
                     <DialogDescription>
                       Add an existing Benthyo user by their account ID.
                     </DialogDescription>
@@ -284,14 +250,14 @@ export function SettingsPage() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>Role</Label>
+                      <Label htmlFor="invite-role">Role</Label>
                       <Select
                         value={inviteRole}
                         onValueChange={(v) =>
                           setInviteRole(v as TeamMember["role"])
                         }
                       >
-                        <SelectTrigger>
+                        <SelectTrigger id="invite-role">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -303,10 +269,11 @@ export function SettingsPage() {
                   </div>
                   <DialogFooter>
                     <Button
+                      variant="signal"
                       onClick={handleInvite}
                       disabled={inviteMember.isPending || !inviteUserId.trim()}
                     >
-                      {inviteMember.isPending ? "Sending..." : "Send Invite"}
+                      {inviteMember.isPending ? "Sending..." : "Send invite"}
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -316,9 +283,9 @@ export function SettingsPage() {
               {data.team.length === 0 ? (
                 <EmptyState
                   icon={Users}
-                  title="No team members"
+                  title="No Team members"
                   description="Invite staff to help manage your dive operation."
-                  actionLabel="Invite Member"
+                  actionLabel="Invite member"
                   onAction={() => setInviteOpen(true)}
                 />
               ) : (
@@ -347,10 +314,10 @@ export function SettingsPage() {
                         <TableCell>
                           <Badge
                             variant={
-                              member.accepted_at ? "success" : "warning"
+                              isActiveMember(member) ? "success" : "warning"
                             }
                           >
-                            {member.accepted_at ? "Active" : "Pending"}
+                            {isActiveMember(member) ? "Active" : "Pending"}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-muted-foreground">
@@ -377,10 +344,10 @@ export function SettingsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              <div className="flex items-center gap-4">
+              <div className="flex items-end gap-4">
                 <div>
-                  <p className="text-sm text-muted-foreground">Current Plan</p>
-                  <p className="text-2xl font-bold">
+                  <p className="label-chart text-muted-foreground">Current plan</p>
+                  <p className="mt-1 font-display text-[28px] leading-none">
                     {tierLabels[data.subscription.tier] ?? data.subscription.tier}
                   </p>
                 </div>
@@ -404,89 +371,20 @@ export function SettingsPage() {
               <Separator />
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-lg border p-4">
-                  <p className="text-sm text-muted-foreground">Sites Limit</p>
-                  <p className="text-xl font-semibold">
+                <div className="border border-border bg-background p-4">
+                  <p className="label-chart text-muted-foreground">Sites limit</p>
+                  <p className="mt-1 font-display text-xl leading-none">
                     {data.subscription.sites_limit}
                   </p>
                 </div>
-                <div className="rounded-lg border p-4">
-                  <p className="text-sm text-muted-foreground">Team Limit</p>
-                  <p className="text-xl font-semibold">
+                <div className="border border-border bg-background p-4">
+                  <p className="label-chart text-muted-foreground">Team limit</p>
+                  <p className="mt-1 font-display text-xl leading-none">
                     {data.subscription.team_limit}
                   </p>
                 </div>
               </div>
 
-              <div>
-                <p className="mb-2 text-sm font-medium">Included Features</p>
-                <ul className="space-y-1">
-                  {data.subscription.features.map((feature) => (
-                    <li
-                      key={feature}
-                      className="text-sm text-muted-foreground"
-                    >
-                      • {feature}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <Button variant="outline">Manage Billing</Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="export" className="mt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Download className="h-5 w-5" />
-                CSV Export
-              </CardTitle>
-              <CardDescription>
-                Download your data for reporting and analysis
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Export data as CSV files. Downloads are generated on demand and
-                expire after 24 hours.
-              </p>
-              <div className="grid gap-4 sm:grid-cols-3">
-                {(
-                  [
-                    { type: "customers", label: "Customers" },
-                    { type: "sightings", label: "Sightings" },
-                    { type: "dives", label: "Dive Logs" },
-                  ] as const
-                ).map(({ type, label }) => (
-                  <div
-                    key={type}
-                    className="flex flex-col items-start gap-3 rounded-lg border p-4"
-                  >
-                    <p className="font-medium">{label}</p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="gap-2"
-                      onClick={() => handleExport(type)}
-                      disabled={exportCsv.isPending}
-                    >
-                      <Download className="h-4 w-4" />
-                      Export
-                    </Button>
-                  </div>
-                ))}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="export-notes">Export Notes</Label>
-                <Textarea
-                  id="export-notes"
-                  placeholder="Optional notes about this export..."
-                  disabled
-                />
-              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -522,6 +420,7 @@ export function SettingsPage() {
                 />
               </div>
               <Button
+                variant="signal"
                 onClick={() =>
                   upsertWaiver.mutate({ title: waiverTitle, body: waiverBody })
                 }
@@ -529,6 +428,22 @@ export function SettingsPage() {
               >
                 Publish waiver
               </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <QrCode className="h-5 w-5" />
+                Counter poster
+              </CardTitle>
+              <CardDescription>
+                Print this and leave it at the desk: guests scan it and sign the
+                waiver on their phone.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <QrPoster slug={data.operator.slug} name={data.operator.name} />
             </CardContent>
           </Card>
 
@@ -545,44 +460,33 @@ export function SettingsPage() {
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label>Amount (cents)</Label>
+                  <Label htmlFor="pay-amount">Amount (cents)</Label>
                   <Input
+                    id="pay-amount"
                     value={payAmount}
                     onChange={(e) => setPayAmount(e.target.value)}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Description</Label>
-                  <Input value={payDesc} onChange={(e) => setPayDesc(e.target.value)} />
+                  <Label htmlFor="pay-description">Description</Label>
+                  <Input
+                    id="pay-description"
+                    value={payDesc}
+                    onChange={(e) => setPayDesc(e.target.value)}
+                  />
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Stripe payment URL</Label>
+                <Label htmlFor="pay-url">Stripe payment URL</Label>
                 <Input
+                  id="pay-url"
                   placeholder="https://buy.stripe.com/..."
                   value={payUrl}
                   onChange={(e) => setPayUrl(e.target.value)}
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Stripe webhook URL (read-only, set in dashboard)</Label>
-                <Input
-                  value={stripeWebhookUrl}
-                  onChange={(e) => {
-                    setStripeWebhookUrl(e.target.value);
-                    setStripeWebhookErr(validateWebhookUrl(e.target.value));
-                  }}
-                  placeholder="https://dashboard.stripe.com/webhooks/..."
-                  aria-invalid={stripeWebhookErr != null}
-                />
-                {stripeWebhookErr && (
-                  <p className="text-xs text-destructive">{stripeWebhookErr}</p>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  Must use HTTPS and be hosted on stripe.com.
-                </p>
-              </div>
               <Button
+                variant="signal"
                 onClick={() =>
                   createPaymentLink.mutate({
                     amount_cents: Number.parseInt(payAmount, 10),
@@ -615,7 +519,7 @@ export function SettingsPage() {
                             href={link.payment_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-ocean-600 underline"
+                            className="text-primary underline underline-offset-4 hover:text-foreground"
                           >
                             Open
                           </a>

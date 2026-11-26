@@ -3,48 +3,81 @@ import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 /**
- * A small status pill with a pulsing dot. Use for connection state,
- * trial status, sync progress, etc. The dot uses a framer-motion
- * keyframe scale to give it a subtle "live" feeling.
+ * A status stamp: a word, a shape and a dot. Hue is reserved for what
+ * needs attention; everything else stays ink on paper.
  */
 export type StatusTone = "success" | "warning" | "error" | "info" | "neutral";
 
 interface StatusPillProps {
   tone?: StatusTone;
   children: ReactNode;
-  /** Show the pulsing dot. Default true. */
+  /** Show the live dot. Default true. */
   pulse?: boolean;
   className?: string;
 }
 
-const TONE_STYLES: Record<StatusTone, { dot: string; bg: string; text: string }> = {
-  success: { dot: "bg-emerald-400", bg: "bg-emerald-500/10", text: "text-emerald-300" },
-  warning: { dot: "bg-amber-400",   bg: "bg-amber-500/10",   text: "text-amber-300" },
-  error:   { dot: "bg-rose-400",    bg: "bg-rose-500/10",    text: "text-rose-300" },
-  info:    { dot: "bg-sky-400",     bg: "bg-sky-500/10",     text: "text-sky-300" },
-  neutral: { dot: "bg-muted-foreground/60", bg: "bg-muted", text: "text-muted-foreground" },
+const TONE_STYLES: Record<
+  StatusTone,
+  { dot: string; border: string; bg: string; text: string }
+> = {
+  success: {
+    dot: "bg-primary",
+    border: "border-primary/30",
+    bg: "bg-primary/10",
+    text: "text-primary",
+  },
+  warning: {
+    dot: "bg-signal",
+    border: "border-signal/40",
+    bg: "bg-signal/10",
+    text: "text-signal",
+  },
+  error: {
+    dot: "bg-signal-foreground",
+    border: "border-signal",
+    bg: "bg-signal",
+    text: "text-signal-foreground",
+  },
+  info: {
+    dot: "bg-contour",
+    border: "border-border",
+    bg: "bg-transparent",
+    text: "text-muted-foreground",
+  },
+  neutral: {
+    dot: "bg-muted-foreground/60",
+    border: "border-border",
+    bg: "bg-transparent",
+    text: "text-muted-foreground",
+  },
 };
 
-export function StatusPill({ tone = "neutral", children, pulse = true, className }: StatusPillProps) {
+export function StatusPill({
+  tone = "neutral",
+  children,
+  pulse = true,
+  className,
+}: StatusPillProps) {
   const styles = TONE_STYLES[tone];
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-none",
+        "inline-flex items-center gap-1.5 rounded-sm border px-1.5 py-0.5 text-[11px] font-semibold uppercase leading-none tracking-[0.08em]",
+        styles.border,
         styles.bg,
         styles.text,
         className,
       )}
     >
-      <span className="relative flex h-1.5 w-1.5">
+      <span className="relative flex h-1 w-1">
         {pulse && (
           <motion.span
-            className={cn("absolute inline-flex h-full w-full rounded-full opacity-75", styles.dot)}
-            animate={{ scale: [1, 2.2], opacity: [0.75, 0] }}
-            transition={{ duration: 1.6, repeat: Infinity, ease: "easeOut" }}
+            className={cn("absolute inline-flex h-full w-full", styles.dot)}
+            animate={{ opacity: [1, 0.25] }}
+            transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
           />
         )}
-        <span className={cn("relative inline-flex h-1.5 w-1.5 rounded-full", styles.dot)} />
+        <span className={cn("relative inline-flex h-1 w-1", styles.dot)} />
       </span>
       {children}
     </span>

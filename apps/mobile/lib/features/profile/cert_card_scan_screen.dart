@@ -86,13 +86,27 @@ class _CertCardScanScreenState extends ConsumerState<CertCardScanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final parsed = _parsed;
+
     return AppScaffold(
       title: 'Scan cert card',
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [
-          const Text(
-            'Paste OCR text from your PADI/SSI card photo, or type cert details.',
+          Text(
+            'CARD DETAILS',
+            style: textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Paste OCR text from your PADI/SSI card photo, or type the '
+            'certification details exactly as printed.',
+            style: textTheme.bodyMedium?.copyWith(height: 1.45),
           ),
           const SizedBox(height: AppSpacing.md),
           TextField(
@@ -101,26 +115,101 @@ class _CertCardScanScreenState extends ConsumerState<CertCardScanScreen> {
             decoration: const InputDecoration(
               labelText: 'Card text',
               hintText: 'PADI Open Water Diver\nCert No: 12345678',
-              border: OutlineInputBorder(),
+              alignLabelWithHint: true,
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          FilledButton(
-            onPressed: _loading ? null : _parse,
-            child: const Text('Parse fields'),
-          ),
-          if (_parsed != null) ...[
+          if (parsed == null)
+            FilledButton(
+              onPressed: _loading ? null : _parse,
+              child: const Text('Parse fields'),
+            )
+          else
+            OutlinedButton(
+              onPressed: _loading ? null : _parse,
+              child: const Text('Re-parse'),
+            ),
+          if (parsed != null) ...[
             const SizedBox(height: AppSpacing.lg),
-            Text('Agency: ${_parsed!['agency'] ?? '—'}'),
-            Text('Level: ${_parsed!['cert_level'] ?? '—'}'),
-            Text('Number: ${_parsed!['cert_number'] ?? '—'}'),
-            Text('Instructor: ${_parsed!['instructor_name'] ?? '—'}'),
+            Text(
+              'PARSED FIELDS',
+              style: textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border: Border.all(color: scheme.outline),
+              ),
+              child: Column(
+                children: [
+                  _ParsedRow(
+                    label: 'Agency',
+                    value: parsed['agency'] as String? ?? '—',
+                  ),
+                  Divider(height: 1, color: scheme.outlineVariant),
+                  _ParsedRow(
+                    label: 'Level',
+                    value: parsed['cert_level'] as String? ?? '—',
+                  ),
+                  Divider(height: 1, color: scheme.outlineVariant),
+                  _ParsedRow(
+                    label: 'Number',
+                    value: parsed['cert_number'] as String? ?? '—',
+                  ),
+                  Divider(height: 1, color: scheme.outlineVariant),
+                  _ParsedRow(
+                    label: 'Instructor',
+                    value: parsed['instructor_name'] as String? ?? '—',
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: AppSpacing.md),
             FilledButton(
               onPressed: _loading ? null : _save,
               child: const Text('Save to profile'),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ParsedRow extends StatelessWidget {
+  const _ParsedRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm + 4,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 96,
+            child: Text(
+              label.toUpperCase(),
+              style: textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                letterSpacing: 0.6,
+              ),
+            ),
+          ),
+          Expanded(child: Text(value, style: textTheme.bodyMedium)),
         ],
       ),
     );

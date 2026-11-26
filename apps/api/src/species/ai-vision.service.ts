@@ -43,7 +43,7 @@ export class AiVisionService {
       configService.get<AiVisionConfig>('aiVision') ?? {
         groqApiKey: '',
         groqBaseUrl: 'https://api.groq.com/openai/v1',
-        groqModel: 'meta-llama/llama-4-scout-17b-16e-instruct',
+        groqModel: 'qwen/qwen3.8-27b',
       };
   }
 

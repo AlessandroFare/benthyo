@@ -84,6 +84,24 @@ describe('SightingsService', () => {
     expect(supabase.createClient).toHaveBeenCalledWith('token');
   });
 
+  it('uses client_request_id as the row id for offline sync', async () => {
+    const clientId = '22222222-2222-4222-8222-222222222222';
+    const builder = chain({ data: mockSighting, error: null });
+    supabase.createClient.mockReturnValue({
+      from: jest.fn().mockReturnValue(builder),
+    } as never);
+
+    await service.create('token', 'user-1', {
+      client_request_id: clientId,
+      species_id: 'sp-1',
+      observed_at: '2024-06-01T10:00:00Z',
+    });
+
+    const insert = builder.insert as jest.Mock;
+    expect(insert.mock.calls[0][0]).toMatchObject({ id: clientId });
+    expect(insert.mock.calls[0][0]).not.toHaveProperty('client_request_id');
+  });
+
   it('throws when sighting is not found', async () => {
     const builder = chain({ data: null, error: null });
     supabase.anonClient.mockReturnValue({

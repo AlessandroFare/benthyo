@@ -20,6 +20,8 @@ class SpeciesDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final speciesAsync = ref.watch(speciesProvider(speciesId));
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return AppScaffold(
       title: 'Species',
@@ -33,42 +35,49 @@ class SpeciesDetailScreen extends ConsumerWidget {
             children: [
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.xl,
+                  ),
                   children: [
                     if (species.imageUrl != null)
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                         child: CachedNetworkImage(
-                        imageUrl: species.imageUrl!,
-                        height: 220,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        placeholder: (context, url) => Container(
-                          color: AppColors.surfaceDark,
-                          child: const Center(child: CircularProgressIndicator()),
-                        ),
-                        errorWidget: (context, url, error) => Container(
-                          color: AppColors.surfaceDark,
-                          child: const Icon(Icons.image_not_supported_outlined, color: Colors.white38),
-                        ),
+                          imageUrl: species.imageUrl!,
+                          height: 220,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          placeholder: (context, url) => Container(
+                            color: scheme.surfaceContainerHighest,
+                            child: const Center(
+                              child: CircularProgressIndicator(),
+                            ),
+                          ),
+                          errorWidget: (context, url, error) => Container(
+                            color: scheme.surfaceContainerHighest,
+                            child: Icon(
+                              Icons.image_not_supported_outlined,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
                         ),
                       ),
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: AppSpacing.md),
                     Text(
                       species.displayName(),
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
+                      style: textTheme.headlineMedium,
                     ),
                     Text(
                       species.scientificName,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontStyle: FontStyle.italic,
-                            color: Colors.white70,
-                          ),
+                      style: textTheme.bodyMedium?.copyWith(
+                        fontStyle: FontStyle.italic,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: AppSpacing.sm),
                     OceanTagRow(
                       tags: [
                         if (species.family != null)
@@ -77,101 +86,83 @@ class SpeciesDetailScreen extends ConsumerWidget {
                           OceanTag(
                             label:
                                 'IUCN ${species.conservationStatus!.dbValue}',
-                            color: Colors.red.withValues(alpha: 0.1),
-                            textColor: Colors.red.shade700,
+                            color: scheme.error.withValues(alpha: 0.08),
+                            textColor: scheme.error,
                           ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    _SectionCard(
+                    _ChartSection(
                       title: 'Taxonomy',
                       child: Column(
                         children: [
                           if (species.genus != null)
                             _TaxonomyRow('Genus', species.genus!),
                           _TaxonomyRow(
-                            'Scientific Name',
+                            'Scientific name',
                             species.scientificName,
                           ),
                           if (species.commonName != null)
-                            _TaxonomyRow('Common Names', species.commonName!),
+                            _TaxonomyRow('Common names', species.commonName!),
                         ],
                       ),
                     ),
-                    if (species.imageUrl != null) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      _SectionCard(
-                        title: 'Photo Gallery',
-                        child: SizedBox(
-                          height: 120,
-                          child: ListView(
-                            scrollDirection: Axis.horizontal,
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(16),
-                                child: CachedNetworkImage(
-                                  imageUrl: species.imageUrl!,
-                                  width: 160,
-                                  height: 120,
-                                  fit: BoxFit.cover,
-                                  placeholder: (context, url) => Container(
-                                    color: AppColors.surfaceDark,
-                                    child: const Center(child: CircularProgressIndicator()),
-                                  ),
-                                  errorWidget: (context, url, error) => Container(
-                                    color: AppColors.surfaceDark,
-                                    child: const Icon(Icons.image_not_supported_outlined, color: Colors.white38),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                    if (species.description != null) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      _ChartSection(
+                        title: 'Description',
+                        child: Text(
+                          species.description!,
+                          style: textTheme.bodyMedium?.copyWith(height: 1.5),
                         ),
                       ),
                     ],
-                    if (species.description != null) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      _SectionCard(
-                        title: 'Description',
-                        child: Text(species.description!),
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: AppSpacing.lg),
                     SeasonalForecastCard(speciesId: speciesId),
                     const SizedBox(height: AppSpacing.md),
                     SimilarSpeciesCarousel(speciesId: speciesId),
                   ],
                 ),
               ),
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Row(
-                    children: [
-                      FloatingActionButton(
-                        heroTag: 'identify',
-                        backgroundColor: Colors.amber,
-                        foregroundColor: AppColors.primary,
-                        onPressed: () => context.push(
-                          '/species/identify?q=${Uri.encodeComponent(species.scientificName)}',
-                        ),
-                        child: const Icon(Icons.photo_camera),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52),
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,   // <-- aggiunto
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+              Container(
+                decoration: BoxDecoration(
+                  color: scheme.surface,
+                  border: Border(top: BorderSide(color: scheme.outline)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.sm),
+                              ),
+                            ),
+                            onPressed: () => context.push(
+                              '/species/identify?q=${Uri.encodeComponent(species.scientificName)}',
+                            ),
+                            child: const Icon(Icons.photo_camera_outlined),
                           ),
-                          onPressed: () => context.push('/sightings/add?speciesId=$speciesId'),
-                          child: const Text('Add to Life List'),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () => context.push(
+                              '/sightings/add?speciesId=$speciesId',
+                            ),
+                            child: const Text('Report sighting'),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -183,42 +174,30 @@ class SpeciesDetailScreen extends ConsumerWidget {
   }
 }
 
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.title, required this.child});
+class _ChartSection extends StatelessWidget {
+  const _ChartSection({required this.title, required this.child});
 
   final String title;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.black12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          // Forza un tema "chiaro" locale per tutto il contenuto della card,
-          // così i Text senza colore esplicito (qui e in eventuali child
-          // futuri) non ereditano più il bianco del tema dark ambiente.
-          DefaultTextStyle.merge(
-            style: const TextStyle(color: AppColors.oceanDeep),
-            child: child,
-          ),
-        ],
-      ),
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title.toUpperCase(),
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                letterSpacing: 1.2,
+              ),
+        ),
+        const SizedBox(height: 6),
+        Container(height: 1, color: scheme.outline),
+        const SizedBox(height: AppSpacing.sm),
+        child,
+      ],
     );
   }
 }
@@ -231,27 +210,30 @@ class _TaxonomyRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: scheme.outline)),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 120,
+            width: 110,
             child: Text(
-              '$label:',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
+              label.toUpperCase(),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    letterSpacing: 1,
                   ),
             ),
           ),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               value,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.oceanDeep,   // <-- aggiunto, esplicito e scuro
-                    fontWeight: FontWeight.w600,
-                  ),
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
         ],

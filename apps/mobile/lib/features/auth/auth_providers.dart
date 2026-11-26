@@ -70,6 +70,18 @@ class AuthRepository {
     );
   }
 
+  /// Sign in with Apple through Supabase's OAuth flow. Apple returns only a
+  /// name and email, and lets people hide their email — the equivalent login
+  /// option App Store guideline 4.8 requires next to Google.
+  Future<void> signInWithApple() async {
+    await _client.auth.signInWithOAuth(
+      OAuthProvider.apple,
+      redirectTo: _authRedirectUrl,
+      authScreenLaunchMode:
+          kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication,
+    );
+  }
+
   Future<void> signOut() async {
     // DD-3.1: clear the offline queue before signing out so the next
     // user on this device doesn't see the previous user's pending items.

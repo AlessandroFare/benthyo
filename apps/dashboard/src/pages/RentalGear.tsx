@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { useCheckinRentalGear, useCreateRentalGear, useRentalGear } from "@/hooks/useRentalGear";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TableSkeleton } from "@/components/shared/LoadingSkeleton";
 import { AnimatedPage, AnimatedItem } from "@/components/shared/AnimatedPage";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { Package } from "lucide-react";
+import { ApiClientError } from "@/lib/api-client";
+import { Lock, Package } from "lucide-react";
 
 export function RentalGearPage() {
-  const { data, isLoading, isError, refetch } = useRentalGear();
+  const { data, isLoading, isError, error, refetch } = useRentalGear();
   const createGear = useCreateRentalGear();
   const checkin = useCheckinRentalGear();
   const [label, setLabel] = useState("");
@@ -18,21 +19,32 @@ export function RentalGearPage() {
 
   if (isLoading) return <TableSkeleton rows={6} />;
 
+  // Rental gear is Pro-only server-side; a 403 here means "not on your plan",
+  // not "something went wrong", so retrying would never help and the form
+  // could not save anything.
+  if (error instanceof ApiClientError && error.statusCode === 403) {
+    return (
+      <AnimatedPage>
+        <AnimatedItem>
+          <EmptyState
+            icon={Lock}
+            title="Rental gear is a Pro feature"
+            description="Inventory tracking and QR checkout are included in the Pro plan. Upgrade under Settings → Subscription."
+          />
+        </AnimatedItem>
+      </AnimatedPage>
+    );
+  }
+
   return (
     <AnimatedPage>
       <AnimatedItem>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Rental gear</h1>
-        <p className="text-sm text-muted-foreground">
-          Register inventory with QR codes for checkout tracking.
-        </p>
-      </div>
-      </AnimatedItem>
-
-      <AnimatedItem>
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Add gear</CardTitle>
+          <CardTitle>Add gear</CardTitle>
+          <CardDescription>
+            Register inventory with QR codes for checkout tracking.
+          </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-3">
           <div>
@@ -76,16 +88,18 @@ export function RentalGearPage() {
       ) : (
         <div className="grid gap-3">
           {data.map((item) => (
-            <Card key={item.id} className="transition-all hover:shadow-md hover:border-ocean-500/40">
+            <Card key={item.id} className="transition-colors hover:bg-water/30">
               <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
                 <div>
                   <p className="font-medium">{item.label}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {item.gear_type} · QR {item.qr_code} · {item.dives_since_service} dives since
-                    service
+                  <p className="text-[13px] text-muted-foreground">
+                    {item.gear_type} · QR {item.qr_code} · {item.dives_since_service}{" "}
+                    {item.dives_since_service === 1 ? "dive" : "dives"} since service
                   </p>
                   {item.checked_out_to && (
-                    <p className="text-xs text-amber-600">Checked out</p>
+                    <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-signal">
+                      Checked out
+                    </p>
                   )}
                 </div>
                 {item.checked_out_to && (

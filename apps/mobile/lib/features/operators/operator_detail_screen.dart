@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/models/enums.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../bookings/bookings_providers.dart';
+import '../bookings/slot_rows.dart';
+import '../social/feed_providers.dart';
+import 'operator_claim_providers.dart';
 import 'operators_providers.dart';
 
 class OperatorDetailScreen extends ConsumerWidget {
@@ -24,46 +29,411 @@ class OperatorDetailScreen extends ConsumerWidget {
           if (op == null) {
             return const Center(child: Text('Operator not found'));
           }
+          final scheme = Theme.of(context).colorScheme;
+          final textTheme = Theme.of(context).textTheme;
           return ListView(
             padding: const EdgeInsets.all(AppSpacing.md),
             children: [
-              Text(op.name, style: Theme.of(context).textTheme.headlineMedium),
+              Text(op.name, style: textTheme.headlineMedium),
               const SizedBox(height: AppSpacing.sm),
-              Chip(label: Text(op.operatorType.dbValue)),
-              const SizedBox(height: AppSpacing.md),
-              if (op.description != null) Text(op.description!),
-              if (op.address != null) ...[
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      border: Border.all(color: scheme.outline),
+                    ),
+                    child: Text(
+                      op.operatorType.label.toUpperCase(),
+                      style: textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (op.description != null) ...[
                 const SizedBox(height: AppSpacing.md),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading:
-                      const Icon(Icons.location_on, color: AppColors.accent),
-                  title: Text(op.address!),
+                Text(
+                  op.description!,
+                  style: textTheme.bodyMedium?.copyWith(height: 1.5),
                 ),
               ],
+              const SizedBox(height: AppSpacing.lg),
+              _Departures(operatorId: operatorId),
+              if (op.address != null ||
+                  op.email != null ||
+                  op.phone != null ||
+                  op.website != null) ...[
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  'CONTACT',
+                  style: textTheme.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(height: 1, color: scheme.outline),
+              ],
+              if (op.address != null)
+                _ContactRow(
+                    icon: Icons.location_on_outlined, text: op.address!),
               if (op.email != null)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.email, color: AppColors.accent),
-                  title: Text(op.email!),
-                ),
+                _ContactRow(icon: Icons.email_outlined, text: op.email!),
               if (op.phone != null)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.phone, color: AppColors.accent),
-                  title: Text(op.phone!),
+                _ContactRow(icon: Icons.phone_outlined, text: op.phone!),
+              if (op.website != null)
+                _ContactRow(
+                  icon: Icons.language_outlined,
+                  text: op.website!,
+                  selectable: true,
                 ),
-              if (op.website != null) ...[
-                const SizedBox(height: AppSpacing.md),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.language, color: AppColors.accent),
-                  title: SelectableText(op.website!),
-                ),
-              ],
+              const SizedBox(height: AppSpacing.lg),
+              _Updates(operatorId: operatorId),
+              const SizedBox(height: AppSpacing.lg),
+              _ClaimListing(operatorId: operatorId, operatorName: op.name),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// The centre's upcoming departures, each seat joinable: the diver side of the
+/// operator's scheduled trips.
+class _Departures extends ConsumerWidget {
+  const _Departures({required this.operatorId});
+
+  final String operatorId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final slotsAsync = ref.watch(availableSlotsProvider(operatorId));
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final quiet = textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'UPCOMING TRIPS',
+          style: textTheme.labelMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: 6),
+        AsyncValueWidget(
+          value: slotsAsync,
+          loading: const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          ),
+          // A centre page should stay readable when the API is down.
+          error: (_, __) => Text('Departures are unavailable right now.',
+              style: quiet),
+          data: (slots) => slots.isEmpty
+              ? Text('No trips published yet - call the centre.', style: quiet)
+              : SlotRows(
+                  slots: slots,
+                  showOperator: false,
+                  onBook: (slotId) => context.push('/book/$slotId'),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// What a centre has published on its own page: the team's updates and dive
+/// highlights, newest first. Read from the same table the public feed uses, so a
+/// post made as the page shows up here and in the feed.
+class _Updates extends ConsumerWidget {
+  const _Updates({required this.operatorId});
+
+  final String operatorId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final postsAsync = ref.watch(operatorFeedProvider(operatorId));
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final quiet = textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
+
+    final posts = postsAsync.valueOrNull ?? const [];
+    // Nothing to say and nothing to load: keep a centre page quiet.
+    if (postsAsync.hasValue && posts.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'UPDATES',
+          style: textTheme.labelMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: 6),
+        AsyncValueWidget(
+          value: postsAsync,
+          loading: const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          ),
+          error: (_, __) => Text('Updates are unavailable right now.', style: quiet),
+          data: (rows) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final post in rows) _UpdateTile(post: post),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _UpdateTile extends StatelessWidget {
+  const _UpdateTile({required this.post});
+
+  final Map<String, dynamic> post;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final photoUrl = post['photo_url'] as String?;
+    final author = (post['user'] as Map<String, dynamic>?)?['username'] as String?;
+    final createdAt = DateTime.tryParse(post['created_at'] as String? ?? '');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          border: Border.all(color: scheme.outline),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              post['body'] as String? ?? '',
+              style: textTheme.bodyMedium?.copyWith(height: 1.4),
+            ),
+            if (photoUrl != null && photoUrl.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xs),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: Image.network(
+                  photoUrl,
+                  height: 160,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+            ],
+            const SizedBox(height: 4),
+            Text(
+              [
+                if (author != null && author.isNotEmpty) '@$author',
+                if (createdAt != null) _agoShort(createdAt),
+              ].join(' · '),
+              style: textTheme.labelSmall?.copyWith(color: AppColors.ink3),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _agoShort(DateTime when) {
+  final diff = DateTime.now().difference(when);
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m';
+  if (diff.inHours < 24) return '${diff.inHours}h';
+  if (diff.inDays < 7) return '${diff.inDays}d';
+  return '${(diff.inDays / 7).floor()}w';
+}
+
+/// The way in for the person who actually runs a listed centre. A diver who
+/// already works here sees nothing; one with a claim in flight sees where it
+/// stands instead of a button that would file a second claim.
+class _ClaimListing extends ConsumerWidget {
+  const _ClaimListing({required this.operatorId, required this.operatorName});
+
+  final String operatorId;
+  final String operatorName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final member = ref.watch(operatorMembershipProvider(operatorId));
+    final claim = ref.watch(myOperatorClaimProvider(operatorId));
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    // Nothing to offer while the answer is unknown, or to someone who already
+    // manages this centre.
+    if (member.isLoading || claim.isLoading || member.valueOrNull == true) {
+      return const SizedBox.shrink();
+    }
+
+    final current = claim.valueOrNull;
+    if (current != null && current.isOpen) {
+      return _ClaimNote(
+        icon: Icons.schedule_outlined,
+        title: 'Claim under review',
+        body: 'You asked to manage $operatorName. A moderator will check it.',
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (current != null && current.isRejected) ...[
+          _ClaimNote(
+            icon: Icons.cancel_outlined,
+            title: 'Claim not approved',
+            body: current.reviewNote ?? 'You can file a new claim.',
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: scheme.outline)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.verified_user_outlined,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text('Run this centre?', style: textTheme.bodyMedium),
+              ),
+              TextButton(
+                onPressed: () => context.push('/operators/$operatorId/claim'),
+                child: const Text('Claim'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ClaimNote extends StatelessWidget {
+  const _ClaimNote({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm + 2),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: scheme.outline),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: textTheme.titleSmall),
+                const SizedBox(height: 2),
+                Text(
+                  body,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ContactRow extends StatelessWidget {
+  const _ContactRow({
+    required this.icon,
+    required this.text,
+    this.selectable = false,
+  });
+
+  final IconData icon;
+  final String text;
+  final bool selectable;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: scheme.outline)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: selectable
+                ? SelectableText(
+                    text,
+                    style: textTheme.bodyMedium,
+                  )
+                : Text(text, style: textTheme.bodyMedium),
+          ),
+        ],
       ),
     );
   }

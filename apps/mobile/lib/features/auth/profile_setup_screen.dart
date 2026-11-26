@@ -20,7 +20,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _bioController = TextEditingController();
-  CertLevel _level = CertLevel.ow;
+  CertLevel _level = CertLevel.none;
   CertAgency _agency = CertAgency.padi;
   bool _loading = false;
   String? _error;
@@ -29,9 +29,13 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final profile = await ref.read(userProfileProvider.future);
-      if (profile != null && mounted && _usernameController.text.isEmpty) {
-        _usernameController.text = profile.username;
+      try {
+        final profile = await ref.read(userProfileProvider.future);
+        if (profile != null && mounted && _usernameController.text.isEmpty) {
+          _usernameController.text = profile.username;
+        }
+      } catch (_) {
+        // Offline or profile missing: leave the field empty.
       }
     });
   }
@@ -60,7 +64,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 ? null
                 : _bioController.text.trim(),
             certificationLevel: _level.dbValue,
-            certificationAgency: _agency.dbValue,
+            certificationAgency:
+                _level == CertLevel.none ? 'none' : _agency.dbValue,
           );
       ref.invalidate(userProfileProvider);
       if (!mounted) return;
@@ -113,30 +118,38 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                     .map(
                       (l) => DropdownMenuItem(
                         value: l,
-                        child: Text(l.dbValue),
+                        child: Text(l.label),
                       ),
                     )
                     .toList(),
-                onChanged: (v) => setState(() => _level = v ?? CertLevel.ow),
+                onChanged: (v) => setState(() => _level = v ?? CertLevel.none),
               ),
-              const SizedBox(height: AppSpacing.md),
-              DropdownButtonFormField<CertAgency>(
-                value: _agency,
-                decoration: const InputDecoration(labelText: 'Agency'),
-                items: CertAgency.values
-                    .map(
-                      (a) => DropdownMenuItem(
-                        value: a,
-                        child: Text(a.dbValue),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (v) =>
-                    setState(() => _agency = v ?? CertAgency.padi),
-              ),
+              if (_level != CertLevel.none) ...[
+                const SizedBox(height: AppSpacing.md),
+                DropdownButtonFormField<CertAgency>(
+                  value: _agency,
+                  decoration: const InputDecoration(labelText: 'Agency'),
+                  items: CertAgency.values
+                      .where((a) => a != CertAgency.none)
+                      .map(
+                        (a) => DropdownMenuItem(
+                          value: a,
+                          child: Text(a.dbValue),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) =>
+                      setState(() => _agency = v ?? CertAgency.padi),
+                ),
+              ],
               if (_error != null) ...[
                 const SizedBox(height: AppSpacing.md),
-                Text(_error!, style: const TextStyle(color: AppColors.error)),
+                Text(
+                  _error!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                ),
               ],
               const SizedBox(height: AppSpacing.lg),
               FilledButton(

@@ -42,21 +42,6 @@ export function SpeciesPage() {
 
   const columns: DataTableColumn<SpeciesRow>[] = [
     {
-      key: "rank",
-      header: "#",
-      cell: (s) => (
-        <span className="font-medium text-foreground/40">
-          {/* DataTable supplies the index via the row's id ordering;
-              we re-derive the absolute page rank from the row's
-              sighting_count which is stable. */}
-          {formatNumber(s.sighting_count)}
-        </span>
-      ),
-      sortable: false,
-      align: "left",
-      className: "w-12",
-    },
-    {
       key: "scientific_name",
       header: "Species",
       cell: (s) => (
@@ -96,7 +81,7 @@ export function SpeciesPage() {
     {
       key: "last_seen_at",
       header: "Last Seen",
-      cell: (s) => <span className="text-foreground/55">{formatDate(s.last_seen_at)}</span>,
+      cell: (s) => <span className="text-muted-foreground">{formatDate(s.last_seen_at)}</span>,
       sortable: true,
       sortValue: (s) => s.last_seen_at,
     },
@@ -125,30 +110,24 @@ export function SpeciesPage() {
 
   return (
     <AnimatedPage>
-      <AnimatedItem className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">Species Rankings</h2>
-          <p className="text-sm text-muted-foreground">
-            Most frequently sighted species across your sites
-          </p>
-        </div>
-        <form onSubmit={handleSearch} className="relative w-full sm:w-72">
-          <Input
-            placeholder="Search species..."
-            className="pl-3"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-          />
-        </form>
-      </AnimatedItem>
-
       <AnimatedItem>
         <Card>
-          <CardHeader>
-            <CardTitle>Ranked Species</CardTitle>
-            <CardDescription>
-              {data ? `${formatNumber(data.total)} species recorded` : "—"}
-            </CardDescription>
+          <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <CardTitle>Ranked species</CardTitle>
+              <CardDescription>
+                {data ? `${formatNumber(data.total)} species recorded` : "—"}
+              </CardDescription>
+            </div>
+            <form onSubmit={handleSearch} className="relative w-full sm:w-64">
+              <Input
+                placeholder="Search species…"
+                aria-label="Search species"
+                className="pl-3"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+              />
+            </form>
           </CardHeader>
           <CardContent>
             {isError ? (
@@ -163,7 +142,6 @@ export function SpeciesPage() {
               <DataTable
                 data={species}
                 columns={columns}
-                searchPlaceholder="Quick filter…"
                 emptyState={
                   <EmptyState
                     icon={Fish}

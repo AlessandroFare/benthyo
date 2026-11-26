@@ -38,9 +38,30 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Benthyo uses the camera so you can photograph a fish or coral to identify it, and add a photo to a sighting.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Benthyo uses your photo library so you can add an existing dive photo to a sighting or identify a species from it.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Benthyo uses your location to centre the dive-site chart on you and show how far each site is.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Benthyo uses Bluetooth to sync dives from your dive computer.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>Benthyo uses Bluetooth to sync dives from your dive computer.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.benthyo.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>io.benthyo.com</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

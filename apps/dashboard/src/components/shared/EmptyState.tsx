@@ -22,15 +22,17 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-lg border border-dashed bg-muted/30 px-6 py-16 text-center",
+        "flex flex-col items-center justify-center border border-border bg-card px-6 py-14 text-center",
         className,
       )}
     >
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-ocean-100 text-ocean-700">
-        <Icon className="h-6 w-6" />
+      <div className="mb-4 flex h-16 w-16 items-center justify-center border border-border bg-background">
+        <Icon className="h-5 w-5 text-muted-foreground" strokeWidth={1.5} />
       </div>
-      <h3 className="text-lg font-semibold text-foreground">{title}</h3>
-      <p className="mt-2 max-w-sm text-sm text-muted-foreground">{description}</p>
+      <h3 className="font-display text-xl text-foreground">{title}</h3>
+      <p className="mt-2 max-w-sm text-[13px] leading-relaxed text-muted-foreground">
+        {description}
+      </p>
       {actionLabel && onAction && (
         <Button className="mt-6" onClick={onAction}>
           {actionLabel}

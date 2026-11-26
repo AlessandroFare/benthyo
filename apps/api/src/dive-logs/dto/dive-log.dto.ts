@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsArray,
@@ -16,6 +16,13 @@ import {
 import { PaginationDto } from '../../common/dto/pagination.dto';
 
 export class CreateDiveLogDto {
+  @ApiPropertyOptional({
+    description: 'Client-generated UUID used as the row id for offline idempotency',
+  })
+  @IsOptional()
+  @IsUUID()
+  client_request_id?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()
@@ -34,6 +41,11 @@ export class CreateDiveLogDto {
   @IsOptional()
   @IsInt()
   dive_number?: number;
+
+  @ApiPropertyOptional({ enum: ['scuba', 'snorkel', 'freedive'], default: 'scuba' })
+  @IsOptional()
+  @IsEnum(['scuba', 'snorkel', 'freedive'])
+  dive_type?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -118,6 +130,14 @@ export class CreateDiveLogDto {
   rating?: number;
 
   @ApiPropertyOptional({
+    description: 'R2 public URLs for photos or video in this dive',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  media_urls?: string[];
+
+  @ApiPropertyOptional({
     description: 'Depth/time samples [{t_sec, depth_m}] from dive computer',
   })
   @IsOptional()
@@ -135,7 +155,7 @@ export class ProfileSampleDto {
   depth_m!: number;
 }
 
-export class UpdateDiveLogDto extends CreateDiveLogDto {}
+export class UpdateDiveLogDto extends PartialType(CreateDiveLogDto) {}
 
 export class ListDiveLogsDto extends PaginationDto {}
 

@@ -38,8 +38,7 @@ async function bootstrap(): Promise<void> {
   // CORS_ORIGIN nor API_CORS_ORIGIN was set, which is a well-known
   // footgun. Production must explicitly opt in to a list of origins.
   const corsOrigin =
-    process.env['CORS_ORIGIN']?.split(',') ??
-    process.env['API_CORS_ORIGIN']?.split(',');
+    (process.env['CORS_ORIGIN']?.trim() || process.env['API_CORS_ORIGIN'])?.split(',');
   if (nodeEnv === 'production' && (!corsOrigin || corsOrigin.length === 0)) {
     throw new Error(
       'CORS_ORIGIN (or API_CORS_ORIGIN) must be set in production',

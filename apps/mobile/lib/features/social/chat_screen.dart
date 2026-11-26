@@ -1,16 +1,22 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/config/api_config.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/empty_state.dart';
+import 'chat_repository.dart';
+import 'messages_screen.dart';
+import 'widgets/moderation_sheet.dart';
 
+const _reactionEmoji = ['👍', '❤️', '😂', '🎉', '🐠', '🦈'];
+
+/// Buddy chat. Messages and reactions are read and written straight from
+/// Supabase and stream live, so the screen does not depend on the API.
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({
     super.key,
@@ -29,6 +35,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
   List<Map<String, dynamic>> _messages = [];
+  List<Map<String, dynamic>> _reactions = [];
   String? _conversationId;
   RealtimeChannel? _channel;
   bool _loading = true;
@@ -70,28 +77,35 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _loadMessages() async {
-    final token =
-        ref.read(supabaseClientProvider).auth.currentSession?.accessToken;
-    if (token == null || _conversationId == null) {
+    final convId = _conversationId;
+    if (convId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
+    final client = ref.read(supabaseClientProvider);
+    final rows = await client
+        .from('buddy_messages')
+        .select()
+        .eq('conversation_id', convId)
+        .order('created_at');
+    final messages = (rows as List).cast<Map<String, dynamic>>();
 
-    final res = await http.get(
-      Uri.parse('${ApiConfig.baseUrl}/conversations/$_conversationId/messages'),
-      headers: {'Authorization': 'Bearer $token'},
-    );
-    if (res.statusCode == 200 && mounted) {
-      final body = jsonDecode(res.body);
-      final list = body is List ? body : ((body as Map<String, dynamic>)['data'] as List<dynamic>? ?? []);
-      setState(() {
-        _messages = list.cast<Map<String, dynamic>>();
-        _loading = false;
-      });
-      _scrollToBottom();
-    } else if (mounted) {
-      setState(() => _loading = false);
-    }
+    final ids = messages.map((m) => m['id']).whereType<String>().toList();
+    final reactions = ids.isEmpty
+        ? <Map<String, dynamic>>[]
+        : (await client
+                .from('buddy_message_reactions')
+                .select('message_id, user_id, emoji')
+                .inFilter('message_id', ids) as List)
+            .cast<Map<String, dynamic>>();
+
+    if (!mounted) return;
+    setState(() {
+      _messages = messages;
+      _reactions = reactions;
+      _loading = false;
+    });
+    _scrollToBottom();
   }
 
   void _subscribeRealtime() {
@@ -115,14 +129,50 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           callback: (payload) {
             final record = payload.newRecord;
             if (record.isEmpty) return;
-
             final id = record['id'] as String?;
             if (id != null && _messages.any((m) => m['id'] == id)) return;
-
             setState(() {
               _messages = [..._messages, Map<String, dynamic>.from(record)];
             });
             _scrollToBottom();
+          },
+        )
+        // Reactions carry no conversation_id, so no filter: RLS decides what
+        // this client may see.
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'buddy_message_reactions',
+          callback: (payload) {
+            final record = payload.newRecord;
+            final id = record['message_id'] as String?;
+            if (id == null ||
+                !_messages.any((m) => m['id'] == id) ||
+                _reactions.any((r) =>
+                    r['message_id'] == id &&
+                    r['user_id'] == record['user_id'] &&
+                    r['emoji'] == record['emoji'])) {
+              return;
+            }
+            setState(() {
+              _reactions = [..._reactions, Map<String, dynamic>.from(record)];
+            });
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.delete,
+          schema: 'public',
+          table: 'buddy_message_reactions',
+          callback: (payload) {
+            final old = payload.oldRecord;
+            setState(() {
+              _reactions = _reactions
+                  .where((r) =>
+                      !(r['message_id'] == old['message_id'] &&
+                          r['user_id'] == old['user_id'] &&
+                          r['emoji'] == old['emoji']))
+                  .toList();
+            });
           },
         )
         .subscribe();
@@ -132,35 +182,93 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
 
-    final token =
-        ref.read(supabaseClientProvider).auth.currentSession?.accessToken;
-    if (token == null) return;
+    final client = ref.read(supabaseClientProvider);
+    final me = client.auth.currentUser?.id;
+    if (me == null) return;
 
-    final res = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/messages'),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({
-        'recipient_id': widget.recipientId,
-        'body': text,
-      }),
-    );
+    // The conversation row must exist before the message can reference it.
+    if (_conversationId == null) {
+      await _ensureConversation(me);
+    }
+    final convId = _conversationId;
+    if (convId == null) return;
 
-    if (res.statusCode >= 200 && res.statusCode < 300) {
-      _controller.clear();
-      final body = jsonDecode(res.body) as Map<String, dynamic>;
-      final data = body['data'] as Map<String, dynamic>? ?? body;
-      final convId = data['conversation_id'] as String?;
-
-      if (convId != null && convId != _conversationId) {
-        setState(() => _conversationId = convId);
-        _subscribeRealtime();
+    _controller.clear();
+    try {
+      final row = await client
+          .from('buddy_messages')
+          .insert({
+            'conversation_id': convId,
+            'sender_id': me,
+            'body': text,
+          })
+          .select()
+          .single();
+      final id = row['id'] as String?;
+      if (id != null && !_messages.any((m) => m['id'] == id)) {
+        setState(() => _messages = [..._messages, row]);
+        _scrollToBottom();
       }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not send: $error')),
+        );
+      }
+    }
+  }
 
-      // Realtime delivers the insert; fallback reload if channel not ready.
-      if (_channel == null) await _loadMessages();
+  Future<void> _ensureConversation(String me) async {
+    final client = ref.read(supabaseClientProvider);
+    final id = await openConversation(client, me, widget.recipientId);
+    if (mounted) {
+      setState(() => _conversationId = id);
+      _subscribeRealtime();
+    }
+  }
+
+  Future<void> _toggleReaction(String messageId, String emoji) async {
+    final client = ref.read(supabaseClientProvider);
+    final me = client.auth.currentUser?.id;
+    if (me == null) return;
+    final mine = _reactions.any((r) =>
+        r['message_id'] == messageId &&
+        r['user_id'] == me &&
+        r['emoji'] == emoji);
+    // Optimistic: the realtime event confirms it shortly.
+    setState(() {
+      if (mine) {
+        _reactions = _reactions
+            .where((r) =>
+                !(r['message_id'] == messageId &&
+                    r['user_id'] == me &&
+                    r['emoji'] == emoji))
+            .toList();
+      } else {
+        _reactions = [
+          ..._reactions,
+          {'message_id': messageId, 'user_id': me, 'emoji': emoji},
+        ];
+      }
+    });
+    try {
+      if (mine) {
+        await client
+            .from('buddy_message_reactions')
+            .delete()
+            .eq('message_id', messageId)
+            .eq('user_id', me)
+            .eq('emoji', emoji);
+      } else {
+        await client.from('buddy_message_reactions').insert({
+          'message_id': messageId,
+          'user_id': me,
+          'emoji': emoji,
+        });
+      }
+    } catch (_) {
+      // Roll back the optimistic change if the write was rejected.
+      await _loadMessages();
     }
   }
 
@@ -183,69 +291,275 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     super.dispose();
   }
 
+  /// Emoji → the users who picked it, for one message.
+  Map<String, List<String>> _reactionsFor(String messageId) {
+    final out = <String, List<String>>{};
+    for (final r in _reactions) {
+      if (r['message_id'] != messageId) continue;
+      final emoji = r['emoji'] as String?;
+      final user = r['user_id'] as String?;
+      if (emoji == null || user == null) continue;
+      out.putIfAbsent(emoji, () => []).add(user);
+    }
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(supabaseClientProvider).auth.currentUser?.id;
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return AppScaffold(
       title: 'Chat',
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.more_vert),
+          tooltip: 'Report or block',
+          onPressed: () async {
+            final result = await showModerationSheet(
+              context,
+              ref: ref,
+              userId: widget.recipientId,
+            );
+            if (result == ModerationResult.blocked && context.mounted) {
+              ref.invalidate(conversationsProvider);
+              context.pop();
+            }
+          },
+        ),
+      ],
       body: Column(
         children: [
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    itemCount: _messages.length,
-                    itemBuilder: (context, index) {
-                      final msg = _messages[index];
-                      final mine = msg['sender_id'] == me;
-                      return Align(
-                        alignment:
-                            mine ? Alignment.centerRight : Alignment.centerLeft,
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: AppSpacing.sm,
-                          ),
-                          decoration: BoxDecoration(
-                            color: mine
-                                ? Theme.of(context).colorScheme.primaryContainer
-                                : Theme.of(context)
-                                    .colorScheme
-                                    .surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(msg['body'] as String? ?? ''),
+                : _messages.isEmpty
+                    ? const EmptyState(
+                        icon: Icons.chat_bubble_outline,
+                        title: 'No messages yet',
+                        subtitle: 'Say hello — messages sync in real time.\n'
+                            'Long-press a message to react.',
+                      )
+                    : ListView.builder(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.md,
+                          AppSpacing.lg,
+                          AppSpacing.md,
                         ),
-                      );
-                    },
-                  ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _controller,
-                      maxLength: 2000,
-                      decoration: const InputDecoration(
-                        hintText: 'Message…',
-                        border: OutlineInputBorder(),
+                        itemCount: _messages.length,
+                        itemBuilder: (context, index) {
+                          final msg = _messages[index];
+                          final id = msg['id'] as String? ?? '';
+                          final mine = msg['sender_id'] == me;
+                          final reactions = _reactionsFor(id);
+                          return Align(
+                            alignment: mine
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                            child: Column(
+                              crossAxisAlignment: mine
+                                  ? CrossAxisAlignment.end
+                                  : CrossAxisAlignment.start,
+                              children: [
+                                GestureDetector(
+                                  onLongPress: () => id.isEmpty
+                                      ? null
+                                      : _showReactionPicker(id),
+                                  child: Container(
+                                    margin: const EdgeInsets.only(
+                                      bottom: 4,
+                                    ),
+                                    constraints: BoxConstraints(
+                                      maxWidth:
+                                          MediaQuery.sizeOf(context).width *
+                                              0.78,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.md,
+                                      vertical: AppSpacing.sm + 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: mine
+                                          ? scheme.primary
+                                          : scheme.secondaryContainer,
+                                      borderRadius:
+                                          BorderRadius.circular(AppRadius.sm),
+                                      border: Border.all(
+                                        color: mine
+                                            ? scheme.primary
+                                            : scheme.outline,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      msg['body'] as String? ?? '',
+                                      style: textTheme.bodyMedium?.copyWith(
+                                        color: mine
+                                            ? scheme.onPrimary
+                                            : scheme.onSecondaryContainer,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                if (reactions.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: AppSpacing.sm,
+                                    ),
+                                    child: Wrap(
+                                      spacing: 4,
+                                      children: [
+                                        for (final entry in reactions.entries)
+                                          _ReactionChip(
+                                            emoji: entry.key,
+                                            count: entry.value.length,
+                                            mine: entry.value
+                                                .contains(me ?? ''),
+                                            onTap: () => _toggleReaction(
+                                              id,
+                                              entry.key,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          );
+                        },
                       ),
-                      onSubmitted: (_) => _send(),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              border: Border(top: BorderSide(color: scheme.outline)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        maxLength: 2000,
+                        minLines: 1,
+                        maxLines: 4,
+                        textInputAction: TextInputAction.send,
+                        decoration: const InputDecoration(
+                          hintText: 'Message...',
+                          counterText: '',
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                            vertical: AppSpacing.sm + 2,
+                          ),
+                        ),
+                        onSubmitted: (_) => _send(),
+                      ),
                     ),
-                  ),
-                  IconButton(onPressed: _send, icon: const Icon(Icons.send)),
-                ],
+                    const SizedBox(width: AppSpacing.sm),
+                    SizedBox(
+                      width: AppSpacing.minTapTarget,
+                      height: AppSpacing.minTapTarget,
+                      child: FilledButton(
+                        onPressed: _send,
+                        style: FilledButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(
+                            AppSpacing.minTapTarget,
+                            AppSpacing.minTapTarget,
+                          ),
+                        ),
+                        child: const Icon(Icons.send, size: 18),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showReactionPicker(String messageId) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (final emoji in _reactionEmoji)
+                GestureDetector(
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _toggleReaction(messageId, emoji);
+                  },
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    child: Text(emoji, style: const TextStyle(fontSize: 26)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReactionChip extends StatelessWidget {
+  const _ReactionChip({
+    required this.emoji,
+    required this.count,
+    required this.mine,
+    required this.onTap,
+  });
+
+  final String emoji;
+  final int count;
+  final bool mine;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: mine
+              ? AppColors.signal.withValues(alpha: 0.18)
+              : scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(AppRadius.full),
+          border: Border.all(
+            color: mine ? AppColors.signal : scheme.outline,
+          ),
+        ),
+        child: Text(
+          count > 1 ? '$emoji $count' : emoji,
+          style: const TextStyle(fontSize: 13),
+        ),
       ),
     );
   }

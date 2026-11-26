@@ -1,75 +1,135 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+/// Benthyo is a hydrographic chart: deep water, drawn contours and soundings,
+/// Barlow Condensed for depths and site names, Barlow for everything else, one
+/// coral action.
+///
+/// Two grounds. [AppColors.ground] is sea salt (log, forms, day); the chart
+/// itself is [AppColors.chartGround] and is always the deep layer, in either
+/// system theme. Legacy names are kept because screens still reference them:
+/// [primary] is the data teal, [accent] the non-action teal used for links and
+/// contour lines, [signal] the one coral action.
 class AppColors {
-  static const primary = Color(0xFF0A2342);
-  static const accent = Color(0xFF00E5FF);
-  static const backgroundDark = Color(0xFF080E18); // deep ocean navy
-  static const surfaceDark = Color(0xFF111823);
-  static const surfaceLight = Color(0xFFF6F8FA);
-  static const error = Color(0xFFFF6B6B);
-  static const success = Color(0xFF3FB950);
-  static const textSecondary = Color(0xFF8B949E);
+  // Salt — light ground
+  static const ground = Color(0xFFF2F7F8);
+  static const raised = Color(0xFFFFFFFF);
+  static const ink = Color(0xFF08262E);
+  static const ink2 = Color(0xFF42646A);
+  static const ink3 = Color(0xFF6A8B90);
+  static const rule = Color(0xFFD5E4E6);
+  static const signal = Color(0xFFFF7A55);
+  static const onSignal = Color(0xFF10202A);
+  static const water = Color(0xFFE4EFF1);
+  static const contour = Color(0xFF9FC3C7);
+  static const deep = Color(0xFF0E7C86);
+  static const onDeep = Color(0xFFFFFFFF);
 
-  // Semantic extensions ------------------------------------------------------
-  static const warning = Color(0xFFE3A008);
-  static const info = Color(0xFF58A6FF);
+  // Water — dark ground, the chart
+  static const darkGround = Color(0xFF041820);
+  static const darkRaised = Color(0xFF07242F);
+  static const darkInk = Color(0xFFEAF6F7);
+  static const darkInk2 = Color(0xFFA9C7CA);
+  static const darkInk3 = Color(0xFF7B9C9F);
+  static const darkRule = Color(0xFF143A44);
+  static const darkSignal = Color(0xFFFF7A55);
+  static const darkOnSignal = Color(0xFF10202A);
+  static const darkWater = Color(0xFF0A2E3A);
+  static const darkContour = Color(0xFF2A7F95);
 
-  /// Ocean depth palette: shallow -> deep. Used for depth badges, headers
-  /// and anywhere the UI should evoke the water column.
-  static const oceanShallow = Color(0xFF14B8C4);
-  static const oceanMid = Color(0xFF0E5F8A);
-  static const oceanDeep = Color(0xFF0A2342);
-  static const oceanAbyss = Color(0xFF06121F);
+  /// The chart is the same water in light and dark system themes.
+  static const chartGround = darkGround;
+  static const chartPanel = darkRaised;
+  static const chartInset = darkWater;
+  static const chartInk = darkInk;
+  static const chartInk2 = darkInk2;
+  static const chartInk3 = darkInk3;
+  static const chartRule = darkRule;
+  static const data = Color(0xFF67E0D2);
+  static const onCoral = onSignal;
 
-  /// Elevated dark surface (one step above [surfaceDark]).
-  static const surfaceDarkHigh = Color(0xFF1D242D);
-  static const borderDark = Color(0xFF30363D);
+  /// Depth scale, 0 → 60 m. Dark is deep.
+  static const depthScale = <Color>[
+    Color(0xFFA8E6DD),
+    Color(0xFF6CCBC9),
+    Color(0xFF3FB3BD),
+    Color(0xFF2A7F95),
+    Color(0xFF146B7D),
+    Color(0xFF0B3F52),
+  ];
 
-  /// Hero / header gradient evoking descent through the water column.
+  // Legacy names used by the screens.
+  static const primary = deep;
+  static const accent = Color(0xFF0E7C86);
+  static const accentDark = data;
+  static const backgroundDark = darkGround;
+  static const surfaceDark = darkRaised;
+  static const surfaceLight = ground;
+  static const error = Color(0xFFB3261E);
+  static const success = deep;
+  static const textSecondary = Color(0xFF42646A);
+  static const warning = Color(0xFF8A5A00);
+  static const info = deep;
+  static const oceanShallow = Color(0xFF6CCBC9);
+  static const oceanMid = Color(0xFF2A7F95);
+  static const oceanDeep = Color(0xFF0B3F52);
+  static const oceanAbyss = darkGround;
+  static const surfaceDarkHigh = Color(0xFF0A2E3A);
+  static const borderDark = darkRule;
+
+  /// The direction refuses ocean gradients. Kept as a flat tonal wash for
+  /// callers that still pass a gradient.
   static const oceanGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [oceanMid, oceanDeep, oceanAbyss],
+    colors: [deep, deep],
   );
-
-  /// Subtle horizontal gradient for accents (chips, progress, rings).
   static const accentGradient = LinearGradient(
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
-    colors: [accent, oceanShallow],
+    colors: [deep, deep],
   );
 
-  /// Returns a colour representing a depth in metres (shallow teal to
-  /// deep navy). Keeps depth badges instantly scannable in the logbook.
-  static Color depthColor(double meters) {
-    if (meters < 12) return oceanShallow;
-    if (meters < 25) return oceanMid;
-    if (meters < 40) return oceanDeep;
-    return oceanAbyss;
+  /// Tonal depth scale: shallow contour to abyss. [on] picks the ink that the
+  /// mark sits on, because the shallow end is a light aqua.
+  static Color depthColor(double meters, {Brightness on = Brightness.light}) {
+    final scale = on == Brightness.dark
+        ? depthScale
+        : const [
+            Color(0xFF6CCBC9),
+            Color(0xFF3FB3BD),
+            Color(0xFF2A7F95),
+            Color(0xFF146B7D),
+            Color(0xFF0B3F52),
+            Color(0xFF062F3D),
+          ];
+    final i = (meters / 12).floor().clamp(0, scale.length - 1);
+    return scale[i];
   }
 }
 
 class AppSpacing {
   static const minTapTarget = 48.0;
+  static const xxs = 4.0;
   static const xs = 4.0;
   static const sm = 8.0;
   static const md = 16.0;
   static const lg = 24.0;
   static const xl = 32.0;
+  static const xxl = 48.0;
 }
 
-/// Corner radius tokens - keep every rounded surface consistent.
+/// 10 px for small controls, 14 for buttons and inputs, 18 for cards,
+/// 26 for sheets and dialogs.
 class AppRadius {
-  static const sm = 8.0;
-  static const md = 12.0;
-  static const lg = 16.0;
-  static const xl = 24.0;
+  static const sm = 10.0;
+  static const md = 14.0;
+  static const lg = 18.0;
+  static const xl = 26.0;
   static const full = 999.0;
 }
 
-/// Motion tokens - all animations in the app should pick from these so the
-/// interface feels coherent.
 class AppDurations {
   static const fast = Duration(milliseconds: 150);
   static const base = Duration(milliseconds: 250);
@@ -77,7 +137,6 @@ class AppDurations {
   static const stagger = Duration(milliseconds: 50);
 }
 
-/// Easing tokens.
 class AppCurves {
   static const standard = Curves.easeOutCubic;
   static const emphasized = Curves.easeOutQuart;
@@ -85,381 +144,489 @@ class AppCurves {
 }
 
 class AppTheme {
-  static TextTheme _textTheme(Brightness brightness) {
+  static TextTheme _textTheme(Brightness brightness, Color ink) {
     final base = brightness == Brightness.dark
         ? ThemeData.dark(useMaterial3: true).textTheme
         : ThemeData.light(useMaterial3: true).textTheme;
 
-    final body = GoogleFonts.interTextTheme(base);
-    final display = GoogleFonts.spaceGroteskTextTheme(base);
+    // Condensed carries numerals and names; Barlow carries the interface.
+    final display = GoogleFonts.barlowCondensedTextTheme(base);
+    final body = GoogleFonts.barlowTextTheme(base);
 
-    return body.copyWith(
-      displayLarge: display.displayLarge,
-      displayMedium: display.displayMedium,
-      displaySmall: display.displaySmall,
-      headlineLarge: display.headlineLarge,
-      headlineMedium: display.headlineMedium,
-      headlineSmall: display.headlineSmall,
-      titleLarge: display.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-      titleMedium: display.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+    final text = body.copyWith(
+      displayLarge: display.displayLarge?.copyWith(
+        fontSize: 38,
+        fontWeight: FontWeight.w600,
+        height: 0.92,
+        letterSpacing: -1.2,
+      ),
+      displayMedium: display.displayMedium?.copyWith(
+        fontSize: 30,
+        fontWeight: FontWeight.w600,
+        height: 1.02,
+        letterSpacing: -0.8,
+      ),
+      displaySmall: display.displaySmall?.copyWith(
+        fontSize: 30,
+        fontWeight: FontWeight.w600,
+        height: 1.02,
+        letterSpacing: -0.8,
+      ),
+      headlineLarge: display.headlineLarge?.copyWith(
+        fontSize: 30,
+        fontWeight: FontWeight.w600,
+        height: 1.02,
+        letterSpacing: -0.8,
+      ),
+      headlineMedium: body.headlineMedium?.copyWith(
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        height: 1.25,
+        letterSpacing: -0.3,
+      ),
+      headlineSmall: body.headlineSmall?.copyWith(
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        height: 1.25,
+        letterSpacing: -0.3,
+      ),
+      titleLarge: body.titleLarge?.copyWith(
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        height: 1.25,
+        letterSpacing: -0.3,
+      ),
+      titleMedium: body.titleMedium?.copyWith(
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+        height: 1.3,
+        letterSpacing: -0.2,
+      ),
+      titleSmall: body.titleSmall?.copyWith(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        height: 1.3,
+      ),
+      bodyLarge: body.bodyLarge?.copyWith(
+        fontSize: 17,
+        fontWeight: FontWeight.w400,
+        height: 1.4,
+      ),
+      bodyMedium: body.bodyMedium?.copyWith(
+        fontSize: 15,
+        fontWeight: FontWeight.w400,
+        height: 1.45,
+      ),
+      bodySmall: body.bodySmall?.copyWith(
+        fontSize: 13,
+        fontWeight: FontWeight.w400,
+        height: 1.4,
+      ),
+      labelLarge: body.labelLarge?.copyWith(
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+        height: 1.25,
+        letterSpacing: -0.1,
+      ),
+      labelMedium: body.labelMedium?.copyWith(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        height: 1.25,
+        letterSpacing: 0.9,
+      ),
+      labelSmall: body.labelSmall?.copyWith(
+        fontSize: 11,
+        fontWeight: FontWeight.w500,
+        height: 1.25,
+        letterSpacing: 0.2,
+      ),
+    );
+
+    return text.apply(bodyColor: ink, displayColor: ink);
+  }
+
+  static ThemeData _build({
+    required Brightness brightness,
+    required Color ground,
+    required Color raised,
+    required Color ink,
+    required Color ink2,
+    required Color ink3,
+    required Color rule,
+    required Color accent,
+    required Color onAccent,
+    required Color deep,
+    required Color onDeep,
+    required Color water,
+    required Color contour,
+    required Color error,
+    required Color signal,
+    required Color onSignal,
+    required bool sunlight,
+  }) {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: deep,
+      brightness: brightness,
+      primary: deep,
+      onPrimary: onDeep,
+      secondary: accent,
+      onSecondary: onAccent,
+      tertiary: signal,
+      onTertiary: onSignal,
+      surface: ground,
+      onSurface: ink,
+      error: error,
+      onError: ground,
+    ).copyWith(
+      surfaceContainerHighest: raised,
+      onSurfaceVariant: ink2,
+      outline: rule,
+      outlineVariant: rule,
+      primaryContainer: water,
+      onPrimaryContainer: ink,
+      secondaryContainer: water,
+      onSecondaryContainer: ink,
+    );
+
+    final textTheme = _textTheme(brightness, ink);
+    final buttonHeight = sunlight ? 56.0 : 48.0;
+    final stroke = sunlight ? 1.5 : 1.0;
+    final textButtonColor = brightness == Brightness.light ? deep : ink2;
+    final controlColor = brightness == Brightness.light ? deep : accent;
+    final snackAction = brightness == Brightness.light ? ground : deep;
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: ground,
+      canvasColor: ground,
+      textTheme: textTheme,
+      primaryTextTheme: textTheme.apply(bodyColor: onDeep, displayColor: onDeep),
+      appBarTheme: AppBarTheme(
+        backgroundColor: ground,
+        foregroundColor: ink,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: false,
+        titleTextStyle: textTheme.titleLarge?.copyWith(color: ink),
+        iconTheme: IconThemeData(color: ink),
+        actionsIconTheme: IconThemeData(color: ink),
+        systemOverlayStyle: (brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark)
+            .copyWith(statusBarColor: Colors.transparent),
+      ),
+      cardTheme: CardThemeData(
+        color: raised,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: BorderSide(color: rule, width: stroke),
+        ),
+        clipBehavior: Clip.antiAlias,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: Size(AppSpacing.minTapTarget, buttonHeight),
+          backgroundColor: signal,
+          foregroundColor: onSignal,
+          textStyle: textTheme.labelLarge,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: Size(AppSpacing.minTapTarget, buttonHeight),
+          foregroundColor: ink,
+          side: BorderSide(color: rule, width: stroke),
+          textStyle: textTheme.labelLarge,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(AppSpacing.minTapTarget, 44),
+          foregroundColor: textButtonColor,
+          textStyle: textTheme.labelLarge,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(44, 44),
+          foregroundColor: ink,
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: raised,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderSide: BorderSide(color: rule, width: stroke),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderSide: BorderSide(color: rule, width: stroke),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderSide: BorderSide(color: ink, width: stroke + 0.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderSide: BorderSide(color: error, width: stroke),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderSide: BorderSide(color: error, width: stroke + 0.5),
+        ),
+        hintStyle: textTheme.bodyMedium?.copyWith(color: ink3),
+        labelStyle: textTheme.bodyMedium?.copyWith(color: ink2),
+        floatingLabelStyle: textTheme.labelMedium?.copyWith(color: ink2),
+        prefixIconColor: ink2,
+        suffixIconColor: ink2,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 74,
+        backgroundColor: raised,
+        indicatorColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
+        elevation: 0,
+        iconTheme: WidgetStatePropertyAll(
+          IconThemeData(color: ink2, size: 20),
+        ),
+        labelTextStyle: WidgetStatePropertyAll(
+          textTheme.labelMedium?.copyWith(color: ink2, letterSpacing: 0.4),
+        ),
+      ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: ground,
+        indicatorColor: water,
+        selectedIconTheme: IconThemeData(color: ink),
+        unselectedIconTheme: IconThemeData(color: ink2),
+        selectedLabelTextStyle:
+            textTheme.labelMedium?.copyWith(color: ink),
+        unselectedLabelTextStyle:
+            textTheme.labelMedium?.copyWith(color: ink2),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: signal,
+        foregroundColor: onSignal,
+        elevation: 0,
+        focusElevation: 0,
+        hoverElevation: 0,
+        highlightElevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+        ),
+      ),
+      dividerTheme: DividerThemeData(
+        color: rule,
+        thickness: stroke,
+        space: stroke,
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: raised,
+        selectedColor: signal,
+        secondarySelectedColor: signal,
+        checkmarkColor: onSignal,
+        showCheckmark: false,
+        side: BorderSide(color: rule, width: stroke),
+        shape: const StadiumBorder(),
+        labelStyle: textTheme.bodyMedium?.copyWith(
+          color: ink2,
+          fontWeight: FontWeight.w600,
+        ),
+        secondaryLabelStyle: textTheme.bodyMedium?.copyWith(
+          color: onSignal,
+          fontWeight: FontWeight.w600,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        deleteIconColor: ink2,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: ink,
+        contentTextStyle: textTheme.bodyMedium?.copyWith(color: ground),
+        actionTextColor: snackAction,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: raised,
+        modalBackgroundColor: raised,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        showDragHandle: true,
+        dragHandleColor: rule,
+        dragHandleSize: const Size(38, 4),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.xl),
+          ),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: raised,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+        ),
+        titleTextStyle: textTheme.titleLarge?.copyWith(color: ink),
+        contentTextStyle: textTheme.bodyMedium?.copyWith(color: ink2),
+      ),
+      listTileTheme: ListTileThemeData(
+        tileColor: Colors.transparent,
+        iconColor: ink2,
+        textColor: ink,
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: controlColor,
+        linearTrackColor: rule,
+        circularTrackColor: rule,
+      ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: controlColor,
+        inactiveTrackColor: rule,
+        thumbColor: controlColor,
+        overlayColor: water,
+        trackHeight: 2,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+        showValueIndicator: ShowValueIndicator.never,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? ground : ink3,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ? controlColor : rule,
+        ),
+        trackOutlineColor: WidgetStatePropertyAll(rule),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ? controlColor : null,
+        ),
+        checkColor: WidgetStatePropertyAll(ground),
+        side: BorderSide(color: rule, width: stroke),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+        ),
+      ),
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ? controlColor : null,
+        ),
+        overlayColor: WidgetStatePropertyAll(water),
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: ink,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+        ),
+        textStyle: textTheme.labelSmall?.copyWith(color: ground),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: controlColor,
+        selectionColor: water,
+        selectionHandleColor: controlColor,
+      ),
+      splashColor: ink.withValues(alpha: 0.08),
+      highlightColor: ink.withValues(alpha: 0.05),
+      disabledColor: ink3.withValues(alpha: 0.5),
+      hintColor: ink3,
+      unselectedWidgetColor: ink2,
+      indicatorColor: controlColor,
+      secondaryHeaderColor: water,
     );
   }
 
   static ThemeData light() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
+    return _build(
       brightness: Brightness.light,
-      primary: AppColors.primary,
-      secondary: AppColors.accent,
-      surface: AppColors.surfaceLight,
+      ground: AppColors.ground,
+      raised: AppColors.raised,
+      ink: AppColors.ink,
+      ink2: AppColors.ink2,
+      ink3: AppColors.ink3,
+      rule: AppColors.rule,
+      accent: AppColors.accent,
+      onAccent: AppColors.ground,
+      deep: AppColors.deep,
+      onDeep: AppColors.onDeep,
+      water: AppColors.water,
+      contour: AppColors.contour,
       error: AppColors.error,
-    );
-
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: AppColors.surfaceLight,
-      textTheme: _textTheme(Brightness.light),
-      appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        titleTextStyle: GoogleFonts.spaceGrotesk(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          color: Colors.white,
-        ),
-      ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: Colors.grey.shade300),
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize:
-              const Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget),
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize:
-              const Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget),
-        ),
-      ),
-      iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(
-          minimumSize:
-              const Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        filled: true,
-        fillColor: Colors.white,
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        height: 72,
-        indicatorColor: AppColors.accent.withValues(alpha: 0.2),
-        labelTextStyle: WidgetStatePropertyAll(
-          GoogleFonts.inter(fontSize: 12),
-        ),
-      ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.accent,
-        foregroundColor: AppColors.primary,
-      ),
-      splashColor: AppColors.primary.withValues(alpha: 0.08),
-      highlightColor: AppColors.primary.withValues(alpha: 0.05),
-      dividerTheme: DividerThemeData(
-        color: Colors.grey.shade300,
-        thickness: 1,
-        space: 1,
-      ),
-      chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.full),
-        ),
-        side: BorderSide(color: Colors.grey.shade300),
-        labelStyle: GoogleFonts.inter(fontSize: 13),
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.oceanDeep,
-        contentTextStyle: GoogleFonts.inter(color: Colors.white),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-      ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        showDragHandle: true,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-        ),
-      ),
-      dialogTheme: DialogThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-      ),
-      listTileTheme: ListTileThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-      ),
+      signal: AppColors.signal,
+      onSignal: AppColors.onSignal,
+      sunlight: false,
     );
   }
 
   static ThemeData dark() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.accent,
+    return _build(
       brightness: Brightness.dark,
-      primary: AppColors.accent,
-      onPrimary: AppColors.primary,
-      secondary: AppColors.accent,
-      surface: AppColors.surfaceDark,
-      error: AppColors.error,
-    );
-
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: AppColors.backgroundDark,
-      textTheme: _textTheme(Brightness.dark),
-      appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.backgroundDark,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        titleTextStyle: GoogleFonts.spaceGrotesk(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          color: Colors.white,
-        ),
-      ),
-      cardTheme: CardThemeData(
-        color: AppColors.surfaceDark,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: AppColors.borderDark.withValues(alpha: 0.8)),
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize:
-              const Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget),
-          backgroundColor: AppColors.accent,
-          foregroundColor: AppColors.primary,
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize:
-              const Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget),
-          foregroundColor: AppColors.accent,
-        ),
-      ),
-      iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(
-          minimumSize:
-              const Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        filled: true,
-        fillColor: AppColors.surfaceDark,
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        height: 72,
-        backgroundColor: AppColors.surfaceDark,
-        indicatorColor: AppColors.accent.withValues(alpha: 0.18),
-        indicatorShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-        iconTheme: WidgetStatePropertyAll(
-          IconThemeData(color: Colors.white70, size: 22),
-        ),
-        labelTextStyle: WidgetStatePropertyAll(
-          GoogleFonts.inter(fontSize: 11.5, color: Colors.white70, fontWeight: FontWeight.w500),
-        ),
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.transparent,
-        elevation: 0,
-      ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.accent,
-        foregroundColor: AppColors.primary,
-      ),
-      splashColor: AppColors.accent.withValues(alpha: 0.08),
-      highlightColor: AppColors.accent.withValues(alpha: 0.05),
-      dividerTheme: const DividerThemeData(
-        color: AppColors.borderDark,
-        thickness: 1,
-        space: 1,
-      ),
-      chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.full),
-        ),
-        side: const BorderSide(color: AppColors.borderDark),
-        labelStyle: GoogleFonts.inter(fontSize: 13, color: Colors.white70),
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.surfaceDarkHigh,
-        contentTextStyle: GoogleFonts.inter(color: Colors.white),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-      ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        showDragHandle: true,
-        backgroundColor: AppColors.surfaceDark,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-        ),
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.surfaceDarkHigh,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-      ),
-      listTileTheme: ListTileThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-      ),
+      ground: AppColors.darkGround,
+      raised: AppColors.darkRaised,
+      ink: AppColors.darkInk,
+      ink2: AppColors.darkInk2,
+      ink3: AppColors.darkInk3,
+      rule: AppColors.darkRule,
+      accent: AppColors.data,
+      onAccent: AppColors.darkGround,
+      deep: const Color(0xFF146B7D),
+      onDeep: AppColors.darkInk,
+      water: AppColors.darkWater,
+      contour: AppColors.darkContour,
+      error: const Color(0xFFFFB4A2),
+      signal: AppColors.darkSignal,
+      onSignal: AppColors.darkOnSignal,
+      sunlight: false,
     );
   }
 
-  /// Sunlight high-contrast theme.
-  ///
-  /// Tuned for topside use in bright Mediterranean glare and for divers
-  /// reading the screen with the sun overhead. Design rules:
-  ///   - Near-white background with very dark, high-contrast text
-  ///     (maximises legibility under glare; AA/AAA on body text).
-  ///   - Primary actions use the deep navy fill (NOT the bright cyan
-  ///     accent, which washes out and loses contrast in sunlight).
-  ///   - Thicker borders and larger min tap targets keep targets findable
-  ///     with wet/gloved hands.
+  /// Sunlight high-contrast theme: brighter paper, thicker rules, 56 px
+  /// actions. Same chart language, tuned for glare.
   static ThemeData sunlight() {
-    const sunBg = Color(0xFFFFFFFF);
-    const sunSurface = Color(0xFFEFF3F7);
-    const sunText = Color(0xFF06121F); // near-black navy, very high contrast
-    const sunBorder = Color(0xFF0A2342);
-
-    final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
+    return _build(
       brightness: Brightness.light,
-      primary: AppColors.primary,
-      onPrimary: Colors.white,
-      secondary: AppColors.primary,
-      surface: sunSurface,
-      onSurface: sunText,
-      error: const Color(0xFFC1121F), // darker red for contrast
-    );
-
-    final base = _textTheme(Brightness.light).apply(
-      bodyColor: sunText,
-      displayColor: sunText,
-    );
-
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: sunBg,
-      textTheme: base,
-      appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        titleTextStyle: GoogleFonts.spaceGrotesk(
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
-        ),
-      ),
-      cardTheme: CardThemeData(
-        color: sunBg,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: sunBorder, width: 1.5),
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(AppSpacing.minTapTarget, 56),
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-          textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(AppSpacing.minTapTarget, 56),
-          foregroundColor: AppColors.primary,
-          side: const BorderSide(color: sunBorder, width: 2),
-          textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700),
-        ),
-      ),
-      iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(
-          minimumSize:
-              const Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget),
-          foregroundColor: sunText,
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: sunBorder, width: 1.5),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: sunBorder, width: 1.5),
-        ),
-        filled: true,
-        fillColor: sunBg,
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        height: 76,
-        backgroundColor: sunBg,
-        indicatorColor: AppColors.primary.withValues(alpha: 0.18),
-        labelTextStyle: WidgetStatePropertyAll(
-          GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600,
-              color: sunText),
-        ),
-      ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-      ),
-      dividerTheme: const DividerThemeData(
-        color: sunBorder,
-        thickness: 1.5,
-        space: 1.5,
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.oceanAbyss,
-        contentTextStyle:
-            GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-      ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        showDragHandle: true,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-        ),
-      ),
+      ground: const Color(0xFFFFFFFF),
+      raised: const Color(0xFFF2F7F8),
+      ink: const Color(0xFF04191F),
+      ink2: const Color(0xFF2E4C53),
+      ink3: const Color(0xFF527378),
+      rule: const Color(0xFFAFCACD),
+      accent: const Color(0xFF0A5F68),
+      onAccent: const Color(0xFFFFFFFF),
+      deep: const Color(0xFF0A5F68),
+      onDeep: const Color(0xFFFFFFFF),
+      water: const Color(0xFFDDEDEF),
+      contour: const Color(0xFF7FA8AC),
+      error: const Color(0xFFA3261B),
+      signal: const Color(0xFFFF7A55),
+      onSignal: const Color(0xFF10202A),
+      sunlight: true,
     );
   }
 

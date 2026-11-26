@@ -20,10 +20,11 @@ class SeasonalForecastCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final forecastAsync = ref.watch(
       speciesSeasonalForecastProvider((speciesId: speciesId, siteId: siteId)),
     );
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return Card(
       child: Padding(
@@ -33,25 +34,21 @@ class SeasonalForecastCard extends ConsumerWidget {
           data: (forecast) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
+              Text(title, style: textTheme.titleMedium),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 forecast.bestSeasonLabel(),
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: isDark ? AppColors.accent : AppColors.primary,
-                    ),
+                style: textTheme.headlineSmall?.copyWith(
+                  color: scheme.primary,
+                ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Based on ${forecast.totalSightings} community sightings',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+                'Based on ${forecast.totalSightings} community '
+                '${forecast.totalSightings == 1 ? 'sighting' : 'sightings'}',
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               if (forecast.monthlyCounts.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.md),
@@ -72,39 +69,51 @@ class _MonthBars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final peak = counts.values.fold<int>(0, (a, b) => a > b ? a : b);
-    return SizedBox(
-      height: 72,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: List.generate(12, (index) {
-          final month = index + 1;
-          final value = counts[month] ?? 0;
-          final height = peak == 0 ? 4.0 : (value / peak) * 56 + 4;
-          return Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 1),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Container(
-                    height: height,
+    // Bars in a fixed-height box, month labels in their own row: a label's
+    // line height must never push the bars out of the box.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 56,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: List.generate(12, (index) {
+              final value = counts[index + 1] ?? 0;
+              final height = peak == 0 ? 4.0 : (value / peak) * 56;
+              return Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 1),
+                  child: Container(
+                    height: height < 4 ? 4 : height,
                     decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.75),
-                      borderRadius: BorderRadius.circular(3),
+                      color: scheme.primary.withValues(alpha: 0.8),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    SeasonalForecast.monthNames[month],
-                    style: Theme.of(context).textTheme.labelSmall,
-                  ),
-                ],
+                ),
+              );
+            }),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          children: List.generate(
+            12,
+            (index) => Expanded(
+              child: Text(
+                SeasonalForecast.monthNames[index + 1],
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                style: textTheme.labelSmall,
               ),
             ),
-          );
-        }),
-      ),
+          ),
+        ),
+      ],
     );
   }
 }

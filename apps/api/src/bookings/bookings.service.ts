@@ -91,7 +91,9 @@ export class BookingsService {
   // ─── Public slot browsing (diver-facing) ────────────────────────────────
 
   async browseSlots(token: string | null, query: SlotQueryDto) {
-    const client = this.supabase.createClient(token ?? '');
+    const client = token
+      ? this.supabase.createClient(token)
+      : this.supabase.anonClient();
     const fromDate = query.from_date ?? new Date().toISOString().split('T')[0];
     let q = client
       .from('booking_slots')
@@ -100,6 +102,7 @@ export class BookingsService {
       .gte('trip_date', fromDate);
 
     if (query.to_date) q = q.lte('trip_date', query.to_date);
+    if (query.operator_id) q = q.eq('operator_id', query.operator_id);
     if (query.lat != null && query.lng != null) {
       // Location radius filtering requires a PostGIS RPC (ST_DWithin) and is
       // not yet wired; for now lat/lng only narrows to slots that have a
@@ -207,7 +210,10 @@ export class BookingsService {
     return assertNoError(
       await client
         .from('bookings')
-        .select('*, slot:booking_slots(*), operator:operators(id, slug, name)')
+        .select(
+          '*, slot:booking_slots(*, dive_site:dive_sites(id, name, slug)), ' +
+            'operator:operators(id, slug, name)',
+        )
         .eq('user_id', userId)
         .order('created_at', { ascending: false }),
     );

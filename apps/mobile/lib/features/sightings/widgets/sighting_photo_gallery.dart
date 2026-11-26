@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/sighting_photo.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/shimmer_skeleton.dart';
 import '../sightings_providers.dart';
 
 /// Horizontal scrollable photo gallery for a single sighting.
@@ -154,6 +155,7 @@ class _PhotoThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: () => _openLightbox(context),
       child: Stack(
@@ -161,19 +163,24 @@ class _PhotoThumbnail extends StatelessWidget {
           Hero(
             tag: heroTag,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
               child: CachedNetworkImage(
                 imageUrl: url,
                 width: 110,
                 height: 110,
                 fit: BoxFit.cover,
                 placeholder: (_, __) => Container(
-                  color: AppColors.surfaceDark,
-                  child: const Center(child: CircularProgressIndicator()),
+                  color: scheme.surfaceContainerHighest,
+                  child: const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
                 ),
                 errorWidget: (_, __, ___) => Container(
-                  color: AppColors.surfaceDark,
-                  child: const Icon(Icons.image_not_supported_outlined, color: Colors.white38),
+                  color: scheme.surfaceContainerHighest,
+                  child: Icon(
+                    Icons.image_not_supported_outlined,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
@@ -184,10 +191,14 @@ class _PhotoThumbnail extends StatelessWidget {
               right: 4,
               child: GestureDetector(
                 onTap: onDelete,
-                child: const CircleAvatar(
-                  radius: 12,
-                  backgroundColor: Colors.black54,
-                  child: Icon(Icons.close, size: 14, color: Colors.white),
+                child: Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurface,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: Icon(Icons.close, size: 14, color: scheme.surface),
                 ),
               ),
             ),
@@ -239,12 +250,17 @@ class _Lightbox extends StatelessWidget {
                       imageUrl: url,
                       fit: BoxFit.contain,
                       placeholder: (_, __) => Container(
-                        color: AppColors.surfaceDark,
-                        child: const Center(child: CircularProgressIndicator()),
+                        color: Colors.black,
+                        child: const Center(
+                          child: CircularProgressIndicator(color: Colors.white),
+                        ),
                       ),
                       errorWidget: (_, __, ___) => Container(
-                        color: AppColors.surfaceDark,
-                        child: const Icon(Icons.image_not_supported_outlined, color: Colors.white38),
+                        color: Colors.black,
+                        child: const Icon(
+                          Icons.image_not_supported_outlined,
+                          color: Colors.white38,
+                        ),
                       ),
                     ),
                   ),
@@ -296,13 +312,10 @@ class _GalleryShimmer extends StatelessWidget {
         padding: EdgeInsets.zero,
         itemCount: 3,
         separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
-        itemBuilder: (_, __) => Container(
+        itemBuilder: (_, __) => const SkeletonBox(
           width: 110,
           height: 110,
-          decoration: BoxDecoration(
-            color: AppColors.surfaceDark,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
+          radius: AppRadius.sm,
         ),
       ),
     );

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/config/api_config.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -33,10 +34,7 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
   }
 
   Future<void> _loadWaiver() async {
-    const apiBase = String.fromEnvironment(
-      'API_URL',
-      defaultValue: 'http://localhost:3000/api/v1',
-    );
+    const apiBase = ApiConfig.baseUrl;
     try {
       final res = await http.get(
         Uri.parse('$apiBase/waivers/operator/${widget.operatorSlug}'),
@@ -71,10 +69,7 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
       _error = null;
     });
 
-    const apiBase = String.fromEnvironment(
-      'API_URL',
-      defaultValue: 'http://localhost:3000/api/v1',
-    );
+    const apiBase = ApiConfig.baseUrl;
 
     try {
       final res = await http.post(
@@ -156,7 +151,12 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: AppSpacing.sm),
-                      Text(_error!, style: const TextStyle(color: Colors.red)),
+                      Text(
+                        _error!,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                      ),
                     ],
                   ],
                 ),

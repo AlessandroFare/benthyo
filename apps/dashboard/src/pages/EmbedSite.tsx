@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { api } from "@/lib/api-client";
+import { formatDate, formatNumber } from "@/lib/utils";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// ─── Types ───────────────────────────────────────────────────────────────────
 
 type SiteCard = {
   site_id: string;
@@ -21,20 +22,16 @@ type SiteCard = {
   avg_visibility_m: number | null;
 };
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function fmt(n: number | null | undefined): string {
   if (n == null) return "—";
-  return n.toLocaleString();
+  return formatNumber(n);
 }
 
 function fmtDate(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return formatDate(iso);
 }
 
 function difficultyLabel(d: string | null): string | null {
@@ -62,7 +59,7 @@ function SiteCardShell({
   const [copied, setCopied] = useState(false);
 
   const snippet = embedUrl
-    ? `<iframe\n  src="${embedUrl}"\n  width="380"\n  height="260"\n  frameborder="0"\n  style="border-radius:14px;border:none;"\n  title="${data.name} — Benthyo dive site"\n></iframe>`
+    ? `<iframe\n  src="${embedUrl}"\n  width="380"\n  height="300"\n  frameborder="0"\n  style="border:none;"\n  title="${data.name} — Benthyo dive site"\n></iframe>`
     : null;
 
   function copySnippet() {
@@ -76,129 +73,41 @@ function SiteCardShell({
   const difficulty = difficultyLabel(data.difficulty);
 
   return (
-    <div
-      style={{
-        fontFamily:
-          "'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
-        background: "linear-gradient(135deg, #0c4a6e 0%, #0e7490 55%, #0891b2 100%)",
-        borderRadius: 14,
-        padding: "20px 22px 18px",
-        maxWidth: 380,
-        boxSizing: "border-box",
-        color: "#fff",
-        position: "relative",
-        overflow: "hidden",
-      }}
-    >
-      {/* Subtle background wave */}
-      <div
-        aria-hidden
-        style={{
-          position: "absolute",
-          inset: 0,
-          backgroundImage:
-            "radial-gradient(ellipse at 80% 110%, rgba(14,165,233,0.25) 0%, transparent 65%)",
-          pointerEvents: "none",
-        }}
-      />
-
-      {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <p
-            style={{
-              margin: "0 0 2px",
-              fontSize: 11,
-              fontWeight: 600,
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-              color: "rgba(186,230,253,0.8)",
-            }}
-          >
-            Dive site
-          </p>
-          <h2
-            style={{
-              margin: "0 0 3px",
-              fontSize: 20,
-              fontWeight: 800,
-              lineHeight: 1.15,
-              letterSpacing: "-0.01em",
-              color: "#fff",
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-            }}
-          >
+    <div className="w-full max-w-[380px] overflow-hidden rounded-sm border border-border bg-card font-sans text-foreground">
+      <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+        <div className="min-w-0">
+          <p className="label-chart text-muted-foreground">Dive site</p>
+          <h2 className="mt-1 truncate font-display text-[22px] leading-tight">
             {data.name}
           </h2>
-          <p style={{ margin: 0, fontSize: 12, color: "rgba(186,230,253,0.75)", fontWeight: 500 }}>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
             {[data.region, data.country_code].filter(Boolean).join(", ")}
           </p>
         </div>
-
-        {/* Benthyo mark */}
-        <div
-          style={{
-            flexShrink: 0,
-            width: 36,
-            height: 36,
-            borderRadius: "50%",
-            background: "rgba(255,255,255,0.12)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: 18,
-          }}
-          aria-hidden
-        >
-          🐙
-        </div>
+        <img
+          src="/logo-mark.svg"
+          alt=""
+          aria-hidden="true"
+          className="h-9 w-9 shrink-0 border border-border"
+        />
       </div>
 
-      {/* Badges row */}
       {(difficulty || data.depth_max != null) && (
-        <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
+        <div className="flex flex-wrap gap-1.5 px-5 pt-3">
           {difficulty && (
-            <span
-              style={{
-                background: "rgba(255,255,255,0.15)",
-                borderRadius: 100,
-                padding: "2px 10px",
-                fontSize: 11,
-                fontWeight: 600,
-                color: "#e0f2fe",
-              }}
-            >
+            <span className="rounded-sm border border-border px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               {difficulty}
             </span>
           )}
           {data.depth_max != null && (
-            <span
-              style={{
-                background: "rgba(255,255,255,0.15)",
-                borderRadius: 100,
-                padding: "2px 10px",
-                fontSize: 11,
-                fontWeight: 600,
-                color: "#e0f2fe",
-              }}
-            >
+            <span className="rounded-sm border border-border px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               Max {data.depth_max} m
             </span>
           )}
         </div>
       )}
 
-      {/* Stats grid */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr 1fr",
-          gap: "10px 8px",
-          marginTop: 16,
-        }}
-      >
+      <div className="mx-5 my-4 grid grid-cols-3 gap-px border border-border bg-border">
         <StatCell label="Dives logged" value={fmt(data.total_dives)} />
         <StatCell label="Species" value={fmt(data.total_species)} />
         <StatCell label="Verified" value={fmt(data.verified_sightings)} />
@@ -213,83 +122,36 @@ function SiteCardShell({
         )}
       </div>
 
-      {/* Footer */}
-      <div
-        style={{
-          marginTop: 14,
-          paddingTop: 10,
-          borderTop: "1px solid rgba(255,255,255,0.12)",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <span style={{ fontSize: 11, color: "rgba(186,230,253,0.6)", fontWeight: 500 }}>
-          Powered by{" "}
-          <strong style={{ color: "rgba(186,230,253,0.9)" }}>Benthyo</strong>
+      <div className="flex items-center justify-between border-t border-border px-5 py-3">
+        <span className="text-[11px] text-muted-foreground">
+          Powered by <strong className="font-semibold text-foreground">Benthyo</strong>
         </span>
         {data.slug && (
           <a
             href={`https://benthyo.com/sites/${data.slug}`}
             target="_blank"
             rel="noopener noreferrer"
-            style={{
-              fontSize: 11,
-              color: "#7dd3fc",
-              textDecoration: "none",
-              fontWeight: 600,
-            }}
+            className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary underline underline-offset-4 hover:text-foreground"
           >
-            View full site &rarr;
+            View full site →
           </a>
         )}
       </div>
 
-      {/* Embed snippet (only in the generator view, not the iframe) */}
       {showSnippet && snippet && (
-        <div style={{ marginTop: 16 }}>
-          <p style={{ margin: "0 0 6px", fontSize: 11, color: "rgba(186,230,253,0.7)", fontWeight: 600 }}>
+        <div className="border-t border-border px-5 py-4">
+          <p className="label-chart mb-2 text-muted-foreground">
             Embed on your website
           </p>
-          <div
-            style={{
-              background: "rgba(0,0,0,0.35)",
-              borderRadius: 8,
-              padding: "10px 12px",
-              position: "relative",
-            }}
-          >
-            <pre
-              style={{
-                margin: 0,
-                fontSize: 10.5,
-                color: "#bae6fd",
-                whiteSpace: "pre-wrap",
-                wordBreak: "break-all",
-                lineHeight: 1.55,
-                fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-              }}
-            >
+          <div className="relative rounded-sm border border-border bg-background p-3">
+            <pre className="m-0 whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed text-foreground">
               {snippet}
             </pre>
             <button
               onClick={copySnippet}
-              style={{
-                position: "absolute",
-                top: 8,
-                right: 8,
-                background: copied ? "rgba(34,197,94,0.3)" : "rgba(255,255,255,0.15)",
-                border: "none",
-                borderRadius: 6,
-                padding: "4px 10px",
-                cursor: "pointer",
-                color: copied ? "#86efac" : "#e0f2fe",
-                fontSize: 11,
-                fontWeight: 600,
-                transition: "background 0.2s, color 0.2s",
-              }}
+              className="absolute right-2 top-2 rounded-sm border border-border bg-card px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground transition-colors hover:bg-water/60"
             >
-              {copied ? "Copied!" : "Copy"}
+              {copied ? "Copied" : "Copy"}
             </button>
           </div>
         </div>
@@ -308,19 +170,15 @@ function StatCell({
   small?: boolean;
 }) {
   return (
-    <div>
+    <div className="bg-card px-2.5 py-2">
       <div
-        style={{
-          fontSize: small ? 14 : 20,
-          fontWeight: 800,
-          color: "#fff",
-          lineHeight: 1.1,
-          letterSpacing: small ? 0 : "-0.01em",
-        }}
+        className={`font-display leading-none tabular text-foreground ${
+          small ? "text-[13px]" : "text-[20px]"
+        }`}
       >
         {value}
       </div>
-      <div style={{ fontSize: 10.5, color: "rgba(186,230,253,0.65)", marginTop: 2, fontWeight: 500 }}>
+      <div className="mt-1 text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
         {label}
       </div>
     </div>
@@ -331,17 +189,7 @@ function StatCell({
 
 function LoadingShell() {
   return (
-    <div
-      style={{
-        fontFamily: "system-ui",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        minHeight: 140,
-        color: "#64748b",
-        fontSize: 14,
-      }}
-    >
+    <div className="flex min-h-[140px] items-center justify-center bg-background p-6 text-[13px] text-muted-foreground">
       Loading site data…
     </div>
   );
@@ -349,17 +197,7 @@ function LoadingShell() {
 
 function ErrorShell({ message }: { message: string }) {
   return (
-    <div
-      style={{
-        fontFamily: "system-ui",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        minHeight: 140,
-        color: "#ef4444",
-        fontSize: 14,
-      }}
-    >
+    <div className="flex min-h-[140px] items-center justify-center bg-background p-6 text-[13px] text-signal">
       {message}
     </div>
   );
@@ -381,14 +219,13 @@ export function EmbedSitePage() {
   if (error || !data) return <ErrorShell message="Site not found." />;
 
   return (
-    <div style={{ padding: 8 }}>
+    <div className="bg-background p-2">
       <SiteCardShell data={data} />
     </div>
   );
 }
 
-// ─── Generator / preview page (/embed/site/:slug?preview=1) ──────────────────
-// Also served as the operator-facing "get embed code" page from the dashboard.
+// ─── Generator / preview page (/embed/site/:slug/generate) ───────────────────
 
 export function EmbedSiteGeneratorPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -403,24 +240,13 @@ export function EmbedSiteGeneratorPage() {
   const embedUrl = `${window.location.origin}/embed/site/${slug}`;
 
   return (
-    <div
-      style={{
-        fontFamily: "system-ui",
-        minHeight: "100vh",
-        background: "#f8fafc",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 24,
-        gap: 24,
-      }}
-    >
-      <div style={{ textAlign: "center", maxWidth: 440 }}>
-        <h1 style={{ margin: "0 0 6px", fontSize: 22, fontWeight: 800, color: "#0c4a6e" }}>
-          Dive site embed
+    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background p-6">
+      <div className="max-w-[440px] text-center">
+        <p className="label-chart text-muted-foreground">Embed</p>
+        <h1 className="mt-1 font-display text-[26px] leading-tight text-foreground">
+          Dive site card
         </h1>
-        <p style={{ margin: 0, fontSize: 14, color: "#64748b" }}>
+        <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
           Copy the code below to embed live dive stats on any website.
         </p>
       </div>
@@ -458,50 +284,22 @@ export function EmbedPrepPage() {
   const site = data.site;
 
   return (
-    <div
-      style={{
-        fontFamily:
-          "'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
-        maxWidth: 520,
-        margin: "0 auto",
-        padding: 24,
-        color: "#0f172a",
-      }}
-    >
-      {/* Site summary card */}
+    <div className="mx-auto max-w-[520px] bg-background p-6 font-sans text-foreground">
       <SiteCardShell data={site} />
 
-      {/* Reviews */}
       {data.recent_reviews?.length > 0 && (
-        <section style={{ marginTop: 24 }}>
-          <h3
-            style={{
-              margin: "0 0 10px",
-              fontSize: 14,
-              fontWeight: 700,
-              color: "#0c4a6e",
-              textTransform: "uppercase",
-              letterSpacing: "0.06em",
-            }}
-          >
+        <section className="mt-6">
+          <h3 className="label-chart border-b border-border pb-2 text-muted-foreground">
             Recent diver reviews
           </h3>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div>
             {data.recent_reviews.slice(0, 5).map((r, i) => (
-              <div
-                key={i}
-                style={{
-                  background: "#f0f9ff",
-                  borderLeft: "3px solid #0ea5e9",
-                  borderRadius: "0 8px 8px 0",
-                  padding: "10px 14px",
-                }}
-              >
-                <p style={{ margin: "0 0 4px", fontSize: 13, lineHeight: 1.55, color: "#1e293b" }}>
+              <div key={i} className="border-b border-border py-3">
+                <p className="text-[13px] leading-relaxed text-foreground">
                   {r.body ?? "No notes left."}
                 </p>
-                <p style={{ margin: 0, fontSize: 11, color: "#64748b" }}>
-                  @{r.username} &middot; {r.rating}/5
+                <p className="mt-1 text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+                  @{r.username} · {r.rating}/5
                 </p>
               </div>
             ))}
@@ -509,33 +307,16 @@ export function EmbedPrepPage() {
         </section>
       )}
 
-      {/* Recently spotted species */}
       {data.recent_species?.length > 0 && (
-        <section style={{ marginTop: 20 }}>
-          <h3
-            style={{
-              margin: "0 0 8px",
-              fontSize: 14,
-              fontWeight: 700,
-              color: "#0c4a6e",
-              textTransform: "uppercase",
-              letterSpacing: "0.06em",
-            }}
-          >
+        <section className="mt-5">
+          <h3 className="label-chart mb-2 text-muted-foreground">
             Spotted recently
           </h3>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          <div className="flex flex-wrap gap-1.5">
             {data.recent_species.map((s, i) => (
               <span
                 key={i}
-                style={{
-                  background: "#e0f2fe",
-                  color: "#0369a1",
-                  borderRadius: 100,
-                  padding: "4px 12px",
-                  fontSize: 12,
-                  fontWeight: 600,
-                }}
+                className="rounded-sm border border-border bg-card px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-foreground"
               >
                 {s.common_name ?? s.scientific_name}
               </span>
@@ -544,8 +325,8 @@ export function EmbedPrepPage() {
         </section>
       )}
 
-      <p style={{ marginTop: 24, fontSize: 11, color: "#94a3b8" }}>
-        Powered by <strong style={{ color: "#0369a1" }}>Benthyo</strong>
+      <p className="mt-6 text-[11px] text-muted-foreground">
+        Powered by <strong className="font-semibold text-foreground">Benthyo</strong>
       </p>
     </div>
   );

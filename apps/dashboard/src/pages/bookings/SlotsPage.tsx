@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Calendar } from 'lucide-react';
 import { supabase } from '../../lib/auth';
-import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { PageSkeleton } from '../../components/shared/LoadingSkeleton';
 import { AnimatedPage, AnimatedItem } from '../../components/shared/AnimatedPage';
 import { useToast } from '../../components/shared/Toast';
+import { formatDate, todayLocalISO } from '../../lib/utils';
 
 interface BookingSlot {
   id: string;
@@ -32,7 +33,7 @@ export function SlotsPage() {
   const [showForm, setShowForm] = useState(false);
   const [price, setPrice] = useState('50');
   const [capacity, setCapacity] = useState('8');
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => todayLocalISO());
 
   const { data: slots, isLoading, isError, refetch } = useQuery({
     queryKey: ['operator-slots'],
@@ -108,35 +109,33 @@ export function SlotsPage() {
 
   return (
     <AnimatedPage>
-      <AnimatedItem>
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Booking Slots</h1>
-          <p className="text-muted-foreground">Publish bookable dive slots for customers</p>
-        </div>
-        <Button onClick={() => setShowForm(!showForm)}>
+      <AnimatedItem className="flex items-center justify-between gap-3">
+        <p className="label-chart text-muted-foreground">Published slots</p>
+        <Button variant={showForm ? "outline" : "signal"} onClick={() => setShowForm(!showForm)}>
           {showForm ? 'Cancel' : 'New slot'}
         </Button>
-      </div>
       </AnimatedItem>
 
       {showForm && (
         <AnimatedItem>
         <Card>
-          <CardHeader><CardTitle>Create booking slot</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>Create booking slot</CardTitle>
+            <CardDescription>Publish a bookable dive slot for customers.</CardDescription>
+          </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-3 gap-4">
-              <div>
-                <label className="text-sm font-medium">Date</label>
-                <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-2">
+                <label className="label-chart text-muted-foreground" htmlFor="slot-date">Date</label>
+                <Input id="slot-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
               </div>
-              <div>
-                <label className="text-sm font-medium">Price (EUR)</label>
-                <Input type="number" min="0" step="5" value={price} onChange={(e) => setPrice(e.target.value)} />
+              <div className="space-y-2">
+                <label className="label-chart text-muted-foreground" htmlFor="slot-price">Price (EUR)</label>
+                <Input id="slot-price" type="number" min="0" step="5" value={price} onChange={(e) => setPrice(e.target.value)} />
               </div>
-              <div>
-                <label className="text-sm font-medium">Max divers</label>
-                <Input type="number" min="1" max="100" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
+              <div className="space-y-2">
+                <label className="label-chart text-muted-foreground" htmlFor="slot-capacity">Max divers</label>
+                <Input id="slot-capacity" type="number" min="1" max="100" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
               </div>
             </div>
             <Button onClick={() => createMutation.mutate()}>Publish slot</Button>
@@ -153,22 +152,22 @@ export function SlotsPage() {
           description="Create your first bookable slot for customers to book online."
         />
       ) : (
-        <div className="grid gap-4">
+        <div className="grid gap-3">
           {slots.map((slot) => (
-            <Card key={slot.id} className="transition-all hover:shadow-md hover:border-ocean-500/40">
+            <Card key={slot.id} className="transition-colors hover:bg-water/30">
               <CardContent className="flex items-center justify-between p-4">
                 <div>
                   <div className="font-medium">
                     {slot.dive_site?.name ?? slot.site_label ?? 'General slot'}
                   </div>
-                  <div className="text-sm text-muted-foreground">
-                    {slot.trip_date}
+                  <div className="text-[13px] text-muted-foreground">
+                    {formatDate(slot.trip_date)}
                     {slot.depart_at ? ` · ${slot.depart_at.split('T')[1]?.substring(0, 5)}` : ''}
                     {slot.boat ? ` · ${slot.boat.name}` : ''}
                   </div>
-                  <div className="text-sm">
-                    {slot.booked_count}/{slot.max_capacity} booked ·
-                    {slot.price_cents > 0 ? ` \u20AC${(slot.price_cents / 100).toFixed(2)}` : ' Free'}
+                  <div className="mt-1 text-[11px] tabular text-muted-foreground">
+                    {slot.booked_count}/{slot.max_capacity} booked ·{' '}
+                    {slot.price_cents > 0 ? `\u20AC${(slot.price_cents / 100).toFixed(2)}` : 'Free'}
                   </div>
                 </div>
                 <div className="flex gap-2">

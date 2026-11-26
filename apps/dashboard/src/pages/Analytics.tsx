@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { BarChart3 } from "lucide-react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -38,14 +39,21 @@ import {
 import { cn, formatNumber } from "@/lib/utils";
 
 const HEATMAP_COLORS = [
-  "bg-white/5",
-  "bg-ocean-900/40",
-  "bg-ocean-700/50",
-  "bg-ocean-500/60",
-  "bg-ocean-400/80",
+  "bg-card",
+  "bg-primary/10",
+  "bg-primary/25",
+  "bg-primary/45",
+  "bg-primary/70",
 ];
 
-const PIE_COLORS = ["#0ea5e9", "#0284c7", "#0369a1", "#075985", "#38bdf8", "#7dd3fc"];
+const PIE_COLORS = [
+  "hsl(var(--primary))",
+  "hsl(var(--primary) / 0.8)",
+  "hsl(var(--primary) / 0.62)",
+  "hsl(var(--contour))",
+  "hsl(var(--contour) / 0.7)",
+  "hsl(var(--water))",
+];
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -116,15 +124,11 @@ export function AnalyticsPage() {
       id: "species",
       label: "Species",
       value: formatNumber(kpis.total_species),
-      active: activeMetric === "species",
-      onClick: () => setActiveMetric("species"),
     },
     {
       id: "customers",
       label: "Customers",
       value: formatNumber(kpis.total_customers),
-      active: activeMetric === "customers",
-      onClick: () => setActiveMetric("customers"),
     },
   ];
 
@@ -139,24 +143,15 @@ export function AnalyticsPage() {
   return (
     <AnimatedPage>
       <AnimatedItem>
-        <div>
-          <h1 className="text-2xl font-semibold text-foreground">Analytics</h1>
-          <p className="text-sm text-muted-foreground">
-            Insights and trends across your operation
-          </p>
-        </div>
-      </AnimatedItem>
-
-      <AnimatedItem>
         <MetricStrip metrics={metrics} />
       </AnimatedItem>
 
       <AnimatedItem>
-      <Card className="border-border bg-card text-foreground">
+      <Card>
         <CardHeader>
-          <CardTitle className="text-foreground">{chartLabel}</CardTitle>
-          <CardDescription className="text-muted-foreground">
-            Select a metric above to explore trends
+          <CardTitle>{chartLabel}</CardTitle>
+          <CardDescription>
+            Select a reading above to explore the trend
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -170,11 +165,11 @@ export function AnalyticsPage() {
           ) : activeMetric === "sites" ? (
             <ResponsiveContainer width="100%" height={320}>
               <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke={chart.gridStroke} />
+                <CartesianGrid stroke={chart.gridStroke} vertical={false} />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: chart.tickFill }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 12, fill: chart.tickFill }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={chart.tooltipStyle} labelStyle={chart.tooltipLabelStyle} />
-                <Bar dataKey="value" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
+                <YAxis tick={{ fontSize: 11, fill: chart.tickFill }} axisLine={false} tickLine={false} allowDecimals={false} />
+                <Tooltip contentStyle={chart.tooltipStyle} labelStyle={chart.tooltipLabelStyle} cursor={{ fill: "transparent" }} />
+                <Bar dataKey="value" fill={chart.dataStroke} />
               </BarChart>
             </ResponsiveContainer>
           ) : (
@@ -185,10 +180,10 @@ export function AnalyticsPage() {
       </AnimatedItem>
 
       <AnimatedItem>
-      <Card className="border-border bg-card text-foreground">
+      <Card>
         <CardHeader>
-          <CardTitle className="text-foreground">Activity Heatmap</CardTitle>
-          <CardDescription className="text-muted-foreground">
+          <CardTitle>Activity heatmap</CardTitle>
+          <CardDescription>
             Dive and sighting activity by day and hour
           </CardDescription>
         </CardHeader>
@@ -202,31 +197,54 @@ export function AnalyticsPage() {
             />
           ) : (
             <div className="overflow-x-auto">
-              <div className="inline-block min-w-full">
-                <div className="mb-2 flex pl-12 text-xs text-muted-foreground">
+              <div className="min-w-[620px]">
+                <div
+                  className="mb-1 grid items-end gap-px"
+                  style={{
+                    gridTemplateColumns: "2.75rem repeat(24, minmax(0, 1fr))",
+                  }}
+                >
+                  <span />
                   {Array.from({ length: 24 }, (_, h) => (
-                    <div key={h} className="w-4 text-center">
+                    <span
+                      key={h}
+                      className="text-center text-[11px] text-muted-foreground"
+                    >
                       {h % 6 === 0 ? `${h}h` : ""}
-                    </div>
+                    </span>
                   ))}
                 </div>
-                {heatmapGrid.map((row, day) => (
-                  <div key={day} className="flex items-center gap-1">
-                    <span className="w-10 text-xs text-muted-foreground">{DAYS[day]}</span>
-                    <div className="flex gap-0.5">
+                <div
+                  className="grid gap-px border border-border bg-border"
+                  style={{
+                    gridTemplateColumns: "2.75rem repeat(24, minmax(0, 1fr))",
+                  }}
+                >
+                  {heatmapGrid.map((row, day) => (
+                    <Fragment key={day}>
+                      <div className="flex items-center bg-card pl-2 text-[11px] text-muted-foreground">
+                        {DAYS[day]}
+                      </div>
                       {row.map((value, hour) => (
                         <div
                           key={hour}
                           title={`${DAYS[day]} ${hour}:00 — ${value} events`}
                           className={cn(
-                            "h-4 w-4 rounded-sm",
+                            "h-7",
                             HEATMAP_COLORS[getHeatmapIntensity(value, maxHeatmap)],
                           )}
                         />
                       ))}
-                    </div>
-                  </div>
-                ))}
+                    </Fragment>
+                  ))}
+                </div>
+                <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span className="mr-1">Quiet</span>
+                  {HEATMAP_COLORS.map((c) => (
+                    <span key={c} className={cn("h-2.5 w-6 border border-border", c)} />
+                  ))}
+                  <span className="ml-1">Busy</span>
+                </div>
               </div>
             </div>
           )}
@@ -236,10 +254,10 @@ export function AnalyticsPage() {
 
       <AnimatedItem>
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="border-border bg-card text-foreground">
+        <Card>
           <CardHeader>
-            <CardTitle className="text-foreground">Species Diversity</CardTitle>
-            <CardDescription className="text-muted-foreground">
+            <CardTitle>Species diversity</CardTitle>
+            <CardDescription>
               Distribution by taxonomic family
             </CardDescription>
           </CardHeader>
@@ -261,14 +279,24 @@ export function AnalyticsPage() {
                     cx="50%"
                     cy="50%"
                     outerRadius={100}
-                    label={({ family, percentage }) =>
-                      `${family} (${percentage.toFixed(0)}%)`
-                    }
                   >
                     {data.diversity.map((_, i) => (
                       <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
                     ))}
                   </Pie>
+                  <Legend
+                    verticalAlign="bottom"
+                    height={28}
+                    formatter={(value: string, entry) => {
+                      const count = Number(
+                        (entry.payload as { count?: number } | undefined)?.count ?? 0,
+                      );
+                      const total = data.diversity.reduce((n, d) => n + d.count, 0);
+                      const share = total ? Math.round((count / total) * 100) : 0;
+                      return `${value} · ${count} (${share}%)`;
+                    }}
+                    wrapperStyle={{ fontSize: 11, color: chart.tickFill }}
+                  />
                   <Tooltip contentStyle={chart.tooltipStyle} labelStyle={chart.tooltipLabelStyle} />
                 </PieChart>
               </ResponsiveContainer>
@@ -276,10 +304,10 @@ export function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-border bg-card text-foreground">
+        <Card>
           <CardHeader>
-            <CardTitle className="text-foreground">Depth Histogram</CardTitle>
-            <CardDescription className="text-muted-foreground">
+            <CardTitle>Depth histogram</CardTitle>
+            <CardDescription>
               Sighting depth distribution
             </CardDescription>
           </CardHeader>
@@ -294,11 +322,11 @@ export function AnalyticsPage() {
             ) : (
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={data.depth_histogram}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={chart.gridStroke} />
+                  <CartesianGrid stroke={chart.gridStroke} vertical={false} />
                   <XAxis dataKey="depth_range" tick={{ fontSize: 11, fill: chart.tickFill }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 12, fill: chart.tickFill }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={chart.tooltipStyle} labelStyle={chart.tooltipLabelStyle} />
-                  <Bar dataKey="count" fill="#38bdf8" radius={[4, 4, 0, 0]} />
+                  <YAxis tick={{ fontSize: 11, fill: chart.tickFill }} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <Tooltip contentStyle={chart.tooltipStyle} labelStyle={chart.tooltipLabelStyle} cursor={{ fill: "transparent" }} />
+                  <Bar dataKey="count" fill={chart.dataStroke} />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -308,10 +336,10 @@ export function AnalyticsPage() {
       </AnimatedItem>
 
       <AnimatedItem>
-      <Card className="border-border bg-card text-foreground">
+      <Card>
         <CardHeader>
-          <CardTitle className="text-foreground">Customer Retention</CardTitle>
-          <CardDescription className="text-muted-foreground">
+          <CardTitle>Customer retention</CardTitle>
+          <CardDescription>
             Monthly cohort retention rates (%)
           </CardDescription>
         </CardHeader>

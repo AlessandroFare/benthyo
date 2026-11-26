@@ -75,7 +75,9 @@ export function CustomerDetailPage() {
             <div>
               <p className="text-sm text-muted-foreground">Certification</p>
               <p className="font-medium">
-                {customer.certification_level ?? "Not specified"}
+                {customer.certification_level === "none"
+                  ? "Not certified"
+                  : customer.certification_level ?? "Not specified"}
               </p>
             </div>
             <div>

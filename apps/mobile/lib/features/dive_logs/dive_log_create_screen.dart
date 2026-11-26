@@ -1,21 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
 
+import '../../core/models/dive_log.dart';
 import '../../core/models/dive_site.dart';
 import '../../core/models/enums.dart';
+import '../../core/offline/guest_dive_drafts.dart';
+import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/sounding.dart';
 import '../../core/widgets/wheel_picker_sheet.dart';
+import '../auth/auth_providers.dart';
 import '../dive_sites/dive_sites_providers.dart';
+import '../gear/gear_providers.dart';
+import '../social/buddies_providers.dart';
 import 'dive_logs_providers.dart';
+import 'paper_logbook_providers.dart';
 
 class DiveLogCreateScreen extends ConsumerStatefulWidget {
-  const DiveLogCreateScreen({super.key, this.initialSiteId});
+  const DiveLogCreateScreen({super.key, this.initialSiteId, this.initialLog});
 
   final String? initialSiteId;
+
+  /// When set the screen edits this log instead of creating a new one.
+  final DiveLog? initialLog;
+
+  bool get isEditing => initialLog != null;
 
   @override
   ConsumerState<DiveLogCreateScreen> createState() =>
@@ -27,18 +41,35 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
   String? _siteId;
   String? _siteName;
   GasMix _gasMix = GasMix.air;
+  DiveType _diveType = DiveType.scuba;
   CurrentStrength? _current;
-  int _maxDepthM = 18;
+  double _maxDepthM = 18;
   int _durationMin = 45;
-  int _visibilityM = 15;
+  double _visibilityM = 15;
   int _feelLevel = 3;
+  int? _diveNumber;
+  double? _avgDepthM;
+  TimeOfDay? _entryTime;
+  TimeOfDay? _exitTime;
+  double? _tankStartBar;
+  double? _tankEndBar;
+  double? _tankSizeL;
+  double? _waterTempSurfaceC;
+  double? _waterTempBottomC;
+  SkyCondition? _sky;
+  double? _airTempC;
+  WindStrength? _wind;
+  double? _swellM;
+  SuitType? _suit;
+  double? _weightKg;
+  final Set<String> _gearItemIds = {};
   final _buddyController = TextEditingController();
   final _notesController = TextEditingController();
   int? _rating;
   bool _loading = false;
   Map<String, String> _errors = {};
 
-  static const _depthValues = [
+  static const _metricDepthValues = [
     6,
     10,
     12,
@@ -53,6 +84,36 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     45,
     50,
     60,
+  ];
+  static const _imperialDepthValues = [
+    20,
+    30,
+    40,
+    50,
+    60,
+    70,
+    80,
+    90,
+    100,
+    110,
+    120,
+    130,
+    150,
+    180,
+    200,
+  ];
+  static const _metricVisibilityValues = [3, 5, 8, 10, 12, 15, 20, 25, 30, 40];
+  static const _imperialVisibilityValues = [
+    10,
+    15,
+    25,
+    30,
+    40,
+    50,
+    60,
+    80,
+    100,
+    130,
   ];
   static const _durationValues = [
     20,
@@ -78,11 +139,72 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     'Challenging',
     'Hard',
   ];
+  static const _metricTankValues = [8.0, 10.0, 11.0, 12.0, 13.5, 15.0, 18.0];
+  static const _imperialTankValues = [40.0, 50.0, 63.0, 80.0, 100.0, 120.0];
+  static final _metricWaterTemps = List.generate(29, (i) => i + 4); // 4–32 °C
+  static final _metricAirTemps = List.generate(46, (i) => i - 5); // -5-40 C
+  static final _imperialAirTemps = List.generate(82, (i) => i + 23); // 23-104 F
+  static final _metricWeightValues = List.generate(24, (i) => i + 1); // 1-24 kg
+  static final _imperialWeightValues = List.generate(52, (i) => i + 2); // 2-53 lb
+  static final _imperialWaterTemps =
+      List.generate(52, (i) => i + 39); // 39–90 °F
+  static final _metricTankPressures =
+      List.generate(19, (i) => 50 + i * 10); // 50–230 bar
+  static final _imperialTankPressures =
+      List.generate(28, (i) => 700 + i * 100); // 700–3400 psi
 
   @override
   void initState() {
     super.initState();
-    _siteId = widget.initialSiteId;
+    final log = widget.initialLog;
+    if (log == null) {
+      _siteId = widget.initialSiteId;
+      _prefillBuddy();
+      return;
+    }
+
+    _diveDate = dateOnly(log.diveDate);
+    _siteId = log.diveSiteId;
+    _diveType = log.diveType;
+    _gasMix = log.gasMix;
+    _current = log.currentStrength;
+    _maxDepthM = log.maxDepthM;
+    _durationMin = log.durationMin;
+    _visibilityM = log.visibilityM ?? 15;
+    _rating = log.rating;
+    _diveNumber = log.diveNumber;
+    _avgDepthM = log.avgDepthM;
+    _entryTime = log.entryTime == null
+        ? null
+        : TimeOfDay.fromDateTime(log.entryTime!.toLocal());
+    _exitTime = log.exitTime == null
+        ? null
+        : TimeOfDay.fromDateTime(log.exitTime!.toLocal());
+    _tankStartBar = log.tankStartBar;
+    _tankEndBar = log.tankEndBar;
+    _tankSizeL = log.tankSizeL;
+    _waterTempSurfaceC = log.waterTempSurfaceC;
+    _waterTempBottomC = log.waterTempBottomC;
+    _sky = log.sky;
+    _airTempC = log.airTempC;
+    _wind = log.windStrength;
+    _swellM = log.swellM;
+    _suit = log.suitType;
+    _weightKg = log.weightKg;
+    _gearItemIds.addAll(log.gearItemIds);
+    _buddyController.text = log.buddyName ?? '';
+
+    // The form stores feel as the first notes line; peel it back off.
+    final notes = log.notes ?? '';
+    final feelMatch = RegExp(r'^Feel: (.+)\n?').firstMatch(notes);
+    if (feelMatch != null) {
+      final index = _feelLabels.indexOf(feelMatch.group(1)!);
+      if (index >= 0) _feelLevel = index + 1;
+      _notesController.text =
+          notes.replaceFirst(feelMatch.group(0)!, '').trim();
+    } else {
+      _notesController.text = notes;
+    }
   }
 
   @override
@@ -90,6 +212,23 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     _buddyController.dispose();
     _notesController.dispose();
     super.dispose();
+  }
+
+  /// Most divers dive with the same buddy: carry the last one forward rather
+  /// than making them retype the name on every log.
+  Future<void> _prefillBuddy() async {
+    try {
+      final logs = await ref.read(diveLogsProvider.future);
+      for (final log in logs) {
+        final name = log.buddyName?.trim();
+        if (name != null && name.isNotEmpty) {
+          if (mounted) _buddyController.text = name;
+          return;
+        }
+      }
+    } catch (_) {
+      // Offline and no cache: leave the field empty.
+    }
   }
 
   Future<void> _pickDate() async {
@@ -106,9 +245,6 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
   static const _kClearSite = '__clear__';
 
   Future<void> _pickSite(List<DiveSite> sites) async {
-    // Build a String-typed option list where the first entry is a sentinel
-    // that means "no site". This avoids the null ambiguity between the user
-    // selecting "clear" and simply dismissing the sheet.
     final options = [_kClearSite, ...sites.map((s) => s.id)];
     final selected = await showOptionSheet<String>(
       context: context,
@@ -120,7 +256,6 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
         return sites.firstWhere((s) => s.id == id).name;
       },
     );
-    // selected == null means the sheet was dismissed — do nothing.
     if (selected == null) return;
     if (selected == _kClearSite) {
       setState(() {
@@ -136,16 +271,125 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     });
   }
 
-  Future<void> _submit() async {
-    final user = ref.read(currentUserProvider);
-    if (user == null) return;
+  Future<void> _pickDepth({
+    required String title,
+    required List<int> values,
+    required double current,
+    required ValueChanged<double> onChanged,
+  }) async {
+    final units = ref.read(unitsProvider);
+    // Keep a value outside the presets (e.g. an imported 22 m depth)
+    // selectable instead of silently resetting it.
+    final display = units.displayDepth(current);
+    final options = <int>{...values, display}.toList()..sort();
+    final picked = await showWheelPickerSheet<int>(
+      context: context,
+      title: title,
+      unit: units.isMetric ? 'Meters' : 'Feet',
+      values: options,
+      initialValue: display,
+      labelBuilder: (v) => '$v',
+    );
+    if (picked != null) onChanged(units.depthFromDisplay(picked));
+  }
 
+  Future<void> _pickOptional({
+    required String title,
+    required String unit,
+    required List<int> values,
+    required double? currentMetric,
+    required int Function(double metric) toDisplay,
+    required double Function(int display) fromDisplay,
+    required ValueChanged<double?> onChanged,
+  }) async {
+    final current = currentMetric == null ? null : toDisplay(currentMetric);
+    final options = <int>{...values, if (current != null) current}.toList()
+      ..sort();
+    final picked = await showWheelPickerSheet<int>(
+      context: context,
+      title: title,
+      unit: unit,
+      values: [0, ...options],
+      initialValue: current ?? 0,
+      labelBuilder: (v) => v == 0 ? '—' : '$v',
+    );
+    if (picked != null) {
+      onChanged(picked == 0 ? null : fromDisplay(picked));
+    }
+  }
+
+  /// Swell is recorded in half-metre steps, which the int wheel pickers used
+  /// for pressure and temperature cannot express.
+  Future<void> _pickSwell() async {
+    final units = ref.read(unitsProvider);
+    final metric = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0];
+    final imperial = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 13.0];
+    final values = units.isMetric ? metric : imperial;
+    final current = _swellM == null
+        ? 0.0
+        : (units.isMetric ? _swellM! : _swellM! * 3.28084);
+    final nearest = values.reduce(
+      (a, b) => (a - current).abs() <= (b - current).abs() ? a : b,
+    );
+    final picked = await showWheelPickerSheet<double>(
+      context: context,
+      title: 'Swell',
+      unit: units.isMetric ? 'Metres' : 'Feet',
+      values: values,
+      initialValue: nearest,
+      labelBuilder: (v) => v == 0
+          ? '-'
+          : '${v.toStringAsFixed(v == v.roundToDouble() ? 0 : 1)} '
+              '${units.isMetric ? 'm' : 'ft'}',
+    );
+    if (picked == null) return;
+    setState(() => _swellM = picked == 0
+        ? null
+        : (units.isMetric ? picked : picked / 3.28084));
+  }
+
+  Future<void> _pickTime({required bool entry}) async {
+    final current = entry ? _entryTime : _exitTime;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: current ?? const TimeOfDay(hour: 9, minute: 0),
+    );
+    if (picked == null) return;
+    setState(() {
+      if (entry) {
+        _entryTime = picked;
+      } else {
+        _exitTime = picked;
+      }
+    });
+  }
+
+  DateTime? _onDiveDate(TimeOfDay? time) {
+    if (time == null) return null;
+    return DateTime(
+      _diveDate.year,
+      _diveDate.month,
+      _diveDate.day,
+      time.hour,
+      time.minute,
+    );
+  }
+
+  String _formatTime(TimeOfDay? time) {
+    if (time == null) return 'Optional';
+    return '${time.hour.toString().padLeft(2, '0')}:'
+        '${time.minute.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _submit() async {
     final validation = validateDiveLogInput(
       diveDate: _diveDate,
-      maxDepthM: _maxDepthM.toDouble(),
+      maxDepthM: _maxDepthM,
       durationMin: _durationMin,
-      avgDepthM: (_maxDepthM * 0.7).roundToDouble(),
+      avgDepthM: _avgDepthM,
       rating: _rating,
+      tankStartBar: _tankStartBar,
+      tankEndBar: _tankEndBar,
     );
 
     if (!validation.isValid) {
@@ -153,39 +397,58 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
       return;
     }
 
+    // A visitor may log a dive before there is an account: keep it on this
+    // device and offer to attach it to one. Nothing is posted yet.
+    if (ref.read(currentUserProvider) == null) {
+      await _saveGuestDraft();
+      return;
+    }
+
+    final user = ref.read(currentUserProvider);
+    if (user == null) return;
+
     setState(() {
       _loading = true;
       _errors = {};
     });
 
     try {
-      // Prepend the "how it felt" label to any user notes so the value is
-      // persisted even though the schema does not have a dedicated column.
-      final feelNote = 'Feel: ${_feelLabels[_feelLevel - 1]}';
-      final userNotes = _notesController.text.trim();
-      final combinedNotes =
-          userNotes.isEmpty ? feelNote : '$feelNote\n$userNotes';
+      final input = _buildInput();
 
-      await ref.read(diveLogsRepositoryProvider).create(
-            userId: user.id,
-            input: DiveLogCreateInput(
-              diveDate: _diveDate,
-              diveSiteId: _siteId,
-              maxDepthM: _maxDepthM.toDouble(),
-              avgDepthM: (_maxDepthM * 0.7).roundToDouble(),
-              durationMin: _durationMin,
-              visibilityM: _visibilityM.toDouble(),
-              currentStrength: _current,
-              gasMix: _gasMix,
-              buddyName: _buddyController.text.trim().isEmpty
-                  ? null
-                  : _buddyController.text.trim(),
-              notes: combinedNotes,
-              rating: _rating,
-            ),
-            isOnline: await ref.read(isOnlineProvider.future),
-          );
+      final repository = ref.read(diveLogsRepositoryProvider);
+      final isOnline = await ref.read(isOnlineProvider.future);
+      final editing = widget.initialLog;
+
+      if (editing != null) {
+        await repository.update(
+          userId: user.id,
+          id: editing.id,
+          input: input,
+          isOnline: isOnline,
+        );
+        ref.invalidate(diveLogsProvider);
+        ref.invalidate(diveLogProvider(editing.id));
+        if (!mounted) return;
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/dive-logs/${editing.id}');
+        }
+        return;
+      }
+
+      await repository.create(
+        userId: user.id,
+        input: input,
+        isOnline: isOnline,
+      );
       ref.invalidate(diveLogsProvider);
+      if (!mounted) return;
+      await showSounding(
+        context,
+        depthM: _maxDepthM.round(),
+        units: ref.read(unitsProvider),
+      );
       if (!mounted) return;
       context.go('/dive-logs');
     } catch (e) {
@@ -195,269 +458,602 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     }
   }
 
+  DiveLogCreateInput _buildInput() {
+    final feelNote = 'Feel: ${_feelLabels[_feelLevel - 1]}';
+    final userNotes = _notesController.text.trim();
+    // A diver who logged their earlier dives on paper keeps counting from
+    // there: the next number is the paper count plus everything in Benthyo.
+    final paper =
+        ref.read(paperLogbookProvider).valueOrNull ?? PaperLogbook.empty;
+    final logged = ref.read(userProfileProvider).valueOrNull?.totalDives ?? 0;
+    final carriedNumber = _diveNumber ??
+        (!widget.isEditing && paper.priorDives > 0
+            ? paper.priorDives + logged + 1
+            : null);
+    return DiveLogCreateInput(
+      diveDate: _diveDate,
+      diveSiteId: _siteId,
+      diveNumber: carriedNumber,
+      diveType: _diveType,
+      entryTime: _onDiveDate(_entryTime),
+      exitTime: _onDiveDate(_exitTime),
+      maxDepthM: _maxDepthM,
+      avgDepthM: _avgDepthM,
+      durationMin: _durationMin,
+      waterTempSurfaceC: _waterTempSurfaceC,
+      waterTempBottomC: _waterTempBottomC,
+      visibilityM: _visibilityM,
+      currentStrength: _current,
+      airTempC: _airTempC,
+      sky: _sky,
+      windStrength: _wind,
+      swellM: _swellM,
+      suitType: _suit,
+      weightKg: _weightKg,
+      gearItemIds: _gearItemIds.toList(),
+      tankStartBar: _tankStartBar,
+      tankEndBar: _tankEndBar,
+      tankSizeL: _tankSizeL,
+      gasMix: _gasMix,
+      buddyName: _buddyController.text.trim().isEmpty
+          ? null
+          : _buddyController.text.trim(),
+      notes: userNotes.isEmpty ? feelNote : '$feelNote\n$userNotes',
+      rating: _rating,
+    );
+  }
+
+  /// Keeps a dive logged before sign-up on this device. The first account to
+  /// sign in claims it (see `guestDraftAdopterProvider`).
+  Future<void> _saveGuestDraft() async {
+    final id = const Uuid().v4();
+    await GuestDiveDrafts.add(
+      // No owner yet and not synced: this is a payload waiting for an account.
+      _buildInput().toPayload('', id, synced: false)..remove('user_id'),
+    );
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => const _GuestDraftSheet(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isGuest = ref.watch(currentUserProvider) == null;
     final sitesAsync = ref.watch(diveSitesProvider);
+    final units = ref.watch(unitsProvider);
+    final paper =
+        ref.watch(paperLogbookProvider).valueOrNull ?? PaperLogbook.empty;
+    final loggedDives =
+        ref.watch(userProfileProvider).valueOrNull?.totalDives ?? 0;
+    final nextDiveNumber = paper.priorDives + loggedDives + 1;
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return AppScaffold(
-      title: 'Add Dive',
-      backgroundColor: AppColors.backgroundDark,
+      title: widget.isEditing ? 'Edit Dive' : 'Add Dive',
       body: Column(
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
+              padding: const EdgeInsets.only(bottom: AppSpacing.xl),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _FormGroup(
-                    children: [
-                      _FormRow(
-                        label: 'Activity date',
-                        value:
-                            '${_diveDate.year}-${_diveDate.month.toString().padLeft(2, '0')}-${_diveDate.day.toString().padLeft(2, '0')}',
-                        onTap: _pickDate,
-                      ),
-                      AsyncValueWidget(
-                        value: sitesAsync,
-                        data: (sites) => _FormRow(
-                          label: 'Dive site',
-                          value: _siteName ?? 'Optional',
-                          onTap: () => _pickSite(sites),
-                        ),
-                      ),
-                      _FormRow(
-                        label: 'Max depth',
-                        value: '$_maxDepthM m',
-                        onTap: () async {
-                          final picked = await showWheelPickerSheet<int>(
-                            context: context,
-                            title: 'Max depth',
-                            unit: 'Meters',
-                            values: _depthValues,
-                            initialValue: _maxDepthM,
-                            labelBuilder: (v) => '$v',
-                          );
-                          if (picked != null) {
-                            setState(() => _maxDepthM = picked);
-                          }
-                        },
-                      ),
-                      _FormRow(
-                        label: 'Duration',
-                        value: '$_durationMin min',
-                        onTap: () async {
-                          final picked = await showWheelPickerSheet<int>(
-                            context: context,
-                            title: 'Duration',
-                            unit: 'Minutes',
-                            values: _durationValues,
-                            initialValue: _durationMin,
-                            labelBuilder: (v) => '$v',
-                          );
-                          if (picked != null) {
-                            setState(() => _durationMin = picked);
-                          }
-                        },
-                      ),
-                    ],
+                  if (isGuest) const _GuestNotice(),
+                  const SectionHeader(title: 'Dive'),
+                  _FormRow(
+                    label: 'Date',
+                    value:
+                        '${_diveDate.year}-${_diveDate.month.toString().padLeft(2, '0')}-${_diveDate.day.toString().padLeft(2, '0')}',
+                    onTap: _pickDate,
                   ),
-                  const SizedBox(height: AppSpacing.lg),
-                  _FormGroup(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  AsyncValueWidget(
+                    value: sitesAsync,
+                    data: (sites) {
+                      final selected = _siteId == null
+                          ? null
+                          : sites.where((s) => s.id == _siteId).firstOrNull;
+                      return _FormRow(
+                        label: 'Site',
+                        value: _siteName ?? selected?.name ?? 'Optional',
+                        onTap: () => _pickSite(sites),
+                      );
+                    },
+                  ),
+                  _FormRow(
+                    label: 'Type',
+                    value: _diveType.label,
+                    onTap: () async {
+                      final picked = await showOptionSheet<DiveType>(
+                        context: context,
+                        title: 'Dive type',
+                        options: DiveType.values,
+                        selected: _diveType,
+                        labelBuilder: (t) => t.label,
+                      );
+                      if (picked != null && picked != _diveType) {
+                        setState(() {
+                          _diveType = picked;
+                          if (picked != DiveType.scuba) {
+                            // Gas data does not apply: drop it rather than
+                            // hide values that would sync later.
+                            _gasMix = GasMix.air;
+                            _tankSizeL = null;
+                            _tankStartBar = null;
+                            _tankEndBar = null;
+                          }
+                        });
+                      }
+                    },
+                  ),
+                  _FormRow(
+                    label: 'Max depth',
+                    value: units.depth(_maxDepthM),
+                    onTap: () => _pickDepth(
+                      title: 'Max depth',
+                      values: units.isMetric
+                          ? _metricDepthValues
+                          : _imperialDepthValues,
+                      current: _maxDepthM,
+                      onChanged: (v) => setState(() => _maxDepthM = v),
+                    ),
+                  ),
+                  _FormRow(
+                    label: 'Duration',
+                    value: '$_durationMin min',
+                    onTap: () async {
+                      final options = <int>{
+                        ..._durationValues,
+                        _durationMin,
+                      }.toList()
+                        ..sort();
+                      final picked = await showWheelPickerSheet<int>(
+                        context: context,
+                        title: 'Duration',
+                        unit: 'Minutes',
+                        values: options,
+                        initialValue: _durationMin,
+                        labelBuilder: (v) => '$v',
+                      );
+                      if (picked != null) {
+                        setState(() => _durationMin = picked);
+                      }
+                    },
+                  ),
+                  const SectionHeader(title: 'Conditions'),
+                  _FormRow(
+                    label: 'Visibility',
+                    value: units.depth(_visibilityM),
+                    onTap: () => _pickDepth(
+                      title: 'Visibility',
+                      values: units.isMetric
+                          ? _metricVisibilityValues
+                          : _imperialVisibilityValues,
+                      current: _visibilityM,
+                      onChanged: (v) => setState(() => _visibilityM = v),
+                    ),
+                  ),
+                  if (_diveType == DiveType.scuba)
+                    _FormRow(
+                      label: 'Gas mix',
+                      value: _gasMix.label,
+                      onTap: () async {
+                        final picked = await showOptionSheet<GasMix>(
+                          context: context,
+                          title: 'Gas mix',
+                          options: GasMix.values,
+                          selected: _gasMix,
+                          labelBuilder: (g) => g.label,
+                        );
+                        if (picked != null) setState(() => _gasMix = picked);
+                      },
+                    ),
+                  _FormRow(
+                    label: 'Current',
+                    value: _current?.label ?? 'Unknown',
+                    onTap: () async {
+                      final picked = await showOptionSheet<CurrentStrength?>(
+                        context: context,
+                        title: 'Current',
+                        options: [null, ...CurrentStrength.values],
+                        selected: _current,
+                        labelBuilder: (c) => c?.label ?? 'Unknown',
+                      );
+                      if (picked != null) setState(() => _current = picked);
+                    },
+                  ),
+                  _FormRow(
+                    label: 'Sky',
+                    value: _sky?.label ?? 'Not recorded',
+                    onTap: () async {
+                      final picked = await showOptionSheet<SkyCondition?>(
+                        context: context,
+                        title: 'Sky',
+                        options: [null, ...SkyCondition.values],
+                        selected: _sky,
+                        labelBuilder: (v) => v?.label ?? 'Not recorded',
+                      );
+                      if (picked != null) setState(() => _sky = picked);
+                    },
+                  ),
+                  _FormRow(
+                    label: 'Air temp',
+                    value: _airTempC == null
+                        ? 'Optional'
+                        : units.temperature(_airTempC!),
+                    onTap: () => _pickOptional(
+                      title: 'Air temperature',
+                      unit: units.isMetric ? 'Celsius' : 'Fahrenheit',
+                      values:
+                          units.isMetric ? _metricAirTemps : _imperialAirTemps,
+                      currentMetric: _airTempC,
+                      toDisplay: units.displayTemperature,
+                      fromDisplay: units.temperatureFromDisplay,
+                      onChanged: (v) => setState(() => _airTempC = v),
+                    ),
+                  ),
+                  _FormRow(
+                    label: 'Wind',
+                    value: _wind?.label ?? 'Not recorded',
+                    onTap: () async {
+                      final picked = await showOptionSheet<WindStrength?>(
+                        context: context,
+                        title: 'Wind',
+                        options: [null, ...WindStrength.values],
+                        selected: _wind,
+                        labelBuilder: (v) => v?.label ?? 'Not recorded',
+                      );
+                      if (picked != null) setState(() => _wind = picked);
+                    },
+                  ),
+                  _FormRow(
+                    label: 'Swell',
+                    value: _swellM == null
+                        ? 'Optional'
+                        : units.waveHeight(_swellM!),
+                    onTap: () => _pickSwell(),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TextField(
+                          controller: _buddyController,
+                          decoration: const InputDecoration(
+                            labelText: 'Buddy (optional)',
+                          ),
+                        ),
+                        // Regular buddies, one tap each — most dives are with
+                        // the same few people.
+                        _BuddyChips(
+                          onPick: (name) =>
+                              _buddyController.text = name,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SectionHeader(title: 'More detail'),
+                  _FormRow(
+                    label: 'Dive number',
+                    value: _diveNumber?.toString() ??
+                        (paper.priorDives > 0 && !widget.isEditing
+                            ? 'Next: $nextDiveNumber'
+                            : 'Optional'),
+                    onTap: () async {
+                      // Include an imported number above the preset range so
+                      // confirming does not reset it.
+                      final base = _diveNumber ?? nextDiveNumber;
+                      final top = base > 300 ? base : 300;
+                      final picked = await showWheelPickerSheet<int>(
+                        context: context,
+                        title: 'Dive number',
+                        values: List.generate(top, (i) => i + 1),
+                        initialValue: base,
+                        labelBuilder: (v) => '$v',
+                      );
+                      if (picked != null) setState(() => _diveNumber = picked);
+                    },
+                  ),
+                  _FormRow(
+                    label: 'Average depth',
+                    value: _avgDepthM == null
+                        ? 'Optional'
+                        : units.depth(_avgDepthM!),
+                    onTap: () => _pickOptional(
+                      title: 'Average depth',
+                      unit: units.isMetric ? 'Meters' : 'Feet',
+                      values: units.isMetric
+                          ? _metricDepthValues
+                          : _imperialDepthValues,
+                      currentMetric: _avgDepthM,
+                      toDisplay: units.displayDepth,
+                      fromDisplay: units.depthFromDisplay,
+                      onChanged: (v) => setState(() => _avgDepthM = v),
+                    ),
+                  ),
+                  _FormRow(
+                    label: 'Entry time',
+                    value: _formatTime(_entryTime),
+                    onTap: () => _pickTime(entry: true),
+                  ),
+                  _FormRow(
+                    label: 'Exit time',
+                    value: _formatTime(_exitTime),
+                    onTap: () => _pickTime(entry: false),
+                  ),
+                  if (_diveType == DiveType.scuba) ...[
+                    _FormRow(
+                      label: 'Tank size',
+                      value: _tankSizeL == null
+                          ? 'Optional'
+                          : units.volume(_tankSizeL!),
+                      onTap: () async {
+                        final presets = units.isMetric
+                            ? _metricTankValues
+                            : _imperialTankValues;
+                        final current = _tankSizeL == null
+                            ? null
+                            : units.displayTank(_tankSizeL!);
+                        final options = <double>{
+                          ...presets,
+                          if (current != null) current,
+                        }.toList()
+                          ..sort();
+                        final picked = await showWheelPickerSheet<double>(
+                          context: context,
+                          title: 'Tank size',
+                          unit: units.isMetric ? 'Litres' : 'Cu ft',
+                          values: [0.0, ...options],
+                          initialValue: current ?? 0.0,
+                          labelBuilder: (v) => v == 0
+                              ? '—'
+                              : '${v.toStringAsFixed(v == v.roundToDouble() ? 0 : 1)} '
+                                  '${units.isMetric ? 'L' : 'cu ft'}',
+                        );
+                        if (picked != null) {
+                          setState(
+                            () => _tankSizeL = picked == 0
+                                ? null
+                                : units.tankFromDisplay(picked),
+                          );
+                        }
+                      },
+                    ),
+                    _FormRow(
+                      label: 'Start pressure',
+                      value: _tankStartBar == null
+                          ? 'Optional'
+                          : units.pressure(_tankStartBar!),
+                      onTap: () => _pickOptional(
+                        title: 'Start pressure',
+                        unit: units.isMetric ? 'Bar' : 'PSI',
+                        values: units.isMetric
+                            ? _metricTankPressures
+                            : _imperialTankPressures,
+                        currentMetric: _tankStartBar,
+                        toDisplay: units.displayPressure,
+                        fromDisplay: units.pressureFromDisplay,
+                        onChanged: (v) => setState(() => _tankStartBar = v),
+                      ),
+                    ),
+                    _FormRow(
+                      label: 'End pressure',
+                      value: _tankEndBar == null
+                          ? 'Optional'
+                          : units.pressure(_tankEndBar!),
+                      onTap: () => _pickOptional(
+                        title: 'End pressure',
+                        unit: units.isMetric ? 'Bar' : 'PSI',
+                        values: units.isMetric
+                            ? _metricTankPressures
+                            : _imperialTankPressures,
+                        currentMetric: _tankEndBar,
+                        toDisplay: units.displayPressure,
+                        fromDisplay: units.pressureFromDisplay,
+                        onChanged: (v) => setState(() => _tankEndBar = v),
+                      ),
+                    ),
+                  ],
+                  _FormRow(
+                    label: 'Surface temp',
+                    value: _waterTempSurfaceC == null
+                        ? 'Optional'
+                        : units.temperature(_waterTempSurfaceC!),
+                    onTap: () => _pickOptional(
+                      title: 'Surface temperature',
+                      unit: units.isMetric ? 'Celsius' : 'Fahrenheit',
+                      values: units.isMetric
+                          ? _metricWaterTemps
+                          : _imperialWaterTemps,
+                      currentMetric: _waterTempSurfaceC,
+                      toDisplay: units.displayTemperature,
+                      fromDisplay: units.temperatureFromDisplay,
+                      onChanged: (v) => setState(() => _waterTempSurfaceC = v),
+                    ),
+                  ),
+                  _FormRow(
+                    label: 'Bottom temp',
+                    value: _waterTempBottomC == null
+                        ? 'Optional'
+                        : units.temperature(_waterTempBottomC!),
+                    onTap: () => _pickOptional(
+                      title: 'Bottom temperature',
+                      unit: units.isMetric ? 'Celsius' : 'Fahrenheit',
+                      values: units.isMetric
+                          ? _metricWaterTemps
+                          : _imperialWaterTemps,
+                      currentMetric: _waterTempBottomC,
+                      toDisplay: units.displayTemperature,
+                      fromDisplay: units.temperatureFromDisplay,
+                      onChanged: (v) => setState(() => _waterTempBottomC = v),
+                    ),
+                  ),
+                  const SectionHeader(title: 'Exposure & gear'),
+                  _FormRow(
+                    label: 'Suit',
+                    value: _suit?.label ?? 'Not recorded',
+                    onTap: () async {
+                      final picked = await showOptionSheet<SuitType?>(
+                        context: context,
+                        title: 'Suit',
+                        options: [null, ...SuitType.values],
+                        selected: _suit,
+                        labelBuilder: (v) => v?.label ?? 'Not recorded',
+                      );
+                      if (picked != null) setState(() => _suit = picked);
+                    },
+                  ),
+                  _FormRow(
+                    label: 'Weight',
+                    value:
+                        _weightKg == null ? 'Optional' : units.weight(_weightKg!),
+                    onTap: () => _pickOptional(
+                      title: 'Lead carried',
+                      unit: units.isMetric ? 'Kilograms' : 'Pounds',
+                      values: units.isMetric
+                          ? _metricWeightValues
+                          : _imperialWeightValues,
+                      currentMetric: _weightKg,
+                      toDisplay: units.displayWeight,
+                      fromDisplay: units.weightFromDisplay,
+                      onChanged: (v) => setState(() => _weightKg = v),
+                    ),
+                  ),
+                  if (!isGuest)
+                    _GearPicker(
+                      selected: _gearItemIds,
+                      onToggle: (id) => setState(() {
+                        if (!_gearItemIds.remove(id)) _gearItemIds.add(id);
+                      }),
+                    ),
+                  const SectionHeader(title: 'Your take'),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.xs,
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
                             Text(
-                              'How did it feel?',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(
-                                    color: Colors.white,
-                                  ),
+                              'FEEL',
+                              style: textTheme.labelMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                letterSpacing: 1.2,
+                              ),
                             ),
-                            const SizedBox(height: AppSpacing.xs),
+                            const Spacer(),
                             Text(
                               _feelLabels[_feelLevel - 1],
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyLarge
-                                  ?.copyWith(
-                                    color: AppColors.accent,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            SliderTheme(
-                              data: SliderTheme.of(context).copyWith(
-                                trackHeight: 8,
-                                activeTrackColor: AppColors.accent,
-                                inactiveTrackColor: Colors.white12,
-                                thumbColor: Colors.white,
-                              ),
-                              child: Slider(
-                                min: 1,
-                                max: 6,
-                                divisions: 5,
-                                value: _feelLevel.toDouble(),
-                                onChanged: (v) =>
-                                    setState(() => _feelLevel = v.round()),
-                              ),
+                              style: textTheme.bodyMedium,
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  _FormGroup(
-                    children: [
-                      _FormRow(
-                        label: 'Visibility',
-                        value: '$_visibilityM m',
-                        onTap: () async {
-                          final picked = await showWheelPickerSheet<int>(
-                            context: context,
-                            title: 'Visibility',
-                            unit: 'Meters',
-                            values: const [3, 5, 8, 10, 12, 15, 20, 25, 30, 40],
-                            initialValue: _visibilityM,
-                            labelBuilder: (v) => '$v',
-                          );
-                          if (picked != null) {
-                            setState(() => _visibilityM = picked);
-                          }
-                        },
-                      ),
-                      _FormRow(
-                        label: 'Gas mix',
-                        value: _gasMix.dbValue,
-                        onTap: () async {
-                          final picked = await showOptionSheet<GasMix>(
-                            context: context,
-                            title: 'Gas mix',
-                            options: GasMix.values,
-                            selected: _gasMix,
-                            labelBuilder: (g) => g.dbValue,
-                          );
-                          if (picked != null) setState(() => _gasMix = picked);
-                        },
-                      ),
-                      _FormRow(
-                        label: 'Current',
-                        value: _current?.dbValue ?? 'Unknown',
-                        onTap: () async {
-                          final picked =
-                              await showOptionSheet<CurrentStrength?>(
-                            context: context,
-                            title: 'Current',
-                            options: [null, ...CurrentStrength.values],
-                            selected: _current,
-                            labelBuilder: (c) => c?.dbValue ?? 'Unknown',
-                          );
-                          if (picked != null) setState(() => _current = picked);
-                        },
-                      ),
-                      // Buddy
-                      Padding(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        child: TextField(
-                          controller: _buddyController,
-                          style: const TextStyle(color: Colors.white),
-                          decoration: InputDecoration(
-                            labelText: 'Buddy (optional)',
-                            labelStyle: const TextStyle(color: Colors.white54),
-                            floatingLabelStyle: const TextStyle(color: AppColors.accent),
-                            filled: false,
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Colors.white24),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
+                        SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            trackHeight: 2,
+                            activeTrackColor: scheme.onSurface,
+                            inactiveTrackColor: scheme.outline,
+                            thumbColor: scheme.onSurface,
+                            overlayColor:
+                                scheme.onSurface.withValues(alpha: 0.08),
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 6,
                             ),
                           ),
+                          child: Slider(
+                            min: 1,
+                            max: 6,
+                            divisions: 5,
+                            value: _feelLevel.toDouble(),
+                            onChanged: (v) =>
+                                setState(() => _feelLevel = v.round()),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  Text(
-                    'Rating',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: Colors.white70,
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          'RATING',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            letterSpacing: 1.2,
+                          ),
                         ),
-                  ),
-                  Row(
-                    children: List.generate(5, (i) {
-                      final star = i + 1;
-                      return IconButton(
-                        icon: Icon(
-                          _rating != null && star <= _rating!
-                              ? Icons.star
-                              : Icons.star_border,
-                          color: AppColors.accent,
+                        const SizedBox(height: AppSpacing.sm),
+                        _RatingSelector(
+                          rating: _rating,
+                          onChanged: (value) => setState(() => _rating = value),
                         ),
-                        onPressed: () => setState(() => _rating = star),
-                      );
-                    }),
+                      ],
+                    ),
                   ),
-                  // Notes
-                  TextField(
-                    controller: _notesController,
-                    maxLines: 4,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      labelText: 'Notes (optional)',
-                      labelStyle: const TextStyle(color: Colors.white54),
-                      floatingLabelStyle: const TextStyle(color: AppColors.accent),
-                      filled: false,
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Colors.white24),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
+                  const SectionHeader(title: 'Notes'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    child: TextField(
+                      controller: _notesController,
+                      maxLines: 4,
+                      decoration: const InputDecoration(
+                        labelText: 'Notes (optional)',
                       ),
                     ),
                   ),
-                  if (_errors['general'] != null || _errors['dive_date'] != null) ...[
+                  if (_errors['general'] != null ||
+                      _errors['dive_date'] != null) ...[
                     const SizedBox(height: AppSpacing.md),
-                    Text(
-                      _errors['general'] ?? _errors['dive_date']!,
-                      style: const TextStyle(color: AppColors.error),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
+                      child: Text(
+                        _errors['general'] ?? _errors['dive_date']!,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.error,
+                        ),
+                      ),
                     ),
                   ],
                 ],
               ),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(56),
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: AppColors.primary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+          Container(
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              border: Border(top: BorderSide(color: scheme.outline)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: FilledButton(
+                  onPressed: _loading ? null : _submit,
+                  child: _loading
+                      ? SizedBox(
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: scheme.onTertiary,
+                          ),
+                        )
+                      : Text(
+                          widget.isEditing ? 'Save changes' : 'Add dive log'),
                 ),
-                onPressed: _loading ? null : _submit,
-                child: _loading
-                    ? const SizedBox(
-                        height: 24,
-                        width: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Add dive log'),
               ),
             ),
           ),
@@ -467,20 +1063,30 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
   }
 }
 
-class _FormGroup extends StatelessWidget {
-  const _FormGroup({required this.children});
+/// Loads a log then opens the form in edit mode.
+class DiveLogEditScreen extends ConsumerWidget {
+  const DiveLogEditScreen({super.key, required this.logId});
 
-  final List<Widget> children;
+  final String logId;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceDark,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white10),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final logAsync = ref.watch(diveLogProvider(logId));
+    return logAsync.when(
+      loading: () => const AppScaffold(
+        title: 'Edit Dive',
+        body: Center(child: CircularProgressIndicator()),
       ),
-      child: Column(children: children),
+      error: (error, _) => AppScaffold(
+        title: 'Edit Dive',
+        body: Center(child: Text(error.toString())),
+      ),
+      data: (log) => log == null
+          ? const AppScaffold(
+              title: 'Edit Dive',
+              body: Center(child: Text('Dive log not found')),
+            )
+          : DiveLogCreateScreen(initialLog: log),
     );
   }
 }
@@ -498,34 +1104,273 @@ class _FormRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.md + 2,
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.md,
+          ),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: scheme.outline)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label.toUpperCase(),
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        letterSpacing: 1.2,
+                      ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Flexible(
+                child: Text(
+                  value,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
+          ),
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: Colors.white70,
-                    ),
+      ),
+    );
+  }
+}
+
+class _RatingSelector extends StatelessWidget {
+  const _RatingSelector({required this.rating, required this.onChanged});
+
+  final int? rating;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: List.generate(5, (i) {
+        final value = i + 1;
+        final selected = rating != null && value <= rating!;
+        return Padding(
+          padding: const EdgeInsets.only(right: AppSpacing.sm),
+          child: Semantics(
+            button: true,
+            selected: selected,
+            label: '$value stars',
+            child: InkWell(
+              onTap: () => onChanged(value),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: selected ? scheme.onSurface : null,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(color: scheme.outline),
+                ),
+                alignment: Alignment.center,
+                child: selected
+                    ? Icon(
+                        Icons.check,
+                        size: 16,
+                        color: scheme.surface,
+                      )
+                    : null,
               ),
             ),
-            Text(
-              value,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
+          ),
+        );
+      }),
+    );
+  }
+}
+
+/// One-tap regular buddies above the log form, sourced from the diver's own
+/// log history and buddy chats.
+class _BuddyChips extends ConsumerWidget {
+  const _BuddyChips({required this.onPick});
+
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final buddies = ref.watch(regularBuddiesProvider).valueOrNull ?? const [];
+    if (buddies.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.xs,
+        children: [
+          for (final name in buddies.take(6))
+            ActionChip(
+              label: Text(name),
+              avatar: const Icon(Icons.person_outline, size: 16),
+              onPressed: () => onPick(name),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tells a visitor up front that this dive is not tied to an account yet, so
+/// the promise at the bottom of the form is not a surprise.
+class _GuestNotice extends StatelessWidget {
+  const _GuestNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        0,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.sm + 4),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: scheme.outline),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.cloud_off_outlined,
+            size: 18,
+            color: scheme.onSecondaryContainer,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              'Not saved to an account yet \u2014 this dive stays on this '
+              'device until you sign up.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSecondaryContainer,
+                    height: 1.4,
                   ),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            const Icon(Icons.chevron_right, color: Colors.white38),
-          ],
-        ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shown after a visitor saves a dive: it is safe, and one tap attaches it.
+class _GuestDraftSheet extends StatelessWidget {
+  const _GuestDraftSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.xl,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Dive saved on this device', style: text.titleMedium),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Create a free account and this dive moves into your logbook '
+            '\u2014 nothing to retype.',
+            style: text.bodyMedium?.copyWith(height: 1.45),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          FilledButton(
+            onPressed: () => context.go('/register?next=/dive-logs'),
+            child: const Text('Create an account'),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TextButton(
+            onPressed: () => context.go('/login?next=/dive-logs'),
+            child: const Text('I already have one'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pick the gear items used on this dive from the diver's own locker.
+class _GearPicker extends ConsumerWidget {
+  const _GearPicker({required this.selected, required this.onToggle});
+
+  final Set<String> selected;
+  final ValueChanged<String> onToggle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final gearAsync = ref.watch(gearItemsProvider);
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('GEAR', style: Theme.of(context).textTheme.labelMedium),
+          const SizedBox(height: AppSpacing.xs),
+          gearAsync.when(
+            loading: () => const SizedBox(height: 32),
+            error: (_, __) => Text(
+              'Your gear locker could not be loaded.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: muted,
+                  ),
+            ),
+            data: (items) {
+              if (items.isEmpty) {
+                return TextButton(
+                  onPressed: () => context.push('/gear'),
+                  child: const Text('Add gear to your locker to tag this dive'),
+                );
+              }
+              // Ids of gear deleted since the dive are dropped, not shown raw.
+              return Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: items
+                    .map(
+                      (item) => FilterChip(
+                        label: Text(item.name),
+                        selected: selected.contains(item.id),
+                        onSelected: (_) => onToggle(item.id),
+                      ),
+                    )
+                    .toList(),
+              );
+            },
+          ),
+        ],
       ),
     );
   }

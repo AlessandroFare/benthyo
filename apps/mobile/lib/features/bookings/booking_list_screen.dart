@@ -1,31 +1,16 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
-
-final myBookingsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
-  final token = ref.watch(supabaseClientProvider).auth.currentSession?.accessToken;
-  if (token == null) return [];
-
-  final res = await http.get(
-    Uri.parse('${ApiConfig.baseUrl}/bookings'),
-    headers: {'Authorization': 'Bearer $token'},
-  );
-  if (res.statusCode != 200) {
-    throw Exception('Failed to load bookings (${res.statusCode})');
-  }
-
-  final decoded = jsonDecode(res.body) as List<dynamic>;
-  return decoded.cast<Map<String, dynamic>>();
-});
+import '../../core/widgets/empty_state.dart';
+import 'bookings_providers.dart';
+import 'slot_rows.dart';
 
 class BookingListScreen extends ConsumerWidget {
   const BookingListScreen({super.key});
@@ -39,20 +24,12 @@ class BookingListScreen extends ConsumerWidget {
       body: AsyncValueWidget(
         value: bookingsAsync,
         isEmpty: (list) => list.isEmpty,
-        empty: const Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.event_note, size: 48, color: AppColors.textSecondary),
-              SizedBox(height: AppSpacing.md),
-              Text('No bookings yet'),
-              SizedBox(height: AppSpacing.sm),
-              Text('Browse available dive slots to book your next trip.'),
-            ],
-          ),
+        empty: const EmptyState(
+          icon: Icons.event_note_outlined,
+          title: 'No bookings yet',
+          subtitle: 'Browse available dive slots to book your next trip.',
         ),
         data: (bookings) => ListView.builder(
-          padding: const EdgeInsets.all(AppSpacing.md),
           itemCount: bookings.length,
           itemBuilder: (context, index) {
             final b = bookings[index];
@@ -60,33 +37,21 @@ class BookingListScreen extends ConsumerWidget {
             final operator = b['operator'] as Map<String, dynamic>? ?? {};
             final status = b['status'] as String? ?? 'unknown';
             final tripDate = slot['trip_date'] as String? ?? '';
-            final siteName = slot['site_label'] as String? ?? 'Dive site';
-            final price = b['price_cents'] as int? ?? 0;
+            final price = (b['price_cents'] as num?)?.toInt() ?? 0;
+            final date = tripDate.isNotEmpty ? DateTime.tryParse(tripDate) : null;
 
-            final statusColor = switch (status) {
-              'confirmed' => AppColors.success,
-              'pending_payment' => AppColors.textSecondary,
-              'cancelled' => AppColors.error,
-              _ => AppColors.textSecondary,
-            };
-
-            return Card(
-              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: ListTile(
-                leading: Icon(Icons.scuba_diving, color: statusColor),
-                title: Text(siteName),
-                subtitle: Text(
-                  '${operator['name'] ?? 'Operator'} · '
-                  '${tripDate.isNotEmpty ? DateFormat.yMMMd().format(DateTime.parse(tripDate)) : ''}\n'
-                  '${status.replaceAll('_', ' ')} · ${price > 0 ? '\u20AC${(price / 100).toStringAsFixed(2)}' : 'Free'}',
-                ),
-                trailing: status == 'pending_payment'
-                    ? TextButton(
-                        onPressed: () => _cancelBooking(context, ref, b['id'] as String),
-                        child: const Text('Cancel'),
-                      )
-                    : null,
-              ),
+            return _BookingRow(
+              siteName: slotSiteName(slot),
+              operatorName: operator['name'] as String? ?? 'Operator',
+              date: date,
+              status: status,
+              priceLabel:
+                  slotPriceLabel(price, b['currency'] as String? ?? 'eur'),
+              // `cancel_booking` accepts a confirmed booking too: a free
+              // departure is confirmed the moment it is joined.
+              onCancel: status == 'pending_payment' || status == 'confirmed'
+                  ? () => _cancelBooking(context, ref, b['id'] as String)
+                  : null,
             );
           },
         ),
@@ -111,5 +76,141 @@ class BookingListScreen extends ConsumerWidget {
         );
       }
     }
+  }
+}
+
+class _BookingRow extends StatelessWidget {
+  const _BookingRow({
+    required this.siteName,
+    required this.operatorName,
+    required this.date,
+    required this.status,
+    required this.priceLabel,
+    this.onCancel,
+  });
+
+  final String siteName;
+  final String operatorName;
+  final DateTime? date;
+  final String status;
+  final String priceLabel;
+  final VoidCallback? onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final (filled, statusColor) = switch (status) {
+      'confirmed' => (true, scheme.primary),
+      'cancelled' => (false, scheme.error),
+      _ => (false, scheme.onSurfaceVariant),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm + 2,
+      ),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: scheme.outline)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: scheme.outline),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  date != null ? DateFormat.d().format(date!) : '—',
+                  style: textTheme.titleMedium,
+                ),
+                if (date != null)
+                  Text(
+                    DateFormat.MMM().format(date!).toUpperCase(),
+                    style: textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 9,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  siteName,
+                  style: textTheme.titleMedium,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  operatorName,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: filled ? statusColor : Colors.transparent,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        border: Border.all(
+                          color: filled ? statusColor : scheme.outline,
+                        ),
+                      ),
+                      child: Text(
+                        status.replaceAll('_', ' ').toUpperCase(),
+                        style: textTheme.labelSmall?.copyWith(
+                          color: filled ? scheme.onPrimary : statusColor,
+                          fontSize: 9,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Flexible(
+                      child: Text(
+                        priceLabel,
+                        style: textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (onCancel != null)
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: scheme.error),
+              onPressed: onCancel,
+              child: const Text('Cancel'),
+            ),
+        ],
+      ),
+    );
   }
 }

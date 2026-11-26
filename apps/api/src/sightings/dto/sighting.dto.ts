@@ -29,6 +29,13 @@ export class ListSightingsDto extends PaginationDto {
 }
 
 export class CreateSightingDto {
+  @ApiPropertyOptional({
+    description: 'Client-generated UUID used as the row id for offline idempotency',
+  })
+  @IsOptional()
+  @IsUUID()
+  client_request_id?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()

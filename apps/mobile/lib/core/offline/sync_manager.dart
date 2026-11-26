@@ -38,6 +38,8 @@ import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
+import '../config/api_config.dart';
+
 enum SyncEntityType { diveLog, sighting }
 
 enum SyncOperationType { insert, update, delete }
@@ -97,6 +99,8 @@ abstract class SyncBackend {
   Future<void> incrementRetry(String id, int retryCount);
   Future<void> moveToDeadLetter(SyncQueueItem item);
   Future<List<SyncQueueItem>> deadLetterItems();
+  Future<void> clearDeadLetter();
+  Future<void> deleteDeadLetter(String id);
 }
 
 class SqliteSyncBackend implements SyncBackend {
@@ -227,6 +231,18 @@ class SqliteSyncBackend implements SyncBackend {
     final rows = await db.query('sync_dead_letter', orderBy: 'moved_at DESC');
     return rows.map(SyncQueueItem.fromMap).toList();
   }
+
+  @override
+  Future<void> clearDeadLetter() async {
+    final db = await _database;
+    await db.delete('sync_dead_letter');
+  }
+
+  @override
+  Future<void> deleteDeadLetter(String id) async {
+    final db = await _database;
+    await db.delete('sync_dead_letter', where: 'id = ?', whereArgs: [id]);
+  }
 }
 
 class InMemorySyncBackend implements SyncBackend {
@@ -270,6 +286,13 @@ class InMemorySyncBackend implements SyncBackend {
 
   @override
   Future<List<SyncQueueItem>> deadLetterItems() async => List.of(_deadLetter);
+
+  @override
+  Future<void> clearDeadLetter() async => _deadLetter.clear();
+
+  @override
+  Future<void> deleteDeadLetter(String id) async =>
+      _deadLetter.removeWhere((it) => it.id == id);
 }
 
 class SyncManager {
@@ -287,10 +310,7 @@ class SyncManager {
   final SyncBackend _backend;
   final Uuid _uuid = const Uuid();
 
-  String _apiBase = const String.fromEnvironment(
-    'API_URL',
-    defaultValue: 'http://localhost:3000/api/v1',
-  );
+  String _apiBase = ApiConfig.baseUrl;
   String? _accessToken;
 
   /// Configure the API base URL and current access token. Safe to call
@@ -312,6 +332,7 @@ class SyncManager {
     for (final item in pending) {
       await _backend.deleteById(item.id);
     }
+    await _backend.clearDeadLetter();
     _accessToken = null;
   }
 
@@ -358,6 +379,40 @@ class SyncManager {
   Future<List<SyncQueueItem>> deadLetterItems() async {
     await _backend.init();
     return _backend.deadLetterItems();
+  }
+
+  /// Move a parked item back into the active queue and drain it.
+  Future<void> retryDeadLetter(String id) async {
+    await _backend.init();
+    final items = await _backend.deadLetterItems();
+    SyncQueueItem? item;
+    for (final candidate in items) {
+      if (candidate.id == id) {
+        item = candidate;
+        break;
+      }
+    }
+    if (item == null) return;
+    item.retryCount = 0;
+    await _backend.enqueue(item);
+    await _backend.deleteDeadLetter(id);
+    await syncPending();
+  }
+
+  Future<void> retryAllDeadLetters() async {
+    await _backend.init();
+    for (final item in await _backend.deadLetterItems()) {
+      item.retryCount = 0;
+      await _backend.enqueue(item);
+      await _backend.deleteDeadLetter(item.id);
+    }
+    await syncPending();
+  }
+
+  /// Permanently drop a parked item the user chose not to retry.
+  Future<void> dismissDeadLetter(String id) async {
+    await _backend.init();
+    await _backend.deleteDeadLetter(id);
   }
 
   Future<bool> isOnline() async {
@@ -421,28 +476,70 @@ class SyncManager {
   }
 
   Future<void> _syncDiveLog(SyncQueueItem item) async {
-    final response = await _sendWithRefresh('POST', '$_apiBase/dive-logs', item.payload);
+    final id = item.payload['id'] as String?;
+    final (method, url, body) = switch (item.operation) {
+      SyncOperationType.insert => (
+          'POST',
+          '$_apiBase/dive-logs',
+          _apiPayload(item.payload),
+        ),
+      SyncOperationType.update when id != null => (
+          'PATCH',
+          '$_apiBase/dive-logs/$id',
+          _apiPayload(item.payload)..remove('client_request_id'),
+        ),
+      SyncOperationType.delete when id != null => (
+          'DELETE',
+          '$_apiBase/dive-logs/$id',
+          null,
+        ),
+      _ => throw Exception('Dive log sync item has no id'),
+    };
+
+    final response = await _sendWithRefresh(method, url, body);
     if (_isAlreadySynced(response)) return;
+    // Deleting a row the server never received is success, not a retry loop.
+    if (method == 'DELETE' && response.statusCode == 404) return;
     if (response.statusCode >= 400) {
       throw Exception('Sync failed: ${response.statusCode} ${response.body}');
     }
   }
 
   Future<void> _syncSighting(SyncQueueItem item) async {
-    final response = await _sendWithRefresh('POST', '$_apiBase/sightings', item.payload);
+    final response = await _sendWithRefresh(
+      'POST',
+      '$_apiBase/sightings',
+      _apiPayload(item.payload),
+    );
     if (_isAlreadySynced(response)) return;
     if (response.statusCode >= 400) {
       throw Exception('Sync failed: ${response.statusCode} ${response.body}');
     }
   }
 
-  /// POST a JSON body. If the server returns 401, refresh the Supabase
-  /// session and retry once. The 401-refresh-retry loop is the same
-  /// pattern used in the uploads repository.
+  /// Drop fields the local row owns but the API derives from the token or
+  /// rejects as unknown (the global ValidationPipe forbids extra properties).
+  /// The local `id` becomes the API's `client_request_id`, which the server
+  /// uses as the row id, so a retried sync after a lost response is a no-op.
+  Map<String, dynamic> _apiPayload(Map<String, dynamic> payload) {
+    final copy = Map<String, dynamic>.from(payload);
+    final id = copy.remove('id');
+    if (id is String && id.isNotEmpty) {
+      copy['client_request_id'] = id;
+    }
+    copy.remove('user_id');
+    copy.remove('source');
+    copy.remove('synced_at');
+    return copy;
+  }
+
+  /// Sends a JSON body with the given HTTP verb. If the server returns 401,
+  /// refresh the Supabase session and retry once. The 401-refresh-retry loop
+  /// is the same pattern used in the uploads repository.
   Future<http.Response> _sendWithRefresh(
     String method,
     String url,
-    Map<String, dynamic> body,
+    Map<String, dynamic>? body,
   ) async {
     final initialToken = _accessToken;
     if (initialToken == null) {
@@ -451,14 +548,17 @@ class SyncManager {
     var attempt = 0;
     var token = initialToken;
     while (true) {
-      final response = await http.post(
-        Uri.parse(url),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-        body: jsonEncode(body),
-      );
+      final headers = {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      };
+      final uri = Uri.parse(url);
+      final encoded = body == null ? null : jsonEncode(body);
+      final response = switch (method) {
+        'PATCH' => await http.patch(uri, headers: headers, body: encoded),
+        'DELETE' => await http.delete(uri, headers: headers),
+        _ => await http.post(uri, headers: headers, body: encoded),
+      };
       if (response.statusCode != 401 || attempt == 1) {
         return response;
       }

@@ -48,32 +48,26 @@ export function CustomersPage() {
   return (
     <AnimatedPage>
       <AnimatedItem>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold">Customers</h2>
-          <p className="text-sm text-muted-foreground">
-            Divers associated with your operation
-          </p>
-        </div>
-        <form onSubmit={handleSearch} className="relative w-full sm:w-72">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search by name or email..."
-            className="pl-9"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-          />
-        </form>
-      </div>
-      </AnimatedItem>
-
-      <AnimatedItem>
       <Card>
-        <CardHeader>
-          <CardTitle>All Customers</CardTitle>
-          <CardDescription>
-            {data ? `${formatNumber(data.total)} total customers` : "—"}
-          </CardDescription>
+        <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <CardTitle>All customers</CardTitle>
+            <CardDescription>
+              {data
+                ? `${formatNumber(data.total)} ${data.total === 1 ? "diver" : "divers"} in your operation`
+                : "—"}
+            </CardDescription>
+          </div>
+          <form onSubmit={handleSearch} className="relative w-full sm:w-64">
+            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
+            <Input
+              placeholder="Search by name or email…"
+              aria-label="Search customers by name or email"
+              className="pl-8"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+            />
+          </form>
         </CardHeader>
         <CardContent>
           {isError ? (
@@ -120,7 +114,9 @@ export function CustomersPage() {
                         {customer.email}
                       </TableCell>
                       <TableCell>
-                        {customer.certification_level ?? "—"}
+                        {customer.certification_level === "none"
+                          ? "Not certified"
+                          : customer.certification_level ?? "—"}
                       </TableCell>
                       <TableCell>{formatNumber(customer.total_dives)}</TableCell>
                       <TableCell className="text-muted-foreground">

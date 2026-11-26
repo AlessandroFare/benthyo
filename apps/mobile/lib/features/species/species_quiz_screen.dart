@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -90,6 +91,25 @@ class _SpeciesQuizScreenState extends ConsumerState<SpeciesQuizScreen> {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 const SizedBox(height: AppSpacing.md),
+                if (_question?['image_url'] != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    child: CachedNetworkImage(
+                      imageUrl: _question!['image_url'] as String,
+                      height: 200,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      placeholder: (_, __) => const SizedBox(
+                        height: 200,
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                      errorWidget: (_, __, ___) => const SizedBox(
+                        height: 200,
+                        child: Icon(Icons.image_not_supported_outlined),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: AppSpacing.md),
                 ..._choices.map(
                   (c) => Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -102,7 +122,12 @@ class _SpeciesQuizScreenState extends ConsumerState<SpeciesQuizScreen> {
                   ),
                 ),
                 if (_feedback != null) ...[
-                  Text(_feedback!, style: const TextStyle(color: AppColors.accent)),
+                  Text(
+                    _feedback!,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                  ),
                   const SizedBox(height: AppSpacing.md),
                   FilledButton(
                     onPressed: () => _nextQuestion(pool),

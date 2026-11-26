@@ -53,18 +53,3 @@ export function useInviteTeamMember() {
     },
   });
 }
-
-export function useExportCsv() {
-  return useMutation({
-    mutationFn: async (_type?: "customers" | "sightings" | "dives") => {
-      const activity = await api.get<Array<{ occurred_at: string; description: string }>>(
-        "/operators/me/dashboard/activity",
-      );
-      const csv = ["date,user", ...activity.map((r) => `${r.occurred_at},${r.description}`)].join(
-        "\n",
-      );
-      const blob = new Blob([csv], { type: "text/csv" });
-      return { download_url: URL.createObjectURL(blob) };
-    },
-  });
-}

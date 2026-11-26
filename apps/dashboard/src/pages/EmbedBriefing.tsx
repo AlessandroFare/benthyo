@@ -18,70 +18,60 @@ export function EmbedBriefingPage() {
   });
 
   if (isLoading) {
-    return <p style={{ fontFamily: "system-ui", padding: 24 }}>Loading…</p>;
+    return (
+      <p className="bg-background p-6 font-sans text-[13px] text-muted-foreground">
+        Loading…
+      </p>
+    );
   }
   if (error || !data) {
-    return <p style={{ fontFamily: "system-ui", padding: 24 }}>Operator not found</p>;
+    return (
+      <p className="bg-background p-6 font-sans text-[13px] text-signal">
+        Operator not found
+      </p>
+    );
   }
 
   const base = window.location.origin.replace(/:\d+$/, ":5173");
 
   return (
-    <div
-      style={{
-        fontFamily: "system-ui",
-        padding: 24,
-        maxWidth: 420,
-        margin: "0 auto",
-        border: "1px solid #0d6b7a",
-        borderRadius: 12,
-        background: "#fff",
-      }}
-    >
-      <h1 style={{ margin: "0 0 8px", fontSize: 22 }}>{data.operator.name}</h1>
-      <p style={{ margin: 0, color: "#555" }}>Pre-dive guest briefing</p>
+    <div className="mx-auto max-w-[420px] bg-background p-6 font-sans text-foreground">
+      <p className="label-chart text-muted-foreground">Pre-dive briefing</p>
+      <h1 className="mt-1 font-display text-[26px] leading-tight">
+        {data.operator.name}
+      </h1>
 
       {data.waiver && (
-        <div style={{ marginTop: 16, padding: 12, background: "#f5f5f5", borderRadius: 8 }}>
-          <strong>{data.waiver.title}</strong>
-          <p style={{ fontSize: 14, margin: "8px 0 0" }}>{data.waiver.excerpt}…</p>
+        <div className="mt-4 border-l-2 border-border bg-card p-3">
+          <p className="text-[13px] font-semibold text-foreground">
+            {data.waiver.title}
+          </p>
+          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+            {data.waiver.excerpt}…
+          </p>
         </div>
       )}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 20 }}>
+      <div className="mt-5 flex flex-col gap-2">
         <a
           href={`${base}${data.links.sign_waiver}`}
-          style={{
-            display: "block",
-            textAlign: "center",
-            padding: "12px 16px",
-            background: "#0d6b7a",
-            color: "#fff",
-            borderRadius: 8,
-            textDecoration: "none",
-          }}
+          className="block rounded-sm bg-signal px-4 py-3 text-center text-[13px] font-medium text-signal-foreground transition-colors hover:bg-signal/90"
         >
           Sign liability waiver
         </a>
         <a
           href={`${base}${data.links.medical_form}`}
-          style={{
-            display: "block",
-            textAlign: "center",
-            padding: "12px 16px",
-            border: "1px solid #0d6b7a",
-            color: "#0d6b7a",
-            borderRadius: 8,
-            textDecoration: "none",
-          }}
+          className="block rounded-sm border border-border bg-card px-4 py-3 text-center text-[13px] font-medium text-foreground transition-colors hover:bg-water/60"
         >
           Complete medical form
         </a>
       </div>
 
-      <p style={{ fontSize: 11, color: "#888", marginTop: 20 }}>Powered by Benthyo</p>
-      <p style={{ fontSize: 11, color: "#888" }}>
-        <code>{`<iframe src="${window.location.origin}/embed/briefing/${slug}" width="420" height="360" />`}</code>
+      <p className="mt-5 text-[11px] text-muted-foreground">Powered by Benthyo</p>
+      <p className="mt-1 text-[11px] text-muted-foreground">
+        <code className="rounded-sm border border-border bg-card px-1 py-0.5 font-mono text-[11px]">
+          {`<iframe src="${window.location.origin}/embed/briefing/${slug}" width="420" height="360" />`}
+        </code>
       </p>
     </div>
   );

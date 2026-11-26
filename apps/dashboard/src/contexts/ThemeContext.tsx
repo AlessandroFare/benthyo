@@ -41,7 +41,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // localStorage not available (SSR, privacy mode)
     }
-    return "dark"; // Default to dark — matches the existing dashboard aesthetic
+    return "light"; // Chart paper is the default; dark stays a toggle.
   });
 
   const resolvedTheme = useMemo(() => resolve(theme), [theme]);

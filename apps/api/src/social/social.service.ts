@@ -1,11 +1,17 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { SupabaseService } from '../database/supabase.service';
 import { assertNoError } from '../common/utils/supabase-error.util';
-import { CreateFeedPostDto, SendMessageDto } from './dto/social.dto';
+import {
+  BlockUserDto,
+  CreateFeedPostDto,
+  CreateReportDto,
+  SendMessageDto,
+} from './dto/social.dto';
 
 @Injectable()
 export class SocialService {
@@ -20,12 +26,22 @@ export class SocialService {
 
   async listConversations(token: string, userId: string) {
     const client = this.supabase.createClient(token);
-    return assertNoError(
+    const rows = assertNoError(
       await client
         .from('buddy_conversations')
         .select('*')
         .or(`participant_a.eq.${userId},participant_b.eq.${userId}`)
         .order('last_message_at', { ascending: false, nullsFirst: false }),
+    );
+    const blocked = await this.blockedIds(client, userId);
+    if (blocked.size === 0) return rows;
+    return (rows ?? []).filter(
+      (conv: { participant_a: string; participant_b: string }) =>
+        !blocked.has(
+          conv.participant_a === userId
+            ? conv.participant_b
+            : conv.participant_a,
+        ),
     );
   }
 
@@ -67,8 +83,15 @@ export class SocialService {
   }
 
   async sendMessage(token: string, userId: string, dto: SendMessageDto) {
-    const conv = await this.getOrCreateConversation(token, userId, dto.recipient_id);
     const client = this.supabase.createClient(token);
+    if (await this.blockExists(client, userId, dto.recipient_id)) {
+      throw new ForbiddenException('Messaging is blocked for this diver');
+    }
+    const conv = await this.getOrCreateConversation(
+      token,
+      userId,
+      dto.recipient_id,
+    );
 
     return assertNoError(
       await client
@@ -116,6 +139,99 @@ export class SocialService {
         )
         .single(),
     );
+  }
+
+  async listBlocks(token: string, userId: string) {
+    const client = this.supabase.createClient(token);
+    return assertNoError(
+      await client
+        .from('user_blocks')
+        .select('blocked_id, created_at')
+        .eq('blocker_id', userId)
+        .order('created_at', { ascending: false }),
+    );
+  }
+
+  async blockUser(token: string, userId: string, dto: BlockUserDto) {
+    if (dto.blocked_id === userId) {
+      throw new BadRequestException('Cannot block yourself');
+    }
+    const client = this.supabase.createClient(token);
+    return assertNoError(
+      await client
+        .from('user_blocks')
+        .upsert(
+          { blocker_id: userId, blocked_id: dto.blocked_id },
+          { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true },
+        )
+        .select('blocked_id, created_at')
+        .maybeSingle(),
+    );
+  }
+
+  async unblockUser(token: string, userId: string, blockedId: string) {
+    const client = this.supabase.createClient(token);
+    assertNoError(
+      await client
+        .from('user_blocks')
+        .delete()
+        .eq('blocker_id', userId)
+        .eq('blocked_id', blockedId),
+    );
+    return { blocked: false };
+  }
+
+  async reportContent(token: string, userId: string, dto: CreateReportDto) {
+    const client = this.supabase.createClient(token);
+    return assertNoError(
+      await client
+        .from('content_reports')
+        .insert({
+          reporter_id: userId,
+          target_type: dto.target_type,
+          target_id: dto.target_id,
+          reason: dto.reason,
+          details: dto.details?.trim() || null,
+        })
+        .select('id, status, created_at')
+        .single(),
+    );
+  }
+
+  private async blockedIds(
+    client: ReturnType<SupabaseService['createClient']>,
+    userId: string,
+  ): Promise<Set<string>> {
+    const rows = assertNoError(
+      await client
+        .from('user_blocks')
+        .select('blocker_id, blocked_id')
+        .or(`blocker_id.eq.${userId},blocked_id.eq.${userId}`),
+    );
+    return new Set<string>(
+      (rows ?? []).map(
+        (row: { blocker_id: string; blocked_id: string }) =>
+          row.blocker_id === userId ? row.blocked_id : row.blocker_id,
+      ),
+    );
+  }
+
+  private async blockExists(
+    client: ReturnType<SupabaseService['createClient']>,
+    a: string,
+    b: string,
+  ): Promise<boolean> {
+    const rows = assertNoError(
+      await client
+        .from('user_blocks')
+        .select('blocker_id')
+        .or(
+          `and(blocker_id.eq.${a},blocked_id.eq.${b}),` +
+            `and(blocker_id.eq.${b},blocked_id.eq.${a})`,
+        )
+        .limit(1),
+    );
+    return (rows ?? []).length > 0;
   }
 
   private async assertParticipant(

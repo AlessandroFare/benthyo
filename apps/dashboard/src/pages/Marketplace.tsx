@@ -5,7 +5,7 @@ import {
   useUpdateMarketplaceListing,
 } from "@/hooks/useMarketplace";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,18 +30,12 @@ export function MarketplacePage() {
   return (
     <AnimatedPage>
       <AnimatedItem>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Marketplace</h1>
-        <p className="text-sm text-muted-foreground">
-          Publish courses, fun dives, and liveaboards for divers to discover in the app.
-        </p>
-      </div>
-      </AnimatedItem>
-
-      <AnimatedItem>
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">New listing</CardTitle>
+          <CardTitle>New listing</CardTitle>
+          <CardDescription>
+            Publish courses, fun dives, and liveaboards for divers to discover in the app.
+          </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -69,6 +63,8 @@ export function MarketplacePage() {
             </div>
           </div>
           <Button
+            variant="signal"
+            className="justify-self-start"
             disabled={!title.trim() || description.length < 10 || createListing.isPending}
             onClick={() => {
               createListing.mutate(
@@ -120,11 +116,11 @@ export function MarketplacePage() {
       ) : (
         <div className="grid gap-3">
           {data.map((item) => (
-            <Card key={item.id} className="transition-all hover:shadow-md hover:border-ocean-500/40">
+            <Card key={item.id} className="transition-colors hover:bg-water/30">
               <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
                 <div>
                   <p className="font-medium">{item.title}</p>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-[13px] text-muted-foreground">
                     {item.listing_type} · {item.currency}{" "}
                     {(item.price_cents / 100).toFixed(0)}
                     {item.region ? ` · ${item.region}` : ""}

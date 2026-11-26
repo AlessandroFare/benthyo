@@ -11,20 +11,25 @@ import '../../../core/widgets/async_value_widget.dart';
 
 final conservationAlertsProvider =
     FutureProvider<List<Map<String, dynamic>>>((ref) async {
-  final token =
-      ref.watch(supabaseClientProvider).auth.currentSession?.accessToken;
-  if (token == null) return [];
+  // Optional API section: alerts are a nice-to-have, so an unreachable service
+  // hides the section instead of turning the logbook into an error page.
+  try {
+    final token =
+        ref.watch(supabaseClientProvider).auth.currentSession?.accessToken;
+    if (token == null) return [];
 
-  final res = await http.get(
-    Uri.parse('${ApiConfig.baseUrl}/users/me/conservation-alerts'),
-    headers: {'Authorization': 'Bearer $token'},
-  );
-  if (res.statusCode != 200) {
-    throw Exception('Failed to load conservation alerts (${res.statusCode})');
-  }
-  final body = jsonDecode(res.body);
-  if (body is List) {
-    return body.cast<Map<String, dynamic>>();
+    final res = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/users/me/conservation-alerts'),
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    if (res.statusCode != 200) return [];
+
+    final body = jsonDecode(res.body);
+    if (body is List) {
+      return body.cast<Map<String, dynamic>>();
+    }
+  } catch (_) {
+    // Unreachable service or a non-JSON body: the same as no alerts.
   }
   return [];
 });
@@ -40,45 +45,89 @@ class ConservationAlertsSection extends ConsumerWidget {
       value: alertsAsync,
       isEmpty: (items) => items.isEmpty,
       empty: const SizedBox.shrink(),
-      data: (alerts) => Card(
-        margin: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+      data: (alerts) {
+        final scheme = Theme.of(context).colorScheme;
+        final textTheme = Theme.of(context).textTheme;
+
+        return Container(
+          margin: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            color: scheme.secondaryContainer,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            border: Border.all(color: scheme.outline),
+          ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Icon(Icons.warning_amber, color: Theme.of(context).colorScheme.error),
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    'Conservation alerts',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm + 4,
+                  AppSpacing.md,
+                  AppSpacing.sm + 4,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_outlined,
+                      size: 16,
+                      color: scheme.onSecondaryContainer,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      'CONSERVATION ALERTS',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: scheme.onSecondaryContainer,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              ...alerts.take(3).map(
-                    (a) => ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
+              for (final a in alerts.take(3)) ...[
+                Divider(height: 1, color: scheme.outline),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm + 2,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
                         a['common_name'] as String? ??
                             a['scientific_name'] as String? ??
                             'Species',
+                        style: textTheme.titleSmall,
                       ),
-                      subtitle: Text(
-                        '${a['conservation_status']} · ${a['site_name'] ?? 'Nearby'}',
+                      const SizedBox(height: 2),
+                      Text(
+                        [
+                          if ((a['conservation_status'] as String?)
+                                  ?.isNotEmpty ==
+                              true)
+                            a['conservation_status'] as String,
+                          if ((a['site_name'] as String?)?.isNotEmpty == true)
+                            a['site_name'] as String
+                          else
+                            'Nearby',
+                        ].join(' · '),
+                        style: textTheme.labelSmall?.copyWith(
+                          color: scheme.onSecondaryContainer
+                              .withValues(alpha: 0.75),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
+                ),
+              ],
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

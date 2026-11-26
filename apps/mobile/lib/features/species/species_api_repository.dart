@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/config/api_config.dart';
 import '../../core/models/species.dart';
 import '../../core/supabase/supabase_client.dart';
 
@@ -123,17 +124,16 @@ class SpeciesApiRepository {
     Uri? apiBase,
   })  : _supabase = supabase,
         _http = httpClient ?? http.Client(),
-        _apiBase = apiBase ??
-            Uri.parse(
-              const String.fromEnvironment(
-                'API_URL',
-                defaultValue: 'http://localhost:3000/api/v1',
-              ),
-            );
+        _apiBase = apiBase ?? Uri.parse(ApiConfig.baseUrl);
 
   final SupabaseClient _supabase;
   final http.Client _http;
   final Uri _apiBase;
+
+  /// `Uri.resolve` would treat the last path segment (`v1`) as a file and
+  /// drop it; build the URL by concatenation instead.
+  Uri _endpoint(String path) =>
+      Uri.parse('${_apiBase.toString().replaceAll(RegExp(r'/$'), '')}/$path');
 
   Future<List<InatIdentification>> identifyFromImageUrl(String imageUrl) async {
     final token = _supabase.auth.currentSession?.accessToken;
@@ -141,7 +141,7 @@ class SpeciesApiRepository {
       throw StateError('Sign in to identify species from photos.');
     }
 
-    final uri = _apiBase.resolve('species/identify');
+    final uri = _endpoint('species/identify');
     final res = await _http.post(
       uri,
       headers: {
@@ -185,7 +185,7 @@ class SpeciesApiRepository {
       throw StateError('Sign in to identify species from photos.');
     }
 
-    final uri = _apiBase.resolve('species/identify/ai');
+    final uri = _endpoint('species/identify/ai');
     final res = await _http.post(
       uri,
       headers: {

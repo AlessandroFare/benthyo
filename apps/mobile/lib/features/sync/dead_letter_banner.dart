@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/theme/app_theme.dart';
 import 'dead_letter_providers.dart';
 
 /// Banner shown at the top of the Settings screen whenever the local
@@ -15,33 +16,51 @@ class DeadLetterBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final items = ref.watch(deadLetterProvider);
     if (items.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        0,
+      ),
       child: Material(
-        color: const Color(0xFF7F1D1D),
-        borderRadius: BorderRadius.circular(12),
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           onTap: () => _showDialog(context, ref),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.sm + 2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(
+                color: scheme.error.withValues(alpha: 0.4),
+              ),
+            ),
             child: Row(
               children: [
-                const Icon(Icons.cloud_off, color: Colors.white, size: 20),
-                const SizedBox(width: 10),
+                Icon(
+                  Icons.cloud_off_outlined,
+                  color: scheme.onErrorContainer,
+                  size: 20,
+                ),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
                     items.length == 1
                         ? '1 item could not be synced — tap to view'
                         : '${items.length} items could not be synced — tap to view',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w500,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onErrorContainer,
+                        ),
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: Colors.white70),
+                Icon(
+                  Icons.chevron_right,
+                  color: scheme.onErrorContainer,
+                ),
               ],
             ),
           ),

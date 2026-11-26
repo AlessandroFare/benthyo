@@ -7,20 +7,30 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/models/dive_log.dart';
 import '../../../core/models/enums.dart';
 import '../widgets/dive_profile_chart.dart';
+import 'dive_csv.dart';
 
-/// Generates GPX 1.1 and UDDF 3.2 export files from a [DiveLog] and
+/// Generates GPX 1.1, UDDF 3.2 and CSV export files from [DiveLog]s and
 /// exposes them via the system share sheet.
 class DiveExportService {
   /// Exports [log] in the requested [format], writes the file to the
   /// OS temp directory, and triggers the share sheet.
-  static Future<void> share(DiveLog log, DiveExportFormat format) async {
+  ///
+  /// [latitude]/[longitude] are the dive site coordinates when known;
+  /// the log itself carries no GPS track.
+  static Future<void> share(
+    DiveLog log,
+    DiveExportFormat format, {
+    double? latitude,
+    double? longitude,
+    String? siteName,
+  }) async {
     final String content;
     final String filename;
     final String mimeType;
 
     switch (format) {
       case DiveExportFormat.gpx:
-        content = _buildGpx(log);
+        content = _buildGpx(log, latitude: latitude, longitude: longitude);
         filename =
             'dive_${log.diveNumber ?? log.id.substring(0, 8)}_${_safeDate(log.diveDate)}.gpx';
         mimeType = 'application/gpx+xml';
@@ -29,6 +39,16 @@ class DiveExportService {
         filename =
             'dive_${log.diveNumber ?? log.id.substring(0, 8)}_${_safeDate(log.diveDate)}.uddf';
         mimeType = 'application/x-uddf';
+      case DiveExportFormat.csv:
+        content = buildDiveLogCsv(
+          [log],
+          siteNames: log.diveSiteId == null || siteName == null
+              ? const {}
+              : {log.diveSiteId!: siteName},
+        );
+        filename =
+            'dive_${log.diveNumber ?? log.id.substring(0, 8)}_${_safeDate(log.diveDate)}.csv';
+        mimeType = 'text/csv';
     }
 
     final tempDir = await getTemporaryDirectory();
@@ -41,17 +61,43 @@ class DiveExportService {
     );
   }
 
+  /// Exports a whole logbook as one CSV and opens the share sheet. [siteNames]
+  /// maps `dive_logs.dive_site_id` to a name, because the log carries only the
+  /// id.
+  static Future<void> shareCsv(
+    List<DiveLog> logs, {
+    Map<String, String> siteNames = const {},
+  }) async {
+    if (logs.isEmpty) return;
+    final content = buildDiveLogCsv(logs, siteNames: siteNames);
+    final filename = 'benthyo_logbook_${_safeDate(DateTime.now())}.csv';
+    final tempDir = await getTemporaryDirectory();
+    final file = File('${tempDir.path}/$filename');
+    await file.writeAsString(content, flush: true);
+    await Share.shareXFiles(
+      [XFile(file.path, mimeType: 'text/csv')],
+      subject: filename,
+    );
+  }
+
+
   // ---------------------------------------------------------------------------
   // GPX 1.1 builder
   // Generates a track with one trackpoint per sample.
   // Depth is conveyed via the Garmin TrackPointExtension namespace
   // (gpxtpx:depth), which is understood by Subsurface, DiveIno, etc.
-  // When no GPS coordinates are available, lat/lon are omitted from the
-  // extension (0,0 would mislead mapping tools).
+  // GPS comes from the dive site (the log has no track); when the site
+  // is unknown the track is omitted rather than writing 0,0, which
+  // mapping tools would plot off the coast of Africa.
   // ---------------------------------------------------------------------------
-  static String _buildGpx(DiveLog log) {
+  static String _buildGpx(
+    DiveLog log, {
+    double? latitude,
+    double? longitude,
+  }) {
     final buf = StringBuffer();
     final ts = log.entryTime ?? log.diveDate;
+    final hasCoords = latitude != null && longitude != null;
     final samples = log.profileSamples
         .map(DiveProfileSample.fromJson)
         .toList()
@@ -75,17 +121,23 @@ class DiveExportService {
     buf.writeln('    <name>Dive ${log.diveNumber ?? log.id.substring(0, 8)}</name>');
     buf.writeln('    <type>diving</type>');
 
-    if (samples.isEmpty) {
+    if (!hasCoords) {
+      // GPX requires lat/lon on every trkpt. Without site coordinates a
+      // depth-only track would be invalid, so ship metadata only.
+      buf.writeln(
+          '    <!-- No dive-site coordinates; depth track omitted. -->');
+    } else if (samples.isEmpty) {
       // No profile data — write a single summary waypoint.
       buf.writeln('    <trkseg>');
-      buf.writeln(_gpxTrkpt(ts, 0, log.maxDepthM));
+      buf.writeln(_gpxTrkpt(ts, log.maxDepthM, latitude, longitude));
       buf.writeln('    </trkseg>');
     } else {
       buf.writeln('    <trkseg>');
       for (final s in samples) {
         final sampleTime =
             ts.add(Duration(seconds: s.timeSec.round()));
-        buf.writeln(_gpxTrkpt(sampleTime, s.timeSec, s.depthM));
+        buf.writeln(
+            _gpxTrkpt(sampleTime, s.depthM, latitude, longitude));
       }
       buf.writeln('    </trkseg>');
     }
@@ -95,12 +147,14 @@ class DiveExportService {
     return buf.toString();
   }
 
-  static String _gpxTrkpt(DateTime time, double timeSec, double depthM) {
-    // lat/lon are placeholder zeros — real GPS would come from the dive site.
-    // Garmin Connect and Subsurface both handle lat=0 lon=0 gracefully by
-    // ignoring the map track while still importing the depth profile.
+  static String _gpxTrkpt(
+    DateTime time,
+    double depthM,
+    double latitude,
+    double longitude,
+  ) {
     final iso = time.toUtc().toIso8601String();
-    return '      <trkpt lat="0" lon="0">'
+    return '      <trkpt lat="$latitude" lon="$longitude">'
         '<time>$iso</time>'
         '<extensions><gpxtpx:TrackPointExtension>'
         '<gpxtpx:depth>${depthM.toStringAsFixed(2)}</gpxtpx:depth>'
@@ -270,4 +324,4 @@ class DiveExportService {
       };
 }
 
-enum DiveExportFormat { gpx, uddf }
+enum DiveExportFormat { gpx, uddf, csv }

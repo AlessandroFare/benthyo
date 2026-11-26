@@ -31,8 +31,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
         details = obj;
       }
     } else if (exception instanceof Error) {
-      message = exception.message;
       this.logger.error(exception.stack);
+    }
+
+    // 5xx messages are for the logs, not the client: PostgREST errors
+    // name tables, columns and constraints.
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      message = 'Internal server error';
+      details = undefined;
     }
 
     response.status(status).json({

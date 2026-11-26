@@ -14,11 +14,15 @@ import '../../features/dive_logs/dive_log_import_screen.dart';
 import '../../features/dive_logs/dive_log_list_screen.dart';
 import '../../features/dive_sites/dive_site_detail_screen.dart';
 import '../../features/dive_sites/map_screen.dart';
+import '../../features/dive_sites/saved_sites_screen.dart';
+import '../../features/dive_sites/suggest_site_screen.dart';
 import '../../features/life_list/life_list_screen.dart';
 import '../../features/operators/operator_detail_screen.dart';
+import '../../features/operators/operator_claim_screen.dart';
 import '../../features/operators/operator_list_screen.dart';
 import '../../features/operators/waiver_sign_screen.dart';
 import '../../features/profile/badge_detail_screen.dart';
+import '../../features/profile/my_photos_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/gear/gear_list_screen.dart';
 import '../../features/profile/public_profile_screen.dart';
@@ -33,6 +37,8 @@ import '../../features/species/species_detail_screen.dart';
 import '../../features/species/species_identify_screen.dart';
 import '../../features/dive_logs/quick_log_screen.dart';
 import '../../features/profile/cert_card_scan_screen.dart';
+import '../../features/profile/certifications_screen.dart';
+import '../../features/social/notifications_screen.dart';
 import '../../features/social/social_feed_screen.dart';
 import '../../features/social/messages_screen.dart';
 import '../../features/social/chat_screen.dart';
@@ -49,9 +55,19 @@ import '../supabase/supabase_client.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
+/// Target of a shared link, held in memory while auth settles: the router
+/// re-resolves the original route after the auth check and drops the query
+/// string, so the target cannot survive in the URL.
+String? _pendingLink;
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authStateProvider);
+  final profileAsync = ref.watch(userProfileProvider);
   final profileComplete = ref.watch(profileCompleteProvider);
+  // Only force profile setup once the profile fetch has settled. While it is
+  // loading (or failed because the device is offline) the app must not bounce
+  // a returning diver into onboarding.
+  final profileKnown = profileAsync.hasValue;
 
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
@@ -62,15 +78,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final isLoading = authState.isLoading;
 
       if (isLoading) {
+        // Hold the target while auth settles; `location` stays '/' so the
+        // splash is what the diver sees either way.
+        if (location != '/') _pendingLink = state.uri.toString();
         return location == '/' ? null : '/';
       }
 
       final authenticated = authState.valueOrNull?.session != null;
-      final isAuthRoute =
-          location == '/login' ||
+      final isAuthRoute = location == '/login' ||
           location == '/register' ||
           location.startsWith('/check-email');
-      final isPublicRoute = location.startsWith('/u/');
+      final publicRoute = isPublicRoute(location);
       final isSplash = location == '/';
       final isOnboarding = location == '/onboarding';
       final isProfileSetup = location == '/profile-setup';
@@ -78,22 +96,29 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (isOnboarding) return null;
 
       if (!authenticated) {
-        if (isAuthRoute || isSplash || isPublicRoute) {
+        if (isAuthRoute || isSplash || publicRoute) {
           if (isSplash) {
-            final completed = await ref.read(onboardingCompletedProvider.future);
+            final completed =
+                await ref.read(onboardingCompletedProvider.future);
             if (!completed) return '/onboarding';
           }
           return null;
         }
-        return '/login';
+        // Keep where the visitor was trying to go: after sign-in they land
+        // back on it instead of the map.
+        final next = _pendingLink ?? state.uri.toString();
+        _pendingLink = null;
+        return '/login?next=${Uri.encodeComponent(next)}';
       }
 
-      if (!profileComplete && !isProfileSetup) {
+      if (profileKnown && !profileComplete && !isProfileSetup) {
         return '/profile-setup';
       }
 
       if (profileComplete && (isAuthRoute || isProfileSetup || isSplash)) {
-        return '/map';
+        final next = _pendingLink ?? _nextRoute(state);
+        _pendingLink = null;
+        return next ?? '/map';
       }
 
       return null;
@@ -105,11 +130,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/',
-        builder: (context, state) => const SplashScreen(),
+        builder: (context, state) =>
+            SplashScreen(next: _pendingLink ?? _nextRoute(state)),
       ),
       GoRoute(
         path: '/login',
-        builder: (context, state) => const LoginScreen(),
+        builder: (context, state) => LoginScreen(
+          next: _nextRoute(state),
+        ),
       ),
       GoRoute(
         path: '/register',
@@ -130,10 +158,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const MapScreen(),
       ),
       GoRoute(
+        path: '/suggest-site',
+        builder: (context, state) => SuggestSiteScreen(
+          initialLat: double.tryParse(
+            state.uri.queryParameters['lat'] ?? '',
+          ),
+          initialLng: double.tryParse(
+            state.uri.queryParameters['lng'] ?? '',
+          ),
+        ),
+      ),
+      GoRoute(
         path: '/dive-sites/:id',
         builder: (context, state) => DiveSiteDetailScreen(
           siteId: state.pathParameters['id']!,
         ),
+      ),
+      GoRoute(
+        path: '/saved-sites',
+        builder: (context, state) => const SavedSitesScreen(),
       ),
       GoRoute(
         path: '/species',
@@ -168,6 +211,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           initialPhotoUrl: state.uri.queryParameters['photoUrl'] != null
               ? Uri.decodeComponent(state.uri.queryParameters['photoUrl']!)
               : null,
+          initialDiveLogId: state.uri.queryParameters['diveLogId'],
         ),
       ),
       GoRoute(
@@ -195,6 +239,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const BleSyncScreen(),
       ),
       GoRoute(
+        path: '/dive-logs/:id/edit',
+        builder: (context, state) => DiveLogEditScreen(
+          logId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
         path: '/dive-logs/:id',
         builder: (context, state) => DiveLogDetailScreen(
           logId: state.pathParameters['id']!,
@@ -213,6 +263,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => OperatorDetailScreen(
           operatorId: state.pathParameters['id']!,
         ),
+        routes: [
+          GoRoute(
+            path: 'claim',
+            builder: (context, state) => OperatorClaimScreen(
+              operatorId: state.pathParameters['id']!,
+            ),
+          ),
+        ],
       ),
       GoRoute(
         path: '/waiver/:slug',
@@ -235,6 +293,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SocialFeedScreen(),
       ),
       GoRoute(
+        path: '/notifications',
+        builder: (context, state) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: '/feed/post/:id',
+        builder: (context, state) => FeedPostScreen(
+          postId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
         path: '/messages',
         builder: (context, state) => const MessagesScreen(),
       ),
@@ -254,6 +322,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const CertCardScanScreen(),
       ),
       GoRoute(
+        path: '/certifications',
+        builder: (context, state) => const CertificationsScreen(),
+      ),
+      GoRoute(
         path: '/slots',
         builder: (context, state) => const SlotBrowserScreen(),
       ),
@@ -270,6 +342,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/photos',
+        builder: (context, state) => const MyPhotosScreen(),
       ),
       GoRoute(
         path: '/u/:username',
@@ -309,8 +385,45 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 class _RouterRefresh extends ChangeNotifier {
   _RouterRefresh(this.ref) {
     ref.listen(authStateProvider, (_, __) => notifyListeners());
-    ref.listen(profileCompleteProvider, (_, __) => notifyListeners());
+    ref.listen(userProfileProvider, (_, __) => notifyListeners());
   }
 
   final Ref ref;
+}
+
+/// Screens a signed-out visitor may read: the chart, a dive site, the species
+/// catalogue and the sightings feed are public data (App Store 5.1.1). Writes
+/// and personal screens still go through sign-in.
+bool isPublicRoute(String location) {
+  if (location.startsWith('/u/')) return true;
+  if (location.startsWith('/feed/post/')) return true;
+  if (location == '/map' ||
+      location == '/species' ||
+      location == '/sightings') {
+    return true;
+  }
+  if (location.startsWith('/dive-sites/')) return true;
+  if (location.startsWith('/dive-logs/')) {
+    // A shared dive (`/dive-logs/:id`) opens when its diver keeps a public
+    // logbook, and a visitor may log a dive (`/dive-logs/create`) before
+    // signing up; the other perform sub-routes still need an account.
+    final rest = location.substring('/dive-logs/'.length);
+    return rest.isNotEmpty &&
+        !rest.contains('/') &&
+        !const {'import', 'quick', 'ble'}.contains(rest);
+  }
+  if (location.startsWith('/species/')) {
+    final id = location.substring('/species/'.length);
+    return id.isNotEmpty && id != 'identify' && id != 'quiz';
+  }
+  return false;
+}
+
+/// In-app return path carried by a sign-in redirect; only same-app paths.
+String? _nextRoute(GoRouterState state) {
+  final next = state.uri.queryParameters['next'];
+  if (next == null || !next.startsWith('/') || next.startsWith('//')) {
+    return null;
+  }
+  return next;
 }

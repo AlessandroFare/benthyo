@@ -11,12 +11,18 @@ import '../../../core/widgets/async_value_widget.dart';
 
 final prepCardProvider =
     FutureProvider.family<Map<String, dynamic>?, String>((ref, siteId) async {
-  final res = await http.get(
-    Uri.parse('${ApiConfig.baseUrl}/public/sites/$siteId/prep-card'),
-  );
-  if (res.statusCode != 200) return null;
-  final body = jsonDecode(res.body) as Map<String, dynamic>;
-  return body['data'] as Map<String, dynamic>? ?? body;
+  // Optional API section: the site page must read fine without it, so an
+  // unreachable prep-card service is a silent no-op rather than an error state.
+  try {
+    final res = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/public/sites/$siteId/prep-card'),
+    );
+    if (res.statusCode != 200) return null;
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return body['data'] as Map<String, dynamic>? ?? body;
+  } catch (_) {
+    return null;
+  }
 });
 
 class PrepCardSection extends ConsumerWidget {
@@ -36,6 +42,8 @@ class PrepCardSection extends ConsumerWidget {
         final site = prep['site'] as Map<String, dynamic>? ?? {};
         final reviews = prep['recent_reviews'] as List<dynamic>? ?? [];
         final species = prep['recent_species'] as List<dynamic>? ?? [];
+        final scheme = Theme.of(context).colorScheme;
+        final textTheme = Theme.of(context).textTheme;
 
         return Card(
           child: Padding(
@@ -43,44 +51,51 @@ class PrepCardSection extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Pre-dive prep',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
+                Text('Pre-dive prep', style: textTheme.titleMedium),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   '${site['total_dives'] ?? 0} logged dives · '
                   '${site['total_species'] ?? 0} species observed',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 if (reviews.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Recent reviews',
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
+                  Text('Recent reviews', style: textTheme.labelLarge),
                   ...reviews.take(3).map((r) {
                     final review = r as Map<String, dynamic>;
-                    return ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      title: Text(review['body'] as String? ?? 'No notes'),
-                      subtitle: Text(
-                        '${review['username']} · ${review['rating']}/5',
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.sm,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(color: scheme.outline),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            review['body'] as String? ?? 'No notes',
+                            style: textTheme.bodyMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${review['username']} · ${review['rating']}/5',
+                            style: textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   }),
                 ],
                 if (species.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Spotted recently',
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
+                  Text('Spotted recently', style: textTheme.labelLarge),
                   Wrap(
                     spacing: 6,
                     runSpacing: 4,
@@ -91,7 +106,7 @@ class PrepCardSection extends ConsumerWidget {
                           sp['common_name'] as String? ??
                               sp['scientific_name'] as String? ??
                               '?',
-                          style: const TextStyle(fontSize: 11),
+                          style: textTheme.labelSmall,
                         ),
                         visualDensity: VisualDensity.compact,
                       );
@@ -107,7 +122,7 @@ class PrepCardSection extends ConsumerWidget {
                     );
                     await launchUrl(uri, mode: LaunchMode.externalApplication);
                   },
-                  icon: const Icon(Icons.share),
+                  icon: const Icon(Icons.share_outlined),
                   label: const Text('Share prep card'),
                 ),
               ],

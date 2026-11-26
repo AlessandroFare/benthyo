@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { SupabaseService } from '../database/supabase.service';
-import { Operator, OperatorDiveSite, OperatorUser } from '../database/database.types';
+import { Operator, OperatorDiveSite, OperatorUser, UserProfile } from '../database/database.types';
 import { assertNoError } from '../common/utils/supabase-error.util';
 import { paginated, PaginatedResult } from '../common/dto/pagination.dto';
 import { toGeoJsonPoint } from '../common/utils/geo.util';
@@ -22,6 +22,15 @@ import {
   UpdateOperatorDto,
   InviteOperatorUserDto,
 } from './dto/operator.dto';
+
+/** A team member as the dashboard lists them: operator_users plus the name
+ *  and email that live in users / auth.users. */
+export interface OperatorMember extends OperatorUser {
+  id: string;
+  email: string | null;
+  full_name: string | null;
+  username: string | null;
+}
 
 export interface OperatorKpis {
   total_customers: number;
@@ -137,16 +146,38 @@ export class OperatorsService {
     ) as Operator;
   }
 
-  async getMembers(token: string, operatorId: string): Promise<OperatorUser[]> {
+  async getMembers(token: string, operatorId: string): Promise<OperatorMember[]> {
     const client = this.supabase.createClient(token);
 
-    return assertNoError(
+    const rows = assertNoError(
       await client
         .from('operator_users')
-        .select('*')
+        .select('*, user:users(id, username, full_name)')
         .eq('operator_id', operatorId)
         .order('invited_at'),
-    ) as OperatorUser[];
+    ) as Array<OperatorUser & { user: Pick<UserProfile, 'id' | 'username' | 'full_name'> | null }>;
+
+    // operator_users stores no name or email, so the dashboard's team table
+    // would list blank rows. Emails live in auth.users, reachable only with
+    // the service role (same approach as the waiver signer lookup).
+    const admin = this.supabase.serviceRole();
+    return Promise.all(
+      rows.map(async ({ user, ...row }) => {
+        let email: string | null = null;
+        try {
+          email = (await admin.auth.admin.getUserById(row.user_id)).data?.user?.email ?? null;
+        } catch {
+          // A deployment without the service-role key still lists the member.
+        }
+        return {
+          ...row,
+          id: row.user_id,
+          email,
+          full_name: user?.full_name ?? null,
+          username: user?.username ?? null,
+        };
+      }),
+    );
   }
 
   /**
@@ -381,31 +412,83 @@ export class OperatorsService {
     const client = this.supabase.createClient(token);
     const kpis = await this.getKpis(token, operatorId, { window_days: windowDays });
     const topSpecies = kpis.top_species?.[0];
-    const divesBySite = assertNoError(
-      await client.rpc('operator_dives_by_site', { p_operator_id: operatorId }),
-    ) as Array<{ site_id: string; name: string; dive_count: number }>;
+
+    const monthStart = new Date();
+    monthStart.setUTCDate(1);
+    monthStart.setUTCHours(0, 0, 0, 0);
+    const prevMonthStart = new Date(monthStart);
+    prevMonthStart.setUTCMonth(prevMonthStart.getUTCMonth() - 1);
+
+    const [divesBySiteResult, siteRowsResult, speciesRowsResult] = await Promise.all([
+      client.rpc('operator_dives_by_site', { p_operator_id: operatorId }),
+      client.from('operator_dive_sites').select('dive_site_id').eq('operator_id', operatorId),
+      // The KPI RPC only returns the top 5 species; this one carries the
+      // real distinct count in total_count.
+      client.rpc('operator_species_ranked', {
+        p_operator_id: operatorId,
+        p_limit: 1,
+        p_offset: 0,
+        p_search: null,
+      }),
+    ]);
+
+    const divesBySite = assertNoError(divesBySiteResult) as Array<{
+      site_id: string;
+      name: string;
+      dive_count: number;
+    }>;
     const topSite = divesBySite?.[0];
-    const siteRows = assertNoError(
-      await client.from('operator_dive_sites').select('dive_site_id').eq('operator_id', operatorId),
-    ) as Array<{ dive_site_id: string }>;
+    const siteIds = (assertNoError(siteRowsResult) as Array<{ dive_site_id: string }>).map(
+      (row) => row.dive_site_id,
+    );
+    const totalSpecies = Number(
+      (assertNoError(speciesRowsResult) as Array<{ total_count?: number }>)[0]?.total_count ??
+        kpis.top_species?.length ??
+        0,
+    );
+
     let totalSightings = 0;
-    if (siteRows.length > 0) {
-      const sightingResult = await client
-        .from('sightings')
-        .select('id', { count: 'exact', head: true })
-        .in(
-          'dive_site_id',
-          siteRows.map((r) => r.dive_site_id),
-        );
-      totalSightings = sightingResult.count ?? 0;
+    let sightingsThisMonth = 0;
+    let sightingsLastMonth = 0;
+    if (siteIds.length > 0) {
+      const [all, current, previous] = await Promise.all([
+        client
+          .from('sightings')
+          .select('id', { count: 'exact', head: true })
+          .in('dive_site_id', siteIds),
+        client
+          .from('sightings')
+          .select('id', { count: 'exact', head: true })
+          .in('dive_site_id', siteIds)
+          .gte('observed_at', monthStart.toISOString()),
+        client
+          .from('sightings')
+          .select('id', { count: 'exact', head: true })
+          .in('dive_site_id', siteIds)
+          .gte('observed_at', prevMonthStart.toISOString())
+          .lt('observed_at', monthStart.toISOString()),
+      ]);
+      totalSightings = all.count ?? 0;
+      sightingsThisMonth = current.count ?? 0;
+      sightingsLastMonth = previous.count ?? 0;
     }
+
+    const sightingChangePct =
+      sightingsLastMonth === 0
+        ? sightingsThisMonth > 0
+          ? 100
+          : 0
+        : Math.round(
+            ((sightingsThisMonth - sightingsLastMonth) / sightingsLastMonth) * 100,
+          );
+
     return {
       total_sites: kpis.active_sites,
-      total_species: kpis.top_species?.length ?? 0,
+      total_species: totalSpecies,
       total_sightings: totalSightings,
       total_customers: kpis.total_customers,
-      sightings_this_month: kpis.dives_in_window,
-      sighting_change_pct: 0,
+      sightings_this_month: sightingsThisMonth,
+      sighting_change_pct: sightingChangePct,
       top_site: topSite
         ? { id: topSite.site_id, name: topSite.name, sighting_count: topSite.dive_count }
         : null,
@@ -448,26 +531,18 @@ export class OperatorsService {
   ): Promise<Record<string, unknown>> {
     const client = this.supabase.createClient(token);
     const [heatmap, diversity, depthHistogram, retention] = await Promise.all([
-      assertNoError(
-        await client.rpc('operator_activity_heatmap', { p_operator_id: operatorId }),
-      ),
-      assertNoError(
-        await client.rpc('operator_species_diversity', { p_operator_id: operatorId }),
-      ),
-      assertNoError(
-        await client.rpc('operator_depth_histogram', { p_operator_id: operatorId }),
-      ),
-      assertNoError(
-        await client.rpc('operator_customer_retention', { p_operator_id: operatorId }),
-      ),
+      client.rpc('operator_activity_heatmap', { p_operator_id: operatorId }),
+      client.rpc('operator_species_diversity', { p_operator_id: operatorId }),
+      client.rpc('operator_depth_histogram', { p_operator_id: operatorId }),
+      client.rpc('operator_customer_retention', { p_operator_id: operatorId }),
     ]);
     return {
-      heatmap: heatmap ?? [],
-      diversity: diversity ?? [],
-      depth_histogram: (depthHistogram ?? []).filter(
-        (row: { range: string }) => row.range !== 'unknown',
+      heatmap: assertNoError(heatmap) ?? [],
+      diversity: assertNoError(diversity) ?? [],
+      depth_histogram: (assertNoError(depthHistogram) ?? []).filter(
+        (row: { depth_range: string }) => row.depth_range !== 'unknown',
       ),
-      retention: retention ?? [],
+      retention: assertNoError(retention) ?? [],
     };
   }
 
@@ -539,6 +614,238 @@ export class OperatorsService {
     }));
 
     return paginated(data, total, query.page, query.limit);
+  }
+
+  /**
+   * Customer detail for the operator. The caller's membership is checked
+   * by `getMyOperator` in the controller; this method uses the service
+   * role so it can read another user's dive logs, which RLS correctly
+   * hides from operator members.
+   */
+  async getCustomerDetail(
+    operatorId: string,
+    customerId: string,
+  ): Promise<Record<string, unknown>> {
+    const admin = this.supabase.serviceRole();
+    const siteRows = assertNoError(
+      await admin
+        .from('operator_dive_sites')
+        .select('dive_site_id')
+        .eq('operator_id', operatorId),
+    ) as Array<{ dive_site_id: string }>;
+    const siteIds = siteRows.map((row) => row.dive_site_id);
+
+    const noRows = Promise.resolve({ data: [], error: null, count: 0 });
+    const [userResult, divesResult, sightingsResult] = await Promise.all([
+      admin
+        .from('users')
+        .select('id, username, full_name, certification_level, created_at, updated_at')
+        .eq('id', customerId)
+        .maybeSingle(),
+      siteIds.length
+        ? admin
+            .from('dive_logs')
+            .select(
+              'id, dive_date, max_depth_m, duration_min, dive_sites(name)',
+              { count: 'exact' },
+            )
+            .eq('user_id', customerId)
+            .in('dive_site_id', siteIds)
+            .order('dive_date', { ascending: false })
+            .limit(20)
+        : noRows,
+      siteIds.length
+        ? admin
+            .from('sightings')
+            .select(
+              'species_id, observed_at, species(id, scientific_name, common_name)',
+            )
+            .eq('user_id', customerId)
+            .in('dive_site_id', siteIds)
+            .order('observed_at', { ascending: false })
+            .limit(1000)
+        : noRows,
+    ]);
+
+    const user = assertNoError(userResult) as {
+      id: string;
+      username: string | null;
+      full_name: string | null;
+      certification_level: string | null;
+      created_at: string;
+      updated_at: string;
+    } | null;
+    if (!user) {
+      throw new NotFoundException('Customer not found');
+    }
+
+    const dives = assertNoError(divesResult) as unknown as Array<{
+      id: string;
+      dive_date: string;
+      max_depth_m: number | string;
+      duration_min: number | string;
+      dive_sites: { name: string } | null;
+    }>;
+    const sightings = assertNoError(sightingsResult) as unknown as Array<{
+      species_id: string;
+      observed_at: string;
+      species: {
+        id: string;
+        scientific_name: string;
+        common_name: string | null;
+      } | null;
+    }>;
+
+    const speciesById = new Map<
+      string,
+      { id: string; name: string; sighting_count: number; last_seen_at: string }
+    >();
+    for (const row of sightings) {
+      const existing = speciesById.get(row.species_id);
+      if (existing) {
+        existing.sighting_count += 1;
+        if (row.observed_at > existing.last_seen_at) {
+          existing.last_seen_at = row.observed_at;
+        }
+        continue;
+      }
+      speciesById.set(row.species_id, {
+        id: row.species_id,
+        name:
+          row.species?.common_name ??
+          row.species?.scientific_name ??
+          'Unknown species',
+        sighting_count: 1,
+        last_seen_at: row.observed_at,
+      });
+    }
+
+    const fullName = String(user.full_name ?? '').trim();
+    const parts = fullName.split(/\s+/);
+    const firstName = parts[0] || String(user.username ?? 'Diver');
+    const lastName = parts.length > 1 ? parts.slice(1).join(' ') : '';
+    const lastDiveAt = dives[0]?.dive_date ?? null;
+
+    return {
+      id: user.id,
+      operator_id: operatorId,
+      email: String(user.username ?? ''),
+      first_name: firstName,
+      last_name: lastName,
+      certification_level: user.certification_level ?? null,
+      total_dives: divesResult.count ?? dives.length,
+      last_dive_at: lastDiveAt,
+      tags: [],
+      created_at: user.created_at,
+      updated_at: user.updated_at,
+      recent_dives: dives.map((dive) => ({
+        id: dive.id,
+        dive_site_name: dive.dive_sites?.name ?? 'Unknown site',
+        dive_date: dive.dive_date,
+        max_depth_m: Number(dive.max_depth_m),
+        duration_min: Number(dive.duration_min),
+      })),
+      species_seen: Array.from(speciesById.values())
+        .sort((a, b) => b.sighting_count - a.sighting_count)
+        .slice(0, 20),
+    };
+  }
+
+  /**
+   * Species detail scoped to the operator's sites. Uses the
+   * trigger-maintained `species_dive_site_stats` aggregate so the totals
+   * are exact without scanning every sighting.
+   */
+  async getSpeciesDetail(
+    operatorId: string,
+    speciesId: string,
+  ): Promise<Record<string, unknown>> {
+    const admin = this.supabase.serviceRole();
+    const species = assertNoError(
+      await admin.from('species').select('*').eq('id', speciesId).maybeSingle(),
+    ) as Record<string, unknown> | null;
+    if (!species) {
+      throw new NotFoundException('Species not found');
+    }
+
+    const siteRows = assertNoError(
+      await admin
+        .from('operator_dive_sites')
+        .select('dive_site_id')
+        .eq('operator_id', operatorId),
+    ) as Array<{ dive_site_id: string }>;
+    const siteIds = siteRows.map((row) => row.dive_site_id);
+
+    const stats = siteIds.length
+      ? (assertNoError(
+          await admin
+            .from('species_dive_site_stats')
+            .select(
+              'dive_site_id, sighting_count, last_seen_at, avg_depth_m, best_season',
+            )
+            .eq('species_id', speciesId)
+            .in('dive_site_id', siteIds),
+        ) as Array<{
+          dive_site_id: string;
+          sighting_count: number;
+          last_seen_at: string | null;
+          avg_depth_m: number | string | null;
+          best_season: number[] | null;
+        }>)
+      : [];
+
+    const activeStats = stats.filter((row) => Number(row.sighting_count) > 0);
+    const names = activeStats.length
+      ? (assertNoError(
+          await admin
+            .from('dive_sites')
+            .select('id, name')
+            .in(
+              'id',
+              activeStats.map((row) => row.dive_site_id),
+            ),
+        ) as Array<{ id: string; name: string }>)
+      : [];
+    const nameById = new Map(names.map((row) => [row.id, row.name]));
+
+    let sightingCount = 0;
+    let depthWeighted = 0;
+    let lastSeenAt: string | null = null;
+    const months = new Set<number>();
+    for (const row of activeStats) {
+      const count = Number(row.sighting_count);
+      sightingCount += count;
+      if (row.avg_depth_m != null) {
+        depthWeighted += Number(row.avg_depth_m) * count;
+      }
+      if (row.last_seen_at && (!lastSeenAt || row.last_seen_at > lastSeenAt)) {
+        lastSeenAt = row.last_seen_at;
+      }
+      for (const month of row.best_season ?? []) {
+        months.add(month);
+      }
+    }
+
+    return {
+      ...species,
+      photo_url: species.image_url ?? null,
+      class: species.class_name ?? null,
+      order: species.order_name ?? null,
+      sighting_count: sightingCount,
+      site_count: activeStats.length,
+      avg_depth_m:
+        sightingCount > 0 ? Math.round((depthWeighted / sightingCount) * 10) / 10 : null,
+      last_seen_at: lastSeenAt,
+      top_sites: activeStats
+        .map((row) => ({
+          id: row.dive_site_id,
+          name: nameById.get(row.dive_site_id) ?? 'Unknown site',
+          count: Number(row.sighting_count),
+        }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 10),
+      best_months: Array.from(months).sort((a, b) => a - b),
+    };
   }
 
   async getRecentActivity(

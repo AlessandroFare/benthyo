@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Illustrated empty state with an animated entrance (fade + scale).
+/// Ruled plate empty state with a short fade + scale entrance.
 ///
-/// Renders the icon inside a soft gradient circle so empty screens still
-/// feel designed rather than broken.
+/// The icon sits in a square chart plate so empty screens still feel
+/// designed rather than broken.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -25,7 +25,6 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Center(
       child: TweenAnimationBuilder<double>(
@@ -47,35 +46,24 @@ class EmptyState extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 96,
-                height: 96,
+                width: 72,
+                height: 72,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: isDark
-                        ? [
-                            AppColors.oceanMid.withValues(alpha: 0.35),
-                            AppColors.oceanDeep.withValues(alpha: 0.55),
-                          ]
-                        : [
-                            AppColors.oceanShallow.withValues(alpha: 0.15),
-                            AppColors.oceanMid.withValues(alpha: 0.2),
-                          ],
-                  ),
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(color: theme.colorScheme.outline),
                 ),
                 child: Icon(
                   icon,
-                  size: 42,
-                  color: isDark ? AppColors.accent : AppColors.oceanMid,
+                  size: 30,
+                  color: theme.colorScheme.onSurface,
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge,
+                style: theme.textTheme.headlineSmall,
               ),
               if (subtitle != null) ...[
                 const SizedBox(height: AppSpacing.sm),

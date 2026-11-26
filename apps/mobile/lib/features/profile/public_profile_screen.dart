@@ -1,26 +1,61 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/models/enums.dart';
+import '../../core/settings/units.dart';
+import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../social/widgets/moderation_sheet.dart';
 import 'public_profile_providers.dart';
 
-class PublicProfileScreen extends ConsumerWidget {
+/// A diver's public page: header with the follow graph, then Dives / Posts /
+/// Photos / About. Everything is read straight from Supabase, so the page works
+/// with the API undeployed.
+class PublicProfileScreen extends ConsumerStatefulWidget {
   const PublicProfileScreen({super.key, required this.username});
 
   final String username;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final logbookAsync = ref.watch(publicLogbookProvider(username));
+  ConsumerState<PublicProfileScreen> createState() =>
+      _PublicProfileScreenState();
+}
+
+class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
+  static const _tabs = ['Dives', 'Posts', 'Photos', 'About'];
+  int _index = 0;
+
+  String get _username => widget.username;
+
+  @override
+  Widget build(BuildContext context) {
+    final logbookAsync = ref.watch(publicLogbookProvider(_username));
+    final postsAsync = ref.watch(publicPostsProvider(_username));
+    final photosAsync = ref.watch(publicPhotosProvider(_username));
+    final followAsync = ref.watch(followStateProvider(_username));
+    final units = ref.watch(unitsProvider);
+    final me = ref.watch(currentUserProvider);
     final dateFormat = DateFormat.yMMMd();
 
     return AppScaffold(
-      title: '@$username',
+      title: '@$_username',
+      actions: [
+        if (logbookAsync.valueOrNull?.profile.id != null)
+          IconButton(
+            icon: const Icon(Icons.more_vert),
+            tooltip: 'Report or block',
+            onPressed: () => showModerationSheet(
+              context,
+              ref: ref,
+              userId: logbookAsync.valueOrNull!.profile.id!,
+            ),
+          ),
+      ],
       body: AsyncValueWidget(
         value: logbookAsync,
         data: (data) {
@@ -28,21 +63,38 @@ class PublicProfileScreen extends ConsumerWidget {
             return const Center(child: Text('Profile not found'));
           }
           final profile = data.profile;
-          final verification = data.verification;
-          final level = verification?.level ?? 1;
+          final level = data.verification?.level ?? 1;
+          final scheme = Theme.of(context).colorScheme;
+          final textTheme = Theme.of(context).textTheme;
+          final follow = followAsync.valueOrNull ?? FollowState.empty;
+          final isMe = me != null && profile.id == me.id;
 
           return ListView(
             padding: const EdgeInsets.all(AppSpacing.md),
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 32,
-                    backgroundImage: profile.avatarUrl != null
-                        ? NetworkImage(profile.avatarUrl!)
-                        : null,
+                  Container(
+                    width: 64,
+                    height: 64,
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      border: Border.all(color: scheme.outline),
+                      image: profile.avatarUrl != null
+                          ? DecorationImage(
+                              image: NetworkImage(profile.avatarUrl!),
+                              fit: BoxFit.cover,
+                            )
+                          : null,
+                    ),
                     child: profile.avatarUrl == null
-                        ? Text(username[0].toUpperCase())
+                        ? Text(
+                            _username[0].toUpperCase(),
+                            style: textTheme.headlineSmall,
+                          )
                         : null,
                   ),
                   const SizedBox(width: AppSpacing.md),
@@ -51,68 +103,452 @@ class PublicProfileScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          profile.fullName ?? username,
-                          style: Theme.of(context).textTheme.titleLarge,
+                          profile.fullName ?? _username,
+                          style: textTheme.headlineSmall,
                         ),
-                        Text('@$username'),
+                        const SizedBox(height: 2),
                         Text(
-                          '${profile.certificationLevel.dbValue} · ${profile.totalDives} dives',
+                          '@$_username',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${profile.certificationLevel.label} · '
+                          '${profile.totalDives} dives',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Chip(
-                label: Text('Verification level $level'),
-                avatar: const Icon(Icons.verified, size: 18),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  _Stat(label: 'Dives', value: '${profile.totalDives}'),
+                  const SizedBox(width: AppSpacing.lg),
+                  _Stat(label: 'Followers', value: '${follow.followers}'),
+                  const SizedBox(width: AppSpacing.lg),
+                  _Stat(label: 'Following', value: '${follow.following}'),
+                ],
               ),
-              if (!data.isPublic)
-                const ListTile(
-                  leading: Icon(Icons.lock),
-                  title: Text('Logbook is private'),
-                )
-              else ...[
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  'Recent dives',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                ...data.dives.map(
-                  (d) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(dateFormat.format(d.diveDate)),
-                    trailing: Text('${d.maxDepthM.toInt()} m'),
-                    subtitle: Text('${d.durationMin} min'),
-                  ),
-                ),
-                if (data.lifeList.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    'Life list (${data.lifeList.length})',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  ...data.lifeList.take(10).map(
-                        (e) => ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(e.commonName ?? e.scientificName),
-                          subtitle: Text(e.scientificName),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  if (!isMe && profile.id != null)
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => _toggleFollow(profile.id!, follow),
+                        icon: Icon(
+                          follow.isFollowing
+                              ? Icons.check
+                              : Icons.person_add_alt_1_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          follow.isFollowing ? 'Following' : 'Follow',
                         ),
                       ),
-                ],
-              ],
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                'Share: ${ApiConfig.baseUrl.replaceAll('/api/v1', '')}/u/$username',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
                     ),
+                  if (!isMe && profile.id != null)
+                    const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _share(profile.fullName),
+                      icon: const Icon(Icons.ios_share, size: 18),
+                      label: const Text('Share profile'),
+                    ),
+                  ),
+                ],
               ),
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(color: scheme.outline),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.verified_outlined,
+                      size: 14,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'VERIFICATION LEVEL $level',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (!data.isPublic)
+                Container(
+                  margin: const EdgeInsets.only(top: AppSpacing.md),
+                  padding: const EdgeInsets.all(AppSpacing.sm + 2),
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: scheme.outline),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.lock_outline,
+                        size: 18,
+                        color: scheme.onSecondaryContainer,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'This logbook is private. Their posts and photos are '
+                          'still public.',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSecondaryContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: AppSpacing.lg),
+              _TabStrip(
+                tabs: _tabs,
+                selected: _index,
+                onSelected: (i) => setState(() => _index = i),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              switch (_index) {
+                0 => _DivesTab(
+                    dives: data.dives,
+                    isPublic: data.isPublic,
+                    units: units,
+                    dateFormat: dateFormat,
+                  ),
+                1 => _PostsTab(posts: postsAsync, dateFormat: dateFormat),
+                2 => _PhotosTab(photos: photosAsync),
+                _ => _AboutTab(
+                    lifeList: data.lifeList,
+                    username: _username,
+                  ),
+              },
             ],
           );
         },
       ),
+    );
+  }
+
+  Future<void> _toggleFollow(String targetId, FollowState follow) async {
+    try {
+      await ref
+          .read(followRepositoryProvider)
+          .setFollowing(targetId, !follow.isFollowing);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update follow: $error')),
+        );
+      }
+    }
+  }
+
+  void _share(String? fullName) {
+    final name = fullName?.trim().isNotEmpty == true ? fullName! : '@$_username';
+    SharePlus.instance.share(
+      ShareParams(
+        text: 'Follow $name\'s dives on Benthyo: '
+            '${ApiConfig.shareLink('/u/$_username')}',
+        subject: 'Diver profile',
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(value, style: textTheme.titleMedium),
+        Text(
+          label,
+          style: textTheme.labelSmall?.copyWith(color: AppColors.ink3),
+        ),
+      ],
+    );
+  }
+}
+
+class _TabStrip extends StatelessWidget {
+  const _TabStrip({
+    required this.tabs,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<String> tabs;
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: 38,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: tabs.length,
+        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+        itemBuilder: (context, i) {
+          final active = i == selected;
+          return GestureDetector(
+            onTap: () => onSelected(i),
+            child: Container(
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              decoration: BoxDecoration(
+                color: active ? scheme.primary : Colors.transparent,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border: Border.all(
+                  color: active ? scheme.primary : scheme.outline,
+                ),
+              ),
+              child: Text(
+                tabs[i],
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: active ? scheme.onPrimary : scheme.onSurface,
+                    ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _DivesTab extends StatelessWidget {
+  const _DivesTab({
+    required this.dives,
+    required this.isPublic,
+    required this.units,
+    required this.dateFormat,
+  });
+
+  final List<PublicDiveSummary> dives;
+  final bool isPublic;
+  final Units units;
+  final DateFormat dateFormat;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    if (!isPublic || dives.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+        child: Center(
+          child: Text('No public dives', style: TextStyle(color: AppColors.ink3)),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        for (final d in dives)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: scheme.outline)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    dateFormat.format(d.diveDate),
+                    style: textTheme.bodyMedium,
+                  ),
+                ),
+                Text(units.depth(d.maxDepthM), style: textTheme.titleMedium),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  '${d.durationMin} min',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _PostsTab extends StatelessWidget {
+  const _PostsTab({required this.posts, required this.dateFormat});
+
+  final AsyncValue<List<Map<String, dynamic>>> posts;
+  final DateFormat dateFormat;
+
+  @override
+  Widget build(BuildContext context) {
+    return AsyncValueWidget(
+      value: posts,
+      isEmpty: (items) => items.isEmpty,
+      empty: const Padding(
+        padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+        child: Center(
+          child: Text('No posts yet', style: TextStyle(color: AppColors.ink3)),
+        ),
+      ),
+      data: (items) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final post in items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    dateFormat.format(
+                      DateTime.tryParse(post['created_at'] as String? ?? '') ??
+                          DateTime(2000),
+                    ),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: AppColors.ink3,
+                        ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    post['body'] as String? ?? '',
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
+                        ?.copyWith(height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PhotosTab extends StatelessWidget {
+  const _PhotosTab({required this.photos});
+
+  final AsyncValue<List<String>> photos;
+
+  @override
+  Widget build(BuildContext context) {
+    return AsyncValueWidget(
+      value: photos,
+      isEmpty: (items) => items.isEmpty,
+      empty: const Padding(
+        padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+        child: Center(
+          child: Text('No photos yet', style: TextStyle(color: AppColors.ink3)),
+        ),
+      ),
+      data: (urls) => GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          crossAxisSpacing: 2,
+          mainAxisSpacing: 2,
+        ),
+        itemCount: urls.length,
+        itemBuilder: (context, i) => Image.network(
+          urls[i],
+          fit: BoxFit.cover,
+          webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+          errorBuilder: (_, __, ___) => Container(
+            color: AppColors.water,
+            child: const Icon(Icons.broken_image_outlined, color: AppColors.ink3),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AboutTab extends StatelessWidget {
+  const _AboutTab({required this.lifeList, required this.username});
+
+  final List<LifeListEntry> lifeList;
+  final String username;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'LIFE LIST (${lifeList.length})',
+          style: textTheme.labelMedium?.copyWith(
+            color: AppColors.ink3,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(height: 1, color: AppColors.rule),
+        if (lifeList.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+            child: Text('No species logged yet',
+                style: TextStyle(color: AppColors.ink3)),
+          ),
+        for (final e in lifeList.take(10))
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: AppColors.rule)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  e.commonName ?? e.scientificName,
+                  style: textTheme.bodyMedium,
+                ),
+                if (e.commonName != null)
+                  Text(
+                    e.scientificName,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: AppColors.ink3,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

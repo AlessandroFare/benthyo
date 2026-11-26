@@ -220,7 +220,7 @@ export interface DiversityPoint {
 }
 
 export interface DepthBucket {
-  range: string;
+  depth_range: string;
   count: number;
 }
 
@@ -255,8 +255,9 @@ export interface SpeciesDetail extends Species {
   sighting_count: number;
   site_count: number;
   avg_depth_m: number | null;
+  last_seen_at: string | null;
   top_sites: { id: Uuid; name: string; count: number }[];
-  monthly_trend: TimeSeriesPoint[];
+  best_months: number[];
 }
 
 export interface TeamMember {

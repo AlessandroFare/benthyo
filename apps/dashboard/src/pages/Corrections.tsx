@@ -1,10 +1,11 @@
 import { useExpertCorrectionQueue, useExpertResolveCorrection } from "@/hooks/useCorrections";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { AnimatedPage, AnimatedItem } from "@/components/shared/AnimatedPage";
 import { TableSkeleton } from "@/components/shared/LoadingSkeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ShieldCheck, Inbox } from "lucide-react";
+import { formatDateTime } from "@/lib/utils";
 
 export function CorrectionsPage() {
   const { data, isLoading, error } = useExpertCorrectionQueue();
@@ -24,15 +25,6 @@ export function CorrectionsPage() {
   return (
     <AnimatedPage>
       <AnimatedItem>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Species corrections</h1>
-        <p className="text-sm text-muted-foreground">
-          Review community-suggested ID fixes (taxonomy expert queue).
-        </p>
-      </div>
-      </AnimatedItem>
-
-      <AnimatedItem>
       {!data?.length ? (
         <EmptyState
           icon={Inbox}
@@ -40,21 +32,29 @@ export function CorrectionsPage() {
           description="No open correction suggestions."
         />
       ) : (
-        <div className="grid gap-4">
+        <div className="grid gap-3">
+          <p className="label-chart text-muted-foreground">
+            {data.length} open suggestion{data.length === 1 ? "" : "s"}
+          </p>
           {data.map((row) => (
-            <Card key={row.id} className="transition-all hover:shadow-md hover:border-ocean-500/40">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base">
-                  {row.proposed?.common_name ?? row.proposed?.scientific_name ?? "Species"}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <p className="text-muted-foreground">{row.reason}</p>
-                <p>
-                  Reported by @{row.reporter?.username ?? "unknown"} ·{" "}
-                  {new Date(row.created_at).toLocaleString()}
-                </p>
-                <div className="flex gap-2">
+            <Card key={row.id}>
+              <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4">
+                <div className="min-w-0 flex-1">
+                  <p className="label-chart text-muted-foreground">
+                    Proposed identification
+                  </p>
+                  <p className="mt-1 font-display text-[17px] leading-tight text-foreground">
+                    {row.proposed?.common_name ?? row.proposed?.scientific_name ?? "Species"}
+                  </p>
+                  <p className="mt-0.5 text-[13px] text-muted-foreground first-letter:uppercase">
+                    {row.reason.replace(/_/g, " ")}
+                  </p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Reported by @{row.reporter?.username ?? "unknown"} ·{" "}
+                    {formatDateTime(row.created_at)}
+                  </p>
+                </div>
+                <div className="flex w-full shrink-0 justify-end gap-2 sm:w-auto">
                   <Button
                     size="sm"
                     disabled={resolve.isPending}

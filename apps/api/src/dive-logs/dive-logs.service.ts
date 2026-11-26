@@ -52,18 +52,20 @@ export class DiveLogsService {
 
   async create(token: string, userId: string, dto: CreateDiveLogDto): Promise<DiveLog> {
     const client = this.supabase.createClient(token);
+    const { client_request_id, ...rest } = dto;
+
+    const row: Record<string, unknown> = {
+      ...rest,
+      profile_samples: dto.profile_samples ?? null,
+      user_id: userId,
+      synced_at: new Date().toISOString(),
+    };
+    // Offline queue: the client-generated UUID becomes the row id so a
+    // retried POST collides on the primary key instead of duplicating.
+    if (client_request_id) row.id = client_request_id;
 
     const log = assertNoError(
-      await client
-        .from('dive_logs')
-        .insert({
-          ...dto,
-          profile_samples: dto.profile_samples ?? null,
-          user_id: userId,
-          synced_at: new Date().toISOString(),
-        })
-        .select('*')
-        .single(),
+      await client.from('dive_logs').insert(row).select('*').single(),
     ) as DiveLog;
 
     return log;
@@ -71,11 +73,12 @@ export class DiveLogsService {
 
   async update(token: string, userId: string, id: string, dto: UpdateDiveLogDto): Promise<DiveLog> {
     const client = this.supabase.createClient(token);
+    const { client_request_id, ...rest } = dto;
 
     const log = assertNoError(
       await client
         .from('dive_logs')
-        .update({ ...dto, synced_at: new Date().toISOString() })
+        .update({ ...rest, synced_at: new Date().toISOString() })
         .eq('id', id)
         .eq('user_id', userId)
         .select('*')
@@ -105,12 +108,16 @@ export class DiveLogsService {
     const synced: DiveLog[] = [];
 
     for (const logDto of dto.logs) {
+      const { client_request_id, ...rest } = logDto;
+      const row: Record<string, unknown> = {
+        ...rest,
+        user_id: userId,
+        synced_at: new Date().toISOString(),
+      };
+      if (client_request_id) row.id = client_request_id;
+
       const log = assertNoError(
-        await client
-          .from('dive_logs')
-          .insert({ ...logDto, user_id: userId, synced_at: new Date().toISOString() })
-          .select('*')
-          .single(),
+        await client.from('dive_logs').insert(row).select('*').single(),
       ) as DiveLog;
       synced.push(log);
     }

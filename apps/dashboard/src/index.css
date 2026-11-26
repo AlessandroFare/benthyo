@@ -2,103 +2,145 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ---------------------------------------------------------------------------
+   Benthyo chart tokens.
+   The operator dashboard is a hydrographic chart desk: paper ground, ink
+   rules, one signal-orange action, deep-teal data. Same system as the app.
+--------------------------------------------------------------------------- */
 @layer base {
-  /* ── Light theme (default) ─────────────────────────────────────────────── */
   :root {
-    --background: 210 30% 97%;          /* very light blue-gray */
-    --foreground: 222 47% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --background: 192 30% 96%;          /* #F2F7F8 salt ground */
+    --foreground: 195 71% 11%;          /* #08262E ink */
+
+    --card: 0 0% 100%;                  /* white sheet */
+    --card-foreground: 195 71% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 201 96% 32%;             /* ocean blue */
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 30% 93%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 210 30% 93%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 210 30% 90%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214 32% 88%;
-    --input: 214 32% 88%;
-    --ring: 201 96% 32%;
-    --radius: 0.625rem;
+    --popover-foreground: 195 71% 11%;
 
-    /* Sidebar tokens — stays dark navy in both themes (brand identity) */
-    --sidebar-bg: 213 78% 15%;          /* #0A2342 */
-    --sidebar-fg: 210 40% 98%;
-    --sidebar-border: 213 60% 20%;
-    --sidebar-muted: 213 40% 60%;
-    --sidebar-active-bg: 0 0% 100% / 0.1;
-    --sidebar-hover-bg: 0 0% 100% / 0.05;
-    --sidebar-active-fg: 0 0% 100%;
+    --primary: 185 81% 29%;             /* #0E7C86 data teal */
+    --primary-foreground: 0 0% 100%;
+
+    --signal: 12 100% 67%;              /* #FF7A55 coral */
+    --signal-foreground: 196 45% 11%;   /* #10202A on coral */
+
+    --secondary: 191 34% 92%;           /* #E4EFF1 shallow water */
+    --secondary-foreground: 195 71% 11%;
+    --muted: 192 26% 94%;
+    --muted-foreground: 192 23% 34%;    /* readable ink2 */
+
+    --accent: 191 34% 92%;
+    --accent-foreground: 195 71% 11%;
+
+    --destructive: 12 100% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 187 27% 87%;              /* #D5E4E6 rule */
+    --input: 187 27% 87%;
+    --ring: 185 81% 29%;
+
+    --water: 191 34% 92%;
+    --contour: 190 25% 70%;
+    --deep: 185 81% 29%;
+    --rule: 187 27% 87%;
+
+    --sidebar-bg: 0 0% 100%;
+    --sidebar-fg: 195 71% 11%;
+    --sidebar-border: 187 27% 87%;
+    --sidebar-muted: 192 23% 40%;
+    --sidebar-active-bg: 191 34% 92%;
+    --sidebar-hover-bg: 192 26% 95%;
+    --sidebar-active-fg: 195 71% 11%;
+
+    --radius: 10px;
+    color-scheme: light;
   }
 
-  /* ── Dark theme ─────────────────────────────────────────────────────────── */
   .dark {
-    --background: 216 46% 6%;           /* deep ocean navy #07101A */
-    --foreground: 210 40% 98%;
-    --card: 216 36% 10%;                /* #0D1825 */
-    --card-foreground: 210 40% 98%;
-    --popover: 216 36% 10%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 199 96% 48%;             /* vivid ocean teal on dark */
-    --primary-foreground: 222 47% 11%;
-    --secondary: 216 30% 16%;           /* #182435 */
-    --secondary-foreground: 210 40% 98%;
-    --muted: 216 30% 16%;
-    --muted-foreground: 215 18% 62%;    /* AA-compliant on card */
-    --accent: 216 30% 18%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 216 24% 20%;              /* subtle ocean border */
-    --input: 216 24% 20%;
-    --ring: 199 96% 48%;
+    --background: 192 71% 7%;           /* #041820 abyss */
+    --foreground: 183 50% 94%;          /* #EAF6F7 */
 
-    /* Sidebar tokens stay the same dark navy */
-    --sidebar-bg: 213 78% 15%;
-    --sidebar-fg: 210 40% 98%;
-    --sidebar-border: 213 60% 20%;
-    --sidebar-muted: 213 40% 60%;
-    --sidebar-active-bg: 0 0% 100% / 0.1;
-    --sidebar-hover-bg: 0 0% 100% / 0.05;
-    --sidebar-active-fg: 0 0% 100%;
+    --card: 192 61% 11%;                /* #07242F panel */
+    --card-foreground: 183 50% 94%;
+    --popover: 192 61% 11%;
+    --popover-foreground: 183 50% 94%;
+
+    --primary: 172 69% 64%;             /* #67E0D2 data */
+    --primary-foreground: 192 71% 7%;
+
+    --signal: 12 100% 67%;              /* #FF7A55 */
+    --signal-foreground: 196 45% 11%;
+
+    --secondary: 192 71% 13%;           /* #0A2E3A inset */
+    --secondary-foreground: 183 50% 94%;
+    --muted: 192 55% 15%;
+    --muted-foreground: 185 18% 55%;    /* #7B9C9F ink3 */
+
+    --accent: 192 71% 13%;
+    --accent-foreground: 183 50% 94%;
+
+    --destructive: 12 100% 67%;
+    --destructive-foreground: 196 45% 11%;
+
+    --border: 192 55% 17%;              /* #143A44 rule */
+    --input: 192 55% 17%;
+    --ring: 172 69% 64%;
+
+    --water: 192 71% 13%;
+    --contour: 193 56% 37%;
+    --deep: 172 69% 64%;
+    --rule: 192 55% 17%;
+
+    --sidebar-bg: 192 61% 11%;
+    --sidebar-fg: 183 50% 94%;
+    --sidebar-border: 192 55% 17%;
+    --sidebar-muted: 185 18% 55%;
+    --sidebar-active-bg: 192 71% 13%;
+    --sidebar-hover-bg: 192 55% 15%;
+    --sidebar-active-fg: 183 50% 94%;
+
+    color-scheme: dark;
   }
-}
 
-@layer base {
   * {
     @apply border-border;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     @apply bg-background text-foreground;
-    font-feature-settings: "rlig" 1, "calt" 1;
+    font-family: "Barlow", "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-feature-settings: "tnum" 1, "lnum" 1;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Custom scrollbar — subtle in both themes */
+  h1,
+  h2,
+  h3 {
+    font-family: "Barlow Condensed", "Barlow", sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  ::selection {
+    @apply bg-water text-foreground;
+  }
+
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 8px;
+    height: 8px;
   }
   ::-webkit-scrollbar-track {
     @apply bg-transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply rounded-full bg-border;
+    @apply bg-border;
   }
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-muted-foreground/40;
-  }
-
-  /* Selection color */
-  ::selection {
-    @apply bg-primary/20 text-foreground;
+    @apply bg-contour;
   }
 }
 
@@ -108,17 +150,35 @@ body,
   height: 100%;
 }
 
-/* ── Utility keyframes ───────────────────────────────────────────────────── */
 @layer utilities {
-  @keyframes fade-in-up {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
+  .font-display {
+    font-family: "Barlow Condensed", "Barlow", sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  /* The chart label: small, spaced, uppercase. */
+  .label-chart {
+    font-family: "Barlow", "Segoe UI", system-ui, sans-serif;
+    font-size: 11px;
+    line-height: 1.2;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @keyframes chart-rule {
+    from { transform: scaleX(0); }
+    to   { transform: scaleX(1); }
+  }
+
+  .chart-rule {
+    transform-origin: left center;
+    animation: chart-rule 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   @keyframes fade-in {
@@ -126,37 +186,18 @@ body,
     to   { opacity: 1; }
   }
 
-  @keyframes shimmer {
-    0%   { background-position: -200% 0; }
-    100% { background-position:  200% 0; }
-  }
-
-  @keyframes scale-in {
-    from { opacity: 0; transform: scale(0.92); }
-    to   { opacity: 1; transform: scale(1); }
-  }
-
-  .animate-fade-in-up {
-    animation: fade-in-up 0.3s ease-out both;
-  }
-
   .animate-fade-in {
     animation: fade-in 0.2s ease-out both;
   }
 
-  .animate-scale-in {
-    animation: scale-in 0.25s ease-out both;
-  }
-
-  /* Shimmer loading pulse */
-  .shimmer {
-    background: linear-gradient(
-      90deg,
-      hsl(var(--muted)) 25%,
-      hsl(var(--muted-foreground) / 0.15) 50%,
-      hsl(var(--muted)) 75%
-    );
-    background-size: 200% 100%;
-    animation: shimmer 1.6s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

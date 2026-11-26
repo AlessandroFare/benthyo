@@ -39,21 +39,8 @@ export function useCustomer(id: string | undefined) {
   const { data: operator } = useOperator();
   return useQuery({
     queryKey: ["customers", "detail", operator?.id, id],
-    queryFn: async (): Promise<CustomerDetail> => {
-      const result = await api.get<ApiPaginated<Customer>>("/operators/me/customers", {
-        page: 1,
-        limit: 100,
-      });
-      const customer = result.data.find((row) => row.id === id);
-      if (!customer) {
-        throw new Error("Customer not found");
-      }
-      return {
-        ...customer,
-        recent_dives: [],
-        species_seen: [],
-      };
-    },
+    queryFn: () =>
+      api.get<CustomerDetail>(`/operators/me/customers/${id}`),
     enabled: Boolean(operator?.id && id),
   });
 }

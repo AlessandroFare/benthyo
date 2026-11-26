@@ -32,7 +32,7 @@ class SightingsRepository {
   /// Returns a zeroed-out model if the user has no sightings or is offline.
   Future<CitizenScienceImpact> fetchImpact(String userId) async {
     try {
-      final data = await _client.rpc(
+      final data = await _client.rpc<Map<String, dynamic>>(
         'citizen_science_impact',
         params: {'p_user_id': userId},
       );
@@ -110,6 +110,19 @@ class SightingsRepository {
     return rows.map(SightingWithDetails.fromJson).toList();
   }
 
+  /// Marine life attached to one dive log.
+  Future<List<SightingWithDetails>> fetchForDive(String diveLogId) async {
+    final data = await _client
+        .from('sightings')
+        .select(
+          '*, dive_sites(name), species(scientific_name, common_name, image_url)',
+        )
+        .eq('dive_log_id', diveLogId)
+        .order('created_at');
+    final rows = (data as List).cast<Map<String, dynamic>>();
+    return rows.map(SightingWithDetails.fromJson).toList();
+  }
+
   Future<Sighting> create({
     required String userId,
     required String diveSiteId,
@@ -141,9 +154,14 @@ class SightingsRepository {
     };
 
     if (isOnline) {
-      final data =
-          await _client.from('sightings').insert(payload).select().single();
-      return Sighting.fromJson(data);
+      try {
+        final data =
+            await _client.from('sightings').insert(payload).select().single();
+        return Sighting.fromJson(data);
+      } catch (_) {
+        // Connection dropped mid-submit: fall through to the queue so the
+        // sighting is not lost. The client-generated id makes the retry safe.
+      }
     }
 
     await _syncManager.enqueue(
@@ -183,6 +201,12 @@ final userSightingsProvider =
   final user = ref.watch(currentUserProvider);
   if (user == null) return [];
   return ref.watch(sightingsRepositoryProvider).fetchForUser(user.id);
+});
+
+/// Marine life recorded on one dive log, shown in the dive detail.
+final sightingsForDiveProvider =
+    FutureProvider.family<List<SightingWithDetails>, String>((ref, diveLogId) {
+  return ref.watch(sightingsRepositoryProvider).fetchForDive(diveLogId);
 });
 
 /// Fetches all [SightingPhoto] rows for a given sighting ID.

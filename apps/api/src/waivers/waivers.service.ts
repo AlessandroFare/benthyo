@@ -107,11 +107,23 @@ export class WaiversService {
   ) {
     const client = this.supabase.createClient(token);
 
-    await client
-      .from('operator_waivers')
-      .update({ is_active: false })
-      .eq('operator_id', operatorId)
-      .eq('is_active', true);
+    const latest = assertNoError(
+      await client
+        .from('operator_waivers')
+        .select('version')
+        .eq('operator_id', operatorId)
+        .order('version', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ) as { version: number } | null;
+
+    assertNoError(
+      await client
+        .from('operator_waivers')
+        .update({ is_active: false })
+        .eq('operator_id', operatorId)
+        .eq('is_active', true),
+    );
 
     return assertNoError(
       await client
@@ -120,7 +132,7 @@ export class WaiversService {
           operator_id: operatorId,
           title: dto.title,
           body: dto.body,
-          version: 1,
+          version: (latest?.version ?? 0) + 1,
           is_active: true,
         })
         .select('*')

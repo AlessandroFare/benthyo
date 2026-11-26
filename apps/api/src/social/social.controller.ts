@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -12,7 +13,12 @@ import { Throttle } from '@nestjs/throttler';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser, AccessToken } from '../common/decorators/current-user.decorator';
 import { AuthUser } from '../common/types/auth-user.interface';
-import { CreateFeedPostDto, SendMessageDto } from './dto/social.dto';
+import {
+  BlockUserDto,
+  CreateFeedPostDto,
+  CreateReportDto,
+  SendMessageDto,
+} from './dto/social.dto';
 import { SocialService } from './social.service';
 
 @ApiTags('social')
@@ -72,5 +78,46 @@ export class SocialController {
     @Body() dto: CreateFeedPostDto,
   ) {
     return this.social.createFeedPost(token, user.id, dto);
+  }
+
+  @Get('blocks')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Divers this user has blocked' })
+  listBlocks(@CurrentUser() user: AuthUser, @AccessToken() token: string) {
+    return this.social.listBlocks(token, user.id);
+  }
+
+  @Post('blocks')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Block a diver (stops messages both ways)' })
+  blockUser(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Body() dto: BlockUserDto,
+  ) {
+    return this.social.blockUser(token, user.id, dto);
+  }
+
+  @Delete('blocks/:id')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Unblock a diver' })
+  unblockUser(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.social.unblockUser(token, user.id, id);
+  }
+
+  @Post('reports')
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Report a post, message, review, sighting or user' })
+  reportContent(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Body() dto: CreateReportDto,
+  ) {
+    return this.social.reportContent(token, user.id, dto);
   }
 }

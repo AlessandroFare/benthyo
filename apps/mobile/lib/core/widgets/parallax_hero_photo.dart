@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'contour_painter.dart';
 
 /// A scroll-aware hero image: stays anchored while the page scrolls
 /// under it, then collapses to a regular app-bar-sized header. Use as
@@ -25,54 +26,48 @@ class ParallaxHeroPhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
     return SizedBox(
       height: height,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Background photo (parallax) or gradient placeholder.
           if (imageUrl != null)
             CachedNetworkImage(
               imageUrl: imageUrl!,
               fit: BoxFit.cover,
               placeholder: (_, __) => Container(
-                color: AppColors.surfaceDark,
-                child: const Center(child: CircularProgressIndicator()),
+                color: scheme.onSurface,
+                child: Center(
+                  child: CircularProgressIndicator(color: scheme.surface),
+                ),
               ),
               errorWidget: (_, __, ___) => Container(
-                color: AppColors.surfaceDark,
-                child: const Icon(Icons.image_not_supported_outlined, color: Colors.white38),
+                color: scheme.onSurface,
+                child: Icon(
+                  Icons.image_not_supported_outlined,
+                  color: scheme.surface.withValues(alpha: 0.6),
+                ),
               ),
             )
           else
-            Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    AppColors.primary,
-                    AppColors.primary.withValues(alpha: 0.65),
-                  ],
+            ColoredBox(
+              color: scheme.onSurface,
+              child: CustomPaint(
+                // No photo: the brand's own drawn soundings instead of a
+                // broken-image glyph.
+                painter: ContourPainter(
+                  grid: scheme.surface.withValues(alpha: 0.07),
+                  contour: scheme.surface.withValues(alpha: 0.16),
+                  mark: scheme.surface.withValues(alpha: 0.30),
+                  variant: 2,
                 ),
               ),
             ),
-          // Top gradient so the app-bar text is readable.
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.black.withValues(alpha: 0.35),
-                  Colors.transparent,
-                  Colors.black.withValues(alpha: 0.65),
-                ],
-                stops: const [0.0, 0.3, 1.0],
-              ),
-            ),
-          ),
-          // Title block.
+          // Flat scrim so the title stays legible over any photo.
+          ColoredBox(color: Colors.black.withValues(alpha: 0.45)),
           Positioned(
             left: AppSpacing.md,
             right: AppSpacing.md,
@@ -87,10 +82,8 @@ class ParallaxHeroPhoto extends StatelessWidget {
                 ],
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 26,
+                  style: textTheme.headlineMedium?.copyWith(
+                    color: scheme.surface,
                     height: 1.1,
                   ),
                 ),
@@ -98,9 +91,8 @@ class ParallaxHeroPhoto extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     subtitle!,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.85),
-                      fontSize: 13,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.surface.withValues(alpha: 0.85),
                     ),
                   ),
                 ],

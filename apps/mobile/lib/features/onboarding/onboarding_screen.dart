@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/contour_painter.dart';
 import 'onboarding_providers.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -17,36 +19,28 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   static const _pages = [
     _OnboardingPageData(
-      icon: Icons.explore,
-      title: 'Explore Dive Sites',
+      title: 'Explore dive sites',
       description:
-          'Discover thousands of dive sites worldwide with detailed maps, '
-          'current conditions, and community reviews.',
-      color: Color(0xFF0A2342),
+          'Thousands of sites on one chart: depth, contours, conditions '
+          'and the divers who know them.',
     ),
     _OnboardingPageData(
-      icon: Icons.book,
-      title: 'Log Your Dives',
+      title: 'Log every dive',
       description:
-          'Quickly log dives with depth, duration, and gear — offline, '
-          'on the boat, or even underwater with our streamlined interface.',
-      color: Color(0xFF003D5B),
+          'Depth, time, gas and temperature — offline on the boat, synced '
+          'when you surface.',
     ),
     _OnboardingPageData(
-      icon: Icons.visibility,
-      title: 'Record Sightings',
+      title: 'Report sightings',
       description:
-          'Document marine life sightings and contribute to citizen science. '
-          'Verified observations feed into GBIF and OBIS.',
-      color: Color(0xFF005F73),
+          'Turn every observation into citizen science. Verified records '
+          'feed GBIF and OBIS.',
     ),
     _OnboardingPageData(
-      icon: Icons.military_tech,
-      title: 'Track Your Journey',
+      title: 'Keep your record',
       description:
-          'Build your life list, earn badges, and watch your dive stats grow. '
-          'Connect with operators and share your adventures.',
-      color: Color(0xFF0A9396),
+          'A life list, badges and a profile that reads like a logbook, '
+          'not a feed.',
     ),
   ];
 
@@ -83,7 +77,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final padding = MediaQuery.of(context).padding;
+
     return Scaffold(
+      backgroundColor: scheme.surface,
       body: Stack(
         children: [
           PageView.builder(
@@ -92,23 +91,43 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             itemCount: _pages.length,
             itemBuilder: (context, index) => _OnboardingPage(
               data: _pages[index],
-              isLastPage: index == _pages.length - 1,
+              index: index,
+              count: _pages.length,
             ),
           ),
           Positioned(
-            top: MediaQuery.of(context).padding.top + 8,
-            right: 16,
-            child: _currentPage < _pages.length - 1
-                ? TextButton(
+            top: padding.top + 8,
+            left: AppSpacing.md,
+            right: AppSpacing.sm,
+            child: Row(
+              children: [
+                Text(
+                  'Benthyo',
+                  style: textTheme.titleLarge?.copyWith(fontSize: 20),
+                ),
+                const SizedBox(width: 4),
+                Container(
+                  width: 6,
+                  height: 6,
+                  margin: const EdgeInsets.only(top: 8),
+                  color: scheme.tertiary,
+                ),
+                const Spacer(),
+                if (_currentPage < _pages.length - 1)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: scheme.onSurfaceVariant,
+                    ),
                     onPressed: _onSkip,
                     child: const Text('Skip'),
-                  )
-                : const SizedBox.shrink(),
+                  ),
+              ],
+            ),
           ),
           Positioned(
-            bottom: MediaQuery.of(context).padding.bottom + 32,
-            left: 24,
-            right: 24,
+            left: AppSpacing.md,
+            right: AppSpacing.md,
+            bottom: padding.bottom + 20,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -116,20 +135,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   count: _pages.length,
                   current: _currentPage,
                 ),
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _onNext,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 56),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                const SizedBox(height: AppSpacing.md),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _onNext,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
                     ),
-                  ),
-                  child: Text(
-                    _currentPage == _pages.length - 1
-                        ? 'Get Started'
-                        : 'Next',
-                    style: const TextStyle(fontSize: 16),
+                    child: Text(
+                      _currentPage == _pages.length - 1
+                          ? 'Get started'
+                          : 'Next',
+                    ),
                   ),
                 ),
               ],
@@ -143,64 +161,87 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
 class _OnboardingPageData {
   const _OnboardingPageData({
-    required this.icon,
     required this.title,
     required this.description,
-    required this.color,
   });
 
-  final IconData icon;
   final String title;
   final String description;
-  final Color color;
 }
 
 class _OnboardingPage extends StatelessWidget {
-  const _OnboardingPage({required this.data, required this.isLastPage});
+  const _OnboardingPage({
+    required this.data,
+    required this.index,
+    required this.count,
+  });
 
   final _OnboardingPageData data;
-  final bool isLastPage;
+  final int index;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: data.color,
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: SafeArea(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 120,
-              height: 120,
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final topPadding = MediaQuery.of(context).padding.top;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        topPadding + 56,
+        AppSpacing.md,
+        170,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 240,
+            child: Container(
+              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(30),
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border: Border.all(color: scheme.outline),
               ),
-              child: Icon(data.icon, size: 64, color: Colors.white),
-            ),
-            const SizedBox(height: 48),
-            Text(
-              data.title,
-              style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
+              child: CustomPaint(
+                painter: ContourPainter(
+                  grid: scheme.outline.withValues(alpha: 0.45),
+                  contour: scheme.primary,
+                  mark: scheme.onSurface,
+                  variant: index,
+                  label: '${18 + index * 7} m',
+                ),
+                child: const SizedBox.expand(),
               ),
-              textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 16),
-            Text(
-              data.description,
-              style: TextStyle(
-                fontSize: 16,
-                color: Colors.white.withValues(alpha: 0.8),
-                height: 1.5,
-              ),
-              textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            'FIELD NOTE 0${index + 1} / 0$count',
+            style: textTheme.labelMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+              letterSpacing: 1.2,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            data.title,
+            style: textTheme.headlineLarge?.copyWith(
+              fontSize: 34,
+              height: 1.1,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            data.description,
+            style: textTheme.bodyLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
+              height: 1.5,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -214,18 +255,16 @@ class _PageIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: List.generate(count, (i) {
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          margin: const EdgeInsets.symmetric(horizontal: 4),
+          duration: const Duration(milliseconds: 200),
+          margin: const EdgeInsets.symmetric(horizontal: 3),
           width: i == current ? 24 : 8,
-          height: 8,
-          decoration: BoxDecoration(
-            color: i == current ? Colors.white : Colors.white.withValues(alpha: 0.4),
-            borderRadius: BorderRadius.circular(4),
-          ),
+          height: 2,
+          color: i == current ? scheme.onSurface : scheme.outline,
         );
       }),
     );

@@ -5,10 +5,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/models/enums.dart';
 import '../../core/models/species.dart';
+import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/ocean_tag.dart';
+import '../../core/widgets/species_thumb.dart';
 import 'species_api_repository.dart';
 import 'species_identify_providers.dart';
 import 'species_providers.dart';
@@ -44,6 +47,19 @@ class _SpeciesIdentifyScreenState extends ConsumerState<SpeciesIdentifyScreen> {
   @override
   Widget build(BuildContext context) {
     if (_isPhotoMode) {
+      final consent = ref.watch(photoIdentifyConsentProvider);
+      if (consent != true) {
+        return AppScaffold(
+          title: 'Photo matches',
+          body: consent == null
+              ? const Center(child: CircularProgressIndicator())
+              : _PhotoConsent(
+                  onAccept: () =>
+                      ref.read(photoIdentifyConsentProvider.notifier).grant(),
+                  onCancel: () => Navigator.of(context).maybePop(),
+                ),
+        );
+      }
       final photoAsync =
           ref.watch(speciesPhotoIdentifyProvider(widget.imagePath!));
       return AppScaffold(
@@ -55,6 +71,7 @@ class _SpeciesIdentifyScreenState extends ConsumerState<SpeciesIdentifyScreen> {
             if (result.matches.isNotEmpty) {
               return _SpeciesMatchView(
                 matches: result.matches,
+                units: ref.watch(unitsProvider),
                 heroImageUrl: result.imageUrl,
                 matchIndex: _matchIndex,
                 ai: result.ai,
@@ -85,13 +102,18 @@ class _SpeciesIdentifyScreenState extends ConsumerState<SpeciesIdentifyScreen> {
     final matchesAsync = ref.watch(speciesSearchProvider(_query));
 
     return AppScaffold(
-      title: 'Best Matches',
+      title: 'Best matches',
       body: AsyncValueWidget(
         value: matchesAsync,
         isEmpty: (matches) => matches.isEmpty,
-        empty: const Center(child: Text('No matches found')),
+        empty: const EmptyState(
+          icon: Icons.search_off_outlined,
+          title: 'No matches found',
+          subtitle: 'Try a different common or scientific name.',
+        ),
         data: (matches) => _SpeciesMatchView(
           matches: matches,
+          units: ref.watch(unitsProvider),
           matchIndex: _matchIndex,
           onMatchIndexChanged: (index) => setState(() => _matchIndex = index),
         ),
@@ -100,9 +122,92 @@ class _SpeciesIdentifyScreenState extends ConsumerState<SpeciesIdentifyScreen> {
   }
 }
 
+class _PhotoConsent extends StatelessWidget {
+  const _PhotoConsent({required this.onAccept, required this.onCancel});
+
+  final VoidCallback onAccept;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: scheme.outline),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'THIRD-PARTY AI',
+                style: textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  letterSpacing: 1.4,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Send this photo for identification?',
+                style: textTheme.headlineMedium,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'To suggest a species, Benthyo uploads this photo and sends it '
+                'to Groq (AI vision) and iNaturalist. Both are third parties '
+                'outside Benthyo. The result is a suggestion, not a confirmed '
+                'identification.',
+                style: textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Only send a photo you have the right to share. Avoid sending '
+                'other people\'s faces unless they agreed.',
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        FilledButton(
+          onPressed: onAccept,
+          child: const Text('Send photo and identify'),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        OutlinedButton(
+          onPressed: onCancel,
+          child: const Text('Cancel'),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Asked once per device.',
+          textAlign: TextAlign.center,
+          style: textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _SpeciesMatchView extends StatelessWidget {
   const _SpeciesMatchView({
     required this.matches,
+    required this.units,
     required this.matchIndex,
     required this.onMatchIndexChanged,
     this.heroImageUrl,
@@ -111,6 +216,7 @@ class _SpeciesMatchView extends StatelessWidget {
   });
 
   final List<Species> matches;
+  final Units units;
   final int matchIndex;
   final ValueChanged<int> onMatchIndexChanged;
   final String? heroImageUrl;
@@ -119,111 +225,99 @@ class _SpeciesMatchView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final species = matches[matchIndex.clamp(0, matches.length - 1)];
+    final species = matches[matchIndex.clamp(0, matches.length - 1).toInt()];
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final depthLabel = species.minDepthM != null
+        ? units.depthRange(
+            species.minDepthM!,
+            species.maxDepthM ?? species.minDepthM!,
+          )
+        : null;
 
     return Column(
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.all(AppSpacing.md),
             children: [
               if (ai != null) ...[
                 _AiBanner(ai: ai!, created: created),
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: AppSpacing.md),
               ],
-              _MatchDots(
-                count: matches.length.clamp(0, 5),
+              _MatchBars(
+                count: matches.length > 5 ? 5 : matches.length,
                 activeIndex: matchIndex,
               ),
-              const SizedBox(height: AppSpacing.lg),
-              _HeroPhoto(
-                species: species,
-                overrideImageUrl: heroImageUrl,
-              ),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.md),
+              _HeroImage(imageUrl: heroImageUrl ?? species.imageUrl),
+              const SizedBox(height: AppSpacing.md),
               Text(
                 species.displayName(),
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: textTheme.headlineMedium,
               ),
-              const SizedBox(height: AppSpacing.xs),
+              const SizedBox(height: 2),
               Text(
                 species.family ?? 'Marine species',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+                style: textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm),
               OceanTagRow(
                 tags: [
                   if (species.family != null) OceanTag(label: species.family!),
-                  OceanTag(
-                    label: species.conservationStatus?.dbValue ?? 'Unknown',
-                    color: Colors.blue.withValues(alpha: 0.12),
-                    textColor: Colors.blue.shade700,
-                  ),
-                  if (species.minDepthM != null)
+                  if (species.conservationStatus != null)
                     OceanTag(
-                      label:
-                          '${species.minDepthM!.round()}-${species.maxDepthM?.round() ?? '?'}m',
-                      color: AppColors.accent.withValues(alpha: 0.12),
-                      textColor: AppColors.primary,
+                      label: 'IUCN ${species.conservationStatus!.dbValue}',
+                      color: scheme.error.withValues(alpha: 0.08),
+                      textColor: scheme.error,
                     ),
+                  if (depthLabel != null) OceanTag(label: depthLabel),
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
-              _InfoCard(
+              _ChartSection(
                 title: 'Taxonomy',
-                rows: [
-                  if (species.genus != null) ('Genus', species.genus!),
-                  ('Scientific name', species.scientificName),
-                  if (species.commonName != null)
-                    ('Common name', species.commonName!),
-                ],
+                child: Column(
+                  children: [
+                    if (species.genus != null)
+                      _TaxonomyRow('Genus', species.genus!),
+                    _TaxonomyRow(
+                      'Scientific name',
+                      species.scientificName,
+                    ),
+                    if (species.commonName != null)
+                      _TaxonomyRow('Common name', species.commonName!),
+                  ],
+                ),
               ),
               if (species.description != null) ...[
-                const SizedBox(height: AppSpacing.md),
-                _InfoCard(
+                const SizedBox(height: AppSpacing.lg),
+                _ChartSection(
                   title: 'Description',
-                  body: species.description!,
+                  child: Text(
+                    species.description!,
+                    style: textTheme.bodyMedium?.copyWith(height: 1.5),
+                  ),
                 ),
               ],
               if (matches.length > 1) ...[
                 const SizedBox(height: AppSpacing.lg),
-                Text(
-                  'Other matches',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                ...matches.asMap().entries.map(
-                      (entry) => ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: CircleAvatar(
-                          backgroundImage: entry.value.imageUrl != null
-                              ? CachedNetworkImageProvider(
-                                  entry.value.imageUrl!,
-                                )
-                              : null,
-                          child: entry.value.imageUrl == null
-                              ? const Icon(Icons.pets)
-                              : null,
-                        ),
-                        title: Text(entry.value.displayName()),
-                        subtitle: Text(
-                          entry.value.scientificName,
-                          style: const TextStyle(fontStyle: FontStyle.italic),
-                        ),
-                        trailing: entry.key == matchIndex
-                            ? const Icon(
-                                Icons.check_circle,
-                                color: AppColors.success,
-                              )
-                            : null,
+                _ChartSection(
+                  title: 'Other matches',
+                  child: Column(
+                    children: matches.asMap().entries.map((entry) {
+                      return _OtherMatchRow(
+                        imageUrl: entry.value.imageUrl,
+                        title: entry.value.displayName(),
+                        subtitle: entry.value.scientificName,
+                        selected: entry.key == matchIndex,
                         onTap: () => onMatchIndexChanged(entry.key),
-                      ),
-                    ),
+                      );
+                    }).toList(),
+                  ),
+                ),
               ],
             ],
           ),
@@ -237,7 +331,8 @@ class _SpeciesMatchView extends StatelessWidget {
               if (heroImageUrl != null)
                 'photoUrl': Uri.encodeComponent(heroImageUrl!),
             };
-            final q = params.entries.map((e) => '${e.key}=${e.value}').join('&');
+            final q =
+                params.entries.map((e) => '${e.key}=${e.value}').join('&');
             context.push('/sightings/add?$q');
           },
         ),
@@ -263,72 +358,56 @@ class _InatMatchView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hit = results[matchIndex.clamp(0, results.length - 1)];
+    final hit = results[matchIndex.clamp(0, results.length - 1).toInt()];
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return Column(
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.all(AppSpacing.md),
             children: [
               if (ai != null) ...[
                 _AiBanner(ai: ai!, created: false),
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: AppSpacing.md),
               ],
-              _MatchDots(
-                count: results.length.clamp(0, 5),
+              _MatchBars(
+                count: results.length > 5 ? 5 : results.length,
                 activeIndex: matchIndex,
               ),
-              const SizedBox(height: AppSpacing.lg),
-              if (heroImageUrl != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(28),
-                  child: CachedNetworkImage(
-                    imageUrl: heroImageUrl!,
-                    height: 240,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    placeholder: (_, __) => Container(
-                      color: AppColors.surfaceDark,
-                      child: const Center(child: CircularProgressIndicator()),
-                    ),
-                    errorWidget: (_, __, ___) => Container(
-                      color: AppColors.surfaceDark,
-                      child: const Icon(Icons.image_not_supported_outlined, color: Colors.white38),
-                    ),
-                  ),
-                ),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.md),
+              _HeroImage(imageUrl: heroImageUrl),
+              const SizedBox(height: AppSpacing.md),
               Text(
                 hit.commonName ?? hit.scientificName,
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: textTheme.headlineMedium,
               ),
-              Text(
-                hit.scientificName,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: AppColors.textSecondary,
-                      fontStyle: FontStyle.italic,
-                    ),
-              ),
-              const SizedBox(height: AppSpacing.md),
+              if (hit.commonName != null)
+                Text(
+                  hit.scientificName,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              const SizedBox(height: AppSpacing.sm),
               OceanTagRow(
                 tags: [
                   const OceanTag(label: 'iNaturalist AI'),
                   OceanTag(
                     label: '${(hit.confidence * 100).round()}% confidence',
-                    color: AppColors.accent.withValues(alpha: 0.12),
-                    textColor: AppColors.primary,
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.md),
-              const _InfoCard(
+              const SizedBox(height: AppSpacing.lg),
+              _ChartSection(
                 title: 'Not in Benthyo yet',
-                body:
-                    'This species is not in our catalog yet. You can still log a sighting manually or suggest it to your operator.',
+                child: Text(
+                  'This species is not in our catalog yet. You can still log '
+                  'a sighting manually or suggest it to your operator.',
+                  style: textTheme.bodyMedium?.copyWith(height: 1.5),
+                ),
               ),
             ],
           ),
@@ -352,39 +431,32 @@ class _EmptyPhotoResult extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (imageUrl != null)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: CachedNetworkImage(
-                imageUrl: imageUrl!,
-                height: 180,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                placeholder: (_, __) => Container(
-                  color: AppColors.surfaceDark,
-                  child: const Center(child: CircularProgressIndicator()),
-                ),
-                errorWidget: (_, __, ___) => Container(
-                  color: AppColors.surfaceDark,
-                  child: const Icon(Icons.image_not_supported_outlined, color: Colors.white38),
-                ),
-              ),
-            ),
+          if (imageUrl != null) _HeroImage(imageUrl: imageUrl, height: 180),
           const SizedBox(height: AppSpacing.lg),
           if (ai != null) ...[
             _AiBanner(ai: ai!, created: false),
             const SizedBox(height: AppSpacing.lg),
           ] else
-            const Text('No species matches for this photo'),
+            Text(
+              'No species matches for this photo',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+            ),
           const SizedBox(height: AppSpacing.md),
-          FilledButton(
-            onPressed: () => context.pop(),
-            child: const Text('Try another photo'),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () => context.pop(),
+              child: const Text('Try another photo'),
+            ),
           ),
         ],
       ),
@@ -403,75 +475,79 @@ class _AiBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context).languageCode;
     final confidencePct = (ai.confidence * 100).round();
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: scheme.outline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.auto_awesome,
-                  size: 18, color: AppColors.primary),
-              const SizedBox(width: AppSpacing.sm),
               Text(
-                'AI identification',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
+                'AI IDENTIFICATION',
+                style: textTheme.labelMedium?.copyWith(
+                  color: scheme.onSecondaryContainer,
+                  letterSpacing: 1.2,
+                ),
               ),
               const Spacer(),
               Text(
                 '$confidencePct%',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+                style: textTheme.labelMedium?.copyWith(
+                  color: scheme.onSecondaryContainer,
+                ),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             ai.displayName(locale: locale),
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w700,
-                ),
+            style: textTheme.titleLarge?.copyWith(
+              color: scheme.onSecondaryContainer,
+            ),
           ),
           if (ai.scientificName != null)
             Text(
               ai.scientificName!,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontStyle: FontStyle.italic,
-                  ),
+              style: textTheme.bodyMedium?.copyWith(
+                color: scheme.onSecondaryContainer,
+                fontStyle: FontStyle.italic,
+              ),
             ),
           if (ai.rationale != null) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(
               ai.rationale!,
-              style: Theme.of(context).textTheme.bodyMedium,
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.onSecondaryContainer,
+                height: 1.5,
+              ),
             ),
           ],
           if (created) ...[
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.sm),
             Row(
               children: [
-                const Icon(Icons.add_circle_outline,
-                    size: 16, color: AppColors.success),
-                const SizedBox(width: AppSpacing.xs),
+                Icon(
+                  Icons.check,
+                  size: 14,
+                  color: scheme.onSecondaryContainer,
+                ),
+                const SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     'Added to the Benthyo catalog — details will improve soon.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSecondaryContainer,
+                    ),
                   ),
                 ),
               ],
@@ -483,158 +559,219 @@ class _AiBanner extends StatelessWidget {
   }
 }
 
-class _MatchDots extends StatelessWidget {
-  const _MatchDots({required this.count, required this.activeIndex});
+class _MatchBars extends StatelessWidget {
+  const _MatchBars({required this.count, required this.activeIndex});
 
   final int count;
   final int activeIndex;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: List.generate(
         count,
         (index) => Container(
-          width: 8,
-          height: 8,
-          margin: const EdgeInsets.symmetric(horizontal: 4),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: index == activeIndex
-                ? AppColors.primary
-                : AppColors.textSecondary.withValues(alpha: 0.35),
-          ),
+          width: index == activeIndex ? 18 : 8,
+          height: 2,
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          color: index == activeIndex ? scheme.onSurface : scheme.outline,
         ),
       ),
     );
   }
 }
 
-class _HeroPhoto extends StatelessWidget {
-  const _HeroPhoto({
-    required this.species,
-    this.overrideImageUrl,
-  });
+class _HeroImage extends StatelessWidget {
+  const _HeroImage({this.imageUrl, this.height = 240});
 
-  final Species species;
-  final String? overrideImageUrl;
+  final String? imageUrl;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
-    final imageUrl = overrideImageUrl ?? species.imageUrl;
-
-    return Stack(
-      alignment: Alignment.bottomCenter,
-      clipBehavior: Clip.none,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: imageUrl != null
-              ? CachedNetworkImage(
-                  imageUrl: imageUrl,
-                  height: 240,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  placeholder: (_, __) => Container(
-                    color: AppColors.surfaceDark,
-                    child: const Center(child: CircularProgressIndicator()),
-                  ),
-                  errorWidget: (_, __, ___) => Container(
-                    color: AppColors.surfaceDark,
-                    child: const Icon(Icons.image_not_supported_outlined, color: Colors.white38),
-                  ),
-                )
-              : Container(
-                  height: 240,
-                  color: AppColors.surfaceDark,
-                  child:
-                      const Icon(Icons.image, size: 64, color: Colors.white24),
+    final scheme = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: imageUrl != null
+          ? CachedNetworkImage(
+              imageUrl: imageUrl!,
+              height: height,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              placeholder: (_, __) => Container(
+                height: height,
+                color: scheme.surfaceContainerHighest,
+                child: const Center(child: CircularProgressIndicator()),
+              ),
+              errorWidget: (_, __, ___) => Container(
+                height: height,
+                color: scheme.surfaceContainerHighest,
+                child: Icon(
+                  Icons.image_not_supported_outlined,
+                  color: scheme.onSurfaceVariant,
                 ),
-        ),
-        Positioned(
-          bottom: -28,
-          child: CircleAvatar(
-            radius: 34,
-            backgroundColor: Colors.white,
-            child: CircleAvatar(
-              radius: 30,
-              backgroundImage: imageUrl != null
-                  ? CachedNetworkImageProvider(imageUrl)
-                  : null,
-              child: imageUrl == null
-                  ? const Icon(Icons.pets, color: AppColors.primary)
-                  : null,
+              ),
+            )
+          : Container(
+              height: height,
+              color: scheme.surfaceContainerHighest,
+              child: Icon(
+                Icons.image_outlined,
+                size: 48,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
-          ),
-        ),
-      ],
     );
   }
 }
 
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({
+class _OtherMatchRow extends StatelessWidget {
+  const _OtherMatchRow({
+    required this.imageUrl,
     required this.title,
-    this.rows = const [],
-    this.body,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
   });
 
+  final String? imageUrl;
   final String title;
-  final List<(String, String)> rows;
-  final String? body;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.black12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w700,
-                ),
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Material(
+      color: selected ? scheme.secondaryContainer : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: scheme.outline)),
           ),
-          const SizedBox(height: AppSpacing.md),
-          if (body != null)
-            Text(body!)
-          else
-            ...rows.map(
-              (row) => Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Row(
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: imageUrl != null
+                      ? CachedNetworkImage(
+                          imageUrl: imageUrl!,
+                          fit: BoxFit.cover,
+                          placeholder: (_, __) => Container(
+                            color: scheme.surfaceContainerHighest,
+                          ),
+                          errorWidget: (_, __, ___) => const SpeciesThumb(
+                            width: 40,
+                            height: 40,
+                          ),
+                        )
+                      : const SpeciesThumb(width: 40, height: 40),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      width: 120,
-                      child: Text(
-                        '${row.$1}:',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        row.$2,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                    Text(title, style: textTheme.bodyMedium),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontStyle: FontStyle.italic,
                       ),
                     ),
                   ],
                 ),
               ),
+              if (selected)
+                Icon(
+                  Icons.check,
+                  size: 18,
+                  color: scheme.onSurface,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChartSection extends StatelessWidget {
+  const _ChartSection({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title.toUpperCase(),
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                letterSpacing: 1.2,
+              ),
+        ),
+        const SizedBox(height: 6),
+        Container(height: 1, color: scheme.outline),
+        const SizedBox(height: AppSpacing.sm),
+        child,
+      ],
+    );
+  }
+}
+
+class _TaxonomyRow extends StatelessWidget {
+  const _TaxonomyRow(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: scheme.outline)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              label.toUpperCase(),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    letterSpacing: 1,
+                  ),
             ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              value,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
         ],
       ),
     );
@@ -656,39 +793,72 @@ class _BottomActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Row(
-          children: [
-            FloatingActionButton(
-              heroTag: 'retake',
-              backgroundColor: Colors.amber,
-              foregroundColor: AppColors.primary,
-              onPressed: onRetake,
-              child: const Icon(Icons.photo_camera),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            IconButton.filledTonal(
-              onPressed: detailsEnabled ? onDetails : null,
-              icon: const Icon(Icons.open_in_new),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                  backgroundColor: AppColors.primary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                onPressed: onAddToLifeList,
-                child: const Text('Add to Life List'),
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outline)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Row(
+            children: [
+              _SquareAction(
+                icon: Icons.photo_camera_outlined,
+                tooltip: 'Try another photo',
+                onPressed: onRetake,
               ),
+              const SizedBox(width: AppSpacing.sm),
+              _SquareAction(
+                icon: Icons.open_in_new,
+                tooltip: 'Open species details',
+                onPressed: detailsEnabled ? onDetails : null,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: FilledButton(
+                  onPressed: onAddToLifeList,
+                  child: const Text('Add to life list'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SquareAction extends StatelessWidget {
+  const _SquareAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(48, 48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
-          ],
+          ),
+          onPressed: onPressed,
+          child: Icon(icon, size: 20),
         ),
       ),
     );

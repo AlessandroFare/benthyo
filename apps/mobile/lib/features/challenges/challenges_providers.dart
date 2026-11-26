@@ -40,7 +40,7 @@ class ChallengesRepository {
   Future<List<LeaderboardEntry>> fetchMonthlyLeaderboard({
     int limit = 50,
   }) async {
-    final data = await _client.rpc(
+    final data = await _client.rpc<List<Map<String, dynamic>>>(
       'monthly_species_leaderboard',
       params: {'p_limit': limit},
     );
@@ -54,14 +54,10 @@ final challengesRepositoryProvider = Provider<ChallengesRepository>((ref) {
 });
 
 /// Fetches the current month's species leaderboard.
-/// Returns an empty list when the user is offline or the RPC fails.
+/// Errors propagate so the screen can show its retry state.
 final monthlyLeaderboardProvider =
     FutureProvider<List<LeaderboardEntry>>((ref) async {
-  try {
-    return await ref
-        .watch(challengesRepositoryProvider)
-        .fetchMonthlyLeaderboard();
-  } catch (_) {
-    return [];
-  }
+  return ref
+      .watch(challengesRepositoryProvider)
+      .fetchMonthlyLeaderboard();
 });

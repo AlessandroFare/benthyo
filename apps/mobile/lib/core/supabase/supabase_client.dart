@@ -19,6 +19,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
+import '../config/api_config.dart';
 import '../offline/sync_manager.dart';
 
 // ---------------------------------------------------------------------------
@@ -134,20 +135,14 @@ final syncManagerProvider = Provider<SyncManager>((ref) {
   ref.listen(authStateProvider, (_, __) {
     final session = ref.read(supabaseClientProvider).auth.currentSession;
     mgr.configure(
-      apiBase: const String.fromEnvironment(
-        'API_URL',
-        defaultValue: 'http://localhost:3000/api/v1',
-      ),
+      apiBase: ApiConfig.baseUrl,
       accessToken: session?.accessToken,
     );
   });
   // Configure once with the current session (if any).
   final session = ref.read(supabaseClientProvider).auth.currentSession;
   mgr.configure(
-    apiBase: const String.fromEnvironment(
-      'API_URL',
-      defaultValue: 'http://localhost:3000/api/v1',
-    ),
+    apiBase: ApiConfig.baseUrl,
     accessToken: session?.accessToken,
   );
   return mgr;
@@ -180,6 +175,10 @@ final isOnlineStreamProvider = Provider<AsyncValue<bool>>((ref) {
 final pendingSyncCountProvider = FutureProvider<int>((ref) async {
   return ref.read(syncManagerProvider).pendingCount();
 });
+
+/// Bumped after a queue drain so lists backed by the local cache refetch and
+/// their PENDING SYNC badges clear without a manual pull-to-refresh.
+final syncEpochProvider = StateProvider<int>((ref) => 0);
 
 /// Detailed offline queue for settings UI.
 final pendingSyncItemsProvider = FutureProvider<List<SyncQueueItem>>((ref) async {
@@ -231,9 +230,11 @@ final autoSyncCoordinatorProvider = Provider<void>((ref) {
         final user = ref.read(currentUserProvider);
         if (user == null) return;
         // Fire-and-forget; failures bump retryCount in SyncManager.
-        ref.read(syncManagerProvider).syncPending().then(
-              (_) => ref.invalidate(pendingSyncCountProvider),
-            );
+        ref.read(syncManagerProvider).syncPending().then((_) {
+          ref.invalidate(pendingSyncCountProvider);
+          // After the drain, so the refetch sees the server's rows.
+          ref.read(syncEpochProvider.notifier).state++;
+        });
       }
     },
   );
@@ -243,9 +244,10 @@ final autoSyncCoordinatorProvider = Provider<void>((ref) {
   // signed in" path).
   ref.listen(currentUserProvider, (prev, next) {
     if (prev == null && next != null) {
-      ref.read(syncManagerProvider).syncPending().then(
-            (_) => ref.invalidate(pendingSyncCountProvider),
-          );
+      ref.read(syncManagerProvider).syncPending().then((_) {
+        ref.invalidate(pendingSyncCountProvider);
+        ref.read(syncEpochProvider.notifier).state++;
+      });
     }
   });
 

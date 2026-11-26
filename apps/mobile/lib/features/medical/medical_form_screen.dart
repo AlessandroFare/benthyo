@@ -111,7 +111,7 @@ class _MedicalFormScreenState extends ConsumerState<MedicalFormScreen> {
               Text(
                 'Answer honestly. Any "yes" means consult a dive physician before diving.',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
               ),
               const SizedBox(height: AppSpacing.md),

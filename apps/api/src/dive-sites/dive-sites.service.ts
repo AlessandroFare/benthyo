@@ -60,6 +60,10 @@ export class DiveSitesService {
 
     let builder = client.from('dive_sites').select('*', { count: 'exact' });
 
+    // Registry-only wrecks (Wikidata, EMODnet) stay in the table but out of the
+    // default browse view; a caller can still ask for them explicitly.
+    builder = builder.eq('site_status', query.site_status ?? 'dive_site');
+
     if (query.country_code) builder = builder.eq('country_code', query.country_code);
     if (query.difficulty) builder = builder.eq('difficulty', query.difficulty);
     if (query.site_type) builder = builder.eq('site_type', query.site_type);
@@ -107,6 +111,7 @@ export class DiveSitesService {
     const result = await client
       .from('dive_sites')
       .select('*', { count: 'exact' })
+      .eq('site_status', 'dive_site')
       .textSearch('search_tsv', query.q, { type: 'websearch', config: 'simple' })
       .order('name')
       .range(query.offset, query.offset + query.limit - 1);

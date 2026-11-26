@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:benthyo/core/models/species.dart';
+import 'package:benthyo/features/species/species_identify_providers.dart';
 import 'package:benthyo/features/species/species_providers.dart';
 
 Species _species({
@@ -104,6 +106,25 @@ void main() {
       ];
 
       expect(rankSpeciesMatches(list, 'shark'), isEmpty);
+    });
+  });
+
+  group('photo identify consent', () {
+    test('starts declined, persists a grant and a withdrawal', () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = PhotoIdentifyConsentNotifier();
+      addTearDown(notifier.dispose);
+
+      expect(await notifier.stream.first, isFalse);
+      await notifier.grant();
+
+      expect(notifier.state, isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('photo_identify_consent'), isTrue);
+
+      await notifier.revoke();
+      expect(notifier.state, isFalse);
+      expect(prefs.getBool('photo_identify_consent'), isFalse);
     });
   });
 }

@@ -2,9 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/config/api_config.dart';
+import '../../../core/settings/units.dart';
 import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_theme.dart';
 
@@ -42,85 +44,125 @@ Future<void> showSiteReviewSheet(
   WidgetRef ref,
   String siteId,
 ) async {
+  // Reviews are written, so a signed-out visitor signs in first and comes
+  // back to this site rather than filling a form that cannot be sent.
+  if (ref.read(currentUserProvider) == null) {
+    await context.push(
+      '/login?next=${Uri.encodeComponent('/dive-sites/$siteId')}',
+    );
+    return;
+  }
+
   var rating = 4;
   final bodyController = TextEditingController();
   final visController = TextEditingController();
+  final units = ref.read(unitsProvider);
+  final scheme = Theme.of(context).colorScheme;
 
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    showDragHandle: true,
+    backgroundColor: scheme.surfaceContainerHighest,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(AppRadius.lg),
+      ),
+    ),
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(
         left: AppSpacing.md,
         right: AppSpacing.md,
-        top: AppSpacing.md,
+        top: AppSpacing.sm,
         bottom: MediaQuery.of(ctx).viewInsets.bottom + AppSpacing.lg,
       ),
       child: StatefulBuilder(
-        builder: (ctx, setState) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Review this site',
-              style: Theme.of(ctx).textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(5, (i) {
-                return IconButton(
-                  onPressed: () => setState(() => rating = i + 1),
-                  icon: Icon(
-                    i < rating ? Icons.star : Icons.star_border,
-                    color: AppColors.accent,
-                  ),
-                );
-              }),
-            ),
-            TextField(
-              controller: visController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Visibility (m, optional)',
-              ),
-            ),
-            TextField(
-              controller: bodyController,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Conditions, entry, hazards…',
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            FilledButton(
-              onPressed: () async {
-                try {
-                  await submitSiteReview(
-                    ref: ref,
-                    siteId: siteId,
-                    rating: rating,
-                    body: bodyController.text,
-                    visibilityM: double.tryParse(visController.text),
+        builder: (ctx, setState) {
+          final textTheme = Theme.of(ctx).textTheme;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Review this site', style: textTheme.headlineSmall),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(5, (i) {
+                  final selected = i < rating;
+                  return GestureDetector(
+                    onTap: () => setState(() => rating = i + 1),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(
+                        color: selected ? scheme.primary : Colors.transparent,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        border: Border.all(
+                          color: selected ? scheme.primary : scheme.outline,
+                        ),
+                      ),
+                      child: Text(
+                        '${i + 1}',
+                        style: textTheme.labelMedium?.copyWith(
+                          color: selected
+                              ? scheme.onPrimary
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   );
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Review submitted')),
+                }),
+              ),
+              TextField(
+                controller: visController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText:
+                      'Visibility (${units.depthUnit}, optional)',
+                ),
+              ),
+              TextField(
+                controller: bodyController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Conditions, entry, hazards…',
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              FilledButton(
+                onPressed: () async {
+                  final rawVis = double.tryParse(visController.text);
+                  try {
+                    await submitSiteReview(
+                      ref: ref,
+                      siteId: siteId,
+                      rating: rating,
+                      body: bodyController.text,
+                      visibilityM: rawVis == null
+                          ? null
+                          : units.depthFromDisplay(rawVis),
                     );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Review submitted')),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('$e')),
+                      );
+                    }
                   }
-                } catch (e) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('$e')),
-                    );
-                  }
-                }
-              },
-              child: const Text('Submit review'),
-            ),
-          ],
-        ),
+                },
+                child: const Text('Submit review'),
+              ),
+            ],
+          );
+        },
       ),
     ),
   );

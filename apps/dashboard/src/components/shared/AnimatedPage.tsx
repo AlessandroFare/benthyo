@@ -1,4 +1,4 @@
-import { motion, type Variants, type HTMLMotionProps } from "framer-motion";
+import { motion, useReducedMotion, type Variants, type HTMLMotionProps } from "framer-motion";
 import { type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -50,9 +50,10 @@ interface AnimatedPageProps extends Omit<HTMLMotionProps<"div">, "variants" | "i
  *   </AnimatedPage>
  */
 export function AnimatedPage({ children, className, ...rest }: AnimatedPageProps) {
+  const reduceMotion = useReducedMotion();
   return (
     <motion.div
-      initial="hidden"
+      initial={reduceMotion ? false : "hidden"}
       animate="visible"
       variants={containerVariants}
       className={cn("space-y-6", className)}

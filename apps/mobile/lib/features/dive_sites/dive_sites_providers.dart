@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/models/dive_site.dart';
 import '../../core/models/dive_site_filters.dart';
+import '../../core/models/nearby_site.dart';
 import '../../core/models/recent_diver.dart';
 import '../../core/models/seasonal_forecast.dart';
 import '../../core/models/site_conditions.dart';
+import '../../core/models/site_public_card.dart';
 import '../../core/supabase/supabase_client.dart';
 
 class DiveSitesRepository {
@@ -13,9 +16,16 @@ class DiveSitesRepository {
 
   final SupabaseClient _client;
 
-  Future<List<DiveSite>> fetchAll({int limit = 5000}) async {
-    final data =
-        await _client.from('dive_sites').select().order('name').limit(limit);
+  // shortcut: the whole curated table in one request, capped at 8000 rows.
+  // Registry wrecks (25k) are excluded; if curated sites outgrow the cap the
+  // map needs server-side clustering or viewport paging.
+  Future<List<DiveSite>> fetchAll({int limit = 8000}) async {
+    final data = await _client
+        .from('dive_sites')
+        .select()
+        .eq('site_status', 'dive_site')
+        .order('name')
+        .limit(limit);
     final rows = (data as List).cast<Map<String, dynamic>>();
     return rows.map(DiveSite.fromJson).toList();
   }
@@ -28,11 +38,13 @@ class DiveSitesRepository {
   }
 
   Future<List<DiveSite>> search(String query) async {
-    if (query.trim().isEmpty) return fetchAll();
+    final q = query.trim();
+    if (q.isEmpty) return fetchAll();
+    final safe = q.replaceAll(RegExp(r'[,()]'), ' ');
     final data = await _client
         .from('dive_sites')
         .select()
-        .or('name.ilike.%$query%,region.ilike.%$query%')
+        .or('name.ilike.%$safe%,region.ilike.%$safe%')
         .limit(50);
     final rows = (data as List).cast<Map<String, dynamic>>();
     return rows.map(DiveSite.fromJson).toList();
@@ -44,6 +56,34 @@ class DiveSitesRepository {
       params: {'p_site_id': siteId},
     );
     return SiteConditions.fromJson(data);
+  }
+
+  /// Community totals for a site. The RPC returns SQL NULL when the site does
+  /// not exist, so a missing row is `null` rather than an empty card.
+  Future<SitePublicCard?> fetchPublicCard(String siteId) async {
+    final data = await _client.rpc<Map<String, dynamic>>(
+      'site_public_card',
+      params: {'p_site_id': siteId},
+    );
+    if (data.isEmpty) return null;
+    return SitePublicCard.fromJson(data);
+  }
+
+  /// Sites within [radiusKm] of [point], nearest first. Includes the point
+  /// itself when it is a dive site; the caller filters that out.
+  Future<List<NearbySite>> fetchNearbySites(
+    LatLng point, {
+    double radiusKm = 100,
+  }) async {
+    final data = await _client.rpc<List<Map<String, dynamic>>>(
+      'nearby_dive_sites',
+      params: {
+        'p_lat': point.latitude,
+        'p_lng': point.longitude,
+        'p_radius_km': radiusKm,
+      },
+    );
+    return data.cast<Map<String, dynamic>>().map(NearbySite.fromJson).toList();
   }
 
   Future<List<SpeciesHeatmapRow>> fetchSpeciesHeatmap(String speciesId) async {
@@ -73,7 +113,10 @@ class DiveSitesRepository {
   /// supports country, region, difficulty, site type, access type,
   /// min/max depth, verified-only, and sort.
   Future<List<DiveSite>> fetchFiltered(DiveSiteFilters filters) async {
-    var query = _client.from('dive_sites').select();
+    var query = _client
+        .from('dive_sites')
+        .select()
+        .eq('site_status', 'dive_site');
     if (filters.countryCode != null) {
       query = query.eq('country_code', filters.countryCode!);
     }
@@ -99,13 +142,12 @@ class DiveSitesRepository {
       query = query.eq('verified', true);
     }
     if (filters.query.trim().isNotEmpty) {
-      // Note: this hits the tsvector index defined in migration 004.
-      final q = filters.query.trim();
+      final q = filters.query.trim().replaceAll(RegExp(r'[,()]'), ' ');
       query = query.or('name.ilike.%$q%,region.ilike.%$q%');
     }
     final ascending = filters.sortBy == DiveSiteSort.name ||
         filters.sortBy == DiveSiteSort.country;
-    final data = await query.order(filters.sortBy.dbColumn, ascending: ascending).limit(2000);
+    final data = await query.order(filters.sortBy.dbColumn, ascending: ascending).limit(5000);
     final rows = (data as List).cast<Map<String, dynamic>>();
     return rows.map(DiveSite.fromJson).toList();
   }
@@ -116,6 +158,7 @@ class DiveSitesRepository {
     final data = await _client
         .from('dive_sites')
         .select('country_code, region')
+        .eq('site_status', 'dive_site')
         .not('country_code', 'is', null)
         .limit(2000);
     final rows = (data as List).cast<Map<String, dynamic>>();
@@ -165,6 +208,19 @@ class DiveSitesRepository {
       },
     );
     return SeasonalForecast.fromJson(data);
+  }
+
+  /// The centres that run this site, linked through `operator_dive_sites`
+  /// (public read), so the site page can point a diver at someone to dive with.
+  Future<List<SiteOperator>> fetchSiteOperators(String siteId) async {
+    final data = await _client
+        .from('operator_dive_sites')
+        .select('operator:operators!operator_id(id, name, slug, operator_type)')
+        .eq('dive_site_id', siteId);
+    return (data as List)
+        .cast<Map<String, dynamic>>()
+        .map(SiteOperator.fromJson)
+        .toList();
   }
 }
 
@@ -235,4 +291,44 @@ final diveSiteSearchProvider =
 final siteConditionsProvider =
     FutureProvider.family<SiteConditions, String>((ref, siteId) {
   return ref.watch(diveSitesRepositoryProvider).fetchConditions(siteId);
+});
+
+final sitePublicCardProvider =
+    FutureProvider.family<SitePublicCard?, String>((ref, siteId) {
+  return ref.watch(diveSitesRepositoryProvider).fetchPublicCard(siteId);
+});
+
+final nearbySitesProvider =
+    FutureProvider.family<List<NearbySite>, LatLng>((ref, point) {
+  return ref.watch(diveSitesRepositoryProvider).fetchNearbySites(point);
+});
+
+/// A dive centre that runs a given site.
+class SiteOperator {
+  const SiteOperator({
+    required this.id,
+    required this.name,
+    required this.slug,
+    required this.type,
+  });
+
+  final String id;
+  final String name;
+  final String slug;
+  final String type;
+
+  factory SiteOperator.fromJson(Map<String, dynamic> json) {
+    final op = json['operator'] as Map<String, dynamic>? ?? json;
+    return SiteOperator(
+      id: op['id'] as String,
+      name: op['name'] as String,
+      slug: op['slug'] as String,
+      type: (op['operator_type'] as String? ?? '').replaceAll('_', ' '),
+    );
+  }
+}
+
+final siteOperatorsProvider =
+    FutureProvider.family<List<SiteOperator>, String>((ref, siteId) {
+  return ref.watch(diveSitesRepositoryProvider).fetchSiteOperators(siteId);
 });

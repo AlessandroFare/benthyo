@@ -36,6 +36,16 @@ const SettingsPage = lazy(() =>
 const CorrectionsPage = lazy(() =>
   import("@/pages/Corrections").then((m) => ({ default: m.CorrectionsPage })),
 );
+const SiteSuggestionsPage = lazy(() =>
+  import("@/pages/SiteSuggestions").then((m) => ({
+    default: m.SiteSuggestionsPage,
+  })),
+);
+const ListingClaimsPage = lazy(() =>
+  import("@/pages/ListingClaims").then((m) => ({
+    default: m.ListingClaimsPage,
+  })),
+);
 const RentalGearPage = lazy(() =>
   import("@/pages/RentalGear").then((m) => ({ default: m.RentalGearPage })),
 );
@@ -60,6 +70,15 @@ const EmbedPrepPage = lazy(() =>
 const EmbedSiteGeneratorPage = lazy(() =>
   import("@/pages/EmbedSite").then((m) => ({ default: m.EmbedSiteGeneratorPage })),
 );
+const PrivacyPage = lazy(() =>
+  import("@/pages/Legal").then((m) => ({ default: m.PrivacyPage })),
+);
+const TermsPage = lazy(() =>
+  import("@/pages/Legal").then((m) => ({ default: m.TermsPage })),
+);
+const AccountDeletionPage = lazy(() =>
+  import("@/pages/Legal").then((m) => ({ default: m.AccountDeletionPage })),
+);
 
 function PageLoader({ children }: { children: ReactNode }) {
   return (
@@ -72,6 +91,30 @@ export default function App() {
 
   return (
     <Routes>
+      <Route
+        path="/privacy"
+        element={
+          <PageLoader>
+            <PrivacyPage />
+          </PageLoader>
+        }
+      />
+      <Route
+        path="/terms"
+        element={
+          <PageLoader>
+            <TermsPage />
+          </PageLoader>
+        }
+      />
+      <Route
+        path="/account-deletion"
+        element={
+          <PageLoader>
+            <AccountDeletionPage />
+          </PageLoader>
+        }
+      />
       <Route
         path="/login"
         element={
@@ -196,6 +239,22 @@ export default function App() {
           element={
             <PageLoader>
               <CorrectionsPage />
+            </PageLoader>
+          }
+        />
+        <Route
+          path="site-suggestions"
+          element={
+            <PageLoader>
+              <SiteSuggestionsPage />
+            </PageLoader>
+          }
+        />
+        <Route
+          path="listing-claims"
+          element={
+            <PageLoader>
+              <ListingClaimsPage />
             </PageLoader>
           }
         />

@@ -1,14 +1,5 @@
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Fish, MapPin } from "lucide-react";
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { useSpeciesDetail } from "@/hooks/useSpecies";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageSkeleton } from "@/components/shared/LoadingSkeleton";
@@ -31,6 +22,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatNumber } from "@/lib/utils";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function SpeciesDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -72,7 +65,7 @@ export function SpeciesDetailPage() {
       </AnimatedItem>
 
       <AnimatedItem>
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-1">
           <CardHeader>
             <CardTitle className="italic">{species.scientific_name}</CardTitle>
@@ -85,7 +78,7 @@ export function SpeciesDetailPage() {
               <img
                 src={species.photo_url}
                 alt={species.common_name ?? species.scientific_name}
-                className="aspect-video w-full rounded-lg object-cover"
+                className="aspect-video w-full rounded-sm border border-border object-cover"
               />
             )}
             <div className="grid grid-cols-2 gap-4">
@@ -135,32 +128,37 @@ export function SpeciesDetailPage() {
 
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Monthly Trend</CardTitle>
-            <CardDescription>Sighting frequency over time</CardDescription>
+            <CardTitle>Best months</CardTitle>
+            <CardDescription>
+              Months when this species is most often recorded at your sites
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            {species.monthly_trend.length === 0 ? (
+            {species.best_months.length === 0 ? (
               <EmptyState
                 icon={Fish}
-                title="No trend data"
-                description="Monthly trends will appear as sightings accumulate."
+                title="No season data"
+                description="Seasonality appears once sightings accumulate."
                 className="py-8"
               />
             ) : (
-              <ResponsiveContainer width="100%" height={280}>
-                <LineChart data={species.monthly_trend}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                  <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} />
-                  <Tooltip />
-                  <Line
-                    type="monotone"
-                    dataKey="value"
-                    stroke="hsl(201, 96%, 32%)"
-                    strokeWidth={2}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+              <div className="grid grid-cols-6 gap-2 sm:grid-cols-12">
+                {MONTHS.map((month, index) => {
+                  const active = species.best_months.includes(index + 1);
+                  return (
+                    <div
+                      key={month}
+                      className={
+                        active
+                          ? "rounded-sm bg-primary px-2 py-3 text-center text-sm font-medium text-primary-foreground"
+                          : "rounded-sm bg-muted px-2 py-3 text-center text-sm text-muted-foreground"
+                      }
+                    >
+                      {month}
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </CardContent>
         </Card>
@@ -172,7 +170,7 @@ export function SpeciesDetailPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <MapPin className="h-5 w-5" />
-            Top Sites
+            Top sites
           </CardTitle>
           <CardDescription>
             Dive sites with the most sightings of this species

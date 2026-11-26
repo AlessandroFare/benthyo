@@ -7,6 +7,7 @@ import 'core/router/app_router.dart';
 import 'core/router/page_transitions.dart';
 import 'core/supabase/supabase_client.dart';
 import 'core/theme/app_theme.dart';
+import 'features/dive_logs/guest_draft_providers.dart';
 import 'features/profile/profile_providers.dart';
 
 const _sentryDsn = String.fromEnvironment('SENTRY_DSN', defaultValue: '');
@@ -40,6 +41,8 @@ class BenthyoApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(autoSyncCoordinatorProvider);
+    // Claims dives logged before the visitor had an account.
+    ref.watch(guestDraftAdopterProvider);
 
     final router = ref.watch(appRouterProvider);
     final themeMode = ref.watch(appThemeModeProvider);

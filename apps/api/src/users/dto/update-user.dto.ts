@@ -20,14 +20,14 @@ export class UpdateUserDto {
   @MaxLength(500)
   bio?: string;
 
-  @ApiPropertyOptional({ enum: ['OW', 'AOW', 'Rescue', 'Divemaster', 'Instructor'] })
+  @ApiPropertyOptional({ enum: ['none', 'OW', 'AOW', 'Rescue', 'Divemaster', 'Instructor'] })
   @IsOptional()
-  @IsEnum(['OW', 'AOW', 'Rescue', 'Divemaster', 'Instructor'])
+  @IsEnum(['none', 'OW', 'AOW', 'Rescue', 'Divemaster', 'Instructor'])
   certification_level?: CertLevel;
 
-  @ApiPropertyOptional({ enum: ['PADI', 'SSI', 'RAID', 'CMAS', 'SDI', 'other'] })
+  @ApiPropertyOptional({ enum: ['none', 'PADI', 'SSI', 'RAID', 'CMAS', 'SDI', 'other'] })
   @IsOptional()
-  @IsEnum(['PADI', 'SSI', 'RAID', 'CMAS', 'SDI', 'other'])
+  @IsEnum(['none', 'PADI', 'SSI', 'RAID', 'CMAS', 'SDI', 'other'])
   certification_agency?: CertAgency;
 
   @ApiPropertyOptional()
@@ -49,4 +49,34 @@ export class UpdateUserDto {
   @IsOptional()
   @IsBoolean()
   public_logbook?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  notify_likes?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  notify_comments?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  notify_mentions?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  notify_follows?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  notify_posts?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  notify_reviews?: boolean;
 }

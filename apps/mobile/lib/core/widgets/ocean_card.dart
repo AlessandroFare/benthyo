@@ -41,7 +41,6 @@ class _OceanCardState extends State<OceanCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     final card = AnimatedScale(
       scale: _pressed ? 0.98 : 1.0,
@@ -52,25 +51,13 @@ class _OceanCardState extends State<OceanCard> {
         margin: widget.margin,
         decoration: BoxDecoration(
           color: widget.gradient == null
-              ? (isDark ? AppColors.surfaceDark : Colors.white)
+              ? theme.colorScheme.surfaceContainerHighest
               : null,
           gradient: widget.gradient,
           borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(
-            color: widget.borderColor ??
-                (isDark
-                    ? AppColors.borderDark
-                    : Colors.black.withValues(alpha: 0.08)),
+            color: widget.borderColor ?? theme.colorScheme.outline,
           ),
-          boxShadow: [
-            if (!isDark)
-              BoxShadow(
-                color: AppColors.oceanDeep
-                    .withValues(alpha: _pressed ? 0.04 : 0.06),
-                blurRadius: _pressed ? 6 : 14,
-                offset: Offset(0, _pressed ? 1 : 4),
-              ),
-          ],
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -128,7 +115,7 @@ class OceanBadge extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: filled ? c : c.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppRadius.full),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

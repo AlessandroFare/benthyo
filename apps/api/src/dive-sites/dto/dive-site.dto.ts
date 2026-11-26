@@ -15,6 +15,7 @@ import {
 } from 'class-validator';
 import {
   AccessType,
+  DiveSiteStatus,
   SiteDifficulty,
   SiteType,
 } from '../../database/database.types';
@@ -47,6 +48,11 @@ export class ListDiveSitesDto extends PaginationDto {
   @IsBoolean()
   @Type(() => Boolean)
   verified?: boolean;
+
+  @ApiPropertyOptional({ enum: ['dive_site', 'wreck_registry'], default: 'dive_site' })
+  @IsOptional()
+  @IsEnum(['dive_site', 'wreck_registry'])
+  site_status?: DiveSiteStatus;
 
   @ApiPropertyOptional()
   @IsOptional()

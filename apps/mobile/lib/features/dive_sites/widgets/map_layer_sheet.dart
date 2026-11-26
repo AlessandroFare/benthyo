@@ -92,11 +92,10 @@ class MapLayerSheet extends StatefulWidget {
 }
 
 class _MapLayerSheetState extends State<MapLayerSheet> {
-  // Local mirror of the layer state so the sheet's own UI (switches,
-  // selected basemap chip) reflects taps immediately. The bottom sheet is
-  // a separate route from MapScreen, so a setState() on the parent does
-  // NOT rebuild this widget — without local state the switches/chips
-  // would look "stuck" even though the filtering itself works fine.
+  // Local mirror of the layer state so the sheet's own UI (switches, selected
+  // basemap stamp) reflects taps immediately. The bottom sheet is a separate
+  // route from MapScreen, so a setState() on the parent does NOT rebuild this
+  // widget.
   late DiveMapBasemap _basemap;
   late bool _showContours;
   late bool _showSeamarks;
@@ -144,81 +143,59 @@ class _MapLayerSheetState extends State<MapLayerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFF0D1825),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadius.lg),
+        ),
+        border: Border(top: BorderSide(color: scheme.outline)),
       ),
       child: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
+            AppSpacing.md,
             AppSpacing.sm,
-            AppSpacing.lg,
+            AppSpacing.md,
             AppSpacing.lg,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Handle
               Center(
                 child: Container(
                   width: 36,
                   height: 4,
                   margin: const EdgeInsets.only(top: AppSpacing.sm),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(999),
+                    color: scheme.outline,
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-
-              // Title
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      Icons.layers_outlined,
-                      color: AppColors.accent,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Dive map layers',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                      ),
-                      Text(
-                        'Basemaps, depth, currents & heatmaps',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.45),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+              Text(
+                'MAP LAYERS',
+                style: textTheme.labelMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  letterSpacing: 1.2,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text('Dive map layers', style: textTheme.headlineSmall),
+              Text(
+                'Basemaps, depth, currents & heatmaps',
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: AppSpacing.lg),
 
               // ── Basemap section ──────────────────────────────────────────
-              _SectionHeader(
-                icon: Icons.map_outlined,
-                label: 'Basemap',
-              ),
+              _SectionHeader(label: 'Basemap'),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.sm,
@@ -234,30 +211,24 @@ class _MapLayerSheetState extends State<MapLayerSheet> {
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 180),
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
                       ),
                       decoration: BoxDecoration(
-                        color: selected
-                            ? AppColors.accent.withValues(alpha: 0.18)
-                            : Colors.white.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(999),
+                        color: selected ? scheme.onSurface : null,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                         border: Border.all(
-                          color: selected
-                              ? AppColors.accent.withValues(alpha: 0.55)
-                              : Colors.white.withValues(alpha: 0.12),
-                          width: 0.9,
+                          color: selected ? scheme.onSurface : scheme.outline,
                         ),
                       ),
                       child: Text(
                         preset.label,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
+                        style: textTheme.labelMedium?.copyWith(
                           color: selected
-                              ? AppColors.accent
-                              : Colors.white.withValues(alpha: 0.75),
+                              ? scheme.surface
+                              : scheme.onSurfaceVariant,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w500,
                         ),
                       ),
                     ),
@@ -265,14 +236,9 @@ class _MapLayerSheetState extends State<MapLayerSheet> {
                 }).toList(),
               ),
               const SizedBox(height: AppSpacing.lg),
-              _Divider(),
 
               // ── Overlays section ─────────────────────────────────────────
-              const SizedBox(height: AppSpacing.md),
-              _SectionHeader(
-                icon: Icons.layers_outlined,
-                label: 'Overlays',
-              ),
+              _SectionHeader(label: 'Overlays'),
               const SizedBox(height: AppSpacing.xs),
 
               _OverlayTile(
@@ -297,8 +263,8 @@ class _MapLayerSheetState extends State<MapLayerSheet> {
               ),
               _OverlayTile(
                 icon: Icons.air,
-                title: 'Live ocean currents',
-                subtitle: 'NOAA/GFS via Open-Meteo — cyan arrows',
+                title: 'Surface currents (model)',
+                subtitle: 'Open-Meteo Marine — arrow direction and speed',
                 value: _showLiveCurrents,
                 onChanged: (v) {
                   setState(() => _showLiveCurrents = v);
@@ -317,61 +283,44 @@ class _MapLayerSheetState extends State<MapLayerSheet> {
               if (_showSpeciesHeatmap)
                 Padding(
                   padding: const EdgeInsets.only(
-                    left: AppSpacing.lg,
+                    left: AppSpacing.xs,
+                    top: AppSpacing.xs,
                     bottom: AppSpacing.sm,
                   ),
-                  child: GestureDetector(
-                    onTap: _handlePickSpecies,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.accent.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.accent.withValues(alpha: 0.30),
-                          width: 0.8,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.pets_outlined,
-                              size: 14, color: AppColors.accent),
-                          const SizedBox(width: 6),
-                          Text(
-                            _heatmapSpecies == null
-                                ? 'Choose species'
-                                : 'Change species',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.accent,
-                            ),
-                          ),
-                        ],
+                      onPressed: _handlePickSpecies,
+                      icon: const Icon(Icons.pets_outlined, size: 14),
+                      label: Text(
+                        _heatmapSpecies == null
+                            ? 'Choose species'
+                            : 'Change species',
                       ),
                     ),
                   ),
                 ),
 
-              _Divider(),
               const SizedBox(height: AppSpacing.md),
 
               // ── Cache section ────────────────────────────────────────────
-              _SectionHeader(
-                icon: Icons.download_outlined,
-                label: 'Offline cache',
-              ),
+              _SectionHeader(label: 'Offline cache'),
               const SizedBox(height: AppSpacing.xs),
 
               _OverlayTile(
                 icon: Icons.save_outlined,
                 title: 'Offline tile cache',
                 subtitle:
-                    '${widget.cacheStats} · pan/zoom to cache ${MapConfig.tileCacheMaxTiles} tiles max',
+                    '${widget.cacheStats} · basemap + overlays, ${MapConfig.tileCacheMaxTiles} tiles max',
                 value: _offlineCache,
                 onChanged: (v) {
                   setState(() => _offlineCache = v);
@@ -379,22 +328,18 @@ class _MapLayerSheetState extends State<MapLayerSheet> {
                 },
               ),
 
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.md),
               Container(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.04),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.08),
-                    width: 0.8,
-                  ),
+                  color: scheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(color: scheme.outline),
                 ),
                 child: Text(
-                  'Live currents are model estimates (~8 km resolution). Site cards also show diver-reported conditions when available.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.white.withValues(alpha: 0.45),
+                  'Currents are an ~8 km surface model; each site card shows the model time. Tiles and overlays are cached for offline use when the cache is on.',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSecondaryContainer,
                     height: 1.5,
                   ),
                 ),
@@ -410,31 +355,31 @@ class _MapLayerSheetState extends State<MapLayerSheet> {
 // ── Section header ──────────────────────────────────────────────────────────────
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.icon, required this.label});
-  final IconData icon;
+  const _SectionHeader({required this.label});
+
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 14, color: Colors.white.withValues(alpha: 0.45)),
-        const SizedBox(width: 6),
         Text(
           label.toUpperCase(),
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.8,
-            color: Colors.white.withValues(alpha: 0.45),
-          ),
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                letterSpacing: 1.2,
+              ),
         ),
+        const SizedBox(height: 6),
+        Container(height: 1, color: scheme.outline),
       ],
     );
   }
 }
 
-// ── Overlay tile (dark themed) ──────────────────────────────────────────────────
+// ── Overlay tile ────────────────────────────────────────────────────────────────
 
 class _OverlayTile extends StatelessWidget {
   const _OverlayTile({
@@ -453,78 +398,46 @@ class _OverlayTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => onChanged(!value),
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: value
-                    ? AppColors.accent.withValues(alpha: 0.12)
-                    : Colors.white.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                icon,
-                size: 18,
-                color: value
-                    ? AppColors.accent
-                    : Colors.white.withValues(alpha: 0.40),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white.withValues(alpha: 0.90),
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: scheme.outline)),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.white.withValues(alpha: 0.45),
+                    Text(
+                      subtitle,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Switch(
-              value: value,
-              onChanged: onChanged,
-              activeColor: AppColors.accent,
-              activeTrackColor: AppColors.accent.withValues(alpha: 0.25),
-              inactiveThumbColor: Colors.white.withValues(alpha: 0.35),
-              inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
-            ),
-          ],
+              Switch(
+                value: value,
+                onChanged: onChanged,
+              ),
+            ],
+          ),
         ),
       ),
-    );
-  }
-}
-
-// ── Section divider ─────────────────────────────────────────────────────────────
-
-class _Divider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Divider(
-      height: 1,
-      thickness: 0.8,
-      color: Colors.white.withValues(alpha: 0.08),
     );
   }
 }

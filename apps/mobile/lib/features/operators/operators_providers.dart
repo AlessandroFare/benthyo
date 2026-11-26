@@ -10,8 +10,14 @@ class OperatorsRepository {
   final SupabaseClient _client;
 
   Future<List<Operator>> fetchAll({int limit = 100}) async {
-    final data =
-        await _client.from('operators').select().order('name').limit(limit);
+    // Imported Google Maps dive centres are staged unclaimed; they stay out of
+    // the public list until an owner claims the listing.
+    final data = await _client
+        .from('operators')
+        .select()
+        .isFilter('metadata->>unclaimed', null)
+        .order('name')
+        .limit(limit);
     final rows = (data as List).cast<Map<String, dynamic>>();
     return rows.map(Operator.fromJson).toList();
   }

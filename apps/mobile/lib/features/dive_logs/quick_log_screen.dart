@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/models/enums.dart';
+import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/sounding.dart';
 import 'dive_logs_providers.dart';
 
 /// Minimal dive log flow — depth, duration, optional site (Apple Watch style).
@@ -19,10 +22,25 @@ class QuickLogScreen extends ConsumerStatefulWidget {
 }
 
 class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
-  int _depthM = 18;
+  double _depthM = 18;
   int _durationMin = 45;
+  DiveType _diveType = DiveType.scuba;
   bool _loading = false;
   DateTime _diveDate = dateOnly(DateTime.now());
+
+  /// Each type gets its own plausible starting depth, so switching to snorkel
+  /// never carries an 18 m default into a 5 m session.
+  void _setDiveType(DiveType type) {
+    if (type == _diveType) return;
+    setState(() {
+      _diveType = type;
+      _depthM = switch (type) {
+        DiveType.scuba => 18,
+        DiveType.snorkel => 5,
+        DiveType.freedive => 15,
+      };
+    });
+  }
 
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
@@ -33,6 +51,13 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
     );
     if (picked != null) setState(() => _diveDate = dateOnly(picked));
   }
+
+  /// The sounding: the save confirmation is the depth itself.
+  Future<void> _playSounding() => showSounding(
+        context,
+        depthM: _depthM.round(),
+        units: ref.read(unitsProvider),
+      );
 
   Future<void> _submit() async {
     setState(() => _loading = true);
@@ -45,18 +70,17 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
             input: DiveLogCreateInput(
               diveDate: _diveDate,
               diveSiteId: widget.initialSiteId,
-              maxDepthM: _depthM.toDouble(),
-              avgDepthM: (_depthM * 0.65).roundToDouble(),
+              diveType: _diveType,
+              maxDepthM: _depthM,
               durationMin: _durationMin,
             ),
-            isOnline: true,
+            isOnline: await ref.read(isOnlineProvider.future),
           );
       ref.invalidate(diveLogsProvider);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Quick dive logged')),
-        );
+        await _playSounding();
+        if (!mounted) return;
         context.pop();
       }
     } catch (e) {
@@ -72,59 +96,250 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final units = ref.watch(unitsProvider);
+    final (depthMin, depthMax, depthDivisions) = switch (_diveType) {
+      DiveType.scuba => units.isMetric ? (5.0, 60.0, 11) : (20.0, 200.0, 18),
+      DiveType.snorkel => units.isMetric ? (0.0, 15.0, 15) : (0.0, 50.0, 10),
+      DiveType.freedive => units.isMetric ? (0.0, 40.0, 8) : (0.0, 130.0, 13),
+    };
+
     return AppScaffold(
       title: 'Quick log',
-      body: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              children: [
+                Text(
+                  'Log a dive in seconds',
+                  style: textTheme.headlineLarge,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                InkWell(
+                  onTap: _pickDate,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.sm + 4,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'DIVE DATE',
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: AppColors.ink3,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                DateFormat.yMMMd().format(_diveDate),
+                                style: textTheme.titleMedium,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.calendar_today_outlined,
+                          size: 18,
+                          color: AppColors.ink3,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Divider(height: 1, color: AppColors.rule),
+                const SizedBox(height: AppSpacing.lg),
+                _DiveTypeRow(value: _diveType, onChanged: _setDiveType),
+                const SizedBox(height: AppSpacing.lg),
+                _Metric(
+                  label: 'MAX DEPTH',
+                  value: units.depth(_depthM),
+                  child: Slider(
+                    value: units.isMetric ? _depthM : _depthM * 3.28084,
+                    min: depthMin,
+                    max: depthMax,
+                    divisions: depthDivisions,
+                    label: units.depth(_depthM),
+                    onChanged: (v) => setState(
+                      () => _depthM = units.depthFromDisplay(v),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _Metric(
+                  label: 'DURATION',
+                  value: '$_durationMin min',
+                  child: Slider(
+                    value: _durationMin.toDouble(),
+                    min: 10,
+                    max: 120,
+                    divisions: 22,
+                    label: '$_durationMin min',
+                    onChanged: (v) => setState(() => _durationMin = v.round()),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            decoration: const BoxDecoration(
+              color: AppColors.ground,
+              border: Border(top: BorderSide(color: AppColors.rule)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: SizedBox(
+                  height: 48,
+                  child: FilledButton(
+                    onPressed: _loading ? null : _submit,
+                    child: _loading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Save dive'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DiveTypeRow extends StatelessWidget {
+  const _DiveTypeRow({required this.value, required this.onChanged});
+
+  final DiveType value;
+  final ValueChanged<DiveType> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'DIVE TYPE',
+          style: textTheme.labelSmall?.copyWith(
+            color: AppColors.ink3,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs + 2),
+        Row(
           children: [
-            Text(
-              'Log a dive in seconds',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Dive date'),
-              subtitle: Text(DateFormat.yMMMd().format(_diveDate)),
-              trailing: const Icon(Icons.calendar_today),
-              onTap: _pickDate,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text('Max depth: $_depthM m'),
-            Slider(
-              value: _depthM.toDouble(),
-              min: 5,
-              max: 60,
-              divisions: 11,
-              label: '$_depthM m',
-              onChanged: (v) => setState(() => _depthM = v.round()),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text('Duration: $_durationMin min'),
-            Slider(
-              value: _durationMin.toDouble(),
-              min: 10,
-              max: 120,
-              divisions: 22,
-              label: '$_durationMin min',
-              onChanged: (v) => setState(() => _durationMin = v.round()),
-            ),
-            const Spacer(),
-            FilledButton(
-              onPressed: _loading ? null : _submit,
-              child: _loading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Save dive'),
-            ),
+            for (final type in DiveType.values) ...[
+              if (type != DiveType.values.first)
+                const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: _TypeSegment(
+                  label: type.label,
+                  selected: type == value,
+                  onTap: () => onChanged(type),
+                ),
+              ),
+            ],
           ],
         ),
+      ],
+    );
+  }
+}
+
+class _TypeSegment extends StatelessWidget {
+  const _TypeSegment({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.ink : AppColors.ink2;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: Container(
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: selected ? AppColors.ink : AppColors.rule,
+              width: selected ? 1.5 : 1,
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: Text(
+            label.toUpperCase(),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: color,
+                  letterSpacing: 1,
+                ),
+          ),
+        ),
       ),
+    );
+  }
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric({
+    required this.label,
+    required this.value,
+    required this.child,
+  });
+
+  final String label;
+  final String value;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: textTheme.labelSmall?.copyWith(
+                  color: AppColors.ink3,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+            Text(value, style: textTheme.displayMedium),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        child,
+      ],
     );
   }
 }

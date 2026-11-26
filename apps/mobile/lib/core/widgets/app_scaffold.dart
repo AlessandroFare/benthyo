@@ -12,6 +12,7 @@ class AppScaffold extends StatelessWidget {
     this.actions,
     this.floatingActionButton,
     this.backgroundColor,
+    this.bottomNavigationBar,
   });
 
   final Widget body;
@@ -20,10 +21,11 @@ class AppScaffold extends StatelessWidget {
   final List<Widget>? actions;
   final Widget? floatingActionButton;
   final Color? backgroundColor;
+  final Widget? bottomNavigationBar;
 
   @override
   Widget build(BuildContext context) {
-    final canPop = Navigator.of(context).canPop();
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -39,36 +41,48 @@ class AppScaffold extends StatelessWidget {
                 child: Divider(
                   height: 1,
                   thickness: 1,
-                  color: AppColors.borderDark.withValues(alpha: 0.6),
+                  color: scheme.outline,
                 ),
               ),
               leading: showBack
-                  ? IconButton(
-                      icon: const Icon(Icons.arrow_back),
-                      onPressed: () => context.pop(),
-                    )
-                  : !showBack
-                      ? Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: ClipRRect(
+                  ? Center(
+                      child: IconButton(
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          padding: EdgeInsets.zero,
+                          foregroundColor: scheme.onSurface,
+                          side: BorderSide(color: scheme.outline),
+                          shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(AppRadius.sm),
-                            child: Image.asset(
-                              'assets/brand/icon-1024.png',
-                              width: 36,
-                              height: 36,
-                              fit: BoxFit.cover,
-                            ),
                           ),
-                        )
-                      : null,
+                        ),
+                        iconSize: 18,
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: () => context.pop(),
+                      ),
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        child: Image.asset(
+                          'assets/brand/icon-1024.png',
+                          width: 36,
+                          height: 36,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
               actions: actions,
             ),
       body: body,
       floatingActionButton: floatingActionButton,
+      bottomNavigationBar: bottomNavigationBar,
     );
   }
 }
 
+/// Chart section label: small uppercase Barlow over a full-width rule.
 class SectionHeader extends StatelessWidget {
   const SectionHeader({super.key, required this.title, this.trailing});
 
@@ -77,6 +91,13 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final labelStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+          letterSpacing: 1.2,
+        );
+    final ruleWidth = Theme.of(context).dividerTheme.thickness ?? 1;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
@@ -84,21 +105,27 @@ class SectionHeader extends StatelessWidget {
         AppSpacing.md,
         AppSpacing.sm,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 4,
-            height: 20,
-            margin: const EdgeInsets.only(right: AppSpacing.sm + 2),
-            decoration: BoxDecoration(
-              gradient: AppColors.accentGradient,
-              borderRadius: BorderRadius.circular(AppRadius.full),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: labelStyle,
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: AppSpacing.sm),
+                trailing!,
+              ],
+            ],
           ),
-          Expanded(
-            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-          ),
-          if (trailing != null) trailing!,
+          const SizedBox(height: 6),
+          Container(height: ruleWidth, color: scheme.outline),
         ],
       ),
     );

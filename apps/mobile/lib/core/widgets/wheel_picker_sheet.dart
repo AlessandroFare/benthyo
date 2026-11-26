@@ -12,24 +12,29 @@ Future<T?> showWheelPickerSheet<T>({
 }) {
   var selectedIndex = values.indexOf(initialValue);
   if (selectedIndex < 0) selectedIndex = 0;
+  final scheme = Theme.of(context).colorScheme;
 
   return showModalBottomSheet<T>(
     context: context,
-    backgroundColor: Colors.black,
+    backgroundColor: scheme.surfaceContainerHighest,
     isScrollControlled: true,
+    showDragHandle: true,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(AppRadius.lg),
+      ),
     ),
     builder: (context) {
       return StatefulBuilder(
         builder: (context, setState) {
+          final textTheme = Theme.of(context).textTheme;
           return SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
                 AppSpacing.md,
-                AppSpacing.lg,
-                AppSpacing.lg,
+                0,
+                AppSpacing.md,
+                AppSpacing.md,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -39,24 +44,23 @@ Future<T?> showWheelPickerSheet<T>({
                     children: [
                       IconButton(
                         onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close, color: Colors.white70),
+                        icon: Icon(
+                          Icons.close,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                       Expanded(
                         child: Text(
                           title,
                           textAlign: TextAlign.center,
-                          style:
-                              Theme.of(context).textTheme.titleLarge?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                          style: textTheme.headlineSmall,
                         ),
                       ),
                       TextButton(
-                        onPressed: () => Navigator.pop(context, values[selectedIndex]),
+                        onPressed: () =>
+                            Navigator.pop(context, values[selectedIndex]),
                         style: TextButton.styleFrom(
-                          foregroundColor: AppColors.accent,
-                          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                          foregroundColor: scheme.onSurface,
                         ),
                         child: const Text('Done'),
                       ),
@@ -68,9 +72,10 @@ Future<T?> showWheelPickerSheet<T>({
                       child: Text(
                         unit,
                         textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                              color: Colors.white54,
-                            ),
+                        style: textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          letterSpacing: 1,
+                        ),
                       ),
                     ),
                   SizedBox(
@@ -91,13 +96,12 @@ Future<T?> showWheelPickerSheet<T>({
                           return Center(
                             child: Text(
                               labelBuilder(values[index]),
-                              style: TextStyle(
-                                color: selected ? Colors.white : Colors.white24,
-                                fontSize: selected ? 48 : 28,
-                                fontWeight: selected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                              ),
+                              style: selected
+                                  ? textTheme.displaySmall
+                                  : textTheme.headlineSmall?.copyWith(
+                                      color: scheme.onSurfaceVariant
+                                          .withValues(alpha: 0.45),
+                                    ),
                             ),
                           );
                         },
@@ -121,41 +125,74 @@ Future<T?> showOptionSheet<T>({
   required String Function(T option) labelBuilder,
   T? selected,
 }) {
+  final scheme = Theme.of(context).colorScheme;
+
   return showModalBottomSheet<T>(
     context: context,
-    backgroundColor: AppColors.surfaceDark,
+    backgroundColor: scheme.surfaceContainerHighest,
     isScrollControlled: true,
+    showDragHandle: true,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(AppRadius.lg),
+      ),
     ),
     builder: (context) {
+      final textTheme = Theme.of(context).textTheme;
       return SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Colors.white,
-                    ),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                0,
+                AppSpacing.md,
+                AppSpacing.sm,
               ),
+              child: Text(title, style: textTheme.headlineSmall),
             ),
-            Expanded(
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 420),
               child: ListView(
-                children: options.map(
-                  (option) => ListTile(
-                    title: Text(
-                      labelBuilder(option),
-                      style: const TextStyle(color: Colors.white),
+                shrinkWrap: true,
+                children: options.map((option) {
+                  final isSelected = selected == option;
+                  return Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => Navigator.pop(context, option),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.sm + 2,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: scheme.outline),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                labelBuilder(option),
+                                style: textTheme.bodyMedium,
+                              ),
+                            ),
+                            if (isSelected)
+                              Icon(
+                                Icons.check,
+                                size: 18,
+                                color: scheme.onSurface,
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
-                    trailing: selected == option
-                        ? const Icon(Icons.check, color: AppColors.accent)
-                        : null,
-                    onTap: () => Navigator.pop(context, option),
-                  ),
-                ).toList(),
+                  );
+                }).toList(),
               ),
             ),
             const SizedBox(height: AppSpacing.md),

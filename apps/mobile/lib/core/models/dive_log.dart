@@ -9,6 +9,7 @@ class DiveLog {
     this.operatorId,
     required this.diveDate,
     this.diveNumber,
+    this.diveType = DiveType.scuba,
     this.entryTime,
     this.exitTime,
     required this.maxDepthM,
@@ -18,6 +19,13 @@ class DiveLog {
     this.waterTempBottomC,
     this.visibilityM,
     this.currentStrength,
+    this.airTempC,
+    this.sky,
+    this.windStrength,
+    this.swellM,
+    this.suitType,
+    this.weightKg,
+    this.gearItemIds = const [],
     this.tankStartBar,
     this.tankEndBar,
     this.tankSizeL,
@@ -26,6 +34,8 @@ class DiveLog {
     this.notes,
     this.rating,
     this.syncedAt,
+    this.mediaUrls = const [],
+    this.mediaTimes = const [],
     this.profileSamples = const [],
     required this.createdAt,
     required this.updatedAt,
@@ -37,6 +47,7 @@ class DiveLog {
   final String? operatorId;
   final DateTime diveDate;
   final int? diveNumber;
+  final DiveType diveType;
   final DateTime? entryTime;
   final DateTime? exitTime;
   final double maxDepthM;
@@ -46,6 +57,13 @@ class DiveLog {
   final double? waterTempBottomC;
   final double? visibilityM;
   final CurrentStrength? currentStrength;
+  final double? airTempC;
+  final SkyCondition? sky;
+  final WindStrength? windStrength;
+  final double? swellM;
+  final SuitType? suitType;
+  final double? weightKg;
+  final List<String> gearItemIds;
   final double? tankStartBar;
   final double? tankEndBar;
   final double? tankSizeL;
@@ -54,6 +72,11 @@ class DiveLog {
   final String? notes;
   final int? rating;
   final DateTime? syncedAt;
+  final List<String> mediaUrls;
+
+  /// Minutes from entry for each [mediaUrls] entry, index-aligned; null where
+  /// the diver has not placed the photo on the profile.
+  final List<int?> mediaTimes;
   final List<Map<String, dynamic>> profileSamples;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -65,6 +88,7 @@ class DiveLog {
         operatorId: json['operator_id'] as String?,
         diveDate: DateTime.parse(json['dive_date'] as String),
         diveNumber: parseInt(json['dive_number']),
+        diveType: DiveTypeX.fromDb(json['dive_type'] as String?),
         entryTime: json['entry_time'] != null
             ? DateTime.parse(json['entry_time'] as String)
             : null,
@@ -79,6 +103,17 @@ class DiveLog {
         visibilityM: parseDouble(json['visibility_m']),
         currentStrength:
             CurrentStrengthX.fromDb(json['current_strength'] as String?),
+        airTempC: parseDouble(json['air_temp_c']),
+        sky: SkyConditionX.fromDb(json['sky'] as String?),
+        windStrength:
+            WindStrengthX.fromDb(json['wind_strength'] as String?),
+        swellM: parseDouble(json['swell_m']),
+        suitType: SuitTypeX.fromDb(json['suit_type'] as String?),
+        weightKg: parseDouble(json['weight_kg']),
+        gearItemIds:
+            (json['gear_item_ids'] as List<dynamic>? ?? [])
+                .map((e) => e as String)
+                .toList(),
         tankStartBar: parseDouble(json['tank_start_bar']),
         tankEndBar: parseDouble(json['tank_end_bar']),
         tankSizeL: parseDouble(json['tank_size_l']),
@@ -89,6 +124,12 @@ class DiveLog {
         syncedAt: json['synced_at'] != null
             ? DateTime.parse(json['synced_at'] as String)
             : null,
+        mediaUrls: (json['media_urls'] as List<dynamic>? ?? [])
+            .map((e) => e as String)
+            .toList(),
+        mediaTimes: (json['media_times'] as List<dynamic>? ?? [])
+            .map((e) => (e as num?)?.toInt())
+            .toList(),
         profileSamples: (json['profile_samples'] as List<dynamic>? ?? [])
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList(),
@@ -104,6 +145,7 @@ class DiveLog {
         'dive_date':
             '${diveDate.year.toString().padLeft(4, '0')}-${diveDate.month.toString().padLeft(2, '0')}-${diveDate.day.toString().padLeft(2, '0')}',
         'dive_number': diveNumber,
+        'dive_type': diveType.dbValue,
         'entry_time': entryTime?.toIso8601String(),
         'exit_time': exitTime?.toIso8601String(),
         'max_depth_m': maxDepthM,
@@ -113,6 +155,13 @@ class DiveLog {
         'water_temp_bottom_c': waterTempBottomC,
         'visibility_m': visibilityM,
         'current_strength': currentStrength?.dbValue,
+        'air_temp_c': airTempC,
+        'sky': sky?.dbValue,
+        'wind_strength': windStrength?.dbValue,
+        'swell_m': swellM,
+        'suit_type': suitType?.dbValue,
+        'weight_kg': weightKg,
+        'gear_item_ids': gearItemIds,
         'tank_start_bar': tankStartBar,
         'tank_end_bar': tankEndBar,
         'tank_size_l': tankSizeL,
@@ -121,6 +170,8 @@ class DiveLog {
         'notes': notes,
         'rating': rating,
         'synced_at': syncedAt?.toIso8601String(),
+        'media_urls': mediaUrls,
+        'media_times': mediaTimes,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
       };

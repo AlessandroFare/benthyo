@@ -1,17 +1,16 @@
 import 'dart:async' show unawaited;
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/main_navigation.dart';
-import '../../core/widgets/ocean_card.dart';
 import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/staggered_list_animation.dart';
 import 'species_providers.dart';
@@ -78,10 +77,12 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
     final speciesAsync = _query.isEmpty
         ? ref.watch(speciesListProvider)
         : ref.watch(speciesSearchProvider(_query));
+    final scheme = Theme.of(context).colorScheme;
 
     return AppScaffold(
       title: 'Species',
       showBack: false,
+      bottomNavigationBar: const MainNavigationBar(currentRoute: '/species'),
       actions: [
         IconButton(
           icon: const Icon(Icons.photo_camera_outlined),
@@ -94,9 +95,9 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
           onPressed: _identifyFromGallery,
         ),
       ],
+      floatingActionButton: null,
       body: Column(
         children: [
-          // Search bar
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
@@ -107,7 +108,7 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
-                hintText: 'Search or identify species...',
+                hintText: 'Search or identify species',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _query.isNotEmpty
                     ? IconButton(
@@ -133,10 +134,10 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
                   padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                   child: ShimmerSkeleton(
                     child: Container(
-                      height: 72,
+                      height: 64,
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                        color: scheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                       ),
                     ),
                   ),
@@ -153,32 +154,29 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
                 onAction: _identifyFromPhoto,
               ),
               data: (species) => StaggeredListAnimation(
-                children: species.map((s) {
-                  return _SpeciesCard(
-                    key: ValueKey(s.id),
-                    displayName: s.displayName(),
-                    scientificName: s.scientificName,
-                    imageUrl: s.imageUrl,
-                    onTap: () => context.push('/species/${s.id}'),
-                  );
-                }).toList(),
+                children: [
+                  ...species.map((s) {
+                    return _SpeciesRow(
+                      key: ValueKey(s.id),
+                      displayName: s.displayName(),
+                      scientificName: s.scientificName,
+                      imageUrl: s.imageUrl,
+                      onTap: () => context.push('/species/${s.id}'),
+                    );
+                  }),
+                  const SizedBox(height: AppSpacing.xl * 2),
+                ],
               ),
             ),
           ),
-          const MainNavigationBar(currentIndex: 3),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _identifyFromPhoto,
-        icon: const Icon(Icons.photo_camera),
-        label: const Text('Identify'),
       ),
     );
   }
 }
 
-class _SpeciesCard extends StatelessWidget {
-  const _SpeciesCard({
+class _SpeciesRow extends StatelessWidget {
+  const _SpeciesRow({
     super.key,
     required this.displayName,
     required this.scientificName,
@@ -193,86 +191,95 @@ class _SpeciesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return OceanCard(
-      onTap: onTap,
-      margin: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.xs,
-      ),
-      child: Row(
-        children: [
-          // Species thumbnail
-          Hero(
-            tag: 'species-img-$displayName',
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: SizedBox(
-                width: 52,
-                height: 52,
-                child: imageUrl != null
-                    ? CachedNetworkImage(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        focusColor: AppColors.data.withValues(alpha: 0.12),
+        hoverColor: AppColors.data.withValues(alpha: 0.08),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm + 2,
+          ),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.rule)),
+          ),
+          child: Row(
+            children: [
+              if (imageUrl != null) ...[
+                Hero(
+                  tag: 'species-img-$displayName',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    child: SizedBox(
+                      width: 52,
+                      height: 52,
+                      child: CachedNetworkImage(
                         imageUrl: imageUrl!,
                         fit: BoxFit.cover,
                         placeholder: (_, __) => Container(
-                          color: AppColors.surfaceDark,
-                          child: const Center(child: CircularProgressIndicator()),
+                          color: AppColors.water,
+                          child: const Center(
+                            child: SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                              ),
+                            ),
+                          ),
                         ),
                         errorWidget: (_, __, ___) => Container(
-                          color: AppColors.surfaceDark,
-                          child: const Icon(Icons.image_not_supported_outlined, color: Colors.white38),
+                          color: AppColors.water,
+                          child: const Icon(
+                            Icons.image_not_supported_outlined,
+                            color: AppColors.ink3,
+                          ),
                         ),
-                      )
-                    : _PlaceholderIcon(),
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  displayName,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
+                      ),
+                    ),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  scientificName,
-                  style: TextStyle(
-                    fontStyle: FontStyle.italic,
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                const SizedBox(width: AppSpacing.md),
               ],
-            ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      displayName,
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineLarge
+                          ?.copyWith(fontSize: 20),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      scientificName,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            fontStyle: FontStyle.italic,
+                            color: AppColors.ink2,
+                          ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              const Icon(
+                Icons.chevron_right,
+                color: AppColors.ink3,
+                size: 18,
+              ),
+            ],
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Icon(
-            Icons.chevron_right,
-            color: AppColors.textSecondary,
-            size: 20,
-          ),
-        ],
+        ),
       ),
-    );
-  }
-}
-
-class _PlaceholderIcon extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.oceanMid.withValues(alpha: 0.2),
-      child: const Icon(Icons.set_meal_outlined, color: AppColors.textSecondary),
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/species_thumb.dart';
 
 /// Species ID + name + similarity score. The shape returned by
 /// `find_similar_species` in migration 032.
@@ -29,38 +30,57 @@ class SimilarSpecies {
       );
 }
 
-/// Resolves related species for the given species id. Calls the
-/// `find_similar_species_by_species_id` RPC (added in migration 032)
-/// if it exists, otherwise falls back to a taxonomy-based query.
+/// Resolves related species for the given species id. Uses the
+/// `find_similar_species` RPC (migration 032) with the species' own
+/// embedding, then falls back to same-genus/same-family species when the
+/// species has no embedding.
 final similarSpeciesProvider =
     FutureProvider.family<List<SimilarSpecies>, String>((ref, speciesId) async {
   final client = ref.watch(supabaseClientProvider);
+
+  Map<String, dynamic>? current;
   try {
-    final res = await client.rpc<List<Map<String, dynamic>>>(
-      'find_similar_species_by_species_id',
-      params: {
-        'p_species_id': speciesId,
-        'p_limit': 5,
-        'p_min_sim': 0.65,
-      },
-    );
-    if (res.isNotEmpty) {
-      return (res)
-          .cast<Map<String, dynamic>>()
-          .map(SimilarSpecies.fromJson)
-          .toList();
-    }
-  } catch (_) {
-    // ignore — fall through to taxonomy fallback.
-  }
-  // Taxonomy fallback.
-  try {
-    final res = await client
+    current = await client
         .from('species')
-        .select('id, scientific_name, common_name, family, genus')
-        .or('family.is.not.null,genus.is.not.null')
-        .neq('id', speciesId)
-        .limit(5);
+        .select('family, genus, embedding')
+        .eq('id', speciesId)
+        .maybeSingle();
+  } catch (_) {
+    return const <SimilarSpecies>[];
+  }
+  if (current == null) return const <SimilarSpecies>[];
+
+  final embedding = _parseEmbedding(current['embedding']);
+  if (embedding != null) {
+    try {
+      final res = await client.rpc<List<Map<String, dynamic>>>(
+        'find_similar_species',
+        params: {
+          'p_embedding': embedding,
+          'p_limit': 5,
+          'p_min_sim': 0.65,
+        },
+      );
+      if (res.isNotEmpty) {
+        return res.map(SimilarSpecies.fromJson).toList();
+      }
+    } catch (_) {
+      // ignore — fall through to taxonomy fallback.
+    }
+  }
+
+  final family = current['family'] as String?;
+  final genus = current['genus'] as String?;
+  if (family == null && genus == null) return const <SimilarSpecies>[];
+
+  try {
+    var query = client
+        .from('species')
+        .select('id, scientific_name, common_name')
+        .neq('id', speciesId);
+    query =
+        genus != null ? query.eq('genus', genus) : query.eq('family', family!);
+    final res = await query.order('scientific_name').limit(5);
     final rows = (res as List).cast<Map<String, dynamic>>();
     return rows
         .map(
@@ -76,6 +96,24 @@ final similarSpeciesProvider =
     return const <SimilarSpecies>[];
   }
 });
+
+/// pgvector comes back from PostgREST as `"[0.1,0.2,...]"` (or as a list
+/// when the column is cast); normalise it to the list the RPC expects.
+List<double>? _parseEmbedding(dynamic raw) {
+  if (raw is List) {
+    final values = raw.map((e) => (e as num).toDouble()).toList();
+    return values.isEmpty ? null : values;
+  }
+  if (raw is String) {
+    final body = raw.trim().replaceAll(RegExp(r'^\[|\]$'), '');
+    if (body.isEmpty) return null;
+    final values =
+        body.split(',').map((s) => double.tryParse(s.trim())).toList();
+    if (values.any((v) => v == null)) return null;
+    return values.cast<double>();
+  }
+  return null;
+}
 
 /// Horizontal carousel of "You may also see" species. Shown at the
 /// bottom of the species detail screen.
@@ -142,9 +180,14 @@ class _SimilarSpeciesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return Material(
-      elevation: 2,
-      borderRadius: BorderRadius.circular(12),
+      color: scheme.surfaceContainerHighest,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        side: BorderSide(color: scheme.outline),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => context.push('/species/${item.id}'),
@@ -159,27 +202,30 @@ class _SimilarSpeciesCard extends StatelessWidget {
                   width: 124,
                   height: 64,
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceLight,
-                    borderRadius: BorderRadius.circular(8),
+                    color: scheme.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: scheme.outline),
                   ),
-                  child: const Icon(Icons.pets, size: 28),
+                  child: SpeciesThumb(
+                    width: 124,
+                    height: 64,
+                    radius: AppRadius.sm,
+                    color: scheme.surface,
+                    variant: item.scientificName.length,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   item.commonName ?? item.scientificName,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12.5,
-                  ),
+                  style: textTheme.titleSmall,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
                   item.scientificName,
-                  style: const TextStyle(
+                  style: textTheme.labelSmall?.copyWith(
                     fontStyle: FontStyle.italic,
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
+                    color: scheme.onSurfaceVariant,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

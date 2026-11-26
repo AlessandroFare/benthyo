@@ -7,12 +7,18 @@ import { AuthUser } from '../common/types/auth-user.interface';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
 import { GdprService } from './gdpr.service';
-import { IsString } from 'class-validator';
+import { AppleRevokeService } from './apple-revoke.service';
+import { IsOptional, IsString } from 'class-validator';
 
 class DeleteAccountDto {
   /** Must equal "DELETE MY ACCOUNT" exactly. */
   @IsString()
   confirm!: string;
+
+  /** Supabase provider refresh token, present when the session used Apple. */
+  @IsOptional()
+  @IsString()
+  apple_refresh_token?: string;
 }
 
 @ApiTags('users')
@@ -81,6 +87,7 @@ export class UsersController {
       // uses /v1/admin/erase/:userId (TODO if needed).
       false,
       dto.confirm,
+      dto.apple_refresh_token,
     );
   }
 

@@ -4,11 +4,13 @@
  * client (which would come from `supabase gen types`).
  */
 
-export type CertLevel = 'OW' | 'AOW' | 'Rescue' | 'Divemaster' | 'Instructor';
-export type CertAgency = 'PADI' | 'SSI' | 'RAID' | 'CMAS' | 'SDI' | 'other';
+export type CertLevel = 'none' | 'OW' | 'AOW' | 'Rescue' | 'Divemaster' | 'Instructor';
+export type CertAgency = 'none' | 'PADI' | 'SSI' | 'RAID' | 'CMAS' | 'SDI' | 'other';
+export type DiveType = 'scuba' | 'snorkel' | 'freedive';
 export type SiteDifficulty = 'beginner' | 'intermediate' | 'advanced' | 'technical';
 export type SiteType = 'reef' | 'wall' | 'wreck' | 'cave' | 'pinnacle' | 'muck' | 'other';
 export type AccessType = 'shore' | 'boat' | 'liveaboard';
+export type DiveSiteStatus = 'dive_site' | 'wreck_registry';
 export type ConservationStatus = 'LC' | 'NT' | 'VU' | 'EN' | 'CR' | 'DD' | 'NE';
 export type ConfidenceLevel = 'uncertain' | 'likely' | 'certain';
 export type CurrentStrength = 'none' | 'light' | 'moderate' | 'strong';
@@ -49,6 +51,9 @@ export interface DiveSite {
   access_type: AccessType;
   created_by: string | null;
   verified: boolean;
+  // 'wreck_registry' rows come from hydrographic/Wikidata registries and are
+  // hidden from default list/map/search results.
+  site_status: DiveSiteStatus;
   metadata: Record<string, unknown>;
   created_at: string;
   updated_at: string;
@@ -123,6 +128,7 @@ export interface DiveLog {
   operator_id: string | null;
   dive_date: string;
   dive_number: number | null;
+  dive_type: DiveType;
   entry_time: string | null;
   exit_time: string | null;
   max_depth_m: number;

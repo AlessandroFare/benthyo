@@ -10,6 +10,7 @@ class DiveMapTileCache {
 
   static const storeName = MapConfig.tileStoreName;
   static bool _ready = false;
+  static TileProvider? _provider;
 
   static Future<void> initialize() async {
     if (kIsWeb || _ready) return;
@@ -18,9 +19,11 @@ class DiveMapTileCache {
     _ready = true;
   }
 
+  /// One provider instance for the whole app: recreating it per build makes
+  /// every tile reload and defeats the cache.
   static TileProvider? cachedProvider({required bool enabled}) {
     if (kIsWeb || !enabled || !_ready) return null;
-    return const FMTCStore(storeName).getTileProvider(
+    return _provider ??= const FMTCStore(storeName).getTileProvider(
       settings: FMTCTileProviderSettings(
         behavior: CacheBehavior.cacheFirst,
         maxStoreLength: MapConfig.tileCacheMaxTiles,

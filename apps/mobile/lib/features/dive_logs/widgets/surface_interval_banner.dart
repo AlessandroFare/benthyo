@@ -43,46 +43,49 @@ class _SurfaceIntervalBannerState extends ConsumerState<SurfaceIntervalBanner> {
           return const SizedBox.shrink();
         }
 
-        return Card(
+        final scheme = Theme.of(context).colorScheme;
+        final labelStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+              letterSpacing: 1.2,
+            );
+
+        return Container(
           margin: const EdgeInsets.fromLTRB(
             AppSpacing.md,
             AppSpacing.sm,
             AppSpacing.md,
             0,
           ),
-          color: AppColors.primary.withValues(alpha: 0.08),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: scheme.secondaryContainer,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            border: Border.all(color: scheme.outline),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('SURFACE INTERVAL', style: labelStyle),
+              const SizedBox(height: 6),
+              if (!status.canDiveNow)
                 Text(
-                  'Surface interval',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                  'Next dive OK in ${formatDuration(status.untilNextDive)}',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              if (!status.canFlyNow)
+                Text(
+                  'No-fly until ${status.noFlyAt.hour.toString().padLeft(2, '0')}:${status.noFlyAt.minute.toString().padLeft(2, '0')} '
+                  '(${formatDuration(status.untilNoFly)} left)',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              if (status.multiDiveDay)
+                Text(
+                  'Multiple dives today — using conservative timers.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                if (!status.canDiveNow)
-                  Text(
-                    'Next dive OK in ${formatDuration(status.untilNextDive)}',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                if (!status.canFlyNow)
-                  Text(
-                    'No-fly until ${status.noFlyAt.hour.toString().padLeft(2, '0')}:${status.noFlyAt.minute.toString().padLeft(2, '0')} '
-                    '(${formatDuration(status.untilNoFly)} left)',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                if (status.multiDiveDay)
-                  Text(
-                    'Multiple dives today — using conservative timers.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                  ),
-              ],
-            ),
+            ],
           ),
         );
       },

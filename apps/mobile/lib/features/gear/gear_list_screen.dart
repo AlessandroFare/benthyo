@@ -1,74 +1,25 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
 
-import '../../core/config/api_config.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/animated_fab.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/empty_state.dart';
+import 'gear_providers.dart';
 
-final gearItemsProvider = FutureProvider<List<GearItem>>((ref) async {
-  final supabase = ref.watch(supabaseClientProvider);
-  final token = supabase.auth.currentSession?.accessToken;
-  if (token == null) return [];
-
-  final res = await http.get(
-    Uri.parse('${ApiConfig.baseUrl}/gear'),
-    headers: {'Authorization': 'Bearer $token'},
-  );
-  if (res.statusCode != 200) throw Exception('Failed to load gear');
-  final body = jsonDecode(res.body);
-  final list = body is List ? body : ((body as Map<String, dynamic>)['data'] as List<dynamic>? ?? []);
-  return list
-      .map((e) => GearItem.fromJson(e as Map<String, dynamic>))
-      .toList();
-});
-
-final gearServiceDueProvider = FutureProvider<List<GearItem>>((ref) async {
-  final supabase = ref.watch(supabaseClientProvider);
-  final token = supabase.auth.currentSession?.accessToken;
-  if (token == null) return [];
-
-  final res = await http.get(
-    Uri.parse('${ApiConfig.baseUrl}/gear/service-due'),
-    headers: {'Authorization': 'Bearer $token'},
-  );
-  if (res.statusCode != 200) {
-    throw Exception('Failed to load service-due gear (${res.statusCode})');
-  }
-  final body = jsonDecode(res.body);
-  final list = body is List ? body : ((body as Map<String, dynamic>)['data'] as List<dynamic>? ?? []);
-  return list
-      .map((e) => GearItem.fromJson(e as Map<String, dynamic>))
-      .toList();
-});
-
-class GearItem {
-  const GearItem({
-    required this.id,
-    required this.name,
-    required this.gearType,
-    this.divesSinceService = 0,
-    this.serviceDueSoon = false,
-  });
-
-  final String id;
-  final String name;
-  final String gearType;
-  final int divesSinceService;
-  final bool serviceDueSoon;
-
-  factory GearItem.fromJson(Map<String, dynamic> json) => GearItem(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        gearType: json['gear_type'] as String,
-        divesSinceService: (json['dives_since_service'] as num?)?.toInt() ?? 0,
-        serviceDueSoon: false,
-      );
-}
+const _gearTypes = <String, String>{
+  'bcd': 'BCD',
+  'regulator': 'Regulator',
+  'wetsuit': 'Wetsuit',
+  'computer': 'Dive computer',
+  'fins': 'Fins',
+  'mask': 'Mask',
+  'tank': 'Tank',
+  'other': 'Other',
+};
 
 class GearListScreen extends ConsumerWidget {
   const GearListScreen({super.key});
@@ -77,6 +28,9 @@ class GearListScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final gearAsync = ref.watch(gearItemsProvider);
     final dueAsync = ref.watch(gearServiceDueProvider);
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final dateFormat = DateFormat.yMMMd();
 
     return AppScaffold(
       title: 'Gear',
@@ -86,30 +40,119 @@ class GearListScreen extends ConsumerWidget {
             value: dueAsync,
             isEmpty: (items) => items.isEmpty,
             empty: const SizedBox.shrink(),
-            data: (due) => MaterialBanner(
-              content: Text('${due.length} item(s) due for service'),
-              leading: const Icon(Icons.build, color: AppColors.accent),
-              actions: const [SizedBox.shrink()],
+            data: (due) => Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                0,
+              ),
+              child: Container(
+                padding: const EdgeInsets.all(AppSpacing.sm + 2),
+                decoration: BoxDecoration(
+                  color: AppColors.signal.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(
+                    color: AppColors.signal.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.build_outlined,
+                      size: 18,
+                      color: AppColors.deep,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        '${due.length} item${due.length == 1 ? '' : 's'} due '
+                        'for service',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
           Expanded(
             child: AsyncValueWidget(
               value: gearAsync,
               isEmpty: (items) => items.isEmpty,
-              empty: const Center(
-                child: Text('No gear tracked yet. Add your BCD, regs, wetsuit…'),
+              empty: EmptyState(
+                icon: Icons.scuba_diving_outlined,
+                title: 'No gear tracked yet',
+                subtitle:
+                    'Add your BCD, regs and wetsuit to watch service intervals.',
+                actionLabel: 'Add gear',
+                onAction: () => _showAddGear(context, ref),
               ),
-              data: (items) => ListView.separated(
-                padding: const EdgeInsets.all(AppSpacing.md),
+              data: (items) => ListView.builder(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 itemCount: items.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
                 itemBuilder: (context, index) {
                   final item = items[index];
-                  return ListTile(
-                    leading: const Icon(Icons.scuba_diving),
-                    title: Text(item.name),
-                    subtitle: Text(
-                      '${item.gearType} · ${item.divesSinceService} dives since service',
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm + 2,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: scheme.outline),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: item.isDue
+                                ? AppColors.signal.withValues(alpha: 0.14)
+                                : scheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                            border: Border.all(color: scheme.outline),
+                          ),
+                          child: Icon(
+                            Icons.scuba_diving_outlined,
+                            size: 20,
+                            color: item.isDue
+                                ? AppColors.deep
+                                : scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.name,
+                                style: textTheme.bodyMedium,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _metaFor(item, dateFormat),
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Mark serviced today',
+                          icon: const Icon(Icons.check_circle_outline, size: 20),
+                          onPressed: () =>
+                              _markServiced(context, ref, item),
+                        ),
+                      ],
                     ),
                   );
                 },
@@ -118,50 +161,163 @@ class GearListScreen extends ConsumerWidget {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: AnimatedFab(
         onPressed: () => _showAddGear(context, ref),
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        tooltip: 'Add gear',
       ),
     );
   }
 
+  String _metaFor(GearItem item, DateFormat dateFormat) {
+    final type = _gearTypes[item.gearType] ?? item.gearType;
+    final parts = <String>[
+      type,
+      '${item.divesSinceService} dives since service',
+    ];
+    final due = item.dueDate;
+    if (due != null) {
+      parts.add('next ${dateFormat.format(due)}');
+    } else if (item.lastServiceDate != null) {
+      parts.add('serviced ${dateFormat.format(item.lastServiceDate!)}');
+    }
+    return parts.join(' · ');
+  }
+
+  Future<void> _markServiced(
+    BuildContext context,
+    WidgetRef ref,
+    GearItem item,
+  ) async {
+    final client = ref.read(supabaseClientProvider);
+    final today = DateTime.now();
+    final date =
+        '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+    try {
+      await client.from('gear_items').update({
+        'last_service_date': date,
+        'dives_since_service': 0,
+      }).eq('id', item.id);
+      ref.invalidate(gearItemsProvider);
+      ref.invalidate(gearServiceDueProvider);
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update gear: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _showAddGear(BuildContext context, WidgetRef ref) async {
     final nameController = TextEditingController();
-    final result = await showDialog<bool>(
+    final intervalController = TextEditingController();
+    var type = 'regulator';
+    DateTime? lastService;
+
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add gear'),
-        content: TextField(
-          controller: nameController,
-          decoration: const InputDecoration(labelText: 'Name'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Save'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Add gear'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                DropdownButtonFormField<String>(
+                  initialValue: type,
+                  decoration: const InputDecoration(labelText: 'Type'),
+                  items: [
+                    for (final entry in _gearTypes.entries)
+                      DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(entry.value),
+                      ),
+                  ],
+                  onChanged: (v) =>
+                      setLocal(() => type = v ?? 'other'),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                TextField(
+                  controller: intervalController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Service interval (months)',
+                    hintText: 'e.g. 12',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.event_outlined, size: 18),
+                    label: Text(
+                      lastService == null
+                          ? 'Last service date'
+                          : DateFormat.yMMMd().format(lastService!),
+                    ),
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: DateTime.now(),
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime.now(),
+                      );
+                      if (picked != null) {
+                        setLocal(() => lastService = picked);
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
       ),
     );
-    if (result != true || nameController.text.trim().isEmpty) return;
 
-    final supabase = ref.read(supabaseClientProvider);
-    final token = supabase.auth.currentSession?.accessToken;
-    if (token == null) return;
+    final name = nameController.text.trim();
+    if (saved != true || name.isEmpty) return;
 
-    await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/gear'),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({
-        'gear_type': 'other',
-        'name': nameController.text.trim(),
-      }),
-    );
-    ref.invalidate(gearItemsProvider);
-    ref.invalidate(gearServiceDueProvider);
+    final client = ref.read(supabaseClientProvider);
+    final user = ref.read(currentUserProvider);
+    if (user == null) return;
+
+    final interval = int.tryParse(intervalController.text.trim());
+    try {
+      await client.from('gear_items').insert({
+        'user_id': user.id,
+        'gear_type': type,
+        'name': name,
+        if (interval != null && interval > 0)
+          'service_interval_months': interval,
+        if (lastService != null)
+          'last_service_date':
+              '${lastService!.year.toString().padLeft(4, '0')}-${lastService!.month.toString().padLeft(2, '0')}-${lastService!.day.toString().padLeft(2, '0')}',
+      });
+      ref.invalidate(gearItemsProvider);
+      ref.invalidate(gearServiceDueProvider);
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not add gear: $error')),
+        );
+      }
+    }
   }
 }

@@ -4,19 +4,45 @@ import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
+import '../../../core/settings/units.dart';
+
 /// Live ocean surface current sample (Open-Meteo Marine / Copernicus SMOC).
 class MarineCurrentSample {
   const MarineCurrentSample({
     required this.point,
     required this.velocityKmh,
     required this.directionDeg,
+    this.observedAt,
   });
 
   final LatLng point;
   final double velocityKmh;
   final double directionDeg;
 
+  /// Model run time reported by Open-Meteo. Null when the API omits it.
+  final DateTime? observedAt;
+
   bool get isSignificant => velocityKmh >= 0.3;
+}
+
+/// Point sea state from Open-Meteo Marine + Forecast. Free, no API key.
+class SeaConditions {
+  const SeaConditions({
+    this.waveHeightM,
+    this.seaTemperatureC,
+    this.windSpeedKmh,
+    this.windDirectionDeg,
+    this.observedAt,
+  });
+
+  final double? waveHeightM;
+  final double? seaTemperatureC;
+  final double? windSpeedKmh;
+  final double? windDirectionDeg;
+  final DateTime? observedAt;
+
+  bool get isEmpty =>
+      waveHeightM == null && seaTemperatureC == null && windSpeedKmh == null;
 }
 
 class MarineBounds {
@@ -32,6 +58,23 @@ class MarineBounds {
   final double west;
   final double east;
 
+  /// Snap a viewport to a half-degree grid. Panning a few hundred metres must
+  /// not create a new provider family key and a new network request.
+  factory MarineBounds.rounded({
+    required double south,
+    required double north,
+    required double west,
+    required double east,
+  }) {
+    double snap(double value) => (value * 2).roundToDouble() / 2;
+    return MarineBounds(
+      south: snap(south).clamp(-85.0, 85.0),
+      north: snap(north).clamp(-85.0, 85.0),
+      west: snap(west).clamp(-180.0, 180.0),
+      east: snap(east).clamp(-180.0, 180.0),
+    );
+  }
+
   @override
   bool operator ==(Object other) =>
       other is MarineBounds &&
@@ -45,7 +88,8 @@ class MarineBounds {
 }
 
 class MarineCurrentsService {
-  MarineCurrentsService({http.Client? client}) : _http = client ?? http.Client();
+  MarineCurrentsService({http.Client? client})
+      : _http = client ?? http.Client();
 
   final http.Client _http;
   static const _base = 'https://marine-api.open-meteo.com/v1/marine';
@@ -89,7 +133,8 @@ class MarineCurrentsService {
     if (body.containsKey('current')) {
       final current = body['current'] as Map<String, dynamic>;
       final velocity = (current['ocean_current_velocity'] as num?)?.toDouble();
-      final direction = (current['ocean_current_direction'] as num?)?.toDouble();
+      final direction =
+          (current['ocean_current_direction'] as num?)?.toDouble();
       final lat = (body['latitude'] as num?)?.toDouble();
       final lng = (body['longitude'] as num?)?.toDouble();
       if (velocity != null && direction != null && lat != null && lng != null) {
@@ -98,6 +143,7 @@ class MarineCurrentsService {
             point: LatLng(lat, lng),
             velocityKmh: velocity,
             directionDeg: direction,
+            observedAt: DateTime.tryParse(current['time']?.toString() ?? ''),
           ),
         ];
       }
@@ -126,6 +172,76 @@ class MarineCurrentsService {
       point: point,
       velocityKmh: velocity,
       directionDeg: direction,
+      observedAt: DateTime.tryParse(current['time']?.toString() ?? ''),
+    );
+  }
+
+  /// Sea surface temperature, wave height, and wind for a site. Two free
+  /// Open-Meteo calls; any failed half is simply omitted.
+  Future<SeaConditions> fetchSeaConditions(LatLng point) async {
+    final lat = point.latitude.toStringAsFixed(3);
+    final lng = point.longitude.toStringAsFixed(3);
+
+    final marineUri = Uri.parse(_base).replace(
+      queryParameters: {
+        'latitude': lat,
+        'longitude': lng,
+        'current': 'wave_height,sea_surface_temperature',
+        'cell_selection': 'sea',
+      },
+    );
+    final windUri = Uri.parse('https://api.open-meteo.com/v1/forecast').replace(
+      queryParameters: {
+        'latitude': lat,
+        'longitude': lng,
+        'current': 'wind_speed_10m,wind_direction_10m',
+        'wind_speed_unit': 'kmh',
+      },
+    );
+
+    final responses = await Future.wait([
+      _http.get(marineUri),
+      _http.get(windUri),
+    ]);
+
+    double? marine(String key) {
+      if (responses[0].statusCode >= 400) return null;
+      try {
+        final body = jsonDecode(responses[0].body) as Map<String, dynamic>;
+        final current = body['current'] as Map<String, dynamic>?;
+        return (current?[key] as num?)?.toDouble();
+      } catch (_) {
+        return null;
+      }
+    }
+
+    double? wind(String key) {
+      if (responses[1].statusCode >= 400) return null;
+      try {
+        final body = jsonDecode(responses[1].body) as Map<String, dynamic>;
+        final current = body['current'] as Map<String, dynamic>?;
+        return (current?[key] as num?)?.toDouble();
+      } catch (_) {
+        return null;
+      }
+    }
+
+    DateTime? observedAt;
+    try {
+      final body = jsonDecode(responses[0].body) as Map<String, dynamic>;
+      observedAt = DateTime.tryParse(
+        (body['current'] as Map<String, dynamic>?)?['time']?.toString() ?? '',
+      );
+    } catch (_) {
+      // Leave the timestamp out rather than failing the whole card.
+    }
+
+    return SeaConditions(
+      waveHeightM: marine('wave_height'),
+      seaTemperatureC: marine('sea_surface_temperature'),
+      windSpeedKmh: wind('wind_speed_10m'),
+      windDirectionDeg: wind('wind_direction_10m'),
+      observedAt: observedAt,
     );
   }
 
@@ -133,13 +249,17 @@ class MarineCurrentsService {
     final latStep = (bounds.north - bounds.south) / (gridSize - 1);
     final lngStep = (bounds.east - bounds.west) / (gridSize - 1);
     if (latStep.abs() < 0.01 || lngStep.abs() < 0.01) {
-      return [LatLng((bounds.north + bounds.south) / 2, (bounds.east + bounds.west) / 2)];
+      return [
+        LatLng(
+            (bounds.north + bounds.south) / 2, (bounds.east + bounds.west) / 2)
+      ];
     }
 
     final points = <LatLng>[];
     for (var i = 0; i < gridSize; i++) {
       for (var j = 0; j < gridSize; j++) {
-        points.add(LatLng(bounds.south + latStep * i, bounds.west + lngStep * j));
+        points
+            .add(LatLng(bounds.south + latStep * i, bounds.west + lngStep * j));
       }
     }
     return points;
@@ -164,6 +284,7 @@ class DriftPlanHint {
     required double depthMin,
     required double depthMax,
     required String siteType,
+    required Units units,
     MarineCurrentSample? liveCurrent,
     double? loggedVisibilityM,
   }) {
@@ -173,12 +294,13 @@ class DriftPlanHint {
     final liveKmh = liveCurrent?.velocityKmh ?? 0;
     final strongLive = liveKmh >= 1.5;
     final moderateLive = liveKmh >= 0.6;
+    final liveLabel = units.speedKmh(liveKmh);
 
     if ((steep || wallLike) && strongLive) {
       return DriftPlanHint(
         label: 'Drift dive likely',
         detail:
-            'Steep profile (${depthMin.round()}–${depthMax.round()}m) with live current ~${liveKmh.toStringAsFixed(1)} km/h. Plan boat cover.',
+            'Steep profile (${units.depthRange(depthMin, depthMax)}) with live current ~$liveLabel. Plan boat cover.',
         level: DriftRiskLevel.high,
       );
     }
@@ -186,7 +308,7 @@ class DriftPlanHint {
       return DriftPlanHint(
         label: 'Along-wall drift',
         detail:
-            'Moderate live current (${liveKmh.toStringAsFixed(1)} km/h). Use slope as reference; note exit point.',
+            'Moderate live current ($liveLabel). Use slope as reference; note exit point.',
         level: DriftRiskLevel.moderate,
       );
     }
@@ -194,20 +316,21 @@ class DriftPlanHint {
       return DriftPlanHint(
         label: 'Vertical profile',
         detail:
-            'Large depth range — check isolines for slope; ${loggedVisibilityM != null ? 'typical vis ${loggedVisibilityM.round()}m' : 'log visibility after dive'}.',
+            'Large depth range — check isolines for slope; ${loggedVisibilityM != null ? 'typical vis ${units.depth(loggedVisibilityM)}' : 'log visibility after dive'}.',
         level: DriftRiskLevel.moderate,
       );
     }
     if (liveKmh > 0 && liveKmh < 0.6) {
       return DriftPlanHint(
         label: 'Mostly sheltered',
-        detail: 'Light live current (${liveKmh.toStringAsFixed(1)} km/h). Good for training or photography.',
+        detail:
+            'Light live current ($liveLabel). Good for training or photography.',
         level: DriftRiskLevel.low,
       );
     }
     return const DriftPlanHint(
-      label: 'Standard profile',
-      detail: 'Use isolines overlay to inspect bottom shape before planning entry/exit.',
+      label: 'Calm surface',
+      detail: 'Check the bottom profile before entry.',
       level: DriftRiskLevel.low,
     );
   }

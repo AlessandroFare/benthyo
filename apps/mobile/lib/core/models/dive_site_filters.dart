@@ -57,7 +57,6 @@ class DiveSiteFilters {
     if (minDepth != null) n++;
     if (maxDepth != null) n++;
     if (verifiedOnly) n++;
-    if (query.isNotEmpty) n++;
     return n;
   }
 

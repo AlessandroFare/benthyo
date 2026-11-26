@@ -2,29 +2,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/models/user_profile.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import 'auth_providers.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
-  const SplashScreen({super.key});
+  const SplashScreen({super.key, this.next});
+
+  /// Where a shared link was heading before the auth check interrupted it.
+  final String? next;
 
   @override
   ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen>
-    with TickerProviderStateMixin {
+    with SingleTickerProviderStateMixin {
   @visibleForTesting
   static Duration navigationDelay = const Duration(milliseconds: 1800);
 
   late final AnimationController _logoController;
-  late final AnimationController _rippleController;
   late final Animation<double> _logoScale;
   late final Animation<double> _logoFade;
   late final Animation<double> _titleFade;
   late final Animation<Offset> _titleSlide;
-  late final Animation<double> _ripple;
 
   @override
   void initState() {
@@ -34,11 +36,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       vsync: this,
       duration: const Duration(milliseconds: 800),
     );
-
-    _rippleController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    )..repeat();
 
     _logoScale = Tween<double>(begin: 0.5, end: 1.0).animate(
       CurvedAnimation(parent: _logoController, curve: AppCurves.spring),
@@ -62,9 +59,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         curve: const Interval(0.5, 1.0, curve: Curves.easeOutCubic),
       ),
     );
-    _ripple = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _rippleController, curve: Curves.easeOut),
-    );
 
     _logoController.forward();
     Future.delayed(navigationDelay, _navigate);
@@ -73,7 +67,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   @override
   void dispose() {
     _logoController.dispose();
-    _rippleController.dispose();
     super.dispose();
   }
 
@@ -81,13 +74,25 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     if (!mounted) return;
     final authenticated = ref.read(isAuthenticatedProvider);
     if (!authenticated) {
-      context.go('/login');
+      final next = widget.next;
+      context.go(
+        next == null ? '/login' : '/login?next=${Uri.encodeComponent(next)}',
+      );
       return;
     }
-    final profile = await ref.read(userProfileProvider.future);
+    UserProfile? profile;
+    try {
+      profile = await ref.read(userProfileProvider.future);
+    } catch (_) {
+      // Offline: do not trap the diver on the splash screen. The map and
+      // cached data still work; profile setup can wait for the next launch.
+      if (!mounted) return;
+      context.go(widget.next ?? '/map');
+      return;
+    }
     if (!mounted) return;
     if (profile?.isProfileComplete ?? false) {
-      context.go('/map');
+      context.go(widget.next ?? '/map');
     } else {
       context.go('/profile-setup');
     }
@@ -95,94 +100,72 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
     return Scaffold(
-      backgroundColor: AppColors.backgroundDark,
-      body: Container(
-        decoration: const BoxDecoration(gradient: AppColors.oceanGradient),
+      backgroundColor: scheme.surface,
+      body: SafeArea(
         child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Animated icon + ripple
-              SizedBox(
-                width: 140,
-                height: 140,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Ripple effect
-                    AnimatedBuilder(
-                      animation: _ripple,
-                      builder: (context, _) => Container(
-                        width: 96 + _ripple.value * 44,
-                        height: 96 + _ripple.value * 44,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppColors.accent
-                                .withValues(alpha: (1 - _ripple.value) * 0.45),
-                            width: 1.5,
-                          ),
-                        ),
+              ScaleTransition(
+                scale: _logoScale,
+                child: FadeTransition(
+                  opacity: _logoFade,
+                  child: Container(
+                    width: 88,
+                    height: 88,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: scheme.onSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                    ),
+                    child: Text(
+                      'B',
+                      style: textTheme.displayLarge?.copyWith(
+                        color: scheme.surface,
+                        fontSize: 50,
+                        height: 1,
                       ),
                     ),
-                    // Logo icon
-                    ScaleTransition(
-                      scale: _logoScale,
-                      child: FadeTransition(
-                        opacity: _logoFade,
-                        child: Container(
-                          width: 80,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(AppRadius.xl),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.accent.withValues(alpha: 0.40),
-                                blurRadius: 32,
-                                spreadRadius: 6,
-                              ),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(AppRadius.xl),
-                            child: Image.asset(
-                              'assets/brand/icon-1024.png',
-                              width: 80,
-                              height: 80,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              // Title
               FadeTransition(
                 opacity: _titleFade,
                 child: SlideTransition(
                   position: _titleSlide,
                   child: Column(
                     children: [
-                      Text(
-                        'Benthyo',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 36,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.5,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            'Benthyo',
+                            style: textTheme.displayMedium?.copyWith(
+                              fontSize: 40,
+                              height: 1,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Container(
+                            width: 7,
+                            height: 7,
+                            margin: const EdgeInsets.only(bottom: 7),
+                            color: scheme.tertiary,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
-                        'Your underwater world',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.6),
-                          fontSize: 15,
-                          fontWeight: FontWeight.w400,
+                        'HYDROGRAPHIC DIVING LOG',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          letterSpacing: 1.4,
                         ),
                       ),
                     ],
@@ -190,15 +173,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                 ),
               ),
               const SizedBox(height: AppSpacing.xl + AppSpacing.xl),
-              // Progress indicator
               FadeTransition(
                 opacity: _titleFade,
                 child: SizedBox(
                   width: 120,
                   child: LinearProgressIndicator(
-                    backgroundColor: Colors.white.withValues(alpha: 0.1),
-                    valueColor: AlwaysStoppedAnimation<Color>(AppColors.accent),
-                    borderRadius: BorderRadius.circular(AppRadius.full),
+                    minHeight: 2,
+                    backgroundColor: scheme.outline,
+                    valueColor: AlwaysStoppedAnimation<Color>(scheme.onSurface),
+                    borderRadius: BorderRadius.circular(1),
                   ),
                 ),
               ),

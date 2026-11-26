@@ -4,7 +4,7 @@ import { IsIn, IsOptional, IsString } from 'class-validator';
 export class PresignedUploadDto {
   @ApiProperty({ example: 'sightings' })
   @IsString()
-  @IsIn(['sightings', 'avatars', 'dive-sites', 'species'])
+  @IsIn(['sightings', 'avatars', 'dive-sites', 'species', 'dive-logs'])
   folder!: string;
 
   @ApiProperty({ example: 'photo.jpg' })

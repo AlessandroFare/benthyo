@@ -3,15 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/dive_site_filters.dart';
 import '../../../core/models/enums.dart';
+import '../../../core/settings/units.dart';
+import '../../../core/theme/app_theme.dart';
 import '../dive_sites_providers.dart';
 
 /// Bottom sheet for editing the active [DiveSiteFilters] on the map
-/// screen. Designed to feel "Komoot-meets-iOS": grouped sections, sticky
-/// "Apply" button, count-of-active-filters chip, haptic feedback on
-/// clear-all.
+/// screen. Chart language: ruled sections, square stamps, one signal
+/// "Apply" button.
 ///
-/// The sheet animates in from the bottom with a curved top edge. The
-/// height is bounded to 80% of the screen so the user can still see
+/// The height is bounded to 80% of the screen so the user can still see
 /// the map behind the scrim.
 class MapFilterSheet extends ConsumerStatefulWidget {
   const MapFilterSheet({super.key});
@@ -44,6 +44,7 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final units = ref.watch(unitsProvider);
     return DraggableScrollableSheet(
       initialChildSize: 0.85,
       minChildSize: 0.5,
@@ -51,9 +52,11 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
       expand: false,
       builder: (ctx, scroll) {
         return Material(
-          color: theme.colorScheme.surface,
+          color: AppColors.chartPanel,
           shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(AppRadius.xl),
+            ),
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -64,7 +67,7 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.outlineVariant,
+                  color: AppColors.chartRule,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -72,13 +75,25 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                 padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
                 child: Row(
                   children: [
-                    Text(
-                      'Filters',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'FILTER SITES',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: AppColors.data,
+                            ),
+                          ),
+                          Text(
+                            'Narrow the chart',
+                            style: theme.textTheme.headlineLarge?.copyWith(
+                              color: AppColors.chartInk,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const Spacer(),
                     if (_draft.activeCount > 0)
                       TextButton.icon(
                         onPressed: () {
@@ -91,7 +106,7 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                       ),
                     IconButton(
                       onPressed: () => Navigator.of(ctx).pop(),
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(Icons.close, color: AppColors.chartInk2),
                     ),
                   ],
                 ),
@@ -127,7 +142,7 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                         children: [
                           for (final d in SiteDifficulty.values)
                             _ChoiceChip(
-                              label: _difficultyLabel(d),
+                              label: d.label,
                               selected: _draft.difficulty == d,
                               onTap: () => setState(() {
                                 _draft = _draft.difficulty == d
@@ -146,7 +161,7 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                         children: [
                           for (final t in SiteType.values)
                             _ChoiceChip(
-                              label: _siteTypeLabel(t),
+                              label: t.label,
                               selected: _draft.siteType == t,
                               onTap: () => setState(() {
                                 _draft = _draft.siteType == t
@@ -165,7 +180,7 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                         children: [
                           for (final a in AccessType.values)
                             _ChoiceChip(
-                              label: _accessLabel(a),
+                              label: a.label,
                               selected: _draft.accessType == a,
                               onTap: () => setState(() {
                                 _draft = _draft.accessType == a
@@ -177,19 +192,24 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                       ),
                     ),
                     _Section(
-                      title: 'Max depth (m)',
+                      title: 'Max depth (${units.depthUnit})',
                       child: _RangeSlider(
+                        units: units,
                         min: _draft.minDepth?.toDouble() ?? 0,
                         max: _draft.maxDepth?.toDouble() ?? 60,
                         onMinChanged: (v) => setState(() {
                           _draft = v == 0
                               ? _draft.copyWith(clearMinDepth: true)
-                              : _draft.copyWith(minDepth: v.round());
+                              : _draft.copyWith(
+                                  minDepth: units.depthFromDisplay(v).round(),
+                                );
                         }),
                         onMaxChanged: (v) => setState(() {
-                          _draft = v == 60
+                          _draft = v == units.displayDepth(60).toDouble()
                               ? _draft.copyWith(clearMaxDepth: true)
-                              : _draft.copyWith(maxDepth: v.round());
+                              : _draft.copyWith(
+                                  maxDepth: units.depthFromDisplay(v).round(),
+                                );
                         }),
                       ),
                     ),
@@ -212,10 +232,15 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                     ),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Verified sites only'),
+                      title: const Text(
+                        'Verified sites only',
+                        style: TextStyle(color: AppColors.chartInk),
+                      ),
                       subtitle: const Text(
                         'Hide sites that have not been verified by an editor',
+                        style: TextStyle(color: AppColors.chartInk3),
                       ),
+                      activeThumbColor: AppColors.data,
                       value: _draft.verifiedOnly,
                       onChanged: (v) => setState(() {
                         _draft = _draft.copyWith(verifiedOnly: v);
@@ -251,15 +276,15 @@ class _Section extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              title,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
+          Text(
+            title.toUpperCase(),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: AppColors.chartInk3,
+                ),
           ),
+          const SizedBox(height: 6),
+          Container(height: 1, color: AppColors.chartRule),
+          const SizedBox(height: 10),
           child,
         ],
       ),
@@ -283,29 +308,26 @@ class _ChoiceChip extends StatelessWidget {
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOut,
       decoration: BoxDecoration(
-        color: selected
-            ? theme.colorScheme.primary
-            : theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(20),
+        color: selected ? AppColors.data : null,
+        borderRadius: BorderRadius.circular(AppRadius.full),
         border: Border.all(
-          color: selected
-              ? theme.colorScheme.primary
-              : theme.colorScheme.outlineVariant,
+          color: selected ? AppColors.data : AppColors.chartRule,
         ),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppRadius.full),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 8,
+            ),
             child: Text(
               label,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: selected
-                    ? theme.colorScheme.onPrimary
-                    : theme.colorScheme.onSurface,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: selected ? AppColors.chartGround : AppColors.chartInk,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
@@ -385,15 +407,14 @@ class _SearchFieldState extends State<_SearchField> {
     return TextField(
       controller: _c,
       onChanged: widget.onChanged,
+      style: const TextStyle(color: AppColors.chartInk),
+      cursorColor: AppColors.data,
       decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.search),
-        hintText: 'Search by name or region…',
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
         filled: true,
-        fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+        fillColor: AppColors.chartInset,
+        prefixIcon: const Icon(Icons.search, color: AppColors.chartInk3),
+        hintText: 'Search by name or region',
+        hintStyle: const TextStyle(color: AppColors.chartInk3),
         suffixIcon: _c.text.isEmpty
             ? null
             : IconButton(
@@ -401,8 +422,20 @@ class _SearchFieldState extends State<_SearchField> {
                   _c.clear();
                   widget.onChanged('');
                 },
-                icon: const Icon(Icons.clear, size: 18),
+                icon: const Icon(
+                  Icons.clear,
+                  size: 18,
+                  color: AppColors.chartInk3,
+                ),
               ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: const BorderSide(color: AppColors.chartRule),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: const BorderSide(color: AppColors.data),
+        ),
       ),
     );
   }
@@ -410,37 +443,64 @@ class _SearchFieldState extends State<_SearchField> {
 
 class _RangeSlider extends StatelessWidget {
   const _RangeSlider({
+    required this.units,
     required this.min,
     required this.max,
     required this.onMinChanged,
     required this.onMaxChanged,
   });
+  final Units units;
   final double min;
   final double max;
   final ValueChanged<double> onMinChanged;
   final ValueChanged<double> onMaxChanged;
   @override
   Widget build(BuildContext context) {
+    final bound = units.displayDepth(60).toDouble();
+    final displayMin = units.displayDepth(min).toDouble();
+    final displayMax = units.displayDepth(max).toDouble();
     return Column(
       children: [
-        RangeSlider(
-          min: 0,
-          max: 60,
-          divisions: 60,
-          values: RangeValues(min, max),
-          labels: RangeLabels('${min.round()}m', '${max.round()}m'),
-          onChanged: (v) {
-            onMinChanged(v.start);
-            onMaxChanged(v.end);
-          },
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: 2,
+            activeTrackColor: AppColors.data,
+            inactiveTrackColor: AppColors.chartRule,
+            thumbColor: AppColors.chartInk,
+            overlayColor: AppColors.data.withValues(alpha: 0.12),
+            rangeThumbShape: const RoundRangeSliderThumbShape(
+              enabledThumbRadius: 6,
+            ),
+            showValueIndicator: ShowValueIndicator.never,
+          ),
+          child: RangeSlider(
+            min: 0,
+            max: bound,
+            divisions: units.isMetric ? 60 : 40,
+            values: RangeValues(displayMin, displayMax),
+            labels: RangeLabels(
+              '${displayMin.round()}',
+              '${displayMax.round()}',
+            ),
+            onChanged: (v) {
+              onMinChanged(v.start);
+              onMaxChanged(v.end);
+            },
+          ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('${min.round()} m'),
-              Text('${max.round()} m'),
+              Text(
+                units.depth(min),
+                style: const TextStyle(color: AppColors.chartInk2),
+              ),
+              Text(
+                units.depth(max),
+                style: const TextStyle(color: AppColors.chartInk2),
+              ),
             ],
           ),
         ),
@@ -455,82 +515,41 @@ class _ApplyBar extends StatelessWidget {
   final VoidCallback onApply;
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
     return SafeArea(
       top: false,
       child: Container(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
+        decoration: const BoxDecoration(
+          color: AppColors.chartPanel,
           border: Border(
-            top: BorderSide(color: theme.colorScheme.outlineVariant),
+            top: BorderSide(color: AppColors.chartRule),
           ),
         ),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: SizedBox(
           width: double.infinity,
-          height: 52,
+          height: 48,
           child: FilledButton(
             onPressed: onApply,
             style: FilledButton.styleFrom(
+              backgroundColor: AppColors.signal,
+              foregroundColor: AppColors.onCoral,
+              textStyle: text.labelLarge?.copyWith(
+                fontSize: 15,
+                color: AppColors.onCoral,
+              ),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
             ),
             child: Text(
               count == 0
                   ? 'Show all sites'
                   : 'Apply $count filter${count == 1 ? '' : 's'}',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: theme.colorScheme.onPrimary,
-              ),
             ),
           ),
         ),
       ),
     );
-  }
-}
-
-String _difficultyLabel(SiteDifficulty d) {
-  switch (d) {
-    case SiteDifficulty.beginner:
-      return 'Beginner';
-    case SiteDifficulty.intermediate:
-      return 'Intermediate';
-    case SiteDifficulty.advanced:
-      return 'Advanced';
-    case SiteDifficulty.technical:
-      return 'Technical';
-  }
-}
-
-String _siteTypeLabel(SiteType t) {
-  switch (t) {
-    case SiteType.reef:
-      return 'Reef';
-    case SiteType.wall:
-      return 'Wall';
-    case SiteType.wreck:
-      return 'Wreck';
-    case SiteType.cave:
-      return 'Cave';
-    case SiteType.pinnacle:
-      return 'Pinnacle';
-    case SiteType.muck:
-      return 'Muck';
-    case SiteType.other:
-      return 'Other';
-  }
-}
-
-String _accessLabel(AccessType a) {
-  switch (a) {
-    case AccessType.shore:
-      return 'Shore';
-    case AccessType.boat:
-      return 'Boat';
-    case AccessType.liveaboard:
-      return 'Liveaboard';
   }
 }

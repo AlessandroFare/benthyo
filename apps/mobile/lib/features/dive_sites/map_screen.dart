@@ -1,10 +1,13 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,9 +16,11 @@ import '../../core/map/dive_map_tile_cache.dart';
 import '../../core/models/dive_site.dart';
 import '../../core/models/dive_site_filters.dart';
 import '../../core/models/enums.dart';
+import '../../core/models/nearby_site.dart';
 import '../../core/models/species.dart';
+import '../../core/settings/units.dart';
+import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/main_navigation.dart';
 import 'dive_sites_providers.dart';
 import 'map_explore_providers.dart';
@@ -36,9 +41,10 @@ const _prefLiveCurrents = 'dive_map_live_currents';
 const _prefSpeciesHeatmap = 'dive_map_species_heatmap';
 const _prefOfflineCache = 'dive_map_offline_cache';
 const _prefHeatmapSpeciesId = 'dive_map_heatmap_species_id';
+const _prefRecentSearches = 'dive_map_recent_searches';
 
-// Frosted-glass panel color used by all map overlays.
-const _glassColor = Color(0xCC0D1825); // 80% opacity ocean-navy
+// Ink stamp used by the map error and empty states.
+const _glassColor = Color(0xF207242F);
 
 class MapScreen extends ConsumerStatefulWidget {
   const MapScreen({super.key});
@@ -50,18 +56,23 @@ class MapScreen extends ConsumerStatefulWidget {
 class _MapScreenState extends ConsumerState<MapScreen> {
   final _mapController = MapController();
   final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
+  Timer? _searchDebounce;
+  Timer? _boundsDebounce;
   String _query = '';
+  List<String> _recentSearches = const [];
   DiveSite? _selectedSite;
-  DiveMapBasemap _basemap = DiveMapBasemap.ocean;
+  DiveMapBasemap _basemap = DiveMapBasemap.standard;
   bool _showContours = true;
   bool _showSeamarks = true;
   bool _showLiveCurrents = true;
   bool _showSpeciesHeatmap = false;
   bool _offlineCache = true;
-  bool _layersLoaded = false;
+  bool _mapReady = false;
+  bool _locating = false;
+  LatLng? _userLocation;
   String _cacheStats = '';
   Species? _heatmapSpecies;
-  double _currentZoom = 6;
   MarineBounds _marineBounds = const MarineBounds(
     south: 35,
     north: 46,
@@ -72,12 +83,63 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   @override
   void initState() {
     super.initState();
+    final initialQuery = ref.read(diveSiteFiltersProvider).query;
+    _query = initialQuery;
+    _searchController.text = initialQuery;
     _loadLayerPrefs();
-    _searchController.addListener(() {
-      final q = _searchController.text.trim();
-      if (q == _query) return;
-      setState(() => _query = q);
-      // Wire the text query into the filter provider so markers update live.
+    _loadRecentSearches();
+    _searchController.addListener(_onSearchChanged);
+    _searchFocus.addListener(_onSearchFocusChanged);
+  }
+
+  void _onSearchFocusChanged() => setState(() {});
+
+  Future<void> _loadRecentSearches() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getStringList(_prefRecentSearches) ?? const [];
+    if (mounted) setState(() => _recentSearches = saved);
+  }
+
+  /// Newest first, case-insensitive, capped at five.
+  Future<void> _recordSearch(String term) async {
+    final trimmed = term.trim();
+    if (trimmed.isEmpty) return;
+    final next = [
+      trimmed,
+      ..._recentSearches.where(
+        (t) => t.toLowerCase() != trimmed.toLowerCase(),
+      ),
+    ].take(5).toList();
+    setState(() => _recentSearches = next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_prefRecentSearches, next);
+  }
+
+  Future<void> _clearRecentSearches() async {
+    setState(() => _recentSearches = const []);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_prefRecentSearches);
+  }
+
+  /// Runs a suggestion: fills the field (the debounce turns it into a
+  /// filter), remembers it and closes the panel so the chart is visible.
+  void _applySearch(String term) {
+    _searchController.text = term;
+    _searchController.selection = TextSelection.collapsed(
+      offset: term.length,
+    );
+    unawaited(_recordSearch(term));
+    _searchFocus.unfocus();
+  }
+
+  /// 300 ms debounce: one query per pause, not one per keystroke.
+  void _onSearchChanged() {
+    final q = _searchController.text.trim();
+    if (q == _query) return;
+    setState(() => _query = q);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
       final filters = ref.read(diveSiteFiltersProvider);
       ref.read(diveSiteFiltersProvider.notifier).state = q.isEmpty
           ? filters.copyWith(clearQuery: true)
@@ -87,28 +149,39 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
   Future<void> _loadLayerPrefs() async {
     final prefs = await SharedPreferences.getInstance();
-    final stats = await DiveMapTileCache.cacheStats();
     if (!mounted) return;
-
-    Species? species;
-    final speciesId = prefs.getString(_prefHeatmapSpeciesId);
-    if (speciesId != null) {
-      species = await ref.read(speciesRepositoryProvider).fetchById(speciesId);
-    }
 
     setState(() {
       final saved = prefs.getString(_prefBasemap);
       _basemap =
-          DiveMapBasemap.values.asNameMap()[saved] ?? DiveMapBasemap.ocean;
+          DiveMapBasemap.values.asNameMap()[saved] ?? DiveMapBasemap.standard;
       _showContours = prefs.getBool(_prefContours) ?? !kIsWeb;
       _showSeamarks = prefs.getBool(_prefSeamarks) ?? true;
       _showLiveCurrents = prefs.getBool(_prefLiveCurrents) ?? true;
       _showSpeciesHeatmap = prefs.getBool(_prefSpeciesHeatmap) ?? false;
       _offlineCache = prefs.getBool(_prefOfflineCache) ?? true;
-      _heatmapSpecies = species;
-      _cacheStats = stats;
-      _layersLoaded = true;
     });
+
+    // The map is already on screen; species and cache stats arrive after it.
+    unawaited(_loadHeatmapSpecies(prefs));
+    unawaited(_refreshCacheStats());
+  }
+
+  Future<void> _loadHeatmapSpecies(SharedPreferences prefs) async {
+    final speciesId = prefs.getString(_prefHeatmapSpeciesId);
+    if (speciesId == null) return;
+    try {
+      final species =
+          await ref.read(speciesRepositoryProvider).fetchById(speciesId);
+      if (mounted) setState(() => _heatmapSpecies = species);
+    } catch (_) {
+      // Offline: keep the heatmap off instead of blocking the map.
+    }
+  }
+
+  Future<void> _refreshCacheStats() async {
+    final stats = await DiveMapTileCache.cacheStats();
+    if (mounted) setState(() => _cacheStats = stats);
   }
 
   Future<void> _persistLayerPrefs() async {
@@ -122,32 +195,117 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     if (_heatmapSpecies != null) {
       await prefs.setString(_prefHeatmapSpeciesId, _heatmapSpecies!.id);
     }
-    final stats = await DiveMapTileCache.cacheStats();
-    if (mounted) setState(() => _cacheStats = stats);
+    unawaited(_refreshCacheStats());
   }
 
-  void _updateMarineBounds() {
-    final bounds = _mapController.camera.visibleBounds;
-    setState(() {
-      _currentZoom = _mapController.camera.zoom;
-      _marineBounds = MarineBounds(
-        south: bounds.south,
-        north: bounds.north,
-        west: bounds.west,
-        east: bounds.east,
+  /// Updates the zoom badge live and refetches currents only after the camera
+  /// settles. Bounds are snapped to a half-degree grid so a small pan does not
+  /// create a new provider key.
+  void _updateMarineBounds({bool immediate = false}) {
+    if (!_mapReady) return;
+    final camera = _mapController.camera;
+    final bounds = camera.visibleBounds;
+    ref.read(mapViewStateProvider.notifier).state =
+        MapViewState(center: camera.center, zoom: camera.zoom);
+    _boundsDebounce?.cancel();
+    if (immediate) {
+      _applyMarineBounds(bounds);
+    } else {
+      _boundsDebounce = Timer(
+        const Duration(milliseconds: 450),
+        () => _applyMarineBounds(bounds),
       );
-    });
+    }
+  }
+
+  void _applyMarineBounds(LatLngBounds bounds) {
+    if (!mounted) return;
+    final rounded = MarineBounds.rounded(
+      south: bounds.south,
+      north: bounds.north,
+      west: bounds.west,
+      east: bounds.east,
+    );
+    if (rounded == _marineBounds) return;
+    setState(() => _marineBounds = rounded);
+  }
+
+  void _selectSite(DiveSite site) {
+    setState(() => _selectedSite = site);
+    if (!_mapReady) return;
+    // Keep the marker above the preview sheet instead of behind it.
+    final camera = _mapController.camera;
+    final latSpan = camera.visibleBounds.north - camera.visibleBounds.south;
+    _mapController.move(
+      LatLng(site.location.latitude - latSpan * 0.18, site.location.longitude),
+      camera.zoom,
+    );
+  }
+
+  void _resetFilters() {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    setState(() => _query = '');
+    ref.read(diveSiteFiltersProvider.notifier).state = DiveSiteFilters.empty;
+  }
+
+  Future<void> _locateMe() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        _showSnack('Location permission is needed to centre the chart on you.');
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+      if (!mounted) return;
+      final point = LatLng(position.latitude, position.longitude);
+      setState(() => _userLocation = point);
+      if (_mapReady) {
+        _mapController.move(point, 11);
+        _updateMarineBounds(immediate: true);
+      }
+    } catch (_) {
+      _showSnack('Could not get your location. Check GPS and try again.');
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  /// Opens the suggest-a-site form on the spot the diver is looking at, so the
+  /// coordinates they meant are already filled in.
+  void _suggestSite() {
+    final center = _mapReady ? _mapController.camera.center : null;
+    final query = center == null
+        ? ''
+        : '?lat=${center.latitude}&lng=${center.longitude}';
+    context.push('/suggest-site$query');
+  }
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _boundsDebounce?.cancel();
     _searchController.dispose();
+    _searchFocus.dispose();
     super.dispose();
-  }
-
-  List<DiveSite> _applyFilters(List<DiveSite> sites) {
-    // Filtering is driven by diveSiteFiltersProvider; pass-through.
-    return sites;
   }
 
   Future<void> _openLayerSheet() async {
@@ -178,24 +336,24 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         _persistLayerPrefs();
       },
       onSpeciesHeatmapChanged: (value) {
-  setState(() => _showSpeciesHeatmap = value);
-  unawaited(_persistLayerPrefs());
-},
-onOfflineCacheChanged: (value) {
-  setState(() => _offlineCache = value);
-  _persistLayerPrefs();
-},
-onPickSpecies: () async {
-  final picked = await SpeciesPickerSheet.pick(context);
-  if (picked != null) {
-    setState(() {
-      _heatmapSpecies = picked;
-      _showSpeciesHeatmap = true;
-    });
-    unawaited(_persistLayerPrefs());
-  }
-  return picked; 
-},
+        setState(() => _showSpeciesHeatmap = value);
+        unawaited(_persistLayerPrefs());
+      },
+      onOfflineCacheChanged: (value) {
+        setState(() => _offlineCache = value);
+        _persistLayerPrefs();
+      },
+      onPickSpecies: () async {
+        final picked = await SpeciesPickerSheet.pick(context);
+        if (picked != null) {
+          setState(() {
+            _heatmapSpecies = picked;
+            _showSpeciesHeatmap = true;
+          });
+          unawaited(_persistLayerPrefs());
+        }
+        return picked;
+      },
     );
   }
 
@@ -203,6 +361,17 @@ onPickSpecies: () async {
   Widget build(BuildContext context) {
     final sitesAsync = ref.watch(diveSitesFilteredProvider);
     final filters = ref.watch(diveSiteFiltersProvider);
+    final sites = sitesAsync.valueOrNull;
+    final savedView = ref.read(mapViewStateProvider);
+    final online = ref.watch(isOnlineStreamProvider).valueOrNull;
+    final units = ref.watch(unitsProvider);
+    final distanceKm = _userLocation != null && _selectedSite != null
+        ? const Distance().as(
+            LengthUnit.Kilometer,
+            _userLocation!,
+            _selectedSite!.location,
+          )
+        : null;
 
     final currentsAsync = _showLiveCurrents
         ? ref.watch(marineCurrentsGridProvider(_marineBounds))
@@ -215,49 +384,60 @@ onPickSpecies: () async {
     final tileProvider =
         DiveMapTileCache.cachedProvider(enabled: _offlineCache);
 
-    if (!_layersLoaded) {
-      return Scaffold(
-        backgroundColor: AppColors.backgroundDark,
-        body: const Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
-    }
-
-    final siteCount = sitesAsync.maybeWhen(
-      data: (s) => _applyFilters(s).length,
-      orElse: () => 0,
-    );
-
     // Whether any overlay is active (used to tint the layers FAB).
-    final anyOverlay =
-        _showContours || _showSeamarks || _showLiveCurrents || _showSpeciesHeatmap;
+    final anyOverlay = _showContours ||
+        _showSeamarks ||
+        _showLiveCurrents ||
+        _showSpeciesHeatmap;
+
+    // The suggestion panel owns the search until the diver picks a term,
+    // so the chip row steps aside while it is open.
+    final showSuggestions = _searchFocus.hasFocus && _query.isEmpty;
 
     return Scaffold(
       backgroundColor: AppColors.backgroundDark,
       body: Stack(
         children: [
           // ── Map ──────────────────────────────────────────────────────────
-          AsyncValueWidget(
-            value: sitesAsync,
-            data: (sites) {
-              final filtered = sites;
+          sitesAsync.when(
+            skipLoadingOnReload: true,
+            skipLoadingOnRefresh: true,
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, stack) => _MapMessage(
+              icon: Icons.cloud_off_outlined,
+              title: 'The chart could not load',
+              subtitle: error.toString(),
+              actionLabel: 'Retry',
+              onAction: () => ref.invalidate(diveSitesFilteredProvider),
+            ),
+            data: (loaded) {
+              final filtered = loaded;
               final center = filtered.isNotEmpty
                   ? filtered.first.location
                   : const LatLng(38.0, 14.0);
-              final contourLayer =
-                  DiveMapLayers.contours(enabled: _showContours);
-              final seamarkLayer =
-                  DiveMapLayers.seamarks(enabled: _showSeamarks);
+              final contourLayer = DiveMapLayers.contours(
+                enabled: _showContours,
+                tileProvider: tileProvider,
+              );
+              final seamarkLayer = DiveMapLayers.seamarks(
+                enabled: _showSeamarks,
+                tileProvider: tileProvider,
+              );
 
               return FlutterMap(
                 mapController: _mapController,
                 options: MapOptions(
-                  initialCenter: center,
-                  initialZoom: 6,
+                  initialCenter: savedView?.center ?? center,
+                  initialZoom: savedView?.zoom ?? 6,
                   backgroundColor: const Color(0xFF0C1824),
-                  onTap: (_, __) => setState(() => _selectedSite = null),
-                  onMapReady: _updateMarineBounds,
+                  onTap: (_, __) {
+                    _searchFocus.unfocus();
+                    setState(() => _selectedSite = null);
+                  },
+                  onMapReady: () {
+                    _mapReady = true;
+                    _updateMarineBounds(immediate: true);
+                  },
                   onMapEvent: (event) {
                     if (event is MapEventMoveEnd) _updateMarineBounds();
                   },
@@ -287,61 +467,81 @@ onPickSpecies: () async {
                             point: site.location,
                             label: site.name,
                             siteType: site.siteType,
+                            depthM: site.depthMax,
                           ),
                         )
                         .toList(),
+                    selectedId: _selectedSite?.id,
                     onClusterTap: (items) {
                       if (items.length < 2) {
                         final site = filtered
                             .where((s) => s.id == items.first.id)
                             .firstOrNull;
-                        if (site != null) {
-                          setState(() => _selectedSite = site);
-                        }
+                        if (site != null) _selectSite(site);
                         return;
                       }
-                      final lats =
-                          items.map((m) => m.point.latitude).toList();
-                      final lngs =
-                          items.map((m) => m.point.longitude).toList();
-                      final centroidLat =
-                          lats.reduce((a, b) => a + b) / lats.length;
-                      final centroidLng =
-                          lngs.reduce((a, b) => a + b) / lngs.length;
-                      _mapController.move(
-                          LatLng(centroidLat, centroidLng), 10);
+                      // Fit the group rather than jumping to a fixed zoom: a
+                      // two-site cluster at zoom 10 lands both sites just off
+                      // screen, so the chart looks empty after the tap.
+                      _mapController.fitCamera(
+                        CameraFit.bounds(
+                          bounds: LatLngBounds.fromPoints(
+                              items.map((m) => m.point).toList()),
+                          padding: const EdgeInsets.all(72),
+                          maxZoom: 15,
+                        ),
+                      );
                     },
                     onMarkerTap: (marker) {
-                      final site = filtered
-                          .where((s) => s.id == marker.id)
-                          .firstOrNull;
-                      if (site != null) {
-                        setState(() => _selectedSite = site);
-                      }
+                      final site =
+                          filtered.where((s) => s.id == marker.id).firstOrNull;
+                      if (site != null) _selectSite(site);
                     },
                   ),
-                  RichAttributionWidget(
-                    alignment: AttributionAlignment.bottomLeft,
-                    attributions: [
-                      TextSourceAttribution(
-                        MapConfig.basemap(_basemap).attribution ?? 'Benthyo',
-                      ),
-                      if (_showContours)
-                        const TextSourceAttribution('EMODnet isolines'),
-                      if (_showSeamarks)
-                        const TextSourceAttribution('OpenSeaMap'),
-                      if (_showLiveCurrents)
-                        const TextSourceAttribution(
-                          'Open-Meteo Marine (Copernicus SMOC)',
+                  _ChartScaleBar(units: units),
+                  // Plain chart credit line: the RichAttributionWidget adds
+                  // the flutter_map logo and an info button that read as
+                  // noise on the chart.
+                  Align(
+                    alignment: Alignment.bottomLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 0, 96, 34),
+                      child: Text(
+                        [
+                          MapConfig.basemap(_basemap).attribution ?? 'Benthyo',
+                          [
+                            if (_showContours) 'EMODnet isolines',
+                            if (_showSeamarks) 'OpenSeaMap',
+                            if (_showLiveCurrents) 'Open-Meteo Marine',
+                          ].join(' · '),
+                        ].where((line) => line.isNotEmpty).join('\n'),
+                        maxLines: 2,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          height: 1.4,
+                          color: AppColors.chartInk3,
                         ),
-                    ],
+                      ),
+                    ),
                   ),
                 ],
               );
             },
           ),
 
-          // ── Top overlays: search + filter row ────────────────────────────
+          // ── Empty result state ───────────────────────────────────────────
+          if (sites != null && sites.isEmpty && !sitesAsync.isLoading)
+            Center(
+              child: _MapMessage(
+                icon: Icons.search_off,
+                title: 'No dive sites match',
+                subtitle: 'Clear a filter or try a wider search.',
+                actionLabel: 'Reset filters',
+                onAction: _resetFilters,
+              ),
+            ),
+
+          // ── Top overlays: search, filters, site types ────────────────────
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -354,365 +554,215 @@ onPickSpecies: () async {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Search bar — frosted glass
-                  _GlassPanel(
-                    borderRadius: 16,
-                    child: Row(
-                      children: [
-                        const SizedBox(width: AppSpacing.md),
-                        Icon(
-                          Icons.search,
-                          size: 20,
-                          color: Colors.white.withValues(alpha: 0.55),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: TextField(
-                            controller: _searchController,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: 'Search dive sites…',
-                              hintStyle: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.40),
-                                fontSize: 15,
-                              ),
-                              border: InputBorder.none,
-                              filled: false,
-                              contentPadding: const EdgeInsets.symmetric(
-                                vertical: 14,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (_query.isNotEmpty)
-                          GestureDetector(
-                            onTap: () {
-                              _searchController.clear();
-                              final f = ref.read(diveSiteFiltersProvider);
-                              ref
-                                  .read(diveSiteFiltersProvider.notifier)
-                                  .state = f.copyWith(clearQuery: true);
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(AppSpacing.sm),
-                              child: Icon(
-                                Icons.close,
-                                size: 18,
-                                color: Colors.white.withValues(alpha: 0.55),
-                              ),
-                            ),
-                          )
-                        else
-                          const SizedBox(width: AppSpacing.md),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-
-                  // Filter row
                   Row(
                     children: [
-                      // Filter button
                       Expanded(
                         child: _GlassPanel(
-                          borderRadius: 14,
-                          tinted: filters.activeCount > 0,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () => MapFilterSheet.show(context, ref),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.md,
-                                vertical: 11,
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.tune,
-                                    size: 18,
-                                    color: filters.activeCount > 0
-                                        ? AppColors.accent
-                                        : Colors.white.withValues(alpha: 0.7),
-                                  ),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  Expanded(
-                                    child: Text(
-                                      filters.activeCount == 0
-                                          ? 'Filters'
-                                          : '${filters.activeCount} active · ${filters.sortBy.label}',
-                                      style: TextStyle(
-                                        color: filters.activeCount > 0
-                                            ? AppColors.accent
-                                            : Colors.white
-                                                .withValues(alpha: 0.85),
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  if (filters.activeCount > 0)
-                                    Container(
-                                      width: 18,
-                                      height: 18,
-                                      decoration: BoxDecoration(
-                                        color: AppColors.accent,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: Text(
-                                        '${filters.activeCount}',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: Colors.black,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-
-                      // Site count pill
-                      _GlassPanel(
-                        borderRadius: 14,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: 11,
-                          ),
                           child: Row(
                             children: [
-                              Icon(
-                                Icons.place_outlined,
-                                size: 16,
-                                color: Colors.white.withValues(alpha: 0.6),
+                              const SizedBox(width: AppSpacing.md),
+                              const Icon(
+                                Icons.search,
+                                size: 20,
+                                color: AppColors.chartInk3,
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '$siteCount',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: TextField(
+                                  controller: _searchController,
+                                  focusNode: _searchFocus,
+                                  textInputAction: TextInputAction.search,
+                                  onSubmitted: _applySearch,
+                                  style: const TextStyle(
+                                    color: AppColors.chartInk,
+                                    fontSize: 15,
+                                  ),
+                                  cursorColor: AppColors.data,
+                                  // Collapsed + no borders: the theme's
+                                  // enabledBorder would otherwise draw a pill
+                                  // around the hint text on web.
+                                  decoration: const InputDecoration(
+                                    isCollapsed: true,
+                                    filled: false,
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    hintText: 'Search sites, places, life',
+                                    hintStyle: TextStyle(
+                                      color: AppColors.chartInk3,
+                                      fontSize: 15,
+                                    ),
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: AppSpacing.sm),
+                              if (_query.isNotEmpty)
+                                GestureDetector(
+                                  onTap: () {
+                                    _searchController.clear();
+                                    final f = ref.read(diveSiteFiltersProvider);
+                                    ref
+                                        .read(diveSiteFiltersProvider.notifier)
+                                        .state = f.copyWith(clearQuery: true);
+                                  },
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(AppSpacing.sm),
+                                    child: Icon(
+                                      Icons.close,
+                                      size: 18,
+                                      color: AppColors.chartInk3,
+                                    ),
+                                  ),
+                                )
+                              else
+                                const SizedBox(width: AppSpacing.md),
                             ],
                           ),
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
-
-                      // Reset button (only when filters active)
-                      if (filters.activeCount > 0)
-                        _GlassPanel(
-                          borderRadius: 14,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () {
-                              _searchController.clear();
-                              setState(() => _query = '');
-                              ref
-                                  .read(diveSiteFiltersProvider.notifier)
-                                  .state = DiveSiteFilters.empty;
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(11),
-                              child: Icon(
-                                Icons.refresh,
-                                size: 18,
-                                color: Colors.white.withValues(alpha: 0.7),
-                              ),
-                            ),
-                          ),
-                        ),
+                      _FilterButton(
+                        count: filters.activeCount,
+                        onTap: () => MapFilterSheet.show(context, ref),
+                      ),
                     ],
                   ),
-
-                  // Country chip
-                  if (filters.countryCode != null)
+                  if (showSuggestions)
                     Padding(
                       padding: const EdgeInsets.only(top: AppSpacing.sm),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: _GlassPanel(
-                          borderRadius: 20,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(20),
-                            onTap: () {
-                              ref
-                                  .read(diveSiteFiltersProvider.notifier)
-                                  .state = filters.copyWith(
-                                      clearCountry: true);
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.md,
-                                vertical: 6,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.flag_outlined,
-                                    size: 14,
-                                    color: Colors.white.withValues(alpha: 0.7),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    filters.countryCode!,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.white
-                                          .withValues(alpha: 0.85),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Icon(
-                                    Icons.close,
-                                    size: 13,
-                                    color: Colors.white.withValues(alpha: 0.5),
-                                  ),
-                                ],
-                              ),
+                      child: _SearchSuggestions(
+                        origin: _mapReady
+                            ? _mapController.camera.center
+                            : (savedView?.center ?? const LatLng(38.0, 14.0)),
+                        recents: _recentSearches,
+                        onPickRecent: _applySearch,
+                        onClose: () => _searchFocus.unfocus(),
+                        onClearRecents: _clearRecentSearches,
+                      ),
+                    ),
+                  if (!showSuggestions) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    SizedBox(
+                      height: 44,
+                      // The row scrolls; fade the right edge so a clipped chip
+                      // reads as "more to the right", not as a layout bug.
+                      child: ShaderMask(
+                        shaderCallback: (rect) => const LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [
+                            Colors.white,
+                            Colors.white,
+                            Colors.transparent
+                          ],
+                          stops: [0.0, 0.92, 1.0],
+                        ).createShader(rect),
+                        blendMode: BlendMode.dstIn,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: EdgeInsets.zero,
+                          children: [
+                            _MapChip(
+                              label: 'All ${sites?.length ?? 0}',
+                              selected: filters.siteType == null,
+                              onTap: () {
+                                ref.read(diveSiteFiltersProvider.notifier).state =
+                                    filters.copyWith(clearSiteType: true);
+                              },
                             ),
-                          ),
+                            for (final type in SiteType.values) ...[
+                              const SizedBox(width: 6),
+                              _MapChip(
+                                label: type.label,
+                                selected: filters.siteType == type,
+                                onTap: () {
+                                  ref
+                                          .read(diveSiteFiltersProvider.notifier)
+                                          .state =
+                                      filters.siteType == type
+                                          ? filters.copyWith(clearSiteType: true)
+                                          : filters.copyWith(siteType: type);
+                                },
+                              ),
+                            ],
+                            const SizedBox(width: AppSpacing.xl),
+                          ],
                         ),
                       ),
                     ),
-
-                  // Heatmap species chip
-                  if (_showSpeciesHeatmap && _heatmapSpecies != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppSpacing.sm),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: _GlassPanel(
-                          borderRadius: 20,
-                          tinted: true,
-                          tintColor: AppColors.accent,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: 6,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.thermostat_outlined,
-                                  size: 14,
-                                  color: AppColors.accent,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'Heatmap: ${_heatmapSpecies!.displayName()}',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.accent,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                    if (online == false ||
+                        filters.countryCode != null ||
+                        (_showSpeciesHeatmap && _heatmapSpecies != null))
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: Wrap(
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.xs,
+                          children: [
+                            if (online == false)
+                              const _MapStatusChip(
+                                icon: Icons.cloud_off_outlined,
+                                label: 'Offline · cached chart',
+                              ),
+                            if (filters.countryCode != null)
+                              _MapStatusChip(
+                                icon: Icons.flag_outlined,
+                                label: filters.countryCode!,
+                                onTap: () {
+                                  ref
+                                      .read(diveSiteFiltersProvider.notifier)
+                                      .state = filters.copyWith(
+                                    clearCountry: true,
+                                  );
+                                },
+                              ),
+                            if (_showSpeciesHeatmap && _heatmapSpecies != null)
+                              _MapStatusChip(
+                                icon: Icons.thermostat_outlined,
+                                label:
+                                    'Heatmap: ${_heatmapSpecies!.displayName()}',
+                              ),
+                          ],
                         ),
                       ),
-                    ),
+                  ],
                 ],
               ),
             ),
           ),
 
-          // ── Layers FAB (bottom-left) ──────────────────────────────────────
-          Positioned(
-            left: AppSpacing.md,
-            bottom: _selectedSite != null ? 268 : 104,
-            child: _MapFab(
-              icon: anyOverlay ? Icons.layers : Icons.layers_outlined,
-              tinted: anyOverlay,
-              onTap: _openLayerSheet,
-              tooltip: 'Map layers',
-            ),
-          ),
-
-          // ── Zoom buttons + zoom indicator + recenter (right column) ──────
-          Positioned(
-            right: AppSpacing.md,
-            bottom: _selectedSite != null ? 268 : 104,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Zoom in
-                _ZoomButton(
-                  icon: Icons.add,
-                  onTap: () {
-                    final zoom = _mapController.camera.zoom;
-                    _mapController.move(
-                      _mapController.camera.center,
-                      (zoom + 1).clamp(1.0, 18.0),
-                    );
-                  },
-                ),
-                const SizedBox(height: 2),
-                // Zoom level badge
-                _GlassPanel(
-                  borderRadius: 8,
-                  child: SizedBox(
-                    width: 40,
-                    height: 28,
-                    child: Center(
-                      child: Text(
-                        _currentZoom.toStringAsFixed(0),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white.withValues(alpha: 0.7),
-                        ),
-                      ),
-                    ),
+          // The preview sheet is the focus while a site is selected; the
+          // map controls would sit underneath it, so hide them. The same goes
+          // for the suggestion panel, which the controls would overlap.
+          if (_selectedSite == null && !showSuggestions)
+            Positioned(
+              right: AppSpacing.md,
+              top: MediaQuery.paddingOf(context).top + 124,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _MapFab(
+                    icon: anyOverlay ? Icons.layers : Icons.layers_outlined,
+                    tinted: anyOverlay,
+                    onTap: _openLayerSheet,
+                    tooltip: 'Map layers',
                   ),
-                ),
-                const SizedBox(height: 2),
-                // Zoom out
-                _ZoomButton(
-                  icon: Icons.remove,
-                  onTap: () {
-                    final zoom = _mapController.camera.zoom;
-                    _mapController.move(
-                      _mapController.camera.center,
-                      (zoom - 1).clamp(1.0, 18.0),
-                    );
-                  },
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                // Recenter / fly-to-site
-                _MapFab(
-                  icon: _selectedSite != null
-                      ? Icons.center_focus_strong
-                      : Icons.my_location,
-                  tinted: true,
-                  onTap: () {
-                    final site = _selectedSite;
-                    if (site != null) {
-                      _mapController.move(site.location, 13);
-                    }
-                  },
-                  tooltip: _selectedSite != null
-                      ? 'Fly to site'
-                      : 'My location',
-                ),
-              ],
+                  const SizedBox(height: AppSpacing.sm),
+                  _MapFab(
+                    icon: Icons.my_location,
+                    tinted: _userLocation != null,
+                    onTap: _locateMe,
+                    tooltip: 'Centre on my location',
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _MapFab(
+                    icon: Icons.add_location_alt_outlined,
+                    onTap: _suggestSite,
+                    tooltip: 'Suggest a missing site',
+                  ),
+                ],
+              ),
             ),
-          ),
 
           // ── Site preview sheet ────────────────────────────────────────────
           if (_selectedSite != null)
@@ -720,70 +770,331 @@ onPickSpecies: () async {
               alignment: Alignment.bottomCenter,
               child: SitePreviewSheet(
                 site: _selectedSite!,
-                siteCount: siteCount,
+                distanceKm: distanceKm,
                 onClose: () => setState(() => _selectedSite = null),
               ),
             ),
         ],
       ),
-      bottomNavigationBar: const MainNavigationBar(currentIndex: 0),
+      bottomNavigationBar: const MainNavigationBar(currentRoute: '/map'),
     );
   }
 }
 
-// ── Frosted-glass panel ────────────────────────────────────────────────────────
+// ── Scale bar ─────────────────────────────────────────────────────────────────
+
+/// A chart scale bar in the diver's units. The package [Scalebar] is metric
+/// only, so this picks a round distance that fits the map at the current zoom.
+class _ChartScaleBar extends StatelessWidget {
+  const _ChartScaleBar({required this.units});
+
+  final Units units;
+
+  static const _metricStops = <double>[
+    1,
+    2,
+    5,
+    10,
+    20,
+    50,
+    100,
+    200,
+    500,
+    1000,
+    2000,
+    5000,
+    10000,
+    20000,
+    50000,
+    100000,
+    200000,
+    500000,
+    1000000,
+    2000000,
+    5000000,
+    10000000,
+  ];
+  static const _imperialStops = <double>[
+    10,
+    20,
+    50,
+    100,
+    200,
+    500,
+    1000,
+    2000,
+    5280,
+    10560,
+    26400,
+    52800,
+    105600,
+    264000,
+    528000,
+    1056000,
+    2640000,
+    5280000,
+    10560000,
+    26400000,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = MapCamera.of(context);
+    final centre = camera.center;
+    final origin = camera.project(centre);
+    final right = camera.unproject(origin + const math.Point<double>(100, 0));
+    final metresPer100 = const Distance().as(LengthUnit.Meter, centre, right);
+    if (!metresPer100.isFinite || metresPer100 <= 0) {
+      return const SizedBox.shrink();
+    }
+
+    final metresPerPixel = metresPer100 / 100;
+    final displayPerPixel =
+        units.isMetric ? metresPerPixel : metresPerPixel * 3.28084;
+    final stops = units.isMetric ? _metricStops : _imperialStops;
+    var stop = stops.first;
+    for (final candidate in stops) {
+      if (candidate / displayPerPixel <= 120) {
+        stop = candidate;
+      } else {
+        break;
+      }
+    }
+
+    final width = stop / displayPerPixel;
+    final metres = units.isMetric ? stop : stop / 3.28084;
+
+    return Align(
+      alignment: Alignment.bottomRight,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 16, bottom: 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              units.scaleBar(metres),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                shadows: [Shadow(blurRadius: 2, color: Colors.black54)],
+              ),
+            ),
+            const SizedBox(height: 2),
+            Container(
+              width: width,
+              height: 1.5,
+              color: Colors.white,
+              margin: const EdgeInsets.only(right: 2),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Chart panel (floating over the map) ──────────────────────────────────────
 
 class _GlassPanel extends StatelessWidget {
   const _GlassPanel({
     required this.child,
-    this.borderRadius = 16,
     this.tinted = false,
-    this.tintColor,
   });
 
   final Widget child;
-  final double borderRadius;
   final bool tinted;
-  final Color? tintColor;
 
   @override
   Widget build(BuildContext context) {
-    final base = tintColor ?? AppColors.accent;
-
-    // Anche quando "tinted", lo sfondo resta scuro e opaco: mescoliamo solo
-    // una piccola percentuale del colore accent dentro il navy scuro, così
-    // il bottone non perde mai contrasto rispetto alla mappa sottostante
-    // (che può essere di qualsiasi colore, anche ciano chiaro).
     final bg = tinted
-        ? Color.alphaBlend(base.withValues(alpha: 0.30), _glassColor)
-        : _glassColor;
-
+        ? Color.alphaBlend(
+            AppColors.data.withValues(alpha: 0.18),
+            AppColors.chartPanel.withValues(alpha: 0.94),
+          )
+        : AppColors.chartPanel.withValues(alpha: 0.92);
     final border = tinted
-        ? base.withValues(alpha: 0.55)
-        : Colors.white.withValues(alpha: 0.08);
-
-    final content = Container(
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: border, width: 0.8),
-      ),
-      child: child,
-    );
+        ? AppColors.data.withValues(alpha: 0.55)
+        : AppColors.data.withValues(alpha: 0.16);
+    final radius = BorderRadius.circular(AppRadius.md);
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: kIsWeb
-          ? content
-          : BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: content,
-            ),
+      borderRadius: radius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Container(
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: radius,
+            border: Border.all(color: border, width: 1),
+          ),
+          child: child,
+        ),
+      ),
     );
   }
 }
 
-// ── Map FAB (dark glass style) ─────────────────────────────────────────────────
+// ── Map chip (site type, horizontal scroller) ────────────────────────────────
+
+class _MapChip extends StatelessWidget {
+  const _MapChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 44,
+        alignment: Alignment.center,
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.signal
+                : AppColors.chartPanel.withValues(alpha: 0.90),
+            borderRadius: BorderRadius.circular(AppRadius.full),
+            border: Border.all(
+              color: selected
+                  ? AppColors.signal
+                  : AppColors.data.withValues(alpha: 0.18),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+              color: selected ? AppColors.onCoral : AppColors.chartInk,
+              letterSpacing: -0.1,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Filter button with active count ──────────────────────────────────────────
+
+class _FilterButton extends StatelessWidget {
+  const _FilterButton({required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Filters',
+      child: _GlassPanel(
+        tinted: count > 0,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: onTap,
+          child: SizedBox(
+            width: 50,
+            height: 50,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                const Icon(Icons.tune, size: 20, color: AppColors.chartInk),
+                if (count > 0)
+                  Positioned(
+                    top: 9,
+                    right: 9,
+                    child: Container(
+                      width: 16,
+                      height: 16,
+                      decoration: const BoxDecoration(
+                        color: AppColors.signal,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '$count',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.onCoral,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Status chip (offline, country, heatmap) ──────────────────────────────────
+
+class _MapStatusChip extends StatelessWidget {
+  const _MapStatusChip({
+    required this.icon,
+    required this.label,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppColors.chartPanel.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: AppColors.data.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: AppColors.data),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppColors.chartInk,
+            ),
+          ),
+          if (onTap != null) ...[
+            const SizedBox(width: 6),
+            const Icon(Icons.close, size: 13, color: AppColors.chartInk3),
+          ],
+        ],
+      ),
+    );
+    if (onTap == null) return chip;
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: chip,
+    );
+  }
+}
+
+// ── Map control (layers, locate) ─────────────────────────────────────────────
 
 class _MapFab extends StatelessWidget {
   const _MapFab({
@@ -803,18 +1114,17 @@ class _MapFab extends StatelessWidget {
     return Tooltip(
       message: tooltip ?? '',
       child: _GlassPanel(
-        borderRadius: 14,
         tinted: tinted,
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           onTap: onTap,
           child: SizedBox(
             width: 48,
             height: 48,
             child: Icon(
               icon,
-              size: 22,
-              color: tinted ? AppColors.accent : Colors.white.withValues(alpha: 0.8),
+              size: 21,
+              color: tinted ? AppColors.data : AppColors.chartInk,
             ),
           ),
         ),
@@ -823,30 +1133,251 @@ class _MapFab extends StatelessWidget {
   }
 }
 
-// ── Zoom button (glass) ────────────────────────────────────────────────────────
+// ── Map message (error / empty state) ─────────────────────────────────────────
 
-class _ZoomButton extends StatelessWidget {
-  const _ZoomButton({required this.icon, required this.onTap});
+class _MapMessage extends StatelessWidget {
+  const _MapMessage({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.actionLabel,
+    this.onAction,
+  });
+
   final IconData icon;
-  final VoidCallback onTap;
+  final String title;
+  final String subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      constraints: const BoxConstraints(maxWidth: 320),
+      decoration: BoxDecoration(
+        color: _glassColor,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.data.withValues(alpha: 0.16)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 28, color: AppColors.chartInk3),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.chartInk,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.chartInk3,
+              fontSize: 13,
+            ),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton(
+              onPressed: onAction,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.chartInk,
+                side: BorderSide(
+                  color: AppColors.data.withValues(alpha: 0.40),
+                ),
+                minimumSize: const Size(0, 40),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+              ),
+              child: Text(actionLabel!),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// What the search bar opens on: the terms this diver used last and the
+/// sites nearest the chart centre, so search is never a blank field.
+class _SearchSuggestions extends ConsumerWidget {
+  const _SearchSuggestions({
+    required this.origin,
+    required this.recents,
+    required this.onPickRecent,
+    required this.onClose,
+    required this.onClearRecents,
+  });
+
+  final LatLng origin;
+  final List<String> recents;
+  final ValueChanged<String> onPickRecent;
+  final VoidCallback onClose;
+  final VoidCallback onClearRecents;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final nearbyAsync = ref.watch(nearbySitesProvider(origin));
+    final units = ref.watch(unitsProvider);
+    final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: AppColors.chartInk3,
+          letterSpacing: 1.1,
+        );
+
     return _GlassPanel(
-      borderRadius: 8,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Icon(
-            icon,
-            color: Colors.white.withValues(alpha: 0.85),
-            size: 20,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 340),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (recents.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.xs,
+                    0,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text('RECENT SEARCHES', style: labelStyle),
+                      ),
+                      TextButton(
+                        onPressed: onClearRecents,
+                        child: const Text('Clear'),
+                      ),
+                    ],
+                  ),
+                ),
+                for (final term in recents.take(4))
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(
+                      Icons.history,
+                      size: 18,
+                      color: AppColors.chartInk3,
+                    ),
+                    title: Text(
+                      term,
+                      style: const TextStyle(
+                        color: AppColors.chartInk,
+                        fontSize: 14,
+                      ),
+                    ),
+                    onTap: () => onPickRecent(term),
+                  ),
+                const Divider(height: 1),
+              ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                ),
+                child: Text('NEARBY DIVE SITES', style: labelStyle),
+              ),
+              nearbyAsync.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.all(AppSpacing.md),
+                  child: Center(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                ),
+                error: (_, __) => Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Text(
+                    'Nearby sites could not be loaded.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+                data: (sites) {
+                  // The RPC includes the point itself when it is a dive site;
+                  // "0 m away" is not a suggestion.
+                  final nearby =
+                      sites.where((s) => s.distanceM > 0).toList();
+                  if (nearby.isEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Text(
+                        'No dive sites near the chart centre.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    );
+                  }
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final site in nearby.take(4))
+                        ListTile(
+                          dense: true,
+                          leading: const Icon(
+                            Icons.place_outlined,
+                            size: 18,
+                            color: AppColors.data,
+                          ),
+                          title: Text(
+                            site.name,
+                            style: const TextStyle(
+                              color: AppColors.chartInk,
+                              fontSize: 14,
+                            ),
+                          ),
+                          subtitle: _place(site) == null
+                              ? null
+                              : Text(
+                                  _place(site)!,
+                                  style: const TextStyle(
+                                    color: AppColors.chartInk3,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                          trailing: Text(
+                            units.distanceKm(site.distanceM / 1000),
+                            style: const TextStyle(
+                              color: AppColors.chartInk3,
+                              fontSize: 12,
+                            ),
+                          ),
+                          onTap: () {
+                            onClose();
+                            context.push('/dive-sites/${site.id}');
+                          },
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
           ),
         ),
       ),
     );
+  }
+
+  static String? _place(NearbySite site) {
+    final parts = [site.region, site.countryCode]
+        .whereType<String>()
+        .where((p) => p.isNotEmpty)
+        .toList();
+    return parts.isEmpty ? null : parts.join(' · ');
   }
 }

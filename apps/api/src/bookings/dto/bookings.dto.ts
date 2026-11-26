@@ -126,6 +126,11 @@ export class SlotQueryDto {
   @IsDateString()
   to_date?: string;
 
+  @ApiPropertyOptional({ description: "One centre's departures only" })
+  @IsOptional()
+  @IsUUID()
+  operator_id?: string;
+
   @ApiPropertyOptional({ example: 45.0 })
   @IsOptional()
   @Type(() => Number)

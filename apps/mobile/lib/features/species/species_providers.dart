@@ -68,17 +68,20 @@ class SpeciesRepository {
   }
 
   Future<List<Species>> search(String query) async {
-    if (query.trim().isEmpty) return fetchAll();
+    final q = query.trim();
+    if (q.isEmpty) return fetchAll();
+    // PostgREST or() splits on commas and parens; strip them from user input.
+    final safe = q.replaceAll(RegExp(r'[,()]'), ' ');
     final data = await _client
         .from('species')
         .select()
         .or(
-          'scientific_name.ilike.%$query%,common_name.ilike.%$query%,common_name_it.ilike.%$query%,family.ilike.%$query%',
+          'scientific_name.ilike.%$safe%,common_name.ilike.%$safe%,common_name_it.ilike.%$safe%,family.ilike.%$safe%',
         )
         .limit(50);
     final rows = (data as List).cast<Map<String, dynamic>>();
     final results = rows.map(Species.fromJson).toList();
-    return rankSpeciesMatches(results, query);
+    return rankSpeciesMatches(results, q);
   }
 }
 

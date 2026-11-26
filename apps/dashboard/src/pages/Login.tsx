@@ -1,23 +1,111 @@
 import { useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { motion } from "framer-motion";
-import { Fish } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import { resendSignupConfirmation, signInWithEmail, signInWithGoogle } from "@/lib/auth";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+
+/** Chart linework: nested depth contours with one sounding. */
+function ContourField({ animate }: { animate: boolean }) {
+  const paths = [
+    "M -40 300 C 120 300 180 268 300 268 C 420 268 480 300 640 300",
+    "M -40 350 C 120 350 180 306 300 306 C 420 306 480 350 640 350",
+    "M -40 402 C 120 402 180 344 300 344 C 420 344 480 402 640 402",
+    "M -40 456 C 120 456 180 384 300 384 C 420 384 480 456 640 456",
+    "M -40 512 C 120 512 180 428 300 428 C 420 428 480 512 640 512",
+    "M -40 570 C 120 570 180 476 300 476 C 420 476 480 570 640 570",
+    "M -40 630 C 120 630 180 528 300 528 C 420 528 480 630 640 630",
+  ];
+
+  return (
+    <svg
+      viewBox="0 0 600 760"
+      className="absolute inset-0 h-full w-full"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+    >
+      <g fill="none" stroke="hsl(var(--contour))" strokeWidth="1">
+        {paths.map((d, i) => (
+          <motion.path
+            key={d}
+            d={d}
+            initial={animate ? { pathLength: 0, opacity: 0 } : false}
+            animate={{ pathLength: 1, opacity: 1 }}
+            transition={{
+              duration: 1.6,
+              delay: i * 0.08,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+          />
+        ))}
+      </g>
+      <g>
+        <motion.circle
+          cx="470"
+          cy="170"
+          r="5"
+          fill="hsl(var(--foreground))"
+          initial={animate ? { opacity: 0 } : false}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 1.1, duration: 0.4 }}
+        />
+        <motion.line
+          x1="470"
+          y1="176"
+          x2="470"
+          y2="256"
+          stroke="hsl(var(--foreground))"
+          strokeWidth="1"
+          initial={animate ? { pathLength: 0 } : false}
+          animate={{ pathLength: 1 }}
+          transition={{ delay: 1.1, duration: 0.7, ease: "easeOut" }}
+        />
+        <motion.text
+          x="482"
+          y="248"
+          fill="hsl(var(--foreground))"
+          fontSize="12"
+          fontWeight="600"
+          letterSpacing="1.5"
+          initial={animate ? { opacity: 0 } : false}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 1.5, duration: 0.4 }}
+        >
+          38 M
+        </motion.text>
+      </g>
+      <g fill="hsl(var(--muted-foreground))" fontSize="10" letterSpacing="1.6">
+        <text x="24" y="736">BENTHYO · SOUNDING 04</text>
+        <text x="440" y="736">USTICA · 38°42′N</text>
+      </g>
+    </svg>
+  );
+}
+
+/** Compact contour band for the phone login, where the split page is hidden. */
+function MobileContour() {
+  return (
+    <svg
+      viewBox="0 0 195 80"
+      preserveAspectRatio="none"
+      className="pointer-events-none absolute right-0 top-0 h-20 w-1/2"
+      aria-hidden="true"
+    >
+      <g fill="none" stroke="hsl(var(--contour))" strokeWidth="1" opacity="0.6">
+        <path d="M -10 40 C 35 40 45 24 85 24 C 125 24 140 40 205 40" />
+        <path d="M -10 56 C 35 56 45 40 85 40 C 125 40 140 56 205 56" />
+        <path d="M -10 72 C 35 72 45 56 85 56 C 125 56 140 72 205 72" />
+      </g>
+    </svg>
+  );
+}
 
 export function LoginPage() {
   const { session } = useAuth();
   const location = useLocation();
+  const reduceMotion = useReducedMotion();
   const from =
     (location.state as { from?: { pathname: string } })?.from?.pathname ?? "/";
 
@@ -42,7 +130,7 @@ export function LoginPage() {
     const result = await signInWithEmail(email, password);
     if (result.error) {
       setError(result.error);
-      setShowResend(true);
+      setShowResend(result.code === "email_not_confirmed");
     }
     setLoading(false);
   }
@@ -69,164 +157,123 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-full items-center justify-center overflow-hidden bg-gradient-to-br from-[#061629] via-[#0A2342] to-[#0c4a6e] p-4">
-      {/* Animated background bubbles. Pure CSS, no canvas, no
-          perf hit. Each bubble is a different size + delay so the
-          loop doesn't look mechanical. */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        {Array.from({ length: 18 }).map((_, i) => (
-          <motion.div
-            key={i}
-            className="absolute rounded-full bg-white/8"
-            style={{
-              left: `${(i * 53) % 100}%`,
-              width: 8 + (i % 5) * 6,
-              height: 8 + (i % 5) * 6,
-              top: `${(i * 31) % 100}%`,
-            }}
-            initial={{ y: 0, opacity: 0 }}
-            animate={{
-              y: [-20, -120],
-              opacity: [0, 0.4, 0],
-            }}
-            transition={{
-              duration: 6 + (i % 4),
-              delay: i * 0.3,
-              repeat: Infinity,
-              ease: "easeOut",
-            }}
-          />
-        ))}
+    <div className="grid min-h-full bg-background lg:grid-cols-[1.1fr_1fr]">
+      {/* Chart side */}
+      <div className="relative hidden overflow-hidden border-r border-border lg:block">
+        <ContourField animate={!reduceMotion} />
+        <div className="relative z-10 flex h-full flex-col justify-between p-10 xl:p-14">
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo-mark.svg"
+              alt="Benthyo"
+              className="h-9 w-9 border border-border"
+            />
+            <span className="font-display text-xl text-foreground">Benthyo</span>
+          </div>
+          <div className="-m-4 max-w-md bg-background/85 p-4">
+            <p className="label-chart text-muted-foreground">Operator chart desk</p>
+            <p className="mt-3 font-display text-[44px] leading-[1.05] text-foreground">
+              Every dive, every site, on one chart.
+            </p>
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
+              Roster the day, read the season, and keep the logbook that your
+              divers actually want to carry.
+            </p>
+          </div>
+          <p className="label-chart text-muted-foreground">
+            Benthyo · Hydrographic dive log
+          </p>
+        </div>
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 20, scale: 0.96 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.45, ease: "easeOut" }}
-        className="relative z-10 w-full max-w-md"
-      >
-        <Card className="w-full shadow-2xl">
-          <CardHeader className="space-y-4 text-center">
-            <motion.div
-              initial={{ scale: 0, rotate: -90 }}
-              animate={{ scale: 1, rotate: 0 }}
-              transition={{
-                delay: 0.2,
-                type: "spring",
-                stiffness: 200,
-                damping: 12,
-              }}
-              className="mx-auto"
-            >
-              <img
-                src="/logo-mark.svg"
-                alt="Benthyo"
-                className="h-14 w-14 rounded-xl"
+      {/* Form side */}
+      <div className="relative flex items-start justify-center overflow-hidden px-5 pb-10 pt-10 sm:px-8 lg:items-center lg:py-10">
+        <MobileContour />
+        <div className="relative w-full max-w-sm">
+          <div className="mb-8 flex items-center gap-3 lg:hidden">
+            <img
+              src="/logo-mark.svg"
+              alt="Benthyo"
+              className="h-9 w-9 border border-border"
+            />
+            <span className="font-display text-xl text-foreground">Benthyo</span>
+          </div>
+
+          <p className="label-chart text-muted-foreground">Operator access</p>
+          <h1 className="mt-2 font-display text-[34px] leading-tight text-foreground">
+            Sign in
+          </h1>
+          <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+            Use the account tied to your dive center or liveaboard.
+          </p>
+
+          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="operator@divecenter.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
               />
-            </motion.div>
-            <div>
-              <CardTitle className="text-2xl">Benthyo</CardTitle>
-              <CardDescription>
-                Sign in to your dive center dashboard
-              </CardDescription>
             </div>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <motion.div
-                initial={{ opacity: 0, x: -8 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.3 }}
-                className="space-y-2"
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+              />
+            </div>
+
+            {error && (
+              <p className="border-l-2 border-signal pl-3 text-[13px] text-signal" role="alert">
+                {error}
+              </p>
+            )}
+            {info && (
+              <p className="border-l-2 border-primary pl-3 text-[13px] text-primary" role="status">
+                {info}
+              </p>
+            )}
+            {showResend && (
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto p-0 text-[13px]"
+                onClick={handleResend}
+                disabled={loading || !email}
               >
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="operator@divecenter.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  autoComplete="email"
-                />
-              </motion.div>
-              <motion.div
-                initial={{ opacity: 0, x: -8 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.4 }}
-                className="space-y-2"
-              >
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  autoComplete="current-password"
-                />
-              </motion.div>
-              {error && (
-                <motion.p
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="text-sm text-destructive"
-                  role="alert"
-                >
-                  {error}
-                </motion.p>
-              )}
-              {info && (
-                <motion.p
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="text-sm text-emerald-600"
-                  role="status"
-                >
-                  {info}
-                </motion.p>
-              )}
-              {showResend && (
-                <Button
-                  type="button"
-                  variant="link"
-                  className="h-auto p-0 text-sm"
-                  onClick={handleResend}
-                  disabled={loading || !email}
-                >
-                  Resend confirmation email
-                </Button>
-              )}
-              <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.5 }}
-                className="space-y-2"
-              >
-                <Button type="submit" className="w-full" disabled={loading}>
-                  {loading ? (
-                    <span className="flex items-center gap-2">
-                      <Fish className="h-4 w-4 animate-pulse" />
-                      Signing in…
-                    </span>
-                  ) : (
-                    "Sign in"
-                  )}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  disabled={loading}
-                  onClick={handleGoogle}
-                >
-                  Continue with Google
-                </Button>
-              </motion.div>
-            </form>
-          </CardContent>
-        </Card>
-      </motion.div>
+                Resend confirmation email
+              </Button>
+            )}
+
+            <Button type="submit" variant="signal" className="w-full" disabled={loading}>
+              {loading ? "Signing in…" : "Sign in"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={loading}
+              onClick={handleGoogle}
+            >
+              Continue with Google
+            </Button>
+          </form>
+
+          <p className="mt-8 text-[11px] leading-relaxed text-muted-foreground">
+            Trouble signing in? Ask your operator admin to check your seat, or
+            write to support@benthyo.com.
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

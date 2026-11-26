@@ -75,6 +75,8 @@ export class SightingsService {
       source: 'user',
     };
 
+    if (dto.client_request_id) row.id = dto.client_request_id;
+
     if (dto.lat !== undefined && dto.lng !== undefined) {
       row.location = toGeoJsonPoint(dto.lat, dto.lng);
     }
@@ -99,6 +101,7 @@ export class SightingsService {
     const client = this.supabase.createClient(token);
 
     const patch: Record<string, unknown> = { ...dto };
+    delete patch.client_request_id;
     if (dto.lat !== undefined && dto.lng !== undefined) {
       patch.location = toGeoJsonPoint(dto.lat, dto.lng);
       delete patch.lat;

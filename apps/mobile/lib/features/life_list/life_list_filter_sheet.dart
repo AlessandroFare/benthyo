@@ -19,12 +19,12 @@ class _LifeListFilterSheetState extends State<LifeListFilterSheet> {
   late Set<SiteType> _selected;
 
   static const _categories = [
-    (SiteType.reef, 'Reef', Icons.water, Color(0xFF2ECC71)),
-    (SiteType.wreck, 'Wreck', Icons.directions_boat, Color(0xFFE74C3C)),
-    (SiteType.wall, 'Wall', Icons.landscape, Color(0xFF3498DB)),
-    (SiteType.pinnacle, 'Pelagic', Icons.waves, Color(0xFF9B59B6)),
-    (SiteType.muck, 'Macro', Icons.visibility, Color(0xFF95A5A6)),
-    (SiteType.cave, 'Cave', Icons.landscape_outlined, Color(0xFF34495E)),
+    (SiteType.reef, 'Reef', Icons.water_outlined),
+    (SiteType.wreck, 'Wreck', Icons.directions_boat_outlined),
+    (SiteType.wall, 'Wall', Icons.landscape_outlined),
+    (SiteType.pinnacle, 'Pelagic', Icons.waves_outlined),
+    (SiteType.muck, 'Macro', Icons.visibility_outlined),
+    (SiteType.cave, 'Cave', Icons.terrain_outlined),
   ];
 
   @override
@@ -35,25 +35,41 @@ class _LifeListFilterSheetState extends State<LifeListFilterSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          AppSpacing.md,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'FILTERS',
+                        style: textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                      Text('Life list', style: textTheme.headlineSmall),
+                    ],
+                  ),
+                ),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
-                ),
-                Text(
-                  'Filters',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
                 ),
               ],
             ),
@@ -63,7 +79,7 @@ class _LifeListFilterSheetState extends State<LifeListFilterSheet> {
               crossAxisCount: 2,
               mainAxisSpacing: AppSpacing.sm,
               crossAxisSpacing: AppSpacing.sm,
-              childAspectRatio: 2.4,
+              childAspectRatio: 2.6,
               children: _categories.map((item) {
                 final selected = _selected.contains(item.$1);
                 return InkWell(
@@ -76,39 +92,44 @@ class _LifeListFilterSheetState extends State<LifeListFilterSheet> {
                       }
                     });
                   },
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm + 2,
+                    ),
                     decoration: BoxDecoration(
-                      color: selected ? AppColors.primary : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
+                      color: selected ? scheme.onSurface : null,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                       border: Border.all(
-                        color: selected ? AppColors.primary : Colors.black12,
+                        color: selected ? scheme.onSurface : scheme.outline,
                       ),
                     ),
                     child: Row(
                       children: [
                         Icon(
                           item.$3,
-                          color: selected ? Colors.white : item.$4,
+                          size: 18,
+                          color: selected
+                              ? scheme.surface
+                              : scheme.onSurfaceVariant,
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Text(
                             item.$2,
-                            style: TextStyle(
-                              color:
-                                  selected ? Colors.white : AppColors.primary,
+                            style: textTheme.labelMedium?.copyWith(
+                              color: selected
+                                  ? scheme.surface
+                                  : scheme.onSurface,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                         if (selected)
-                          const Icon(
-                            Icons.check_circle,
-                            color: Colors.white,
-                            size: 18,
+                          Icon(
+                            Icons.check,
+                            color: scheme.surface,
+                            size: 16,
                           ),
                       ],
                     ),
@@ -119,21 +140,11 @@ class _LifeListFilterSheetState extends State<LifeListFilterSheet> {
             const SizedBox(height: AppSpacing.md),
             TextButton.icon(
               onPressed: () => setState(_selected.clear),
-              icon: const Icon(Icons.clear, color: Colors.orange),
-              label: const Text(
-                'Clear all',
-                style: TextStyle(color: Colors.orange),
-              ),
+              icon: const Icon(Icons.clear, size: 18),
+              label: const Text('Clear all'),
             ),
             const SizedBox(height: AppSpacing.sm),
             FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-                backgroundColor: AppColors.primary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
               onPressed: () => Navigator.pop(context, _selected),
               child: const Text('Done'),
             ),
@@ -148,12 +159,16 @@ Future<Set<SiteType>?> showLifeListFilterSheet({
   required BuildContext context,
   required Set<SiteType> selectedTypes,
 }) {
+  final scheme = Theme.of(context).colorScheme;
   return showModalBottomSheet<Set<SiteType>>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    showDragHandle: true,
+    backgroundColor: scheme.surfaceContainerHighest,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(AppRadius.lg),
+      ),
     ),
     builder: (context) => LifeListFilterSheet(selectedTypes: selectedTypes),
   );
