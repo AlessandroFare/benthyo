@@ -1,12 +1,12 @@
-# Pretty routes for the catalogue shells. Cloudflare resolves directories to
-# index.html on its own; these are the paths with no file behind them.
-/explore            /explore.html                                                  200
-/dive-sites         /dive-sites.html                                               200
-/dive-sites/*       /dive-sites.html                                               200
-/pages              /centres.html                                                  200
-/pages/*            /centres.html                                                  200
-/species            /species.html                                                  200
-/species/*          /species.html                                                  200
+# Catalogue shells. Cloudflare Pages already serves /explore, /dive-sites,
+# /centres, /species and /pages from the matching .html file and 308s an
+# explicit ".html" URL to the extensionless one. A 200 rewrite that points at a
+# ".html" path therefore redirects back onto the request and loops, so the
+# targets below are extensionless: only the paths with no file behind them need
+# a rule.
+/dive-sites/*       /dive-sites   200
+/pages/*            /centres      200
+/species/*          /species      200
 
 # Owned by the dashboard app.
 /privacy            https://benthyo-dashboard.pages.dev/privacy                     301
