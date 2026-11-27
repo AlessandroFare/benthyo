@@ -25,6 +25,7 @@
     "dedupe:operators": "tsx scripts/dedupe-operators.ts",
     "inaturalist:images": "tsx inaturalist-images/index.ts",
     "tavily:species": "tsx tavily-species/index.ts",
+    "species:wikipedia": "tsx species-wikipedia/index.ts",
     "wikimedia:images": "tsx wikimedia-images/index.ts",
     "inat:observations": "tsx inat-observations/index.ts",
     "inat:taxon-lookup": "tsx inat-taxon-lookup/index.ts",

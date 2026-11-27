@@ -1,0 +1,1770 @@
+{
+  "generatedAt": "2026-11-27T15:14:17.835Z",
+  "destinations": [
+    {
+      "name": "Cozumel",
+      "country": "Mexico",
+      "region": "caribbean"
+    },
+    {
+      "name": "Bonaire",
+      "country": "Netherlands",
+      "region": "caribbean"
+    },
+    {
+      "name": "Roatán",
+      "country": "Honduras",
+      "region": "caribbean"
+    },
+    {
+      "name": "Belize Barrier Reef",
+      "country": "Belize",
+      "region": "caribbean"
+    },
+    {
+      "name": "Grand Cayman",
+      "country": "Cayman Islands",
+      "region": "caribbean"
+    },
+    {
+      "name": "Great Abaco",
+      "country": "Bahamas",
+      "region": "caribbean"
+    },
+    {
+      "name": "Providenciales",
+      "country": "Turks and Caicos Islands",
+      "region": "caribbean"
+    },
+    {
+      "name": "St. John",
+      "country": "United States",
+      "region": "caribbean"
+    },
+    {
+      "name": "St. Thomas",
+      "country": "United States",
+      "region": "caribbean"
+    },
+    {
+      "name": "St. Lucia",
+      "country": "Saint Lucia",
+      "region": "caribbean"
+    },
+    {
+      "name": "Grenada",
+      "country": "Grenada",
+      "region": "caribbean"
+    },
+    {
+      "name": "Saba",
+      "country": "Netherlands",
+      "region": "caribbean"
+    },
+    {
+      "name": "St. Martin",
+      "country": "Sint Maarten",
+      "region": "caribbean"
+    },
+    {
+      "name": "Curaçao",
+      "country": "Curaçao",
+      "region": "caribbean"
+    },
+    {
+      "name": "Little Cayman",
+      "country": "Cayman Islands",
+      "region": "caribbean"
+    },
+    {
+      "name": "Cayman Brac",
+      "country": "Cayman Islands",
+      "region": "caribbean"
+    },
+    {
+      "name": "Utila",
+      "country": "Honduras",
+      "region": "caribbean"
+    },
+    {
+      "name": "Placencia",
+      "country": "Belize",
+      "region": "caribbean"
+    },
+    {
+      "name": "Ambergris Caye",
+      "country": "Belize",
+      "region": "caribbean"
+    },
+    {
+      "name": "San Andrés",
+      "country": "Colombia",
+      "region": "caribbean"
+    },
+    {
+      "name": "Isla Mujeres",
+      "country": "Mexico",
+      "region": "caribbean"
+    },
+    {
+      "name": "Culebra",
+      "country": "United States",
+      "region": "caribbean"
+    },
+    {
+      "name": "Dominica",
+      "country": "Dominica",
+      "region": "caribbean"
+    },
+    {
+      "name": "St. Vincent",
+      "country": "Saint Vincent and the Grenadines",
+      "region": "caribbean"
+    },
+    {
+      "name": "Tobago",
+      "country": "Trinidad and Tobago",
+      "region": "caribbean"
+    },
+    {
+      "name": "Aruba",
+      "country": "Aruba",
+      "region": "caribbean"
+    },
+    {
+      "name": "Barbados",
+      "country": "Barbados",
+      "region": "caribbean"
+    },
+    {
+      "name": "Martinique",
+      "country": "France",
+      "region": "caribbean"
+    },
+    {
+      "name": "Guadeloupe",
+      "country": "France",
+      "region": "caribbean"
+    },
+    {
+      "name": "St. Kitts",
+      "country": "Saint Kitts and Nevis",
+      "region": "caribbean"
+    },
+    {
+      "name": "Sharm el-Sheikh",
+      "country": "Egypt",
+      "region": "red_sea"
+    },
+    {
+      "name": "Dahab",
+      "country": "Egypt",
+      "region": "red_sea"
+    },
+    {
+      "name": "Hurghada",
+      "country": "Egypt",
+      "region": "red_sea"
+    },
+    {
+      "name": "Marsa Alam",
+      "country": "Egypt",
+      "region": "red_sea"
+    },
+    {
+      "name": "Safaga",
+      "country": "Egypt",
+      "region": "red_sea"
+    },
+    {
+      "name": "Taba",
+      "country": "Egypt",
+      "region": "red_sea"
+    },
+    {
+      "name": "Ras Mohammed National Park",
+      "country": "Egypt",
+      "region": "red_sea"
+    },
+    {
+      "name": "Giftun Island",
+      "country": "Egypt",
+      "region": "red_sea"
+    },
+    {
+      "name": "Tiran Island",
+      "country": "Egypt",
+      "region": "red_sea"
+    },
+    {
+      "name": "Port Sudan",
+      "country": "Sudan",
+      "region": "red_sea"
+    },
+    {
+      "name": "Sanganeb Marine National Park",
+      "country": "Sudan",
+      "region": "red_sea"
+    },
+    {
+      "name": "Dungonab Bay - Mukkawar Island Marine National Park",
+      "country": "Sudan",
+      "region": "red_sea"
+    },
+    {
+      "name": "Sha'ab Rumi",
+      "country": "Sudan",
+      "region": "red_sea"
+    },
+    {
+      "name": "Suakin",
+      "country": "Sudan",
+      "region": "red_sea"
+    },
+    {
+      "name": "Nuweiba",
+      "country": "Egypt",
+      "region": "red_sea"
+    },
+    {
+      "name": "Soma Bay",
+      "country": "Egypt",
+      "region": "red_sea"
+    },
+    {
+      "name": "North Male Atoll",
+      "country": "Maldives",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "South Male Atoll",
+      "country": "Maldives",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Ari Atoll",
+      "country": "Maldives",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Baa Atoll",
+      "country": "Maldives",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Lhaviyani Atoll",
+      "country": "Maldives",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Vaavu Atoll",
+      "country": "Maldives",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Huvadhu Atoll",
+      "country": "Maldives",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Addu Atoll",
+      "country": "Maldives",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Hikkaduwa",
+      "country": "Sri Lanka",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Trincomalee",
+      "country": "Sri Lanka",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Mirissa",
+      "country": "Sri Lanka",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Havelock Island",
+      "country": "India",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Neil Island",
+      "country": "India",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Similan Islands",
+      "country": "Thailand",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Surin Islands",
+      "country": "Thailand",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Phuket",
+      "country": "Thailand",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Khao Lak",
+      "country": "Thailand",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Phi Phi Islands",
+      "country": "Thailand",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Hin Daeng",
+      "country": "Thailand",
+      "region": "indian_ocean"
+    },
+    {
+      "name": "Bali (Amed, Nusa Penida, Menjangan Island)",
+      "country": "Indonesia",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Komodo National Park (Manta Point, Batu Bolong, Crystal Rock)",
+      "country": "Indonesia",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Raja Ampat (Wayag Lagoon, Cape Kri, Manta Sandy)",
+      "country": "Indonesia",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Lembeh Strait (Black Water, Muck Diving, Lembeh Shipwreck)",
+      "country": "Indonesia",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Malapascua Island (Thresher Shark, Monad Shoal)",
+      "country": "Philippines",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Anilao (Bat Caves, Verde Island, Bigla Island)",
+      "country": "Philippines",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Tubbataha Reef National Park (North Reef, South Reef, Japanese Shipwreck)",
+      "country": "Philippines",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Moalboal (Sardine Run, Panonogon Island)",
+      "country": "Philippines",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Palawan (El Nido, Coron, Tubbataha Reef)",
+      "country": "Philippines",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Sipadan Island (Barracuda Point, Turtle Cavern, Drop-Off)",
+      "country": "Malaysia",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Mabul Island (Manta Point, Lankayan Island)",
+      "country": "Malaysia",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Similan Islands ( Richelieu Rock, Elephant Head Rock)",
+      "country": "Thailand",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Koh Tao (Sail Rock, Shark Bay, Japanese Gardens)",
+      "country": "Thailand",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Koh Lanta (Koh Haa, Koh Rok)",
+      "country": "Thailand",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Phuket (Racha Islands, Phi Phi Islands, Similan Islands)",
+      "country": "Thailand",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Krabi (Hong Islands, Chicken Island, Lanta Marine Park)",
+      "country": "Thailand",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Sibuan Island (Sibuan Reef, Coral Gardens)",
+      "country": "Philippines",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Apolaki Reef (Donsol, Verano Reef)",
+      "country": "Philippines",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Ticao Island (Ticao Pass, Coral Gardens)",
+      "country": "Philippines",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Caramoan (Bulog Island, Naga City Reefs)",
+      "country": "Philippines",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Sulu Sea (Dapitan City, Balabac Island)",
+      "country": "Philippines",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Bangka Island (Bangka Belitung Reefs)",
+      "country": "Indonesia",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Bintan Island (Senang Island, Karang Berudu)",
+      "country": "Indonesia",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Nias Island (Simalu Island, Batu Gajah)",
+      "country": "Indonesia",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Sulawesi (Lembeh Strait, Bunaken, Manta Ridge)",
+      "country": "Indonesia",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Togian Islands (Kaledupa, Batudaka, Pitoa)",
+      "country": "Indonesia",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Wakatobi (Hoga Island, Tomia Island, Wangi-Wangi)",
+      "country": "Indonesia",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Perhentian Islands (Perhentian Besar, Perhentian Kecil)",
+      "country": "Malaysia",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Tioman Island (Pulau Besi, Tekekong Island)",
+      "country": "Malaysia",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Sabah (Sipadan, Mabul, Tunku Abdul Rahman Marine Park)",
+      "country": "Malaysia",
+      "region": "southeast_asia"
+    },
+    {
+      "name": "Great Barrier Reef",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Ningaloo Reef",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Lizard Island",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Heron Island",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Lady Elliot Island",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Osprey Reef",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Ribbon Reefs",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Whitsunday Islands",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Hamilton Island",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Port Douglas",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Cairns",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Townsville",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Coral Bay",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Julian Rocks",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Solitary Islands Marine Park",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Montague Island",
+      "country": "Australia",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Great Barrier Island",
+      "country": "New Zealand",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Poor Knights Islands",
+      "country": "New Zealand",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Bay of Islands",
+      "country": "New Zealand",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Kaikoura",
+      "country": "New Zealand",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Fiordland National Park",
+      "country": "New Zealand",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Stewart Island",
+      "country": "New Zealand",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Marlborough Sounds",
+      "country": "New Zealand",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Hauraki Gulf",
+      "country": "New Zealand",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Goat Island Marine Reserve",
+      "country": "New Zealand",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Tairua",
+      "country": "New Zealand",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Whangarei",
+      "country": "New Zealand",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Abel Tasman National Park",
+      "country": "New Zealand",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Nelson",
+      "country": "New Zealand",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Auckland",
+      "country": "New Zealand",
+      "region": "australia_nz"
+    },
+    {
+      "name": "Peleliu",
+      "country": "Palau",
+      "region": "pacific"
+    },
+    {
+      "name": "Rock Islands",
+      "country": "Palau",
+      "region": "pacific"
+    },
+    {
+      "name": "Chuuk Lagoon",
+      "country": "Micronesia",
+      "region": "pacific"
+    },
+    {
+      "name": "Yap",
+      "country": "Micronesia",
+      "region": "pacific"
+    },
+    {
+      "name": "Pohnpei",
+      "country": "Micronesia",
+      "region": "pacific"
+    },
+    {
+      "name": "Kosrae",
+      "country": "Micronesia",
+      "region": "pacific"
+    },
+    {
+      "name": "Taveuni",
+      "country": "Fiji",
+      "region": "pacific"
+    },
+    {
+      "name": "Kadavu",
+      "country": "Fiji",
+      "region": "pacific"
+    },
+    {
+      "name": "Beqa Lagoon",
+      "country": "Fiji",
+      "region": "pacific"
+    },
+    {
+      "name": "Rangiroa",
+      "country": "French Polynesia",
+      "region": "pacific"
+    },
+    {
+      "name": "Fakarava",
+      "country": "French Polynesia",
+      "region": "pacific"
+    },
+    {
+      "name": "Bora Bora",
+      "country": "French Polynesia",
+      "region": "pacific"
+    },
+    {
+      "name": "Moorea",
+      "country": "French Polynesia",
+      "region": "pacific"
+    },
+    {
+      "name": "Kona",
+      "country": "United States",
+      "region": "pacific"
+    },
+    {
+      "name": "Oahu",
+      "country": "United States",
+      "region": "pacific"
+    },
+    {
+      "name": "Maui",
+      "country": "United States",
+      "region": "pacific"
+    },
+    {
+      "name": "Kauai",
+      "country": "United States",
+      "region": "pacific"
+    },
+    {
+      "name": "Puerto Ayora",
+      "country": "Ecuador",
+      "region": "pacific"
+    },
+    {
+      "name": "San Cristobal Island",
+      "country": "Ecuador",
+      "region": "pacific"
+    },
+    {
+      "name": "Isabela Island",
+      "country": "Ecuador",
+      "region": "pacific"
+    },
+    {
+      "name": "Wolf Island",
+      "country": "Ecuador",
+      "region": "pacific"
+    },
+    {
+      "name": "Darwin Island",
+      "country": "Ecuador",
+      "region": "pacific"
+    },
+    {
+      "name": "Ustica Island",
+      "country": "Italy",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Lampedusa",
+      "country": "Italy",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Capo Carbonara Marine Protected Area",
+      "country": "Italy",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Portofino Marine Protected Area",
+      "country": "Italy",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Gozo",
+      "country": "Malta",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Comino",
+      "country": "Malta",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Cirkewwa",
+      "country": "Malta",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Vis Island",
+      "country": "Croatia",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Hvar Island",
+      "country": "Croatia",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Brijuni National Park",
+      "country": "Croatia",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Kornati National Park",
+      "country": "Croatia",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Dubrovnik",
+      "country": "Croatia",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Mljet",
+      "country": "Croatia",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Santorini",
+      "country": "Greece",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Elounda",
+      "country": "Greece",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Kalymnos",
+      "country": "Greece",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Rhodes",
+      "country": "Greece",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Zakynthos",
+      "country": "Greece",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Corfu",
+      "country": "Greece",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Kefalonia",
+      "country": "Greece",
+      "region": "mediterranean"
+    },
+    {
+      "name": "L'Estartit",
+      "country": "Spain",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Mallorca",
+      "country": "Spain",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Ibiza",
+      "country": "Spain",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Menorca",
+      "country": "Spain",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Cabo de Gata",
+      "country": "Spain",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Calanques National Park",
+      "country": "France",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Port-Cros Marine Park",
+      "country": "France",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Larnaca",
+      "country": "Cyprus",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Ayia Napa",
+      "country": "Cyprus",
+      "region": "mediterranean"
+    },
+    {
+      "name": "Azores (Portugal)",
+      "country": "Portugal",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Faial Island (Azores)",
+      "country": "Portugal",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Pico Island (Azores)",
+      "country": "Portugal",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Flores Island (Azores)",
+      "country": "Portugal",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Canary Islands (Spain)",
+      "country": "Spain",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Tenerife (Canary Islands)",
+      "country": "Spain",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Gran Canaria (Canary Islands)",
+      "country": "Spain",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Lanzarote (Canary Islands)",
+      "country": "Spain",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Fuerteventura (Canary Islands)",
+      "country": "Spain",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "La Gomera (Canary Islands)",
+      "country": "Spain",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "El Hierro (Canary Islands)",
+      "country": "Spain",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Florida Keys (USA)",
+      "country": "United States",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Key Largo (Florida Keys)",
+      "country": "United States",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Molasses Reef (Florida Keys)",
+      "country": "United States",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Looe Key (Florida Keys)",
+      "country": "United States",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Dry Tortugas (Florida)",
+      "country": "United States",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Bimini (Bahamas)",
+      "country": "Bahamas",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Exuma Cays (Bahamas)",
+      "country": "Bahamas",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Andros (Bahamas)",
+      "country": "Bahamas",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Thunder Bay National Marine Sanctuary (USA)",
+      "country": "United States",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "USS Oriskany (Thunder Bay)",
+      "country": "United States",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "USS Monitor National Marine Sanctuary (USA)",
+      "country": "United States",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "USS Monitor (Monitor National Marine Sanctuary)",
+      "country": "United States",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Bermuda",
+      "country": "Bermuda",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Hoyo Negro (Bermuda)",
+      "country": "Bermuda",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Blue Hole (Long Island, Bahamas)",
+      "country": "Bahamas",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "St. Croix (US Virgin Islands)",
+      "country": "United States",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Buck Island Reef National Monument (US Virgin Islands)",
+      "country": "United States",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "St. Thomas (US Virgin Islands)",
+      "country": "United States",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Christiansted (St. Croix)",
+      "country": "United States",
+      "region": "north_atlantic"
+    },
+    {
+      "name": "Lofoten Islands",
+      "country": "Norway",
+      "region": "nordic"
+    },
+    {
+      "name": "Tromsø",
+      "country": "Norway",
+      "region": "nordic"
+    },
+    {
+      "name": "Andenes",
+      "country": "Norway",
+      "region": "nordic"
+    },
+    {
+      "name": "Svalbard (Longyearbyen)",
+      "country": "Norway",
+      "region": "nordic"
+    },
+    {
+      "name": "Hammerfest",
+      "country": "Norway",
+      "region": "nordic"
+    },
+    {
+      "name": "Silfra",
+      "country": "Iceland",
+      "region": "nordic"
+    },
+    {
+      "name": "Reykjavik",
+      "country": "Iceland",
+      "region": "nordic"
+    },
+    {
+      "name": "Westfjords (Patreksfjörður)",
+      "country": "Iceland",
+      "region": "nordic"
+    },
+    {
+      "name": "Scapa Flow",
+      "country": "Scotland",
+      "region": "nordic"
+    },
+    {
+      "name": "Shetland Islands",
+      "country": "Scotland",
+      "region": "nordic"
+    },
+    {
+      "name": "Orkney Islands",
+      "country": "Scotland",
+      "region": "nordic"
+    },
+    {
+      "name": "Faroe Islands",
+      "country": "Denmark",
+      "region": "nordic"
+    },
+    {
+      "name": "Åland Islands",
+      "country": "Finland",
+      "region": "nordic"
+    },
+    {
+      "name": "Hanko (Archipelago Sea)",
+      "country": "Finland",
+      "region": "nordic"
+    },
+    {
+      "name": "Gotland",
+      "country": "Sweden",
+      "region": "nordic"
+    },
+    {
+      "name": "Öland",
+      "country": "Sweden",
+      "region": "nordic"
+    },
+    {
+      "name": "Kosterhavet Marine Reserve",
+      "country": "Sweden",
+      "region": "nordic"
+    },
+    {
+      "name": "Copenhagen Harbor",
+      "country": "Denmark",
+      "region": "nordic"
+    },
+    {
+      "name": "Røst Islands",
+      "country": "Norway",
+      "region": "nordic"
+    },
+    {
+      "name": "Vardø",
+      "country": "Norway",
+      "region": "nordic"
+    },
+    {
+      "name": "Bergen",
+      "country": "Norway",
+      "region": "nordic"
+    },
+    {
+      "name": "Narvik",
+      "country": "Norway",
+      "region": "nordic"
+    },
+    {
+      "name": "Luleå",
+      "country": "Sweden",
+      "region": "nordic"
+    },
+    {
+      "name": "Tofo",
+      "country": "Mozambique",
+      "region": "east_africa"
+    },
+    {
+      "name": "Bazaruto Archipelago",
+      "country": "Mozambique",
+      "region": "east_africa"
+    },
+    {
+      "name": "Ponta do Ouro",
+      "country": "Mozambique",
+      "region": "east_africa"
+    },
+    {
+      "name": "Nungwi",
+      "country": "Tanzania",
+      "region": "east_africa"
+    },
+    {
+      "name": "Stone Town",
+      "country": "Tanzania",
+      "region": "east_africa"
+    },
+    {
+      "name": "Mafia Island",
+      "country": "Tanzania",
+      "region": "east_africa"
+    },
+    {
+      "name": "Pemba Island",
+      "country": "Tanzania",
+      "region": "east_africa"
+    },
+    {
+      "name": "Watamu",
+      "country": "Kenya",
+      "region": "east_africa"
+    },
+    {
+      "name": "Diani Beach",
+      "country": "Kenya",
+      "region": "east_africa"
+    },
+    {
+      "name": "Sodwana Bay",
+      "country": "South Africa",
+      "region": "east_africa"
+    },
+    {
+      "name": "Aliwal Shoal",
+      "country": "South Africa",
+      "region": "east_africa"
+    },
+    {
+      "name": "Protea Banks",
+      "country": "South Africa",
+      "region": "east_africa"
+    },
+    {
+      "name": "Mahé",
+      "country": "Seychelles",
+      "region": "east_africa"
+    },
+    {
+      "name": "Praslin",
+      "country": "Seychelles",
+      "region": "east_africa"
+    },
+    {
+      "name": "La Digue",
+      "country": "Seychelles",
+      "region": "east_africa"
+    },
+    {
+      "name": "Aldabra Atoll",
+      "country": "Seychelles",
+      "region": "east_africa"
+    },
+    {
+      "name": "Grand Baie",
+      "country": "Mauritius",
+      "region": "east_africa"
+    },
+    {
+      "name": "Flic en Flac",
+      "country": "Mauritius",
+      "region": "east_africa"
+    },
+    {
+      "name": "Blue Bay",
+      "country": "Mauritius",
+      "region": "east_africa"
+    },
+    {
+      "name": "Belle Mare",
+      "country": "Mauritius",
+      "region": "east_africa"
+    },
+    {
+      "name": "Okinawa Island",
+      "country": "Japan",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Miyako Island",
+      "country": "Japan",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Ishigaki Island",
+      "country": "Japan",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Kerama Islands",
+      "country": "Japan",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Yaeyama Islands",
+      "country": "Japan",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Hateruma Island",
+      "country": "Japan",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Iriomote Island",
+      "country": "Japan",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Izu Peninsula",
+      "country": "Japan",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Ogasawara Islands",
+      "country": "Japan",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Amami Oshima",
+      "country": "Japan",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Tokashiki Island",
+      "country": "Japan",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Kume Island",
+      "country": "Japan",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Shikine-jima",
+      "country": "Japan",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Izu Oshima",
+      "country": "Japan",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Tsushima Island",
+      "country": "Japan",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Jeju Island",
+      "country": "South Korea",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Ulleungdo Island",
+      "country": "South Korea",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Geoje Island",
+      "country": "South Korea",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Oedo Marine Park",
+      "country": "South Korea",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Busan (Suyeong Bay)",
+      "country": "South Korea",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Gadeokdo",
+      "country": "South Korea",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Namhae Island",
+      "country": "South Korea",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Jindo Island",
+      "country": "South Korea",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Yeosu",
+      "country": "South Korea",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Daecheong Island",
+      "country": "South Korea",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Dokdo (Liancourt Rocks)",
+      "country": "South Korea",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Tongyeong",
+      "country": "South Korea",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Boryeong",
+      "country": "South Korea",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Gangwon East Coast",
+      "country": "South Korea",
+      "region": "japan_korea"
+    },
+    {
+      "name": "Fernando de Noronha",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Abrolhos Archipelago",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Arraial do Cabo",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Ilha Grande",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Recife",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Porto de Galinhas",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Maragogi",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Jericoacoara",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Itacaré",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Cabo Frio",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Búzios",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "São Sebastião",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Ilha de Boipeba",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Ilha do Mel",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Trindade Island",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Atol das Rocas",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Praia do Forte",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Morro de São Paulo",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Laje de Santos",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Ilha de Itamaracá",
+      "country": "Brazil",
+      "region": "brazil"
+    },
+    {
+      "name": "Sal",
+      "country": "Cape Verde",
+      "region": "west_africa"
+    },
+    {
+      "name": "Boa Vista",
+      "country": "Cape Verde",
+      "region": "west_africa"
+    },
+    {
+      "name": "Sao Vicente",
+      "country": "Cape Verde",
+      "region": "west_africa"
+    },
+    {
+      "name": "Santo Antao",
+      "country": "Cape Verde",
+      "region": "west_africa"
+    },
+    {
+      "name": "Sao Tome Island",
+      "country": "Sao Tome and Principe",
+      "region": "west_africa"
+    },
+    {
+      "name": "Principe Island",
+      "country": "Sao Tome and Principe",
+      "region": "west_africa"
+    },
+    {
+      "name": "Dakar",
+      "country": "Senegal",
+      "region": "west_africa"
+    },
+    {
+      "name": "Gorée Island",
+      "country": "Senegal",
+      "region": "west_africa"
+    },
+    {
+      "name": "Accra",
+      "country": "Ghana",
+      "region": "west_africa"
+    },
+    {
+      "name": "Takoradi",
+      "country": "Ghana",
+      "region": "west_africa"
+    },
+    {
+      "name": "Libreville",
+      "country": "Gabon",
+      "region": "west_africa"
+    },
+    {
+      "name": "Luanda",
+      "country": "Angola",
+      "region": "west_africa"
+    },
+    {
+      "name": "Galápagos Islands",
+      "country": "Ecuador",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Isla Wolf",
+      "country": "Ecuador",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Isla Santa Cruz",
+      "country": "Ecuador",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Isla Isabela",
+      "country": "Ecuador",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Mancora",
+      "country": "Peru",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Isla San Lorenzo",
+      "country": "Peru",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Paracas National Reserve",
+      "country": "Peru",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Coiba National Park",
+      "country": "Panama",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Gulf of Chiriquí",
+      "country": "Panama",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Bocas del Toro",
+      "country": "Panama",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Pearl Islands",
+      "country": "Panama",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Cocos Island National Park",
+      "country": "Costa Rica",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Caño Island Biological Reserve",
+      "country": "Costa Rica",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Catalina Islands",
+      "country": "Costa Rica",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Malpelo Island",
+      "country": "Colombia",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Gorgona Island",
+      "country": "Colombia",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Utría National Natural Park",
+      "country": "Colombia",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Easter Island (Rapa Nui)",
+      "country": "Chile",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Juan Fernández Islands",
+      "country": "Chile",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Revillagigedo Islands (Socorro Island)",
+      "country": "Mexico",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Cabo Pulmo National Marine Park",
+      "country": "Mexico",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Espíritu Santo Island",
+      "country": "Mexico",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Isla Guadalupe",
+      "country": "Mexico",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Isla de la Plata",
+      "country": "Ecuador",
+      "region": "south_america_pacific"
+    },
+    {
+      "name": "Musandam",
+      "country": "Oman",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Khasab",
+      "country": "Oman",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Daymaniyat Islands",
+      "country": "Oman",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Masirah Island",
+      "country": "Oman",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Ras Al Hadd",
+      "country": "Oman",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Salalah",
+      "country": "Oman",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Fujairah",
+      "country": "United Arab Emirates",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Al Aqah",
+      "country": "United Arab Emirates",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Khor Fakkan",
+      "country": "United Arab Emirates",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Sir Bani Yas Island",
+      "country": "United Arab Emirates",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Dubai",
+      "country": "United Arab Emirates",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Abu Dhabi",
+      "country": "United Arab Emirates",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Dibba Al-Hisn",
+      "country": "United Arab Emirates",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Kuwait City",
+      "country": "Kuwait",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Al Dar Islands",
+      "country": "Bahrain",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Manama",
+      "country": "Bahrain",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Al Thakira",
+      "country": "Qatar",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Dukhan",
+      "country": "Qatar",
+      "region": "persian_gulf"
+    },
+    {
+      "name": "Ras Laffan",
+      "country": "Qatar",
+      "region": "persian_gulf"
+    }
+  ]
+}

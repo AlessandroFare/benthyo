@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanLabel, MapExtractionSchema } from './index';
+import { isPlausibleMapLabel } from '../shared/ocr-map';
 
 describe('cleanLabel', () => {
   it('strips a stray closing bracket, the "Mandarin)" that reached production', () => {
@@ -17,16 +18,66 @@ describe('cleanLabel', () => {
     expect(cleanLabel('  Coral  Garden ')).toBe('Coral Garden');
   });
 
-  it('leaves a leading list number and an internal separator alone', () => {
-    // "3 Pools" is a real Dahab site, so a leading number is not debris, and a
-    // slash can join two real sites ("North Point/ Deep Slope").
+  it('leaves a numbered one-word site alone but strips a map index', () => {
+    // "3 Pools" is a real Dahab site, so a lone leading number stays; a number
+    // in front of a full name is the map's index. A slash joins two sites.
     expect(cleanLabel('3 Pools')).toBe('3 Pools');
-    expect(cleanLabel('2 Capitancillo Island')).toBe('2 Capitancillo Island');
+    expect(cleanLabel('2 Buttons')).toBe('2 Buttons');
+    expect(cleanLabel('2 Capitancillo Island')).toBe('Capitancillo Island');
     expect(cleanLabel('North Point/ Deep Slope')).toBe('North Point/ Deep Slope');
   });
 
   it('does not touch lowercase "tm" inside a word', () => {
     expect(cleanLabel('Lapus 2')).toBe('Lapus 2');
+  });
+
+  it("strips a map's index number but keeps a numbered real site", () => {
+    expect(cleanLabel('48- Jeannie\u2019s Glory')).toBe("Jeannie's Glory");
+    expect(cleanLabel('10. La Dania\u2019s Leap')).toBe("La Dania's Leap");
+    expect(cleanLabel('2 Buttons')).toBe('2 Buttons');
+  });
+
+  it('strips the legend code printed beside every label', () => {
+    expect(cleanLabel('59 Sweet Dreams S')).toBe('Sweet Dreams');
+    expect(cleanLabel('25 Small Wall Bs')).toBe('Small Wall');
+    expect(cleanLabel('1000 Steps Bss')).toBe('1000 Steps');
+    expect(cleanLabel("Petrie's Pillar Bss")).toBe("Petrie's Pillar");
+    expect(cleanLabel("B Ebo'sreef B")).toBe("Ebo'sreef");
+    expect(cleanLabel('A Napoleon Reef')).toBe('Napoleon Reef');
+    expect(cleanLabel('I N Forest Bs')).toBe('Forest');
+  });
+
+  it('strips a comma-separated map index', () => {
+    expect(cleanLabel("29, Buddy's Reef")).toBe("Buddy's Reef");
+  });
+
+  it('cuts an annotation OCR left open', () => {
+    expect(cleanLabel('Cantarel (eagle Ray Wall')).toBe('Cantarel');
+    expect(cleanLabel("Corporal Meiss (north Belnem")).toBe('Corporal Meiss');
+  });
+
+  it('folds a spaced dash', () => {
+    expect(cleanLabel('Lapus - Lapus')).toBe('Lapus Lapus');
+  });
+});
+
+describe('isPlausibleMapLabel', () => {
+  it('rejects sentence fragments OCR crosses the page with', () => {
+    expect(isPlausibleMapLabel('Lots Of')).toBe(false);
+    expect(isPlausibleMapLabel('Then Sl')).toBe(false);
+  });
+
+  it('rejects a one-word fragment but keeps a real one-word site', () => {
+    expect(isPlausibleMapLabel('Gas')).toBe(false);
+    expect(isPlausibleMapLabel('Dat')).toBe(false);
+    expect(isPlausibleMapLabel('Twins')).toBe(true);
+    expect(isPlausibleMapLabel('Galapagos')).toBe(true);
+  });
+
+  it('keeps real multi-word names', () => {
+    expect(isPlausibleMapLabel('Monad Shoal')).toBe(true);
+    expect(isPlausibleMapLabel('Gato Island')).toBe(true);
+    expect(isPlausibleMapLabel('Blue Hole')).toBe(true);
   });
 });
 

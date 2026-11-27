@@ -74,6 +74,29 @@ export const GLOBAL_MARINE_REGIONS: MarineRegion[] = [
     wkt: 'POLYGON((125 25, 150 25, 150 45, 125 45, 125 25))',
     bbox: { swlat: 25, swlng: 125, nelat: 45, nelng: 150 },
   },
+  // Added 2026-11-27: these four were outside every polygon above, so a
+  // "global" sweep skipped Brazil, the Gulf of Guinea, the Gulf and the whole
+  // Pacific coast of the Americas (Galápagos included).
+  {
+    name: 'brazil',
+    wkt: 'POLYGON((-52 -35, -28 -35, -28 5, -52 5, -52 -35))',
+    bbox: { swlat: -35, swlng: -52, nelat: 5, nelng: -28 },
+  },
+  {
+    name: 'west_africa',
+    wkt: 'POLYGON((-20 -5, 12 -5, 12 25, -20 25, -20 -5))',
+    bbox: { swlat: -5, swlng: -20, nelat: 25, nelng: 12 },
+  },
+  {
+    name: 'south_america_pacific',
+    wkt: 'POLYGON((-95 -20, -70 -20, -70 5, -95 5, -95 -20))',
+    bbox: { swlat: -20, swlng: -95, nelat: 5, nelng: -70 },
+  },
+  {
+    name: 'persian_gulf',
+    wkt: 'POLYGON((44 25, 62 25, 62 32, 44 32, 44 25))',
+    bbox: { swlat: 25, swlng: 44, nelat: 32, nelng: 62 },
+  },
 ];
 
 /**

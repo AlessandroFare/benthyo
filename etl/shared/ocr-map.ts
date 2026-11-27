@@ -90,11 +90,15 @@ const NOISE_PATTERNS: RegExp[] = [
 
 /**
  * Strip what OCR adds around a printed label: legend glyphs in front of the
- * text ("~Z dona marilyn"), trailing ticks ("secret wall ="), and durations
- * that ended up on the same line ("gato island 45 min").
+ * text ("~Z dona marilyn"), trailing ticks ("secret wall ="), durations that
+ * ended up on the same line ("gato island 45 min"), a map's index number
+ * ("48- Jeannie's Glory"), the per-label legend codes dive maps print beside
+ * every name ("59 Sweet Dreams S", "B Ebo'sreef B"), and annotations OCR cut
+ * off mid-word ("Cantarel (eagle Ray Wall").
  */
 function cleanLabel(raw: string): string {
   let text = raw
+    .replace(/[\u2018\u2019\u201B\u02BC\uFFFD]/g, "'") // curly apostrophes
     .replace(/\s+/g, ' ')
     .replace(/^[^\p{L}\p{N}]+/u, '')
     .replace(/[\s=~|*·:;"'”’.,—–-]+$/u, '')
@@ -107,17 +111,55 @@ function cleanLabel(raw: string): string {
   const withoutMarker = text.replace(/^[zZ]{1,2}\s*(?=[\p{L}\p{N}])/u, '');
   if (withoutMarker.split(' ').length >= 2) text = withoutMarker;
 
+  // A cut-off annotation: "Cantarel (eagle Ray Wall" -> "Cantarel".
+  text = text.replace(/\s*\([^)]*$/, '').trim();
+
+  // A map index in front of the name: "48- Jeannie's Glory" (separator) or
+  // "59 Sweet Dreams" (bare number, but only when a full name follows, so a
+  // real numbered one-word site like "3 Pools" stays).
+  text = text
+    .replace(/^\d{1,3}\s*[.\-,)]\s+/, '')
+    .replace(/^\d{1,3}\s+(?=\S+\s+\S)/, '')
+    .trim();
+
+  // The legend code the map prints beside every name: a trailing "Bs"/"Bss"/"S"
+  // ("59 Sweet Dreams S"), then a leading single-letter marker ("A Napoleon
+  // Reef", "I N Forest Bs"). Repeat so a label loses both markers.
+  text = text.replace(/\s+(?:[Bb]s{0,2}|[Ss]s?)[.!]?$/i, '').trim();
+  for (let i = 0; i < 3; i += 1) {
+    const stripped = text.replace(/^[A-Za-z][.\-]?\s+(?=[A-Z])/, '').trim();
+    if (stripped === text) break;
+    text = stripped;
+  }
+
   return text.trim();
 }
+
+/** Common words that mean a label is a sentence fragment, not a site name. */
+const STOPWORDS = new Set([
+  'a', 'an', 'the', 'of', 'and', 'or', 'in', 'on', 'at', 'to', 'from', 'with',
+  'then', 'is', 'are', 'be', 'near', 'off', 'by', 'for', 'as', 'it', 'its',
+  'here', 'there', 'this', 'that', 'these', 'those', 'lots', 'few', 'some',
+  'all', 'more', 'less', 'big', 'small', 'large', 'many', 'most', 'up', 'down',
+  'left', 'right', 'outer', 'inner', 'new', 'old', 'great', 'little', 'you',
+  'can', 'see', 'find', 'are', 'was',
+]);
 
 export function isPlausibleMapLabel(raw: string): boolean {
   const text = cleanLabel(raw);
   if (text.length < 3 || text.length > MAX_LABEL_LENGTH) return false;
-  if (text.split(' ').length > MAX_LABEL_WORDS) return false;
+  const tokens = text.split(' ').filter(Boolean);
+  if (tokens.length > MAX_LABEL_WORDS) return false;
   if (!/[A-Za-z]{3}/.test(text)) return false;
   // OCR noise leaves digit/letter gluing ("Bugtong 6at0", "IsTM4"). Real site
   // names only mix digits and letters as separate tokens ("Lapus 2").
   if (/\p{L}\d|\d\p{L}/u.test(text)) return false;
+  // A one-word fragment ("Gas", "Dat", "Tho") is not a name; the real
+  // single-word sites ("Twins", "Galapagos", "Tawigan") are longer.
+  if (tokens.length === 1 && tokens[0].length < 5) return false;
+  // A label built only from filler words is a sentence cut across the page
+  // ("Lots Of", "Then Sl").
+  if (tokens.every((t) => t.length <= 2 || STOPWORDS.has(t.toLowerCase()))) return false;
   return !NOISE_PATTERNS.some((pattern) => pattern.test(text));
 }
 

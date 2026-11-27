@@ -25,6 +25,10 @@ export const REGION_HINTS: Record<string, string> = {
   nordic: 'Nordic & northern European waters (Norway, Iceland — Silfra, Scotland — Scapa Flow)',
   east_africa: 'East Africa & western Indian Ocean (Mozambique, Tanzania — Zanzibar/Mafia, Kenya, South Africa — Sodwana/Aliwal, Seychelles, Mauritius)',
   japan_korea: 'Japan & Korea (Okinawa, Izu Peninsula, Jeju)',
+  brazil: 'Brazil (Fernando de Noronha, Abrolhos, Arraial do Cabo, Ilha Grande, Recife)',
+  west_africa: 'West Africa & Gulf of Guinea (Cape Verde, São Tomé & Príncipe, Senegal, Ghana, Gabon, Angola)',
+  south_america_pacific: 'the eastern Pacific coast of the Americas (Galápagos — Ecuador, Peru, Panama, Costa Rica — Cocos Island, Colombia — Malpelo)',
+  persian_gulf: 'the Persian Gulf & Gulf of Oman (Oman — Musandam/Daymaniyat, UAE — Fujairah/Dubai, Kuwait, Bahrain, Qatar)',
 };
 
 export const DestinationsSchema = z.object({

@@ -7,10 +7,12 @@
  * (e.g. the classic Malapascua maps with Gato Island, Monad Shoal, Lapus
  * Lapus, Ka Osting...). This ETL automates exactly what a human does:
  *
- *   1. DESTINATIONS — from DIVE_MAP_DESTINATIONS env, or LLM-enumerated per
- *      marine region (shared with dive-site-discovery). A deterministic
- *      daily rotation walks the full list over successive nightly runs, so
- *      over time every destination on Earth gets covered at bounded cost.
+ *   1. DESTINATIONS — the checked-in world list (destinations.json, built once
+ *      by build-destinations.ts and reviewed), or an explicit
+ *      DIVE_MAP_DESTINATIONS override. A deterministic daily rotation walks the
+ *      stable pool over successive nightly runs, so every destination on Earth
+ *      is reached at bounded cost. (Without the file it falls back to
+ *      LLM-enumeration per marine region, shared with dive-site-discovery.)
  *   2. IMAGE SEARCH — DuckDuckGo Images (free, no key; Tavily fallback) for
  *      "<destination> dive sites map"-style queries.
  *   3. VISION EXTRACTION — Groq Llama 4 Scout (free tier) reads each image;
@@ -42,6 +44,7 @@
 import '../shared/env';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { logger, logJobSummary } from '../shared/logger';
 import { getSupabase, upsertBatch } from '../shared/supabase';
@@ -80,8 +83,8 @@ import {
 const MAX_DESTINATIONS = Number(process.env.DIVE_MAP_MAX_DESTINATIONS ?? 30);
 /** Images analysed per destination (vision budget is the run's bottleneck). */
 const IMAGES_PER_DEST = Number(process.env.DIVE_MAP_IMAGES_PER_DEST ?? 6);
-/** Minimum cross-map votes to keep a site (1 = trust single maps). */
-const MIN_VOTES = Number(process.env.DIVE_MAP_MIN_VOTES ?? 1);
+/** Minimum cross-map votes to keep a site (2 = must repeat on two maps). */
+const MIN_VOTES = Number(process.env.DIVE_MAP_MIN_VOTES ?? 2);
 /** LLM-enumerated destinations per region (pre-rotation pool size). */
 const DESTS_PER_REGION = Number(process.env.DIVE_MAP_DESTS_PER_REGION ?? 30);
 
@@ -194,24 +197,47 @@ export function normalizeSiteName(raw: string): string {
  * name that gets written is a raw spelling, and the Malapascua set reached the
  * database as "Mandarin)" and "Calangaman IsTM".
  *
- * Only unambiguous debris is removed: a trademark mark OCR'd as "TM" (glued or
- * as a trailing token), stray punctuation at either end, doubled spaces. A
- * leading list number ("2 Capitancillo Island") is deliberately KEPT: "3 Pools"
- * is a real Dahab site, so a numbered real name is better than a wrong guess,
- * and the moderation queue (#29) owns the rest.
+ * Removes what a printed dive map wraps around a name: the trademark mark OCR'd
+ * as "TM", stray punctuation, a map's index number ("48- Jeannie's Glory"), the
+ * legend code it prints beside every label ("59 Sweet Dreams S", "B Ebo'sreef
+ * B"), and an annotation the OCR cut off ("Cantarel (eagle Ray Wall"). A leading
+ * number with no separator is deliberately KEPT: "3 Pools" is a real Dahab site.
  */
 export function cleanLabel(raw: string): string {
-  return (
-    raw
-      // "Calangaman IsTM" -> "Calangaman Is"; "WhitetipTM" -> "Whitetip".
-      .replace(/([a-z.])TM\b/g, '$1')
-      // "Paradise TM" -> "Paradise".
-      .replace(/\s*\bTM\b\s*$/i, ' ')
-      .replace(/^[\s\-.,;:\/|()\[\]{}"'\u2013\u2014]+/, '')
-      .replace(/[\s\-.,;:\/|()\[\]{}"'\u2013\u2014]+$/, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-  );
+  let text = raw
+    .replace(/[\u2018\u2019\u201B\u02BC\uFFFD]/g, "'") // curly apostrophes
+    // "Calangaman IsTM" -> "Calangaman Is"; "WhitetipTM" -> "Whitetip".
+    .replace(/([a-z.])TM\b/g, '$1')
+    // "Paradise TM" -> "Paradise".
+    .replace(/\s*\bTM\b\s*$/i, ' ')
+    .replace(/^[\s\-.,;:\/|()\[\]{}"'\u2013\u2014]+/, '')
+    .replace(/[\s\-.,;:\/|()\[\]{}"'\u2013\u2014]+$/, '')
+    // A cut-off annotation: "Cantarel (eagle Ray Wall" -> "Cantarel".
+    .replace(/\s*\([^)]*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // A map index in front of the name: "48- Jeannie's Glory" (separator) or
+  // "59 Sweet Dreams" (bare number, but only when a full name follows, so a
+  // real numbered one-word site like "3 Pools" stays).
+  text = text
+    .replace(/^\d{1,3}\s*[.\-,)]\s+/, '')
+    .replace(/^\d{1,3}\s+(?=\S+\s+\S)/, '')
+    .trim();
+
+  // The legend code a map prints beside every name: a trailing "Bs"/"Bss"/"S"
+  // ("59 Sweet Dreams S"), then a leading single-letter marker ("A Napoleon
+  // Reef", "I N Forest Bs").
+  text = text.replace(/\s+(?:[Bb]s{0,2}|[Ss]s?)[.!]?$/i, '').trim();
+  for (let i = 0; i < 3; i += 1) {
+    const stripped = text.replace(/^[A-Za-z][.\-]?\s+(?=[A-Z])/, '').trim();
+    if (stripped === text) break;
+    text = stripped;
+  }
+
+  // "Lapus - Lapus" and "Lapus Lapus" are the same site; the key already folds
+  // them, this just stops the dash reaching the app.
+  return text.replace(/\s+[\u2013\u2014-]\s+/g, ' ').trim();
 }
 
 /** Words that indicate the label is not a dive site (village, boat, shop). */
@@ -574,13 +600,58 @@ export function deterministicOffset(name: string): { dlat: number; dlng: number 
 
 // ── Destination resolution with daily rotation ──────────────────────
 
+/**
+ * The checked-in world destination list (see build-destinations.ts). Reading it
+ * instead of re-enumerating with the LLM every run is what makes the daily
+ * rotation actually walk the whole planet: the pool is the same on Monday and
+ * on Friday, so the day-index window is guaranteed to advance through it.
+ */
+const DESTINATIONS_FILE = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  'destinations.json',
+);
+
+interface StoredDestinations {
+  generatedAt: string;
+  destinations: Array<Destination & { region: string }>;
+}
+
+function loadStoredDestinations(): StoredDestinations | null {
+  try {
+    const raw = JSON.parse(fs.readFileSync(DESTINATIONS_FILE, 'utf-8')) as StoredDestinations;
+    return Array.isArray(raw.destinations) && raw.destinations.length > 0 ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Take the `size`-wide window that today's day index opens on a stable pool. */
+function rotate(pool: Destination[], size: number): Destination[] {
+  if (pool.length <= size) return pool;
+  const start = (Math.floor(Date.now() / 86_400_000) * size) % pool.length;
+  const window: Destination[] = [];
+  for (let i = 0; i < size; i += 1) window.push(pool[(start + i) % pool.length]);
+  return window;
+}
+
 async function resolveDestinations(errors: string[]): Promise<Destination[]> {
   const explicit = destinationsFromEnv('DIVE_MAP_DESTINATIONS');
   if (explicit) return explicit.slice(0, MAX_DESTINATIONS);
 
+  const stored = loadStoredDestinations();
+  if (stored) {
+    const regions = new Set(resolveRegions('DIVE_MAP_REGIONS').map((r) => r.name));
+    const pool = stored.destinations.filter((d) => regions.has(d.region));
+    logger.info(
+      `Destinations: ${pool.length} in scope from ${path.basename(DESTINATIONS_FILE)} ` +
+        `(generated ${stored.generatedAt.slice(0, 10)})`,
+    );
+    return rotate(pool, MAX_DESTINATIONS);
+  }
+
   if (!isLlmConfigured()) {
     logger.warn(
-      'No DIVE_MAP_DESTINATIONS and no LLM API key — cannot enumerate destinations.',
+      'No DIVE_MAP_DESTINATIONS, no destinations.json and no LLM API key — cannot enumerate destinations.',
     );
     return [];
   }
@@ -596,17 +667,7 @@ async function resolveDestinations(errors: string[]): Promise<Destination[]> {
       );
     }
   }
-  if (pool.length <= MAX_DESTINATIONS) return pool;
-
-  // Deterministic daily rotation: successive nightly runs walk the whole
-  // pool, so every destination is eventually covered at bounded cost.
-  const dayIndex = Math.floor(Date.now() / 86_400_000);
-  const start = (dayIndex * MAX_DESTINATIONS) % pool.length;
-  const window: Destination[] = [];
-  for (let i = 0; i < MAX_DESTINATIONS; i += 1) {
-    window.push(pool[(start + i) % pool.length]);
-  }
-  return window;
+  return rotate(pool, MAX_DESTINATIONS);
 }
 
 // ── Main run ────────────────────────────────────────────────────────
@@ -684,9 +745,8 @@ async function processDestination(
   if (extractions.length === 0) return result;
 
   // 3. Vote across maps, drop names already in the DB and OSM settlements.
-  // A name seen on MIN_VOTES independent maps is inserted on its own; a
-  // single-map name needs the enrichment step to confirm it (OCR also reads
-  // beaches and villages).
+  //    Cross-map agreement is the precision filter: a real site name repeats
+  //    on the destination's maps, an OCR fragment or one-off misread does not.
   const osmPlaces = await fetchOsmPlaceNames(anchor.lat, anchor.lng);
   const voted = mergeFuzzyDuplicates(aggregateVotes(extractions))
     .filter((s) => !seenNames.has(s.key))
@@ -702,10 +762,14 @@ async function processDestination(
   // cannot claim the same one.
   for (const site of voted) {
     const info = enriched.get(site.key);
-    // A name only one map carries, that the domain model did not confirm, is
-    // as likely to be a beach or a beach bar; OCR is good but not that good.
-    const confirmed = info?.is_real_dive_site === true;
-    if (site.votes < MIN_VOTES && !confirmed) {
+    // Cross-map agreement is the main filter. A name seen on one map only is
+    // kept when the domain model confirms it AND it is a full name (two words
+    // or more) — never a lone OCR token like "Gas" or "Dat" that the model will
+    // describe anyway. Enrichment can also REJECT a name it knows is no dive
+    // site; it never confirms one into existence on its own.
+    const confirmedSingle =
+      info?.is_real_dive_site === true && site.name.split(' ').filter(Boolean).length >= 2;
+    if (site.votes < MIN_VOTES && !confirmedSingle) {
       result.skipped += 1;
       continue;
     }

@@ -182,7 +182,7 @@ rationale.
 1. species-seed                       ─ iconic species with real taxon IDs + it/es names + photo
 2. dive sites (parallel):             ─ opendivemap & overpass & wikidata & wikivoyage (+ divenumber when ETL_ENABLE_DIVENUMBER=true)
 3. dive-site-discovery                ─ LLM enumeration + Nominatim, dedups against the map sources
-4. dive-map-vision                    ─ image search + vision OCR of dive maps
+4. dive-map-vision                    ─ image search + local OCR of dive maps, walked over a checked-in world destination list
 5. apify:google-maps                  ─ Google Maps (slowest; runs last in the site batch)
 6. occurrences (parallel):            ─ gbif & obis & seamap & inat:observations (+ rls when RLS_API_URL is set)
 7. reconcile_unmatched_occurrences    ─ open-water placeholder sites per source
@@ -190,6 +190,7 @@ rationale.
 9. fishbase                           ─ FishBase/SeaLifeBase enrichment: depth range, habitat, max length, missing names (fill-when-empty)
 10. inat:taxon-lookup                 ─ resolve inat_taxon_id; MUST precede the image backfills
 11. images (sequential):              ─ wikimedia:images → inaturalist:images → tavily:species
+12. species-wikipedia                 ─ descriptions + English common names (CC BY-SA, fill-when-empty)
 ```
 
 Two zero-budget, high-correctness sources were added:

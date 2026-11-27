@@ -27,6 +27,7 @@ import { runDiveSiteDedupEtl } from './dedup-dive-sites/index';
 import { runOperatorDedupeEtl } from './scripts/dedupe-operators';
 import { backfillCountry } from './scripts/backfill-operator-country';
 import { runSpeciesSeedEtl } from './species-seed/index';
+import { runSpeciesWikipediaEtl } from './species-wikipedia/index';
 import { runTavilySpeciesEtl } from './tavily-species/index';
 import { runWikimediaImagesEtl } from './wikimedia-images/index';
 import { runWormsEtl } from './worms/index';
@@ -58,6 +59,8 @@ import { createClient } from '@supabase/supabase-js';
  *   8. inat-taxon-lookup BEFORE the image backfills (images need inat_taxon_id).
  *   9. Image backfills in increasing cost / decreasing quality:
  *      wikimedia -> inaturalist -> tavily.
+ *  10. Wikipedia species descriptions + English common names, only where empty
+ *      (CC BY-SA; source URL kept in metadata.wikipedia).
  *
  * Each top-level step is isolated: a failure is logged and the pipeline
  * continues to the next step, so one flaky upstream (e.g. a Tavily 429 or
@@ -262,6 +265,11 @@ export async function runAllDataEtl(): Promise<void> {
   await step('wikimedia:images', runWikimediaImagesEtl);
   await step('inaturalist:images', runInaturalistImageEtl);
   await step('tavily:species', runTavilySpeciesEtl);
+
+  // 10. Species descriptions + English common names from Wikipedia, after every
+  //     other enrichment so it only fills what is still empty. CC BY-SA, each
+  //     row keeps its source URL in metadata.wikipedia.
+  await step('species-wikipedia', runSpeciesWikipediaEtl);
 
   const elapsed = Date.now() - startedAt;
   if (failures.length > 0) {
