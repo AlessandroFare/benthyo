@@ -1,20 +1,20 @@
 /* ------------------------------------------------------------------------
    The app, in the hero phone.
 
-   This is a working slice of Benthyo, not a picture of it. It renders inside
-   the same device frame the page already used: the chart (real map, real
-   sites), a site record, the log form, the logbook, sightings, the species
-   catalogue and the profile. Dives you log are kept in localStorage, so the
-   demo keeps what you do between visits.
+   This is a working preview of Benthyo, not a picture of it. It renders inside
+   the same device frame the page already used, and opens on the chart: all
+   50,010 catalogue records, clustered, with a list of what is inside a cluster
+   and a record screen for every point.
 
-   Data is the same snapshot as /explore (Italy slice) plus a small species
-   slice, loaded only when a screen needs it. Leaflet and the basemap factory
-   are loaded on first use of the chart, so the hero stays light until someone
-   actually opens the map.
+   The preview is read-only on purpose. Logging a dive, reporting a sighting,
+   writing a review and saving a site all end on a sheet that says where those
+   live: in the app, with a way to get it. The seeded logbook is sample data and
+   says so on the Profile screen.
 
-   Everything here is a demo of the app's behaviour. The seeded logbook is
-   sample data and says so on the Profile screen; site facts carry their own
-   source. Nothing is presented as Benthyo's own survey.
+   Data is the same snapshot as /explore (assets/explore/sites.json) plus a
+   small species slice. Leaflet and the basemap factory load with the chart,
+   since the chart is the opening screen. Site facts carry their own source;
+   nothing is presented as Benthyo's own survey.
    ------------------------------------------------------------------------ */
 (function () {
   'use strict';
@@ -28,7 +28,6 @@
   var USTICA_PHOTO = '/assets/site-ustica.jpg';
   var PHOTOS = ['u01.jpg', 'u02.jpg', 'u03.jpg', 'u04.jpg', 'u05.jpg', 'u06.jpg',
     'u07.png', 'u08.png', 'u09.jpg', 'u10.jpg', 'u11.png', 'u12.png'];
-  var LOG_KEY = 'benthyo.demo.logs.v1';
   var TYPES = ['reef', 'wall', 'wreck', 'cave'];
   var DATA = '/assets/explore/';
 
@@ -53,16 +52,18 @@
 
   // ------------------------------------------------------------------- state
   var state = {
-    tab: 'record',
+    tab: 'explore',
     nav: 'explore',
     site: USTICA,
     sites: null,
+    sitesPromise: null,
     species: null,
-    logs: loadLogs(),
+    logs: SEED_LOGS.slice(),
     sightings: SEED_SIGHTINGS,
     map: null,
-    group: null,
+    layer: null,
     rows: null,
+    view: null,
     filter: 'all',
     query: ''
   };
@@ -106,22 +107,18 @@
   }
   function photoForLog(l) { return sitePhoto(findRow(l.uid)); }
   function findRow(uid) {
-    if (!state.rows) return USTICA;
-    for (var i = 0; i < state.rows.length; i++) if (state.rows[i][12] === uid) return state.rows[i];
+    if (!state.sites) return USTICA;
+    for (var i = 0; i < state.sites.length; i++) if (state.sites[i][12] === uid) return state.sites[i];
     return USTICA;
+  }
+  function kindOf(row) { return row[9] === 'wreck_registry' ? 'wreck_registry' : 'dive_site'; }
+  // Two rows arrived from an open import with a placeholder instead of a name.
+  function usable(row) {
+    var n = (row[2] || '').trim();
+    return n.length > 1 && n.toLowerCase() !== 'inland';
   }
 
   // ------------------------------------------------------------------ storage
-  function loadLogs() {
-    try {
-      var raw = localStorage.getItem(LOG_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch (e) { /* private mode: fall through to the seed */ }
-    return SEED_LOGS.slice();
-  }
-  function saveLogs() {
-    try { localStorage.setItem(LOG_KEY, JSON.stringify(state.logs)); } catch (e) { /* not fatal */ }
-  }
 
   // -------------------------------------------------------------------- icons
   var ICON = {
@@ -168,7 +165,7 @@
   }
 
   function render() {
-    if (state.map) { state.map.remove(); state.map = null; state.group = null; }
+    if (state.map) { state.map.remove(); state.map = null; state.layer = null; }
     var view = '';
     switch (state.tab) {
       case 'explore': view = exploreScreen(); break;
@@ -195,8 +192,8 @@
     return '<div class="view">' +
       '<header class="scr-top">' +
         '<button class="ib" type="button" data-act="back" aria-label="Back">' + ICON.back + '</button>' +
-        '<b>Dive Site</b>' +
-        '<button class="ib" type="button" data-act="save" aria-label="Save this site" aria-pressed="false">' + ICON.flag + '</button>' +
+        '<b>' + (kindOf(s) === 'wreck_registry' ? 'Registry wreck' : 'Dive Site') + '</b>' +
+        '<button class="ib" type="button" data-act="save" aria-label="Save this site">' + ICON.flag + '</button>' +
       '</header>' +
       '<div class="rec-hero">' +
         '<img src="' + sitePhoto(s) + '" alt="Reef at ' + esc(s[2]) + '" />' +
@@ -215,7 +212,8 @@
         '<div class="rec-stat">' + ICON.source + '<span>' + (src ? 'Source: ' + esc(src) : 'Curated record') + '</span></div>' +
         '<p class="rec-note">Depth and type come from the source record. Not surveyed by Benthyo. ' +
           '<a href="' + esc(sitePath(s)) + '">Open the full record</a>.</p>' +
-        '<button class="ab ab-primary" type="button" data-act="log">' + ICON.plus + 'Log a dive here</button>' +
+        '<p class="rec-note">Read-only preview. Logging, sightings and reviews happen in the app.</p>' +
+        '<button class="ab ab-primary" type="button" data-act="log">' + ICON.plus + 'Log a dive</button>' +
         '<button class="ab" type="button" data-act="sighting">' + ICON.eye + 'Report sighting</button>' +
         '<button class="ab" type="button" data-act="review">' + ICON.pen + 'Write a review</button>' +
         '<div class="rec-card">' +
@@ -238,11 +236,12 @@
       '<div class="ex-map" id="ex-map"></div>' +
       '<div class="ex-top">' +
         '<label class="ex-search">' + ICON.search +
-          '<input id="ex-q" type="search" placeholder="Search sites, places" autocomplete="off" />' +
+          '<input id="ex-q" type="search" placeholder="Search a site or a country" autocomplete="off" />' +
         '</label>' +
         '<button class="ex-filter" type="button" data-act="filters" aria-label="Filters">' + ICON.filter + '</button>' +
       '</div>' +
       '<div class="ex-chips" id="ex-chips" role="group" aria-label="Site type">' + chips()[0] + '</div>' +
+      '<div class="ex-results" id="ex-results" hidden></div>' +
       '<div class="ex-side">' +
         '<button type="button" data-zoom="in" aria-label="Zoom in">+</button>' +
         '<button type="button" data-zoom="out" aria-label="Zoom out">−</button>' +
@@ -253,7 +252,7 @@
   }
 
   function chips() {
-    var rows = state.rows || [];
+    var rows = state.sites || [];
     var counts = { all: rows.length };
     TYPES.forEach(function (t) { counts[t] = 0; });
     rows.forEach(function (r) { if (counts[r[6]] != null) counts[r[6]]++; });
@@ -295,10 +294,7 @@
         });
       }
       css('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
-      css('https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css');
-      css('https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css');
       js('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js')
-        .then(function () { return js('https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js'); })
         .then(function () { return window.BenthyoMap ? null : js('/assets/catalog.js'); })
         .then(res, function (e) { libsLoading = null; rej(e); });
     });
@@ -314,32 +310,24 @@
 
   function initExplore(node) {
     var hint = win.querySelector('#ex-hint');
-    ensureMapLibs()
-      .then(function () { return state.sites || (state.sites = fetchJson('countries/italy.json')); })
-      .then(function (rows) {
+    Promise.all([ensureMapLibs(), loadSites()])
+      .then(function (ready) {
+        var rows = ready[1];
         if (!node.isConnected || state.tab !== 'explore') return;
         state.rows = rows;
-        var map = window.BenthyoMap.makeMap(node, 7, 'ocean');
+        var map = window.BenthyoMap.makeMap(node, state.view ? state.view.z : 2, 'ocean');
         state.map = map;
-        map.setView([38.6, 13.9], 7);
+        if (state.view) map.setView(state.view.c, state.view.z);
         if (window.innerWidth > 900) map.scrollWheelZoom.disable();
-        var group = L.markerClusterGroup({
-          maxClusterRadius: 42, disableClusteringAtZoom: 11, spiderfyOnMaxZoom: true,
-          showCoverageOnHover: false,
-          iconCreateFunction: function (c) {
-            var n = c.getChildCount();
-            return L.divIcon({
-              html: '<span>' + num(n) + '</span>',
-              className: 'cluster' + (n < 10 ? '' : n < 200 ? ' cluster-m' : ' cluster-l'),
-              iconSize: null
-            });
-          }
+        state.layer = L.layerGroup().addTo(map);
+        map.on('moveend', function () {
+          state.view = { c: map.getCenter(), z: map.getZoom() };
+          draw();
         });
-        map.addLayer(group);
-        state.group = group;
+        map.on('click', function () { results(false); });
         (win.querySelector('#ex-chips')).innerHTML = chips()[0];
         if (hint) hint.remove();
-        filterType('all');
+        draw();
         var q = win.querySelector('#ex-q');
         if (q) q.addEventListener('input', function () { search(q.value); });
       })
@@ -349,37 +337,189 @@
       });
   }
 
+  // The whole catalogue, once. The chart is the opening screen, so this is the
+  // first thing the phone asks for.
+  function loadSites() {
+    if (state.sites) return Promise.resolve(state.sites);
+    if (!state.sitesPromise) {
+      state.sitesPromise = fetchJson('sites.json').then(function (rows) {
+        state.sites = rows.filter(usable);
+        return state.sites;
+      });
+    }
+    return state.sitesPromise;
+  }
+
   function filterType(type) {
-    if (!state.group) return;
     state.filter = type;
-    var rows = (state.rows || []).filter(function (r) {
-      return (type === 'all' || r[6] === type) && matches(r, state.query);
-    });
-    state.group.clearLayers();
-    state.group.addLayers(rows.map(markerFor));
+    var rows = state.sites || [];
+    state.rows = type === 'all' ? rows : rows.filter(function (r) { return r[6] === type; });
     var chipsEl = win.querySelector('#ex-chips');
     if (chipsEl) chipsEl.innerHTML = chips()[0];
-    if (rows.length && state.map) {
-      try { state.map.fitBounds(rows.map(function (r) { return [r[0], r[1]]; }), { padding: [16, 16], maxZoom: 8 }); } catch (e) { /* single point */ }
+    results(false);
+    draw();
+    // A filter that only changes what is off screen looks like nothing happened.
+    if (!state.map || !state.rows.length) return;
+    try {
+      state.map.fitBounds(state.rows.map(function (r) { return [r[0], r[1]]; }),
+        { padding: [18, 18], maxZoom: type === 'all' ? 3 : 6 });
+    } catch (e) { /* one point: leave the view alone */ }
+  }
+
+  // Buckets in degrees that shrink as the map zooms, so a bubble splits into
+  // single sites on the way in. Counts are exact, the bubbles are a few dozen
+  // divIcons instead of 50,000 Leaflet layers, and a bubble small enough opens
+  // its records as a list rather than making the visitor zoom four more times.
+  function draw() {
+    var map = state.map, layer = state.layer, rows = state.rows;
+    if (!map || !layer || !rows) return;
+    var z = map.getZoom();
+    var box = map.getBounds().pad(0.2);
+    var cell = 61.875 / Math.pow(2, z);
+    var out;
+    for (var pass = 0; pass < 7; pass++) {
+      out = bucketize(rows, box, cell);
+      if (out.list.length <= 60) break;
+      cell *= 2;
     }
+    layer.clearLayers();
+    var avoid = chrome(map);
+    out.list.forEach(function (c) {
+      // The chrome is opaque and the map is clipped by the phone: a bubble under
+      // the search field is invisible, and one straddling the edge loses its
+      // number. Place bubbles only where they can be read.
+      if (offscreen(avoid, map.latLngToContainerPoint([c.lat / c.n, c.lng / c.n]))) return;
+      if (c.n === 1) {
+        var row = c.rows[0];
+        var m = window.BenthyoMap.marker(row, kindOf(row), null, map.__renderer);
+        m.setStyle({ radius: 9, weight: 2.6 });
+        m.on('click', function () { openSite(row); });
+        layer.addLayer(m);
+        return;
+      }
+      var icon = L.divIcon({
+        html: '<span>' + num(c.n) + '</span>',
+        className: 'cluster' + (c.n < 10 ? '' : c.n < 200 ? ' cluster-m' : ' cluster-l'),
+        iconSize: null
+      });
+      var b = L.marker([c.lat / c.n, c.lng / c.n], { icon: icon, keyboard: false, title: num(c.n) + ' records' });
+      b.on('click', function () { openBucket(c, z); });
+      layer.addLayer(b);
+    });
   }
 
-  function matches(row, q) {
-    if (!q || q.length < 2) return true;
-    var s = (row[2] + ' ' + row[5] + ' ' + row[6]).toLowerCase();
-    return s.indexOf(q.toLowerCase()) > -1;
+  // Container points no bubble may occupy: the search row and type chips, a
+  // margin at each edge, and the controls that float on top of the chart.
+  function chrome(map) {
+    var s = map.getSize();
+    var box = map.getContainer().getBoundingClientRect();
+    var k = box.width / s.x || 1;
+    var rects = [
+      { l: -1e4, t: -1e4, r: 1e4, b: 106 },
+      { l: -1e4, t: -1e4, r: 34, b: 1e4 },
+      { l: s.x - 34, t: -1e4, r: 1e4, b: 1e4 },
+      { l: -1e4, t: s.y - 30, r: 1e4, b: 1e4 }
+    ];
+    ['.leaflet-control-attribution', '.ex-side'].forEach(function (sel) {
+      var el = win.querySelector(sel);
+      if (!el) return;
+      var r = el.getBoundingClientRect();
+      if (!r.width) return;
+      rects.push({
+        l: (r.left - box.left) / k - 33, t: (r.top - box.top) / k - 33,
+        r: (r.right - box.left) / k + 33, b: (r.bottom - box.top) / k + 33
+      });
+    });
+    return rects;
   }
 
+  function offscreen(rects, p) {
+    for (var i = 0; i < rects.length; i++) {
+      var r = rects[i];
+      if (p.x > r.l && p.x < r.r && p.y > r.t && p.y < r.b) return true;
+    }
+    return false;
+  }
+
+  function bucketize(rows, box, cell) {
+    var cells = {}, list = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i], lat = r[0], lng = r[1];
+      if (!box.contains([lat, lng])) continue;
+      var k = Math.floor((lng + 180) / cell) + ':' + Math.floor((90 - lat) / cell);
+      var c = cells[k];
+      if (!c) {
+        c = cells[k] = { n: 0, lat: 0, lng: 0, rows: [], minLat: lat, maxLat: lat, minLng: lng, maxLng: lng };
+        list.push(c);
+      }
+      c.n++;
+      c.lat += lat; c.lng += lng;
+      if (lat < c.minLat) c.minLat = lat;
+      if (lat > c.maxLat) c.maxLat = lat;
+      if (lng < c.minLng) c.minLng = lng;
+      if (lng > c.maxLng) c.maxLng = lng;
+      if (c.rows.length < 60) c.rows.push(r);
+    }
+    return { list: list };
+  }
+
+  function openBucket(c, z) {
+    results(false);
+    // Past zoom 13 a bubble that still holds more than 40 is a stack of records
+    // on the same coordinates; list them instead of zooming further.
+    if (c.n <= 40 || z >= 13) { openList(c.rows, c.n); return; }
+    state.map.fitBounds([[c.minLat, c.minLng], [c.maxLat, c.maxLng]],
+      { padding: [24, 24], maxZoom: Math.min(17, z + 4) });
+  }
+
+  function openList(rows, total) {
+    openSheet('<h2>' + (total === 1 ? '1 record here' : num(total) + ' records here') + '</h2>' +
+      '<p class="sub">' + (total > rows.length ? 'The nearest ' + rows.length + ' of ' + num(total) : 'Tap one to open it') + '</p>' +
+      '<div class="list">' + rows.map(function (r) {
+        return '<button class="row-card" type="button" data-site="' + esc(r[12]) + '">' +
+          '<span class="mono">' + esc((r[2] || '?').charAt(0)) + '</span>' +
+          '<div><b>' + esc(r[2]) + '</b><small>' + esc([countryName(r[4]), typeLabel(r[6])].filter(Boolean).join(' · ')) + '</small></div>' +
+          '<div class="tail"><b>' + esc(r[8] == null ? '—' : r[8] + ' m') + '</b><small>' +
+            esc(kindOf(r) === 'wreck_registry' ? 'Wreck' : 'Site') + '</small></div>' +
+          '</button>';
+      }).join('') + '</div>');
+  }
+
+  var searchTimer = null;
   function search(q) {
     state.query = q.trim();
-    if (!state.group) return;
-    filterType(state.filter);
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () { results(true); }, 160);
   }
 
-  function markerFor(row) {
-    var m = window.BenthyoMap.marker(row, 'dive_site', null, state.map.__renderer);
-    m.on('click', function () { openSite(row); });
-    return m;
+  // The results list the chart is missing: type a site, a region or a country
+  // and the records themselves appear under the search box.
+  function results(show) {
+    var panel = win.querySelector('#ex-results');
+    if (!panel) return;
+    var q = state.query.toLowerCase();
+    if (!show || q.length < 2 || !state.sites) {
+      panel.hidden = true; panel.innerHTML = '';
+      return;
+    }
+    var hits = [], total = 0;
+    for (var i = 0; i < state.sites.length; i++) {
+      var r = state.sites[i];
+      if (state.filter !== 'all' && r[6] !== state.filter) continue;
+      if ((r[2] + ' ' + (r[5] || '') + ' ' + countryName(r[4])).toLowerCase().indexOf(q) < 0) continue;
+      total++;
+      if (hits.length < 30) hits.push(r);
+    }
+    panel.innerHTML = '<p class="ex-results-meta"><span>' +
+        (total ? num(total) + (total === 1 ? ' result' : ' results') : 'Nothing matches') +
+        '</span><span>' + (total ? 'Tap to open' : '') + '</span></p>' +
+      (total ? hits.map(function (r) {
+        return '<button type="button" data-site="' + esc(r[12]) + '">' +
+          '<span class="dot ' + kindOf(r) + '"></span>' +
+          '<span><b>' + esc(r[2]) + '</b><small>' +
+            esc([countryName(r[4]), typeLabel(r[6])].filter(Boolean).join(' · ')) + '</small></span></button>';
+      }).join('') : '<p class="ex-results-empty">Try a site name, a region or a country.</p>');
+    panel.hidden = false;
   }
 
   // -------------------------------------------------------------------- dives
@@ -394,8 +534,8 @@
         '<div class="tail"><b>' + l.depth + ' m</b><small>' + l.time + ' min</small></div>' +
         '</button>';
     }).join('') + '</div>' : '<div class="a-empty">' + ICON.book +
-      '<b>No dives yet</b><p>Open a site and log your first dive. Everything stays on this device.</p>' +
-      '<button class="ab" type="button" style="max-width:180px;margin:0 auto" data-tab="explore">Open the chart</button></div>';
+      '<b>No dives yet</b><p>Your logbook fills up in the app, from the chart or from a dive computer.</p>' +
+      '<a class="ab" href="/#get-the-app" style="max-width:180px;margin:0 auto">Get the app</a></div>';
     return '<div class="view"><div class="scr-head"><b class="h">My Dives</b>' +
       '<p>' + logs.length + ' dives · ' + total + ' minutes · deepest ' + (max ? max + ' m' : '—') + '</p></div>' + body + '</div>';
   }
@@ -466,7 +606,7 @@
         '<a href="/terms" target="_blank" rel="noopener">' + ICON.doc + 'Terms and community rules<span class="chev">' + ICON.chev + '</span></a>' +
         '<a href="/account-deletion" target="_blank" rel="noopener">' + ICON.trash + 'Delete my account<span class="chev">' + ICON.chev + '</span></a>' +
       '</div>' +
-      '<p class="prof-note">Sample logbook. This demo keeps its dives on this device only and nothing here is sent to a server.</p>' +
+      '<p class="prof-note">Sample logbook, read-only in this preview. Logging, sightings and saved sites live in the app.</p>' +
       '</div>';
   }
 
@@ -487,36 +627,27 @@
     setTimeout(function () { if (sheet) { sheet.hidden = true; sheet.innerHTML = ''; } }, 260);
   }
 
-  function logSheet() {
-    var s = state.site;
-    var today = new Date().toISOString().slice(0, 10);
+  // Everything that writes data lives in the app, not on this page. Rather than
+// fake a save, say where the feature is and leave a way to get there.
+  var APP_ONLY = {
+    log: ['Log this dive in the app',
+      'Depth, bottom time, buddy, notes, photos and dive-computer downloads all live in the phone app.'],
+    sighting: ['Report a sighting in the app',
+      'A sighting joins your life list, credits you as the observer and shows other divers what is around.'],
+    review: ['Write a review in the app',
+      'Reviews need an account, so they stay attached to the site and to the diver who wrote them.'],
+    save: ['Save sites in the app',
+      'Saved sites stay on your profile, so you can plan a trip from a shortlist on the boat.']
+  };
+  function appOnlySheet(kind) {
+    var pair = APP_ONLY[kind] || APP_ONLY.log;
     openSheet(
-      '<h2>Log a dive</h2><p class="sub">' + esc(s[2]) + '</p>' +
-      '<form data-form="log">' +
-        '<div class="af-row">' +
-          '<label class="af"><span>Date</span><input type="date" name="date" value="' + today + '" required /></label>' +
-          '<label class="af"><span>Max depth (m)</span><input type="number" name="depth" min="0" max="200" step="0.1" value="' + Math.min(s[8] || 30, 30) + '" required /></label>' +
-        '</div>' +
-        '<div class="af-row">' +
-          '<label class="af"><span>Bottom time (min)</span><input type="number" name="time" min="1" max="300" value="45" required /></label>' +
-          '<label class="af"><span>Buddy</span><input name="buddy" placeholder="Name" /></label>' +
-        '</div>' +
-        '<label class="af"><span>Notes</span><textarea name="notes" placeholder="What you saw, current, visibility"></textarea></label>' +
-        '<button class="ab ab-primary" type="submit" style="margin-top:12px">Save dive</button>' +
-        '<button class="ab" type="button" data-act="close-sheet">Cancel</button>' +
-      '</form>'
-    );
-  }
-
-  function sightingSheet() {
-    openSheet(
-      '<h2>Report a sighting</h2><p class="sub">' + esc(state.site[2]) + '</p>' +
-      '<p class="kicker">Pick a species, add how many you saw, and it joins your life list.</p>' +
-      '<div class="af-row"><label class="af"><span>Species</span><input name="species" placeholder="e.g. Dusky grouper" /></label>' +
-      '<label class="af"><span>Count</span><input type="number" name="count" min="1" value="1" /></label></div>' +
-      '<button class="ab ab-primary" type="button" data-act="save-sighting" style="margin-top:12px">Add sighting</button>' +
-      '<button class="ab" type="button" data-act="close-sheet">Cancel</button>' +
-      '<p class="credit">Photos and names come from the species catalogue; a sighting is yours.</p>'
+      '<h2>' + esc(pair[0]) + '</h2>' +
+      '<p class="sub">' + esc(state.site[2]) + '</p>' +
+      '<p class="kicker">' + esc(pair[1]) + '</p>' +
+      '<p class="credit">Free, no ads. iPhone in review, Android in closed testing.</p>' +
+      '<a class="ab ab-primary" href="/#get-the-app" style="margin-top:12px">Get the app</a>' +
+      '<button class="ab" type="button" data-act="close-sheet">Keep browsing</button>'
     );
   }
 
@@ -524,14 +655,14 @@
     var s = null, data = state.species || [];
     for (var i = 0; i < data.length; i++) if (data[i].id === id) { s = data[i]; break; }
     if (!s) return;
-    var d = s.d && (s.d[0] != null || s.d[1] != null) ? (s.d[0] == null ? '?' : s.d[0]) + '–' + (s.d[1] == null ? '?' : s.d[1]) + ' m' : 'Depth not stated';
+    var d = s.d && (s.d[0] != null || s.d[1] != null) ? (s.d[0] == null ? '?' : s.d[0]) + '–' + (s.d[1] == null ? '?' : s.d[1]) + ' m' : 'Not stated';
     openSheet(
       '<img class="sheet-img" src="' + esc(s.img) + '" alt="' + esc(s.common || s.sci) + '" />' +
       '<h2>' + esc(s.common || s.sci) + '</h2><p class="sub"><em>' + esc(s.sci) + '</em></p>' +
       '<p class="kicker">Family <b>' + esc(s.family || '—') + '</b></p>' +
       '<p class="kicker">Depth <b>' + esc(d) + '</b></p>' +
       (s.len ? '<p class="kicker">Typical length <b>' + esc(s.len) + ' cm</b></p>' : '') +
-      '<p class="credit">' + esc(s.attr || 'Catalogue image') + (s.lic ? ' · ' + esc(s.lic.toUpperCase()) : '') + '</p>' +
+      '<p class="credit">' + esc(s.attr || (s.lic ? 'Catalogue image · ' + s.lic.toUpperCase() : 'Catalogue image')) + '</p>' +
       '<button class="ab" type="button" data-act="close-sheet" style="margin-top:12px">Close</button>'
     );
   }
@@ -625,56 +756,17 @@
     var dl = e.target.closest('[data-log]');
     if (dl) { diveSheet(dl.getAttribute('data-log')); return; }
 
+    var rowBtn = e.target.closest('[data-site]');
+    if (rowBtn) { openSite(findRow(rowBtn.getAttribute('data-site'))); return; }
+
     var act = e.target.closest('[data-act]');
     if (!act) return;
     var a = act.getAttribute('data-act');
     if (a === 'back') { state.tab = state.nav || 'explore'; render(); }
-    else if (a === 'log') logSheet();
-    else if (a === 'sighting') sightingSheet();
-    else if (a === 'review') toast('Reviews open with an account in the app');
-    else if (a === 'save') {
-      var on = act.getAttribute('aria-pressed') === 'true';
-      act.setAttribute('aria-pressed', on ? 'false' : 'true');
-      toast(on ? 'Removed from saved' : 'Site saved');
-    } else if (a === 'close-sheet') closeSheet();
+    else if (a === 'log' || a === 'sighting' || a === 'review' || a === 'save') appOnlySheet(a);
+    else if (a === 'close-sheet') closeSheet();
     else if (a === 'locate') locate();
     else if (a === 'filters') toast('Filters are in the full app');
-    else if (a === 'save-sighting') {
-      var f = act.closest('.sheet');
-      var name = (f.querySelector('[name=species]').value || '').trim();
-      var count = parseInt(f.querySelector('[name=count]').value, 10) || 1;
-      if (!name) { toast('Name the species first'); return; }
-      state.sightings = [{ sci: name, site: state.site[2], date: new Date().toISOString().slice(0, 10), count: count }]
-        .concat(state.sightings);
-      closeSheet();
-      state.tab = 'sightings'; state.nav = 'sightings';
-      render();
-      toast('Sighting added');
-    }
-  });
-
-  win.addEventListener('submit', function (e) {
-    var form = e.target.closest('[data-form="log"]');
-    if (!form) return;
-    e.preventDefault();
-    var fd = new FormData(form);
-    var l = {
-      id: 'log-' + Date.now(),
-      uid: state.site[12],
-      name: state.site[2],
-      place: [state.site[5], countryName(state.site[4])].filter(Boolean).join(' · '),
-      date: String(fd.get('date') || new Date().toISOString().slice(0, 10)),
-      depth: parseFloat(fd.get('depth')) || 0,
-      time: parseInt(fd.get('time'), 10) || 0,
-      buddy: String(fd.get('buddy') || '').trim(),
-      notes: String(fd.get('notes') || '').trim()
-    };
-    state.logs = [l].concat(state.logs);
-    saveLogs();
-    closeSheet();
-    state.tab = 'dives'; state.nav = 'dives';
-    render();
-    toast('Dive saved to your logbook');
   });
 
   win.addEventListener('input', function (e) {
