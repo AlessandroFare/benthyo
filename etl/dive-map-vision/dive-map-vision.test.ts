@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanLabel, MapExtractionSchema } from './index';
+import { cleanLabel, MapExtractionSchema, aggregateVotes, isTokenSubsequence } from './index';
 import { isPlausibleMapLabel } from '../shared/ocr-map';
 
 describe('cleanLabel', () => {
@@ -128,5 +128,59 @@ describe('MapExtractionSchema', () => {
     const parsed = MapExtractionSchema.parse({ is_dive_map: false });
 
     expect(parsed.sites).toEqual([]);
+  });
+});
+
+describe('aggregateVotes', () => {
+  const image = (imageUrl: string) => ({
+    imageUrl,
+    sourceUrl: `${imageUrl}#page`,
+    title: imageUrl,
+    width: 1200,
+    height: 900,
+    provider: 'duckduckgo' as const,
+  });
+  const extraction = (...names: string[]) => ({
+    is_dive_map: true,
+    sites: names.map((name) => ({ name })),
+  });
+
+  it('counts an image once per site even when two destinations return it', () => {
+    // The same Palau map is the top result for Peleliu and for Rock Islands.
+    const voted = aggregateVotes([
+      { extraction: extraction('Ort German Channel', 'Blue Corner'), image: image('palau.jpg') },
+      { extraction: extraction('Ort German Channel', 'Blue Corner'), image: image('palau.jpg') },
+    ]);
+
+    const channel = voted.find((s) => s.key.includes('german'));
+    expect(channel?.votes).toBe(1);
+  });
+
+  it('still counts two genuinely different images as two votes', () => {
+    const voted = aggregateVotes([
+      { extraction: extraction('Blue Corner'), image: image('palau-a.jpg') },
+      { extraction: extraction('Blue Corner'), image: image('palau-b.jpg') },
+    ]);
+
+    expect(voted.find((s) => s.key === 'blue corner')?.votes).toBe(2);
+  });
+});
+
+describe('isTokenSubsequence (normaliser may only delete words)', () => {
+  it('accepts a clean label produced by deleting map furniture', () => {
+    expect(isTokenSubsequence('German Channel', 'Ort German Channel')).toBe(true);
+    expect(isTokenSubsequence('Ulong Channel', 'Ulong Channel Ve')).toBe(true);
+    expect(isTokenSubsequence('Blue Corner', 'Blue Corner 9')).toBe(true);
+    expect(isTokenSubsequence('Big Drop-Off', 'Big Drop-Off Ie')).toBe(true);
+  });
+
+  it('rejects an invented or substituted word', () => {
+    // Jellyfish is not obtainable from Dellyfish by deletion alone.
+    expect(isTokenSubsequence('Jellyfish Lake', 'Dellyfish Lake')).toBe(false);
+    expect(isTokenSubsequence('Blue Hole', 'Blue Corner')).toBe(false);
+  });
+
+  it('rejects a reordered label', () => {
+    expect(isTokenSubsequence('Channel German', 'Ort German Channel')).toBe(false);
   });
 });

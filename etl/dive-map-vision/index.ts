@@ -15,19 +15,22 @@
  *      LLM-enumeration per marine region, shared with dive-site-discovery.)
  *   2. IMAGE SEARCH — DuckDuckGo Images (free, no key; Tavily fallback) for
  *      "<destination> dive sites map"-style queries.
- *   3. VISION EXTRACTION — Groq Llama 4 Scout (free tier) reads each image;
- *      if it is a dive map, it returns the site names printed on it plus any
- *      extra hints (travel time, notable species like "thresher shark").
- *   4. VOTING — names are normalised and counted across all maps of the same
- *      destination. A name on 2+ independent maps is very likely real.
- *   5. VALIDATE + ENRICH — one text-LLM call per destination confirms the
- *      names are real dive sites (they came from OCR, so hallucination risk
- *      is low, but boat names / village names get filtered here) and adds
- *      type / difficulty / depth / description.
- *   6. GEOCODE — Nominatim, biased near the destination. Sites missing from
- *      OSM (most of them — that's the point of this ETL) are anchored near
- *      the destination with a small deterministic offset and marked
- *      coords_precision='destination_approx' so moderators can refine them.
+ *   3. EXTRACTION — local Tesseract OCR reads the map's labels for free
+ *      (DIVE_MAP_OCR=false switches to the Groq Llama 4 Scout VLM, for maps
+ *      whose labels are drawn as art).
+ *   4. NORMALISE — a text-LLM call strips map furniture from the OCR labels
+ *      ("Ort German Channel" -> "German Channel", "Ulong Channel Ve \" ->
+ *      "Ulong Channel"). Deletion-only: a cleaned label must be a
+ *      token-subsequence of its input, so the model can never invent a site.
+ *   5. VOTING — the cleaned names are counted across all maps of the same
+ *      destination. A name on 2+ independent maps is very likely real. The
+ *      text model can only REJECT a name (is_real_dive_site=false), never
+ *      confirm one.
+ *   6. ENRICH + GEOCODE — the text model adds type / difficulty / depth /
+ *      description; Nominatim places each site, biased near the destination.
+ *      Sites missing from OSM (most of them — that's the point of this ETL)
+ *      are anchored near the destination with a small deterministic offset and
+ *      marked coords_precision='destination_approx' so moderators can refine.
  *
  * Discovered sites are stored unverified (verified=false, metadata.source =
  * 'dive_map_vision') with the evidence image URLs kept in metadata, so a
@@ -253,10 +256,13 @@ function isPlausibleSiteName(name: string): boolean {
   return true;
 }
 
-function aggregateVotes(
+export function aggregateVotes(
   extractions: Array<{ extraction: MapExtraction; image: ImageSearchResult }>,
 ): VotedSite[] {
-  const byKey = new Map<string, VotedSite & { spellings: Map<string, number> }>();
+  const byKey = new Map<
+    string,
+    VotedSite & { spellings: Map<string, number>; votedImages: Set<string> }
+  >();
 
   for (const { extraction, image } of extractions) {
     // Dedup names within a single map so one map = max one vote per site.
@@ -282,9 +288,18 @@ function aggregateVotes(
           evidenceImages: [],
           sourcePages: [],
           spellings: new Map(),
+          votedImages: new Set(),
         };
         byKey.set(key, entry);
       }
+      // The same map is often the top image result for two neighbouring
+      // destinations (Peleliu and Rock Islands both return the same Palau map,
+      // Abel Tasman/Nelson/Auckland the same NZ map), so an image must only
+      // ever cast one vote per site. Without this, a single map's OCR debris
+      // reaches MIN_VOTES on its own ("Ort German Channel", "Mw Peleliu
+      // Corner" from one Palau map counted across two destinations).
+      if (entry.votedImages.has(image.imageUrl)) continue;
+      entry.votedImages.add(image.imageUrl);
       entry.votes += 1;
       entry.spellings.set(name, (entry.spellings.get(name) ?? 0) + 1);
       if (entry.travelTimeMinutes == null && site.travel_time_minutes != null) {
@@ -313,7 +328,7 @@ function aggregateVotes(
         bestCount = count;
       }
     }
-    const { spellings: _spellings, ...rest } = entry;
+    const { spellings: _spellings, votedImages: _votedImages, ...rest } = entry;
     return { ...rest, name: titleCase(best) };
   });
 }
@@ -536,6 +551,142 @@ async function extractSitesFromImage(
   }, preferredProviderId);
 }
 
+// ── Label normalisation (text LLM, deletion-only) ───────────────────
+
+/** Groq rejects a very long name list (HTTP 413). */
+const NORMALIZE_BATCH_SIZE = 40;
+
+/**
+ * Persistent raw→clean cache. The same OCR labels recur run after run (the same
+ * maps come back for the same destination) while the free LLM tiers are the
+ * run's scarcest resource. Caching each distinct label forever means it is
+ * normalised once however often the map reappears, and a run cut short by a
+ * quota limit resumes where it stopped instead of paying for the same labels
+ * again. Only successful resolutions are stored, so failures retry next run.
+ */
+const NORMALIZE_CACHE_FILE = path.join(process.cwd(), '.label-normalize-cache.json');
+let normCache: Map<string, string> | null = null;
+let cacheWrite: Promise<void> = Promise.resolve();
+
+function loadNormCache(): Map<string, string> {
+  if (normCache) return normCache;
+  normCache = new Map();
+  try {
+    const raw = JSON.parse(fs.readFileSync(NORMALIZE_CACHE_FILE, 'utf-8')) as Record<string, string>;
+    for (const [k, v] of Object.entries(raw)) normCache.set(k, v);
+  } catch {
+    // No cache yet (or unreadable) — start empty.
+  }
+  return normCache;
+}
+
+/** Persist the whole cache, serialised so parallel destinations never interleave writes. */
+function saveNormCache(): void {
+  const snapshot = JSON.stringify(Object.fromEntries(loadNormCache()));
+  cacheWrite = cacheWrite.then(() =>
+    fs.promises.writeFile(NORMALIZE_CACHE_FILE, snapshot, 'utf-8').catch(() => {}),
+  );
+}
+
+/** Case/punctuation-insensitive words of a label, for the deletion check. */
+function labelTokens(text: string): string[] {
+  return normalizeSiteName(text).split(' ').filter(Boolean);
+}
+
+/**
+ * True when `clean` can be obtained from `raw` by deleting whole words only.
+ * The normaliser is allowed to drop map furniture but never to add, reorder or
+ * substitute a word — this check enforces that, so a hallucinated "site" is
+ * discarded and the raw label kept instead.
+ */
+export function isTokenSubsequence(clean: string, raw: string): boolean {
+  const c = labelTokens(clean);
+  if (c.length === 0) return true;
+  const r = labelTokens(raw);
+  let j = 0;
+  for (const token of r) {
+    if (token === c[j]) j += 1;
+    if (j === c.length) return true;
+  }
+  return false;
+}
+
+const NormalizedLabelsSchema = z.object({
+  labels: z.array(z.object({ clean: z.string() })),
+});
+
+/**
+ * Rewrite each extraction's labels to their cleaned form. The model sees one
+ * entry per input, in order, and may only DELETE words; an empty result means
+ * "pure map furniture" and the label is dropped. Falls back silently to the raw
+ * labels when the LLM is unavailable.
+ */
+async function normalizeLabels(
+  extractions: Array<{ extraction: MapExtraction; image: ImageSearchResult }>,
+): Promise<void> {
+  if ((process.env.DIVE_MAP_NORMALIZE ?? 'true') === 'false') return;
+  if (!isLlmConfigured()) return;
+
+  const cache = loadNormCache();
+  const names = [...new Set(extractions.flatMap((e) => e.extraction.sites.map((s) => s.name)))];
+  const cleaned = new Map<string, string>();
+
+  // Serve what the cache already knows; only the rest costs an LLM call.
+  const pending: string[] = [];
+  for (const name of names) {
+    const hit = cache.get(name);
+    if (hit !== undefined) cleaned.set(name, hit);
+    else pending.push(name);
+  }
+
+  for (let i = 0; i < pending.length; i += NORMALIZE_BATCH_SIZE) {
+    const batch = pending.slice(i, i + NORMALIZE_BATCH_SIZE);
+    try {
+      const result = await generateJson(NormalizedLabelsSchema, {
+        system:
+          'You tidy dive-site names that OCR transcribed from printed scuba maps. For each ' +
+          'input label, delete ONLY map furniture: index numbers, legend codes, stray ' +
+          'letters or symbols, and word fragments the OCR cut off. Keep the remaining words ' +
+          'EXACTLY as printed — never add, reorder, translate, expand or invent a word. If a ' +
+          'label is entirely furniture (not a site name), return an empty string for it. ' +
+          'Return one entry for every input, in the same order.',
+        prompt: batch.map((n) => `"${n}"`).join(', '),
+        temperature: 0,
+      });
+      let learned = false;
+      for (let k = 0; k < batch.length; k += 1) {
+        const raw = batch[k];
+        const entry = result.labels[k];
+        if (!entry) continue;
+        const value = entry.clean.trim();
+        if (value === '') {
+          cleaned.set(raw, '');
+          cache.set(raw, '');
+          learned = true;
+        } else if (isTokenSubsequence(value, raw)) {
+          cleaned.set(raw, value);
+          cache.set(raw, value);
+          learned = true;
+        }
+      }
+      if (learned) saveNormCache();
+    } catch (err) {
+      // Not cached: the next run retries these labels.
+      logger.warn(
+        `Label normalisation failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  if (cleaned.size === 0) return;
+  for (const { extraction } of extractions) {
+    for (const site of extraction.sites) {
+      const value = cleaned.get(site.name);
+      if (value !== undefined) site.name = value;
+    }
+  }
+}
+
 // ── Validation + enrichment (text LLM) ──────────────────────────────
 
 /** Groq rejects a single request that lists ~80 names (HTTP 413). */
@@ -743,6 +894,14 @@ async function processDestination(
     `${place}: ${extractions.length}/${Math.min(images.length, IMAGES_PER_DEST)} images were dive maps`,
   );
   if (extractions.length === 0) return result;
+
+  // 2b. Normalise the OCR labels with the text model, which is far better than
+  //     a regex at telling map furniture from the real name. The model may only
+  //     DELETE words: every cleaned label must be a token-subsequence of its
+  //     input, so it can strip "Ort German Channel" -> "German Channel" but can
+  //     never invent a site. Runs before voting so the clean spelling collects
+  //     every map's votes.
+  await normalizeLabels(extractions);
 
   // 3. Vote across maps, drop names already in the DB and OSM settlements.
   //    Cross-map agreement is the precision filter: a real site name repeats

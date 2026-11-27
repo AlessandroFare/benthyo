@@ -67,6 +67,7 @@ etl/tiles/
 # Local override with live keys — never commit (it was tracked once).
 etl/.env.no-limits
 .quota-state.json
+.label-normalize-cache.json
 dive-map-vision-dry-run.jsonl
 
 # Tooling
