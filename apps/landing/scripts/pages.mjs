@@ -345,7 +345,7 @@ const compare = {
               <tr><th>A chart of dive sites</th><td class="yes">36,520 dive sites, 13,490 wrecks</td><td>Some, or none</td><td class="no">None</td></tr>
               <tr><th>Works with no signal</th><td class="yes">Log, edit and delete offline</td><td>Sometimes read-only</td><td class="yes">Always</td></tr>
               <tr><th>Depth profile</th><td class="yes">From a compatible computer</td><td>Usually</td><td class="no">Drawn by hand</td></tr>
-              <tr><th>Marine life</th><td class="yes">7,450 species, sighting by sighting</td><td>Usually a list</td><td class="no">By hand, if at all</td></tr>
+              <tr><th>Marine life</th><td class="yes">7,311 species, sighting by sighting</td><td>Usually a list</td><td class="no">By hand, if at all</td></tr>
               <tr><th>Provenance on site data</th><td class="yes">Source shown on every record</td><td class="no">Usually not</td><td class="no">—</td></tr>
               <tr><th>Your data out</th><td class="yes">Export, and delete for good</td><td>Varies</td><td class="yes">It is yours</td></tr>
               <tr><th>Plans decompression</th><td class="no">No. It is not a computer</td><td>Some do</td><td class="no">No</td></tr>

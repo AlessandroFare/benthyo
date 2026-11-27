@@ -705,11 +705,14 @@
 
   function speciesCard(row, href) {
     var primary = row[2] || row[1];
-    var secondary = [(row[2] ? row[1] : ''), row[3], row[4]].filter(Boolean).join(' · ');
+    var secondary = [
+      row[2] ? '<i>' + esc(row[1]) + '</i>' : '',
+      esc([row[3], row[4]].filter(Boolean).join(' · ')),
+    ].filter(Boolean).join(' · ');
     return '<a class="sp-card" href="' + esc(href) + '" data-name="' + esc((row[1] + ' ' + row[2]).toLowerCase()) + '">' +
       (row[5] ? '<img loading="lazy" width="600" height="150" src="' + esc(row[5]) + '" alt="">' : '<span class="sp-blank"></span>') +
       '<span class="sp-body"><b>' + esc(primary) + '</b>' +
-      (secondary ? '<em>' + esc(secondary) + '</em>' : '') +
+      (secondary ? '<em>' + secondary + '</em>' : '') +
       '<span class="sp-meta">' + esc([row[7], row[6]].filter(Boolean).join(' · ') || 'Not assessed') + '</span></span></a>';
   }
 
@@ -760,7 +763,10 @@
     var row = rows.filter(function (r) { return String(r[0]) === String(id); })[0];
     if (!row) return notFound('That species is not in the catalogue.');
     var primary = row[2] || row[1];
-    var secondary = [(row[2] ? row[1] : ''), row[3], row[4]].filter(Boolean).join(' · ');
+    var secondary = [
+      row[2] ? '<i>' + esc(row[1]) + '</i>' : '',
+      esc([row[3], row[4]].filter(Boolean).join(' · ')),
+    ].filter(Boolean).join(' · ');
     title(primary);
     setMeta(primary + (row[2] ? ' (' + row[1] + ')' : '') + ' — family, depth range, size and conservation status.');
     var depth = row[8] == null && row[9] == null ? 'Not recorded'
@@ -771,7 +777,7 @@
       '<div class="sp-detail">' +
       (row[5] ? '<figure><img src="' + esc(row[5]) + '" alt="' + esc(primary) + '"></figure>' : '<figure class="sp-blank">No photo yet</figure>') +
       '<div><h1>' + esc(primary) + '</h1>' +
-      (secondary ? '<p class="rec-sub">' + esc(secondary) + '</p>' : '') +
+      (secondary ? '<p class="rec-sub">' + secondary + '</p>' : '') +
       '<dl class="facts"><dt>Family</dt><dd>' + esc(row[7] || '—') + '</dd>' +
       '<dt>Depth</dt><dd>' + esc(depth) + '</dd>' +
       '<dt>Typical size</dt><dd>' + (row[10] == null ? 'Not recorded' : esc(row[10]) + ' cm') + '</dd>' +

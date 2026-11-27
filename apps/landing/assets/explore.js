@@ -596,7 +596,10 @@
       ? '—'
       : (row[8] == null ? '0' : row[8]) + '–' + (row[9] == null ? '?' : row[9]) + ' m';
     var primary = row[2] || row[1];
-    var secondary = [(row[2] ? row[1] : ''), row[3], row[4]].filter(Boolean).join(' · ');
+    var secondary = [
+      row[2] ? '<i>' + esc(row[1]) + '</i>' : '',
+      esc([row[3], row[4]].filter(Boolean).join(' · ')),
+    ].filter(Boolean).join(' · ');
     var credit = [row[11], row[12], row[13]].filter(Boolean).join(' · ');
     d.innerHTML =
       '<div class="species-card">' +
@@ -605,7 +608,7 @@
         : '<figure>No photo yet</figure>') +
       '<div class="sc-body">' +
       '<div class="sc-name">' + esc(primary) + '</div>' +
-      (secondary ? '<div class="sc-sci">' + esc(secondary) + '</div>' : '') +
+      (secondary ? '<div class="sc-sci">' + secondary + '</div>' : '') +
       '<dl>' +
       '<dt>Family</dt><dd>' + esc(row[7] || '—') + '</dd>' +
       '<dt>Depth</dt><dd>' + esc(depth) + '</dd>' +

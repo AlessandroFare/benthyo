@@ -565,7 +565,7 @@
   // ------------------------------------------------------------------ species
   function speciesScreen() {
     return '<div class="view"><div class="scr-head"><b class="h">Species</b>' +
-      '<p>7,450 in the catalogue · a slice, photo first</p></div>' +
+      '<p>7,311 in the catalogue · a slice, photo first</p></div>' +
       '<div class="sp-search"><input id="sp-q" type="search" placeholder="Search species or common name" autocomplete="off" /></div>' +
       '<div class="a-grid" id="a-grid">' +
         '<p class="prof-note" style="grid-column:1/-1;margin:8px 2px">Loading the catalogue…</p>' +

@@ -335,11 +335,12 @@ body.explore-page {
 }
 
 .species-card .sc-sci {
-  font-style: italic;
   color: var(--ink2);
   font-size: 14px;
   margin-top: 2px;
 }
+
+.species-card .sc-sci i { font-style: italic; }
 
 .species-card dl {
   display: grid;
