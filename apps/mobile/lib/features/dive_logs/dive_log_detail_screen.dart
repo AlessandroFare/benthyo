@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/models/dive_log.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/sighting.dart';
+import '../../core/models/training.dart';
 import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -22,6 +24,7 @@ import '../dive_sites/dive_sites_providers.dart';
 import '../gear/gear_providers.dart';
 import '../operators/operators_providers.dart';
 import '../sightings/sightings_providers.dart';
+import 'training_providers.dart';
 import '../social/widgets/send_dive_sheet.dart';
 import '../uploads/uploads_repository.dart';
 import 'dive_logs_providers.dart';
@@ -249,6 +252,8 @@ class DiveLogDetailScreen extends ConsumerWidget {
               _MarineLifeSection(log: log),
               const SectionHeader(title: 'Dive'),
               _DetailRow('Type', log.diveType.label),
+              if (log.logKind == LogKind.training)
+                const _DetailRow('Log', 'Training'),
               if (diveCenter != null)
                 _DetailRow('Dive center', diveCenter.name),
               if (log.waterEntry != null)
@@ -271,6 +276,7 @@ class DiveLogDetailScreen extends ConsumerWidget {
                   _DetailRow('Nitrogen', '${log.n2Pct}%'),
                 if (log.hePct != null) _DetailRow('Helium', '${log.hePct}%'),
               ],
+              _TrainingSection(log: log),
               const SectionHeader(title: 'Conditions'),
               if (log.waterType != null)
                 _DetailRow('Water type', log.waterType!.label),
@@ -1107,5 +1113,335 @@ class _MediaSectionState extends ConsumerState<_MediaSection> {
     if (picked == null) return;
     times[index] = picked;
     await _saveTimes(times);
+  }
+}
+
+/// The course, checklist and instructor verification of a training dive. Empty
+/// for a recreational dive, so the detail screen can place it unconditionally.
+class _TrainingSection extends ConsumerWidget {
+  const _TrainingSection({required this.log});
+
+  final DiveLog log;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (log.logKind != LogKind.training) return const SizedBox.shrink();
+    final courseName = ref
+        .watch(trainingCoursesProvider)
+        .valueOrNull
+        ?.where((c) => c.id == log.trainingCourseId)
+        .firstOrNull
+        ?.name;
+    final skills =
+        ref.watch(diveLogSkillsProvider(log.id)).valueOrNull ?? const [];
+    final verification =
+        ref.watch(diveLogVerificationProvider(log.id)).valueOrNull;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader(title: 'Training'),
+        if (courseName != null) _DetailRow('Course', courseName),
+        if (skills.isNotEmpty)
+          _DetailRow(
+            'Skills',
+            '${skills.where((s) => s.completed).length} of ${skills.length}',
+          ),
+        for (final s in skills)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 6,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  s.completed
+                      ? Icons.check_circle
+                      : Icons.radio_button_unchecked,
+                  size: 18,
+                  color: s.completed ? AppColors.deep : AppColors.ink3,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    s.skillName,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: _VerificationCard(log: log, verification: verification),
+        ),
+      ],
+    );
+  }
+}
+
+/// The dive's verification state, and the two things the diver can do with it:
+/// send it to an instructor, or send it again after being asked to.
+class _VerificationCard extends ConsumerStatefulWidget {
+  const _VerificationCard({required this.log, required this.verification});
+
+  final DiveLog log;
+  final DiveLogVerification? verification;
+
+  @override
+  ConsumerState<_VerificationCard> createState() => _VerificationCardState();
+}
+
+class _VerificationCardState extends ConsumerState<_VerificationCard> {
+  bool _busy = false;
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _submit() async {
+    setState(() => _busy = true);
+    try {
+      final verification = await ref
+          .read(trainingRepositoryProvider)
+          .requestVerification(widget.log.id);
+      ref.invalidate(diveLogVerificationProvider(widget.log.id));
+      if (!mounted) return;
+      await showVerificationQrSheet(context, verification);
+    } catch (e) {
+      _snack('Could not submit: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _resubmit(DiveLogVerification verification) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(trainingRepositoryProvider).resubmit(verification.token);
+      ref.invalidate(diveLogVerificationProvider(widget.log.id));
+    } catch (e) {
+      _snack('Could not resubmit: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final v = widget.verification;
+    final dateFormat = DateFormat.yMMMd();
+
+    final (label, colour, body) = switch (v?.status) {
+      null => (
+          'NOT SUBMITTED',
+          AppColors.ink3,
+          'Send this dive to an instructor to have it verified.',
+        ),
+      VerificationStatus.pending => (
+          'PENDING',
+          AppColors.signal,
+          'Waiting for an instructor to scan your code.',
+        ),
+      VerificationStatus.resubmit => (
+          'RESUBMIT',
+          AppColors.signal,
+          v!.note?.isNotEmpty == true
+              ? v.note!
+              : 'Your instructor asked you to send this dive again.',
+        ),
+      VerificationStatus.verified => (
+          'VERIFIED',
+          AppColors.data,
+          'Verified by ${v!.verifierName ?? 'an instructor'}'
+              '${v.verifiedAt != null ? ' · ${dateFormat.format(v.verifiedAt!)}' : ''}'
+              '${v.instructorNumber != null ? ' · #${v.instructorNumber}' : ''}',
+        ),
+    };
+
+    final canShowCode = v != null && v.status != VerificationStatus.verified;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.raised,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.rule),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                switch (v?.status) {
+                  VerificationStatus.verified => Icons.verified_outlined,
+                  VerificationStatus.pending => Icons.hourglass_top,
+                  VerificationStatus.resubmit => Icons.replay_outlined,
+                  null => Icons.verified_user_outlined,
+                },
+                size: 18,
+                color: colour,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                label,
+                style: text.labelMedium?.copyWith(
+                  color: colour,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(body, style: text.bodySmall?.copyWith(color: AppColors.ink2)),
+          const SizedBox(height: AppSpacing.md),
+          if (v == null)
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: FilledButton.icon(
+                onPressed: _busy ? null : _submit,
+                icon: const Icon(Icons.send_outlined, size: 18),
+                label: const Text('Submit for verification'),
+              ),
+            )
+          else
+            Row(
+              children: [
+                if (canShowCode)
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _busy
+                          ? null
+                          : () => showVerificationQrSheet(context, v),
+                      icon: const Icon(Icons.qr_code_2, size: 18),
+                      label: const Text('Show code'),
+                    ),
+                  ),
+                if (v.status == VerificationStatus.resubmit) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _busy ? null : () => _resubmit(v),
+                      child: const Text('Resubmit'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The code the instructor scans. The token is random and unguessable, so
+/// showing it to the instructor is what grants them the review.
+Future<void> showVerificationQrSheet(
+  BuildContext context,
+  DiveLogVerification verification,
+) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (_) => _VerificationQrSheet(verification: verification),
+  );
+}
+
+class _VerificationQrSheet extends StatelessWidget {
+  const _VerificationQrSheet({required this.verification});
+
+  final DiveLogVerification verification;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'DIVE VERIFICATION',
+              style: text.labelMedium?.copyWith(
+                color: AppColors.ink3,
+                letterSpacing: 1.2,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColors.chartPanel,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: AppColors.chartRule),
+              ),
+              child: Column(
+                children: [
+                  // Always black-on-white: nothing scans a themed QR.
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    color: Colors.white,
+                    child: QrImageView(
+                      data: verification.token,
+                      size: 200,
+                      backgroundColor: Colors.white,
+                      eyeStyle: const QrEyeStyle(
+                        eyeShape: QrEyeShape.square,
+                        color: Colors.black,
+                      ),
+                      dataModuleStyle: const QrDataModuleStyle(
+                        dataModuleShape: QrDataModuleShape.square,
+                        color: Colors.black,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    verification.token,
+                    textAlign: TextAlign.center,
+                    style: text.labelSmall?.copyWith(
+                      color: AppColors.chartInk3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Show this to your instructor. They open Profile → Verify a '
+              'dive and scan it.',
+              textAlign: TextAlign.center,
+              style: text.bodySmall?.copyWith(color: AppColors.ink2),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: OutlinedButton.icon(
+                onPressed: () => SharePlus.instance.share(
+                  ShareParams(
+                    text: 'Benthyo dive verification code: '
+                        '${verification.token}',
+                  ),
+                ),
+                icon: const Icon(Icons.share_outlined, size: 18),
+                label: const Text('Share the code'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

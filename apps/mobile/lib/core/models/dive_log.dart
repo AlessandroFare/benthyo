@@ -1,5 +1,6 @@
 import '../utils/json_utils.dart';
 import 'enums.dart';
+import 'training.dart';
 
 class DiveLog {
   const DiveLog({
@@ -42,6 +43,8 @@ class DiveLog {
     this.buddyName,
     this.notes,
     this.rating,
+    this.logKind = LogKind.recreational,
+    this.trainingCourseId,
     this.syncedAt,
     this.mediaUrls = const [],
     this.mediaTimes = const [],
@@ -89,6 +92,8 @@ class DiveLog {
   final String? buddyName;
   final String? notes;
   final int? rating;
+  final LogKind logKind;
+  final String? trainingCourseId;
   final DateTime? syncedAt;
   final List<String> mediaUrls;
 
@@ -150,6 +155,8 @@ class DiveLog {
         buddyName: json['buddy_name'] as String?,
         notes: json['notes'] as String?,
         rating: parseInt(json['rating']),
+        logKind: LogKindX.fromDb(json['log_kind'] as String?),
+        trainingCourseId: json['training_course_id'] as String?,
         syncedAt: json['synced_at'] != null
             ? DateTime.parse(json['synced_at'] as String)
             : null,
@@ -198,6 +205,8 @@ class DiveLog {
         'buddy_name': buddyName,
         'notes': notes,
         'rating': rating,
+        'log_kind': logKind.dbValue,
+        'training_course_id': trainingCourseId,
         'synced_at': syncedAt?.toIso8601String(),
         'media_urls': mediaUrls,
         'media_times': mediaTimes,

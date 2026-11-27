@@ -244,6 +244,16 @@ export class CreateDiveLogDto {
   @Max(5)
   rating?: number;
 
+  @ApiPropertyOptional({ enum: ['recreational', 'training'] })
+  @IsOptional()
+  @IsEnum(['recreational', 'training'])
+  log_kind?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  training_course_id?: string;
+
   @ApiPropertyOptional({
     description: 'R2 public URLs for photos or video in this dive',
   })

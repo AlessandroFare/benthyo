@@ -82,4 +82,32 @@ describe('CreateDiveLogDto offline payload', () => {
     const errors = await validate(dto, { whitelist: true });
     expect(errors.map((e) => e.property)).toContain('body_of_water');
   });
+
+  it('accepts a training log with its course', async () => {
+    const dto = plainToInstance(CreateDiveLogDto, {
+      dive_date: '2026-11-27',
+      max_depth_m: 12,
+      duration_min: 40,
+      log_kind: 'training',
+      training_course_id: '11111111-1111-4111-8111-111111111111',
+    });
+
+    const errors = await validate(dto, {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
+    expect(errors).toEqual([]);
+  });
+
+  it('rejects an unknown log kind', async () => {
+    const dto = plainToInstance(CreateDiveLogDto, {
+      dive_date: '2026-11-27',
+      max_depth_m: 12,
+      duration_min: 40,
+      log_kind: 'draft',
+    });
+
+    const errors = await validate(dto, { whitelist: true });
+    expect(errors.map((e) => e.property)).toContain('log_kind');
+  });
 });

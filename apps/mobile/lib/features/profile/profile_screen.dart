@@ -252,6 +252,12 @@ class ProfileScreen extends ConsumerWidget {
                     .replaceFirst('https://', ''),
                 onTap: () => context.push('/u/${profile.username}'),
               ),
+              _NavItem(
+                icon: Icons.qr_code_scanner,
+                label: 'Verify a dive',
+                subtitle: 'Instructors: scan a diver\'s code',
+                onTap: () => context.push('/verify'),
+              ),
               const SizedBox(height: AppSpacing.lg),
               const SectionHeader(title: 'Badges'),
               AsyncValueWidget(

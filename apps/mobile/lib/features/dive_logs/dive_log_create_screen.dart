@@ -7,6 +7,7 @@ import '../../core/models/dive_log.dart';
 import '../../core/models/dive_site.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/operator.dart';
+import '../../core/models/training.dart';
 import '../../core/offline/guest_dive_drafts.dart';
 import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
@@ -22,6 +23,7 @@ import '../operators/operators_providers.dart';
 import '../social/buddies_providers.dart';
 import 'dive_logs_providers.dart';
 import 'paper_logbook_providers.dart';
+import 'training_providers.dart';
 
 class DiveLogCreateScreen extends ConsumerStatefulWidget {
   const DiveLogCreateScreen({super.key, this.initialSiteId, this.initialLog});
@@ -56,6 +58,10 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
   double? _hePct;
   String? _operatorId;
   String? _operatorName;
+  LogKind _logKind = LogKind.recreational;
+  String? _courseId;
+  String? _courseName;
+  final List<DiveLogSkillInput> _skills = [];
   double _maxDepthM = 18;
   int _durationMin = 45;
   double _visibilityM = 15;
@@ -208,6 +214,9 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     _n2Pct = log.n2Pct;
     _hePct = log.hePct;
     _operatorId = log.operatorId;
+    _logKind = log.logKind;
+    _courseId = log.trainingCourseId;
+    if (log.logKind == LogKind.training) _loadTraining(log);
     _sky = log.sky;
     _airTempC = log.airTempC;
     _wind = log.windStrength;
@@ -252,6 +261,108 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     } catch (_) {
       // Offline and no cache: leave the field empty.
     }
+  }
+
+  /// Editing a training dive: pull its course name and saved checklist so the
+  /// form shows what was logged, not an empty catalogue.
+  Future<void> _loadTraining(DiveLog log) async {
+    try {
+      if (log.trainingCourseId != null) {
+        final courses = await ref.read(trainingCoursesProvider.future);
+        if (!mounted) return;
+        _courseName = courses
+            .where((c) => c.id == log.trainingCourseId)
+            .firstOrNull
+            ?.name;
+      }
+      final saved = await ref.read(diveLogSkillsProvider(log.id).future);
+      if (!mounted) return;
+      setState(() {
+        _skills
+          ..clear()
+          ..addAll(saved.map(
+            (s) => DiveLogSkillInput(
+              skillId: s.skillId,
+              name: s.skillName,
+              completed: s.completed,
+            ),
+          ));
+      });
+    } catch (_) {
+      // Offline: the checklist will fill in when the providers refresh.
+    }
+  }
+
+  Future<void> _pickCourse() async {
+    final courses = await ref
+        .read(trainingCoursesProvider.future)
+        .catchError((_) => const <TrainingCourse>[]);
+    if (!mounted) return;
+    final picked = await showOptionSheet<String>(
+      context: context,
+      title: 'Course',
+      options: courses.map((c) => c.id).toList(),
+      selected: _courseId,
+      labelBuilder: (id) => courses.firstWhere((c) => c.id == id).name,
+    );
+    if (picked == null || picked == _courseId) return;
+
+    // A new course brings its own checklist; the diver's edits start from it.
+    var catalogue = const <TrainingSkill>[];
+    try {
+      catalogue = await ref.read(trainingSkillsProvider(picked).future);
+    } catch (_) {
+      // No checklist offline; the diver can still add skills by hand.
+    }
+    if (!mounted) return;
+    setState(() {
+      _courseId = picked;
+      _courseName = courses.firstWhere((c) => c.id == picked).name;
+      _skills
+        ..clear()
+        ..addAll(catalogue.map(
+          (s) => DiveLogSkillInput(skillId: s.id, name: s.name),
+        ));
+    });
+  }
+
+  void _toggleSkill(int index) {
+    final s = _skills[index];
+    setState(() {
+      _skills[index] = DiveLogSkillInput(
+        skillId: s.skillId,
+        name: s.name,
+        completed: !s.completed,
+      );
+    });
+  }
+
+  Future<void> _addCustomSkill() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add a skill'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(hintText: 'e.g. Buoyancy control'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+    if (name == null || name.isEmpty || !mounted) return;
+    setState(() => _skills.add(DiveLogSkillInput(name: name)));
   }
 
   Future<void> _pickDate() async {
@@ -500,8 +611,19 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
           input: input,
           isOnline: isOnline,
         );
+        // The checklist lives in its own table, so it is written after the
+        // log row. Always called online: an empty list clears the checklist
+        // when a dive is switched back to recreational.
+        // shortcut: offline skill edits are dropped; queue them if training
+        // dives and offline entry become common together.
+        if (isOnline) {
+          await ref
+              .read(trainingRepositoryProvider)
+              .saveSkills(editing.id, input.skills);
+        }
         ref.invalidate(diveLogsProvider);
         ref.invalidate(diveLogProvider(editing.id));
+        ref.invalidate(diveLogSkillsProvider(editing.id));
         if (!mounted) return;
         if (context.canPop()) {
           context.pop();
@@ -511,11 +633,19 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
         return;
       }
 
-      await repository.create(
+      final created = await repository.create(
         userId: user.id,
         input: input,
         isOnline: isOnline,
       );
+      // created.syncedAt is set only when the row actually reached the server.
+      if (input.logKind == LogKind.training &&
+          isOnline &&
+          created.syncedAt != null) {
+        await ref
+            .read(trainingRepositoryProvider)
+            .saveSkills(created.id, input.skills);
+      }
       ref.invalidate(diveLogsProvider);
       if (!mounted) return;
       await showSounding(
@@ -584,6 +714,9 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
           : _buddyController.text.trim(),
       notes: userNotes.isEmpty ? feelNote : '$feelNote\n$userNotes',
       rating: _rating,
+      logKind: _logKind,
+      trainingCourseId: _logKind == LogKind.training ? _courseId : null,
+      skills: _logKind == LogKind.training ? List.of(_skills) : const [],
     );
   }
 
@@ -682,6 +815,35 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                       });
                     },
                   ),
+                  _FormRow(
+                    label: 'Log type',
+                    value: _logKind.label,
+                    onTap: () async {
+                      final picked = await showOptionSheet<LogKind>(
+                        context: context,
+                        title: 'Log type',
+                        options: LogKind.values,
+                        selected: _logKind,
+                        labelBuilder: (k) => k.label,
+                      );
+                      if (picked == null || picked == _logKind) return;
+                      setState(() {
+                        _logKind = picked;
+                        if (picked == LogKind.recreational) {
+                          // Course and checklist belong to a training dive.
+                          _courseId = null;
+                          _courseName = null;
+                          _skills.clear();
+                        }
+                      });
+                    },
+                  ),
+                  if (_logKind == LogKind.training)
+                    _FormRow(
+                      label: 'Course',
+                      value: _courseName ?? 'Select a course',
+                      onTap: _pickCourse,
+                    ),
                   _FormRow(
                     label: 'Type',
                     value: _diveType.label,
@@ -1143,6 +1305,40 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                         if (!_gearItemIds.remove(id)) _gearItemIds.add(id);
                       }),
                     ),
+                  if (_logKind == LogKind.training) ...[
+                    const SectionHeader(title: 'Training skills'),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        0,
+                        AppSpacing.md,
+                        AppSpacing.sm,
+                      ),
+                      child: Text(
+                        _courseName == null
+                            ? 'Pick a course to load its checklist, or add '
+                                'your own skills below.'
+                            : 'Tick what this dive covered. Your instructor '
+                                'sees this list when they verify the dive.',
+                        style: textTheme.bodySmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                    for (var i = 0; i < _skills.length; i++)
+                      _SkillCheckbox(
+                        name: _skills[i].name,
+                        completed: _skills[i].completed,
+                        onChanged: (_) => _toggleSkill(i),
+                      ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _addCustomSkill,
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Add a skill'),
+                      ),
+                    ),
+                  ],
                   const SectionHeader(title: 'Your take'),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
@@ -1295,6 +1491,48 @@ class DiveLogEditScreen extends ConsumerWidget {
               body: Center(child: Text('Dive log not found')),
             )
           : DiveLogCreateScreen(initialLog: log),
+    );
+  }
+}
+
+class _SkillCheckbox extends StatelessWidget {
+  const _SkillCheckbox({
+    required this.name,
+    required this.completed,
+    required this.onChanged,
+  });
+
+  final String name;
+  final bool completed;
+  final ValueChanged<bool?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: () => onChanged(!completed),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 2,
+        ),
+        child: Row(
+          children: [
+            Checkbox(
+              value: completed,
+              onChanged: onChanged,
+              side: BorderSide(color: scheme.outline),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                name,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

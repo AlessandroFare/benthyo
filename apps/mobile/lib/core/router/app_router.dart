@@ -12,6 +12,7 @@ import '../../features/dive_logs/dive_log_create_screen.dart';
 import '../../features/dive_logs/dive_log_detail_screen.dart';
 import '../../features/dive_logs/dive_log_import_screen.dart';
 import '../../features/dive_logs/dive_log_list_screen.dart';
+import '../../features/dive_logs/verify_dive_screen.dart';
 import '../../features/dive_sites/dive_site_detail_screen.dart';
 import '../../features/dive_sites/map_screen.dart';
 import '../../features/dive_sites/saved_sites_screen.dart';
@@ -249,6 +250,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => DiveLogDetailScreen(
           logId: state.pathParameters['id']!,
         ),
+      ),
+      GoRoute(
+        path: '/verify',
+        builder: (context, state) => const VerifyDiveScreen(),
       ),
       GoRoute(
         path: '/life-list',

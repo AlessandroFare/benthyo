@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:benthyo/core/models/enums.dart';
+import 'package:benthyo/core/models/training.dart';
 import 'package:benthyo/features/dive_logs/dive_logs_providers.dart';
 
 void main() {
@@ -160,6 +161,62 @@ void main() {
         ),
         isNull,
       );
+    });
+  });
+
+  group('Training dive', () {
+    test('a training log carries its kind and course in the payload', () {
+      final input = DiveLogCreateInput(
+        diveDate: DateTime(2024, 6, 2),
+        maxDepthM: 12,
+        durationMin: 40,
+        logKind: LogKind.training,
+        trainingCourseId: 'course-1',
+      );
+
+      final payload = input.toPayload('user-123', 'log-456');
+
+      expect(payload['log_kind'], 'training');
+      expect(payload['training_course_id'], 'course-1');
+    });
+
+    test('a recreational log defaults its kind and has no course', () {
+      final input = DiveLogCreateInput(
+        diveDate: DateTime(2024, 6, 2),
+        maxDepthM: 20,
+        durationMin: 45,
+      );
+
+      final payload = input.toPayload('user-123', 'log-789');
+
+      expect(payload['log_kind'], 'recreational');
+      expect(payload['training_course_id'], isNull);
+    });
+
+    test('old rows without a log_kind read as recreational', () {
+      expect(LogKindX.fromDb(null), LogKind.recreational);
+      expect(LogKindX.fromDb('training'), LogKind.training);
+      expect(LogKindX.fromDb('nonsense'), LogKind.recreational);
+    });
+
+    test('verification tokens parse with their skills', () {
+      final preview = VerificationPreview.fromJson({
+        'status': 'pending',
+        'dive_log_id': 'log-1',
+        'dive_number': 42,
+        'course_name': 'Open Water Diver',
+        'diver_name': 'Maya',
+        'skills': [
+          {'name': 'Mask clearing', 'completed': true},
+          {'name': 'Safety stop', 'completed': false},
+        ],
+      });
+
+      expect(preview.status, VerificationStatus.pending);
+      expect(preview.diverName, 'Maya');
+      expect(preview.skills, hasLength(2));
+      expect(preview.skills.first.completed, isTrue);
+      expect(preview.skills.last.name, 'Safety stop');
     });
   });
 }

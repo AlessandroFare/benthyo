@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/models/dive_log.dart';
 import '../../core/models/enums.dart';
+import '../../core/models/training.dart';
 import '../../core/offline/dive_log_cache.dart';
 import '../../core/offline/sync_manager.dart';
 import '../../core/supabase/supabase_client.dart';
@@ -117,6 +118,9 @@ class DiveLogCreateInput {
     this.buddyName,
     this.notes,
     this.rating,
+    this.logKind = LogKind.recreational,
+    this.trainingCourseId,
+    this.skills = const [],
     this.profileSamples = const [],
   });
 
@@ -157,6 +161,12 @@ class DiveLogCreateInput {
   final String? buddyName;
   final String? notes;
   final int? rating;
+  final LogKind logKind;
+  final String? trainingCourseId;
+
+  /// The training checklist ticked on the form. Written to `dive_log_skills`
+  /// after the log row exists (see the create flow), not part of the row.
+  final List<DiveLogSkillInput> skills;
 
   /// DB shape: `{t_sec, depth_m, temp_c?}`. Carried so an edit never wipes the
   /// dive computer's profile and so imports can store it.
@@ -209,6 +219,8 @@ class DiveLogCreateInput {
         'buddy_name': buddyName,
         'notes': notes,
         'rating': rating,
+        'log_kind': logKind.dbValue,
+        'training_course_id': trainingCourseId,
         if (profileSamples.isNotEmpty) 'profile_samples': profileSamples,
         if (synced) 'synced_at': DateTime.now().toIso8601String(),
       };
