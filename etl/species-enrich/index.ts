@@ -84,10 +84,25 @@ function nameByLocale(names: InatName[] | undefined, prefixes: string[]): string
 export function parseInatNames(taxon: InatTaxon | null | undefined): LocalizedNames {
   if (!taxon) return { en: null, it: null, es: null };
   return {
-    en: (taxon.preferred_common_name ?? '').trim() || nameByLocale(taxon.names, ['en']),
+    en: nameByLocale(taxon.names, ['en']) ?? preferredEnglish(taxon),
     it: nameByLocale(taxon.names, ['it']),
     es: nameByLocale(taxon.names, ['es']),
   };
+}
+
+/**
+ * `preferred_common_name` is whatever name iNat displays; for a taxon with no
+ * English one that is the first it has, which is often Italian (Asterozoa ->
+ * "Stelle di mare e ofiure"). It counts as English only when it is not one of
+ * the other locale names.
+ */
+function preferredEnglish(taxon: InatTaxon): string | null {
+  const preferred = (taxon.preferred_common_name ?? '').trim();
+  if (!preferred) return null;
+  const isOtherLocale = (taxon.names ?? []).some(
+    (n) => !(n.locale ?? '').toLowerCase().startsWith('en') && (n.name ?? '').trim() === preferred,
+  );
+  return isOtherLocale ? null : preferred;
 }
 
 /** A redistributable image, or null when the licence is not safe. */

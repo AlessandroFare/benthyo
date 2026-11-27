@@ -38,6 +38,33 @@ describe('parseInatNames', () => {
   it('returns all nulls when there is no taxon', () => {
     expect(parseInatNames(null)).toEqual({ en: null, it: null, es: null });
   });
+
+  it('does not take a preferred name in another language as the English one', () => {
+    // iNat shows the only name it has, which for this taxon is Italian; putting
+    // it in `common_name` made the English label Italian.
+    expect(
+      parseInatNames({
+        id: 3,
+        name: 'Asterozoa',
+        preferred_common_name: 'Stelle di mare e ofiure',
+        names: [{ locale: 'it', name: 'Stelle di mare e ofiure' }],
+      }),
+    ).toEqual({ en: null, it: 'Stelle di mare e ofiure', es: null });
+  });
+
+  it('prefers the English locale name over a preferred name in another language', () => {
+    expect(
+      parseInatNames({
+        id: 4,
+        name: 'Asterozoa',
+        preferred_common_name: 'Stelle di mare e ofiure',
+        names: [
+          { locale: 'it', name: 'Stelle di mare e ofiure' },
+          { locale: 'en', name: 'Starfish and brittle stars' },
+        ],
+      }),
+    ).toEqual({ en: 'Starfish and brittle stars', it: 'Stelle di mare e ofiure', es: null });
+  });
 });
 
 describe('pickLicensedPhoto', () => {
