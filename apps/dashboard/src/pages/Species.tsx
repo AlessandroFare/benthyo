@@ -46,14 +46,16 @@ export function SpeciesPage() {
       header: "Species",
       cell: (s) => (
         <div>
-          <p className="font-medium italic text-foreground">{s.scientific_name}</p>
+          <p className="font-medium text-foreground">
+            {s.common_name ?? s.scientific_name}
+          </p>
           {s.common_name && (
-            <p className="text-sm text-muted-foreground">{s.common_name}</p>
+            <p className="text-sm italic text-muted-foreground">{s.scientific_name}</p>
           )}
         </div>
       ),
       sortable: true,
-      sortValue: (s) => s.scientific_name,
+      sortValue: (s) => s.common_name ?? s.scientific_name,
     },
     {
       key: "family",

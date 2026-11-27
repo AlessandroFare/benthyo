@@ -473,8 +473,9 @@
     var shown = hits.slice(0, state.limit);
     el.body.innerHTML = shown.map(function (index) {
       var row = rows[index];
-      var meta = [row[2], row[7]].filter(Boolean).join(' · ') || row[1];
-      return resultRow('species', index, row[1], meta);
+      var primary = row[2] || row[1];
+      var meta = [(row[2] ? row[1] : ''), row[7]].filter(Boolean).join(' · ') || 'Species';
+      return resultRow('species', index, primary, meta);
     }).join('') + (hits.length > shown.length
       ? '<button type="button" class="explore-more" data-more>Show ' + num(Math.min(80, hits.length - shown.length)) + ' more</button>'
       : '');
@@ -594,16 +595,17 @@
     var depth = row[8] == null && row[9] == null
       ? '—'
       : (row[8] == null ? '0' : row[8]) + '–' + (row[9] == null ? '?' : row[9]) + ' m';
-    var names = [row[2], row[3], row[4]].filter(Boolean).join(' · ');
+    var primary = row[2] || row[1];
+    var secondary = [(row[2] ? row[1] : ''), row[3], row[4]].filter(Boolean).join(' · ');
     var credit = [row[11], row[12], row[13]].filter(Boolean).join(' · ');
     d.innerHTML =
       '<div class="species-card">' +
       (row[5]
-        ? '<figure><img loading="lazy" src="' + esc(row[5]) + '" alt="' + esc(row[1]) + '"></figure>'
+        ? '<figure><img loading="lazy" src="' + esc(row[5]) + '" alt="' + esc(primary) + '"></figure>'
         : '<figure>No photo yet</figure>') +
       '<div class="sc-body">' +
-      '<div class="sc-sci">' + esc(row[1]) + '</div>' +
-      (names ? '<div class="sc-common">' + esc(names) + '</div>' : '') +
+      '<div class="sc-name">' + esc(primary) + '</div>' +
+      (secondary ? '<div class="sc-sci">' + esc(secondary) + '</div>' : '') +
       '<dl>' +
       '<dt>Family</dt><dd>' + esc(row[7] || '—') + '</dd>' +
       '<dt>Depth</dt><dd>' + esc(depth) + '</dd>' +

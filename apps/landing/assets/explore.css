@@ -328,14 +328,18 @@ body.explore-page {
 
 .species-card .sc-body { padding: 14px; }
 
-.species-card .sc-sci {
-  font-style: italic;
+.species-card .sc-name {
   font-size: 18px;
   font-family: var(--display);
   letter-spacing: 0;
 }
 
-.species-card .sc-common { color: var(--ink2); font-size: 14px; margin-top: 2px; }
+.species-card .sc-sci {
+  font-style: italic;
+  color: var(--ink2);
+  font-size: 14px;
+  margin-top: 2px;
+}
 
 .species-card dl {
   display: grid;

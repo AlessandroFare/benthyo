@@ -68,10 +68,14 @@ export function SpeciesDetailPage() {
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-1">
           <CardHeader>
-            <CardTitle className="italic">{species.scientific_name}</CardTitle>
-            <CardDescription>
-              {species.common_name ?? "No common name"}
-            </CardDescription>
+            <CardTitle className="text-xl">
+              {species.common_name ?? species.scientific_name}
+            </CardTitle>
+            {species.common_name && (
+              <CardDescription className="italic">
+                {species.scientific_name}
+              </CardDescription>
+            )}
           </CardHeader>
           <CardContent className="space-y-4">
             {species.photo_url && (

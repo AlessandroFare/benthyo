@@ -704,11 +704,12 @@
   // -------------------------------------------------------------- species hub
 
   function speciesCard(row, href) {
-    var names = [row[2], row[3], row[4]].filter(Boolean).join(' · ');
+    var primary = row[2] || row[1];
+    var secondary = [(row[2] ? row[1] : ''), row[3], row[4]].filter(Boolean).join(' · ');
     return '<a class="sp-card" href="' + esc(href) + '" data-name="' + esc((row[1] + ' ' + row[2]).toLowerCase()) + '">' +
       (row[5] ? '<img loading="lazy" width="600" height="150" src="' + esc(row[5]) + '" alt="">' : '<span class="sp-blank"></span>') +
-      '<span class="sp-body"><b>' + esc(row[1]) + '</b>' +
-      (names ? '<em>' + esc(names) + '</em>' : '') +
+      '<span class="sp-body"><b>' + esc(primary) + '</b>' +
+      (secondary ? '<em>' + esc(secondary) + '</em>' : '') +
       '<span class="sp-meta">' + esc([row[7], row[6]].filter(Boolean).join(' · ') || 'Not assessed') + '</span></span></a>';
   }
 
@@ -758,18 +759,19 @@
     var rows = await load('species.json');
     var row = rows.filter(function (r) { return String(r[0]) === String(id); })[0];
     if (!row) return notFound('That species is not in the catalogue.');
-    title(row[1]);
-    setMeta(row[1] + (row[2] ? ' (' + row[2] + ')' : '') + ' — family, depth range, size and conservation status.');
-    var names = [row[2], row[3], row[4]].filter(Boolean).join(' · ');
+    var primary = row[2] || row[1];
+    var secondary = [(row[2] ? row[1] : ''), row[3], row[4]].filter(Boolean).join(' · ');
+    title(primary);
+    setMeta(primary + (row[2] ? ' (' + row[1] + ')' : '') + ' — family, depth range, size and conservation status.');
     var depth = row[8] == null && row[9] == null ? 'Not recorded'
       : (row[8] == null ? '0' : row[8]) + '–' + (row[9] == null ? '?' : row[9]) + ' m';
     var credit = [row[11], row[12], row[13]].filter(Boolean).join(' · ');
     app.innerHTML =
-      crumb([['Marine life', '/species'], [row[1], '']]) +
+      crumb([['Marine life', '/species'], [primary, '']]) +
       '<div class="sp-detail">' +
-      (row[5] ? '<figure><img src="' + esc(row[5]) + '" alt="' + esc(row[1]) + '"></figure>' : '<figure class="sp-blank">No photo yet</figure>') +
-      '<div><h1>' + esc(row[1]) + '</h1>' +
-      (names ? '<p class="rec-sub">' + esc(names) + '</p>' : '') +
+      (row[5] ? '<figure><img src="' + esc(row[5]) + '" alt="' + esc(primary) + '"></figure>' : '<figure class="sp-blank">No photo yet</figure>') +
+      '<div><h1>' + esc(primary) + '</h1>' +
+      (secondary ? '<p class="rec-sub">' + esc(secondary) + '</p>' : '') +
       '<dl class="facts"><dt>Family</dt><dd>' + esc(row[7] || '—') + '</dd>' +
       '<dt>Depth</dt><dd>' + esc(depth) + '</dd>' +
       '<dt>Typical size</dt><dd>' + (row[10] == null ? 'Not recorded' : esc(row[10]) + ' cm') + '</dd>' +
@@ -777,7 +779,7 @@
       '<p class="prov">' + (credit ? 'Photo: ' + esc(credit) + '. ' : '') +
       'Species records are aggregated from open taxonomy sources; Benthyo does not claim them as its own.</p>' +
       '<p class="xlink"><a href="/species">Back to marine life →</a></p></div></div>' +
-      demo(function (D) { return D.lifeList(row[0], row[1]); });
+      demo(function (D) { return D.lifeList(row[0], primary); });
   }
 
   // ------------------------------------------------------------------ errors
