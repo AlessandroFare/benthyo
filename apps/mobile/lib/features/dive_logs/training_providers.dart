@@ -80,6 +80,13 @@ class TrainingRepository {
     ]);
   }
 
+  /// Drops a verification request. A dive that is no longer a training dive
+  /// must not leave a live QR token behind: whoever kept the old code could
+  /// still mark it verified.
+  Future<void> clearVerification(String logId) async {
+    await _client.from('dive_log_verifications').delete().eq('dive_log_id', logId);
+  }
+
   /// Creates the pending verification the first time; later calls return the
   /// existing row, because a dive is only ever waiting once.
   Future<DiveLogVerification> requestVerification(String logId) async {

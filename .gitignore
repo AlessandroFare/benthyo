@@ -93,6 +93,7 @@ brand/.icon-tools/
 # Landing: local render checks (shoot-landing.mjs output).
 apps/landing/shots/
 apps/dashboard/shots/
+apps/mobile/shots/
 
 # Design and launch artefacts: mockup renders, before/after screenshots, App
 # Store panels and the preview video. ~100 MB of binaries, regenerated on

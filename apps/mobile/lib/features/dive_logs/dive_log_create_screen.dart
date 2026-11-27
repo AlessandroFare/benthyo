@@ -620,10 +620,18 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
           await ref
               .read(trainingRepositoryProvider)
               .saveSkills(editing.id, input.skills);
+          // No longer a training dive: drop the verification too, or the old
+          // QR code would still let an instructor verify a leisure dive.
+          if (input.logKind != LogKind.training) {
+            await ref
+                .read(trainingRepositoryProvider)
+                .clearVerification(editing.id);
+          }
         }
         ref.invalidate(diveLogsProvider);
         ref.invalidate(diveLogProvider(editing.id));
         ref.invalidate(diveLogSkillsProvider(editing.id));
+        ref.invalidate(diveLogVerificationProvider(editing.id));
         if (!mounted) return;
         if (context.canPop()) {
           context.pop();
