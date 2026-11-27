@@ -53,6 +53,58 @@ function pickVernacular(vernaculars: WormsVernacular[], lang: string): string | 
   return vernaculars.find((v) => v.language_code?.toLowerCase() === lang)?.vernacular;
 }
 
+export interface WormsCurrent {
+  scientific_name: string;
+  kingdom: string | null;
+  phylum: string | null;
+  class_name: string | null;
+  order_name: string | null;
+  family: string | null;
+  genus: string | null;
+  common_name: string | null;
+  common_name_it: string | null;
+  common_name_es: string | null;
+  metadata: Record<string, unknown> | null;
+}
+
+/**
+ * One WoRMS update. The taxonomy is canonical (WoRMS wins where it has a
+ * value) but an empty WoRMS field never blanks what we already have. Common
+ * names are fill-when-empty: WoRMS has no English vernacular for most
+ * invertebrates and the old unconditional write erased names that FishBase or
+ * Wikipedia had already filled. Metadata is merged, not replaced, so every
+ * other source's provenance survives.
+ */
+export function buildWormsRow(
+  sp: WormsCurrent,
+  record: WormsAphiaRecord,
+  vernaculars: WormsVernacular[],
+): Record<string, unknown> {
+  const name = (langs: string[]) =>
+    langs.map((l) => pickVernacular(vernaculars, l)).find(Boolean) ?? null;
+  return {
+    scientific_name: sp.scientific_name,
+    worms_id: record.AphiaID,
+    kingdom: record.kingdom || sp.kingdom || null,
+    phylum: record.phylum || sp.phylum || null,
+    class_name: record.class || sp.class_name || null,
+    order_name: record.order || sp.order_name || null,
+    family: record.family || sp.family || null,
+    genus: record.genus || sp.genus || null,
+    common_name: sp.common_name || name(['eng', 'en']),
+    common_name_it: sp.common_name_it || name(['ita', 'it']),
+    common_name_es: sp.common_name_es || name(['spa', 'es']),
+    metadata: {
+      ...(sp.metadata ?? {}),
+      worms: {
+        aphia_id: record.AphiaID,
+        valid_aphia_id: record.valid_AphiaID ?? null,
+        valid_name: record.valid_name ?? null,
+      },
+    },
+  };
+}
+
 export async function runWormsEtl(): Promise<void> {
   const startedAt = Date.now();
   logger.info('Starting WoRMS species taxonomy ETL');
@@ -79,7 +131,9 @@ export async function runWormsEtl(): Promise<void> {
     const remaining = Math.min(batchSize, maxSpecies - processed);
     const { data: species, error } = await supabase
       .from('species')
-      .select('id, scientific_name, worms_id')
+      .select(
+        'id, scientific_name, worms_id, kingdom, phylum, class_name, order_name, family, genus, common_name, common_name_it, common_name_es, metadata',
+      )
       .is('worms_id', null)
       .gt('id', cursor)
       .order('id', { ascending: true })
@@ -108,24 +162,7 @@ export async function runWormsEtl(): Promise<void> {
         // non-fatal
       }
 
-      speciesRows.push({
-        scientific_name: sp.scientific_name,
-        worms_id: record.AphiaID,
-        kingdom: record.kingdom ?? 'Animalia',
-        phylum: record.phylum,
-        class_name: record.class,
-        order_name: record.order,
-        family: record.family,
-        genus: record.genus,
-        common_name: pickVernacular(vernaculars, 'eng') ?? pickVernacular(vernaculars, 'en'),
-        common_name_it: pickVernacular(vernaculars, 'ita') ?? pickVernacular(vernaculars, 'it'),
-        common_name_es: pickVernacular(vernaculars, 'spa') ?? pickVernacular(vernaculars, 'es'),
-        metadata: {
-          source: 'worms',
-          valid_aphia_id: record.valid_AphiaID,
-          valid_name: record.valid_name,
-        },
-      });
+      speciesRows.push(buildWormsRow(sp as unknown as WormsCurrent, record, vernaculars));
     }
 
     if (speciesRows.length > 0) {
