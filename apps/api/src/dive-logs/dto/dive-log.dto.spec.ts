@@ -46,4 +46,40 @@ describe('CreateDiveLogDto offline payload', () => {
     const errors = await validate(dto, { whitelist: true });
     expect(errors.map((e) => e.property)).toContain('dive_type');
   });
+
+  it('accepts the PADI condition and gas fields', async () => {
+    const dto = plainToInstance(CreateDiveLogDto, {
+      dive_date: '2026-11-27',
+      max_depth_m: 18,
+      duration_min: 45,
+      water_entry: 'boat',
+      water_type: 'salt',
+      body_of_water: 'ocean',
+      surge_strength: 'moderate',
+      weight_feel: 'good',
+      cylinder_material: 'steel',
+      o2_pct: 32,
+      n2_pct: 68,
+      he_pct: null,
+      gas_mix: 'nitrox40',
+    });
+
+    const errors = await validate(dto, {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
+    expect(errors).toEqual([]);
+  });
+
+  it('rejects an unknown body of water', async () => {
+    const dto = plainToInstance(CreateDiveLogDto, {
+      dive_date: '2026-11-27',
+      max_depth_m: 18,
+      duration_min: 45,
+      body_of_water: 'swimming_pool',
+    });
+
+    const errors = await validate(dto, { whitelist: true });
+    expect(errors.map((e) => e.property)).toContain('body_of_water');
+  });
 });

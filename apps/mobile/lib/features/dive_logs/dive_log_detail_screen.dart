@@ -20,6 +20,7 @@ import '../../core/widgets/video_player_screen.dart';
 import '../../core/widgets/wheel_picker_sheet.dart';
 import '../dive_sites/dive_sites_providers.dart';
 import '../gear/gear_providers.dart';
+import '../operators/operators_providers.dart';
 import '../sightings/sightings_providers.dart';
 import '../social/widgets/send_dive_sheet.dart';
 import '../uploads/uploads_repository.dart';
@@ -158,6 +159,9 @@ class DiveLogDetailScreen extends ConsumerWidget {
           final site = log.diveSiteId == null
               ? null
               : ref.watch(diveSiteProvider(log.diveSiteId!)).valueOrNull;
+          final diveCenter = log.operatorId == null
+              ? null
+              : ref.watch(operatorProvider(log.operatorId!)).valueOrNull;
           return ListView(
             padding: const EdgeInsets.only(bottom: AppSpacing.xl),
             children: [
@@ -245,6 +249,10 @@ class DiveLogDetailScreen extends ConsumerWidget {
               _MarineLifeSection(log: log),
               const SectionHeader(title: 'Dive'),
               _DetailRow('Type', log.diveType.label),
+              if (diveCenter != null)
+                _DetailRow('Dive center', diveCenter.name),
+              if (log.waterEntry != null)
+                _DetailRow('Water entry', log.waterEntry!.label),
               if (log.entryTime != null)
                 _DetailRow('Entry', _hm(log.entryTime!)),
               if (log.exitTime != null) _DetailRow('Exit', _hm(log.exitTime!)),
@@ -255,12 +263,25 @@ class DiveLogDetailScreen extends ConsumerWidget {
                 _DetailRow('Gas mix', log.gasMix.label),
                 if (log.tankSizeL != null)
                   _DetailRow('Tank', units.volume(log.tankSizeL!)),
+                if (log.cylinderMaterial != null)
+                  _DetailRow('Cylinder', log.cylinderMaterial!.label),
+                if (log.o2Pct != null)
+                  _DetailRow('Oxygen', '${log.o2Pct}%'),
+                if (log.n2Pct != null)
+                  _DetailRow('Nitrogen', '${log.n2Pct}%'),
+                if (log.hePct != null) _DetailRow('Helium', '${log.hePct}%'),
               ],
               const SectionHeader(title: 'Conditions'),
+              if (log.waterType != null)
+                _DetailRow('Water type', log.waterType!.label),
+              if (log.bodyOfWater != null)
+                _DetailRow('Body of water', log.bodyOfWater!.label),
               if (log.visibilityM != null)
                 _DetailRow('Visibility', units.depth(log.visibilityM!)),
               if (log.currentStrength != null)
                 _DetailRow('Current', log.currentStrength!.label),
+              if (log.surgeStrength != null)
+                _DetailRow('Surge', log.surgeStrength!.label),
               if (log.waterTempSurfaceC != null)
                 _DetailRow(
                   'Surface temp',
@@ -295,12 +316,15 @@ class DiveLogDetailScreen extends ConsumerWidget {
                 _DetailRow('Swell', units.waveHeight(log.swellM!)),
               if (log.suitType != null ||
                   log.weightKg != null ||
+                  log.weightFeel != null ||
                   gearNames.isNotEmpty)
                 const SectionHeader(title: 'Exposure & gear'),
               if (log.suitType != null)
                 _DetailRow('Suit', log.suitType!.label),
               if (log.weightKg != null)
                 _DetailRow('Weight', units.weight(log.weightKg!)),
+              if (log.weightFeel != null)
+                _DetailRow('Weight feel', log.weightFeel!.label),
               if (gearNames.isNotEmpty)
                 _DetailRow('Gear', gearNames.join(', ')),
               if (log.buddyName != null || log.rating != null)

@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/models/dive_log.dart';
 import '../../core/models/dive_site.dart';
 import '../../core/models/enums.dart';
+import '../../core/models/operator.dart';
 import '../../core/offline/guest_dive_drafts.dart';
 import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
@@ -17,6 +18,7 @@ import '../../core/widgets/wheel_picker_sheet.dart';
 import '../auth/auth_providers.dart';
 import '../dive_sites/dive_sites_providers.dart';
 import '../gear/gear_providers.dart';
+import '../operators/operators_providers.dart';
 import '../social/buddies_providers.dart';
 import 'dive_logs_providers.dart';
 import 'paper_logbook_providers.dart';
@@ -43,6 +45,17 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
   GasMix _gasMix = GasMix.air;
   DiveType _diveType = DiveType.scuba;
   CurrentStrength? _current;
+  SurgeStrength? _surge;
+  WaterEntry? _waterEntry;
+  WaterType? _waterType;
+  BodyOfWater? _bodyOfWater;
+  WeightFeel? _weightFeel;
+  CylinderMaterial? _cylinderMaterial;
+  double? _o2Pct;
+  double? _n2Pct;
+  double? _hePct;
+  String? _operatorId;
+  String? _operatorName;
   double _maxDepthM = 18;
   int _durationMin = 45;
   double _visibilityM = 15;
@@ -185,6 +198,16 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     _tankSizeL = log.tankSizeL;
     _waterTempSurfaceC = log.waterTempSurfaceC;
     _waterTempBottomC = log.waterTempBottomC;
+    _surge = log.surgeStrength;
+    _waterEntry = log.waterEntry;
+    _waterType = log.waterType;
+    _bodyOfWater = log.bodyOfWater;
+    _weightFeel = log.weightFeel;
+    _cylinderMaterial = log.cylinderMaterial;
+    _o2Pct = log.o2Pct;
+    _n2Pct = log.n2Pct;
+    _hePct = log.hePct;
+    _operatorId = log.operatorId;
     _sky = log.sky;
     _airTempC = log.airTempC;
     _wind = log.windStrength;
@@ -317,6 +340,57 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
       onChanged(picked == 0 ? null : fromDisplay(picked));
     }
   }
+
+  /// A row that opens the option sheet for an optional enum. `showOptionSheet`
+  /// reports a dismissed sheet and a picked "none" both as null, so the empty
+  /// choice travels as a sentinel and is mapped back to null here.
+  Widget _enumRow<T>({
+    required String label,
+    required String emptyLabel,
+    required T? value,
+    required List<T> values,
+    required String Function(T) labelBuilder,
+    required ValueChanged<T?> onChanged,
+  }) {
+    const cleared = '__clear__';
+    return _FormRow(
+      label: label,
+      value: value == null ? emptyLabel : labelBuilder(value),
+      onTap: () async {
+        final picked = await showOptionSheet<Object?>(
+          context: context,
+          title: label,
+          options: <Object?>[cleared, ...values],
+          selected: value ?? cleared,
+          labelBuilder: (v) => v == cleared ? emptyLabel : labelBuilder(v as T),
+        );
+        if (picked == null) return;
+        onChanged(picked == cleared ? null : picked as T);
+      },
+    );
+  }
+
+  /// Wheel picker over whole percents, for the breathing-gas fractions.
+  Future<void> _pickGasPercent({
+    required String title,
+    required double? currentMetric,
+    required ValueChanged<double?> onChanged,
+  }) async {
+    final values = List.generate(101, (i) => i.toDouble());
+    final picked = await showWheelPickerSheet<double>(
+      context: context,
+      title: title,
+      unit: 'Percent',
+      values: [0, ...values],
+      initialValue: currentMetric ?? 0,
+      labelBuilder: (v) => v == 0 ? '—' : '${_formatPercent(v)}%',
+    );
+    if (picked != null) onChanged(picked == 0 ? null : picked);
+  }
+
+  String _formatPercent(double v) => v == v.roundToDouble()
+      ? v.toStringAsFixed(0)
+      : v.toStringAsFixed(1);
 
   /// Swell is recorded in half-metre steps, which the int wheel pickers used
   /// for pressure and temperature cannot express.
@@ -473,6 +547,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     return DiveLogCreateInput(
       diveDate: _diveDate,
       diveSiteId: _siteId,
+      operatorId: _operatorId,
       diveNumber: carriedNumber,
       diveType: _diveType,
       entryTime: _onDiveDate(_entryTime),
@@ -484,17 +559,26 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
       waterTempBottomC: _waterTempBottomC,
       visibilityM: _visibilityM,
       currentStrength: _current,
+      surgeStrength: _surge,
+      waterEntry: _waterEntry,
+      waterType: _waterType,
+      bodyOfWater: _bodyOfWater,
       airTempC: _airTempC,
       sky: _sky,
       windStrength: _wind,
       swellM: _swellM,
       suitType: _suit,
       weightKg: _weightKg,
+      weightFeel: _weightFeel,
       gearItemIds: _gearItemIds.toList(),
       tankStartBar: _tankStartBar,
       tankEndBar: _tankEndBar,
       tankSizeL: _tankSizeL,
+      cylinderMaterial: _cylinderMaterial,
       gasMix: _gasMix,
+      o2Pct: _o2Pct,
+      n2Pct: _n2Pct,
+      hePct: _hePct,
       buddyName: _buddyController.text.trim().isEmpty
           ? null
           : _buddyController.text.trim(),
@@ -563,6 +647,41 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                       );
                     },
                   ),
+                  // The dive centre is who took the diver out, which is not
+                  // the same as the site. PADI's form has it; the column was
+                  // here but the form never offered it.
+                  _FormRow(
+                    label: 'Dive center',
+                    value: _operatorName ?? 'Optional',
+                    onTap: () async {
+                      final operators = await ref
+                          .read(operatorsProvider.future)
+                          .catchError((_) => const <Operator>[]);
+                      if (!mounted) return;
+                      const none = '__none__';
+                      final picked = await showOptionSheet<Object>(
+                        context: context,
+                        title: 'Dive center',
+                        options: <Object>[none, ...operators.map((o) => o.id)],
+                        selected: _operatorId ?? none,
+                        labelBuilder: (id) => id == none
+                            ? 'None'
+                            : operators
+                                .firstWhere((o) => o.id == id)
+                                .name,
+                      );
+                      if (picked == null) return;
+                      final id = picked == none ? null : picked as String;
+                      setState(() {
+                        _operatorId = id;
+                        _operatorName = id == null
+                            ? null
+                            : operators
+                                .firstWhere((o) => o.id == id)
+                                .name;
+                      });
+                    },
+                  ),
                   _FormRow(
                     label: 'Type',
                     value: _diveType.label,
@@ -584,10 +703,21 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                             _tankSizeL = null;
                             _tankStartBar = null;
                             _tankEndBar = null;
+                            _o2Pct = null;
+                            _n2Pct = null;
+                            _hePct = null;
                           }
                         });
                       }
                     },
+                  ),
+                  _enumRow<WaterEntry>(
+                    label: 'Water entry',
+                    emptyLabel: 'Not recorded',
+                    value: _waterEntry,
+                    values: WaterEntry.values,
+                    labelBuilder: (v) => v.label,
+                    onChanged: (v) => setState(() => _waterEntry = v),
                   ),
                   _FormRow(
                     label: 'Max depth',
@@ -624,6 +754,22 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                     },
                   ),
                   const SectionHeader(title: 'Conditions'),
+                  _enumRow<WaterType>(
+                    label: 'Water type',
+                    emptyLabel: 'Not recorded',
+                    value: _waterType,
+                    values: WaterType.values,
+                    labelBuilder: (v) => v.label,
+                    onChanged: (v) => setState(() => _waterType = v),
+                  ),
+                  _enumRow<BodyOfWater>(
+                    label: 'Body of water',
+                    emptyLabel: 'Not recorded',
+                    value: _bodyOfWater,
+                    values: BodyOfWater.values,
+                    labelBuilder: (v) => v.label,
+                    onChanged: (v) => setState(() => _bodyOfWater = v),
+                  ),
                   _FormRow(
                     label: 'Visibility',
                     value: units.depth(_visibilityM),
@@ -651,6 +797,43 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                         if (picked != null) setState(() => _gasMix = picked);
                       },
                     ),
+                  // The mixture percentages only make sense away from plain
+                  // air: nitrox is an O2 fraction, trimix adds helium.
+                  if (_diveType == DiveType.scuba && _gasMix != GasMix.air) ...[
+                    _FormRow(
+                      label: 'Oxygen',
+                      value: _o2Pct == null
+                          ? 'Not recorded'
+                          : '${_formatPercent(_o2Pct!)}%',
+                      onTap: () => _pickGasPercent(
+                        title: 'Oxygen',
+                        currentMetric: _o2Pct,
+                        onChanged: (v) => setState(() => _o2Pct = v),
+                      ),
+                    ),
+                    _FormRow(
+                      label: 'Nitrogen',
+                      value: _n2Pct == null
+                          ? 'Not recorded'
+                          : '${_formatPercent(_n2Pct!)}%',
+                      onTap: () => _pickGasPercent(
+                        title: 'Nitrogen',
+                        currentMetric: _n2Pct,
+                        onChanged: (v) => setState(() => _n2Pct = v),
+                      ),
+                    ),
+                    _FormRow(
+                      label: 'Helium',
+                      value: _hePct == null
+                          ? 'Not recorded'
+                          : '${_formatPercent(_hePct!)}%',
+                      onTap: () => _pickGasPercent(
+                        title: 'Helium',
+                        currentMetric: _hePct,
+                        onChanged: (v) => setState(() => _hePct = v),
+                      ),
+                    ),
+                  ],
                   _FormRow(
                     label: 'Current',
                     value: _current?.label ?? 'Unknown',
@@ -664,6 +847,14 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                       );
                       if (picked != null) setState(() => _current = picked);
                     },
+                  ),
+                  _enumRow<SurgeStrength>(
+                    label: 'Surge',
+                    emptyLabel: 'Not recorded',
+                    value: _surge,
+                    values: SurgeStrength.values,
+                    labelBuilder: (v) => v.label,
+                    onChanged: (v) => setState(() => _surge = v),
                   ),
                   _FormRow(
                     label: 'Sky',
@@ -828,6 +1019,15 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                         }
                       },
                     ),
+                    _enumRow<CylinderMaterial>(
+                      label: 'Cylinder',
+                      emptyLabel: 'Not recorded',
+                      value: _cylinderMaterial,
+                      values: CylinderMaterial.values,
+                      labelBuilder: (v) => v.label,
+                      onChanged: (v) =>
+                          setState(() => _cylinderMaterial = v),
+                    ),
                     _FormRow(
                       label: 'Start pressure',
                       value: _tankStartBar == null
@@ -927,6 +1127,14 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                       fromDisplay: units.weightFromDisplay,
                       onChanged: (v) => setState(() => _weightKg = v),
                     ),
+                  ),
+                  _enumRow<WeightFeel>(
+                    label: 'Weight feel',
+                    emptyLabel: 'Not recorded',
+                    value: _weightFeel,
+                    values: WeightFeel.values,
+                    labelBuilder: (v) => v.label,
+                    onChanged: (v) => setState(() => _weightFeel = v),
                   ),
                   if (!isGuest)
                     _GearPicker(

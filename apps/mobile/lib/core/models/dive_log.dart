@@ -19,17 +19,26 @@ class DiveLog {
     this.waterTempBottomC,
     this.visibilityM,
     this.currentStrength,
+    this.surgeStrength,
+    this.waterEntry,
+    this.waterType,
+    this.bodyOfWater,
     this.airTempC,
     this.sky,
     this.windStrength,
     this.swellM,
     this.suitType,
     this.weightKg,
+    this.weightFeel,
     this.gearItemIds = const [],
     this.tankStartBar,
     this.tankEndBar,
     this.tankSizeL,
+    this.cylinderMaterial,
     required this.gasMix,
+    this.o2Pct,
+    this.n2Pct,
+    this.hePct,
     this.buddyName,
     this.notes,
     this.rating,
@@ -57,17 +66,26 @@ class DiveLog {
   final double? waterTempBottomC;
   final double? visibilityM;
   final CurrentStrength? currentStrength;
+  final SurgeStrength? surgeStrength;
+  final WaterEntry? waterEntry;
+  final WaterType? waterType;
+  final BodyOfWater? bodyOfWater;
   final double? airTempC;
   final SkyCondition? sky;
   final WindStrength? windStrength;
   final double? swellM;
   final SuitType? suitType;
   final double? weightKg;
+  final WeightFeel? weightFeel;
   final List<String> gearItemIds;
   final double? tankStartBar;
   final double? tankEndBar;
   final double? tankSizeL;
+  final CylinderMaterial? cylinderMaterial;
   final GasMix gasMix;
+  final double? o2Pct;
+  final double? n2Pct;
+  final double? hePct;
   final String? buddyName;
   final String? notes;
   final int? rating;
@@ -103,6 +121,11 @@ class DiveLog {
         visibilityM: parseDouble(json['visibility_m']),
         currentStrength:
             CurrentStrengthX.fromDb(json['current_strength'] as String?),
+        surgeStrength:
+            SurgeStrengthX.fromDb(json['surge_strength'] as String?),
+        waterEntry: WaterEntryX.fromDb(json['water_entry'] as String?),
+        waterType: WaterTypeX.fromDb(json['water_type'] as String?),
+        bodyOfWater: BodyOfWaterX.fromDb(json['body_of_water'] as String?),
         airTempC: parseDouble(json['air_temp_c']),
         sky: SkyConditionX.fromDb(json['sky'] as String?),
         windStrength:
@@ -110,6 +133,7 @@ class DiveLog {
         swellM: parseDouble(json['swell_m']),
         suitType: SuitTypeX.fromDb(json['suit_type'] as String?),
         weightKg: parseDouble(json['weight_kg']),
+        weightFeel: WeightFeelX.fromDb(json['weight_feel'] as String?),
         gearItemIds:
             (json['gear_item_ids'] as List<dynamic>? ?? [])
                 .map((e) => e as String)
@@ -117,7 +141,12 @@ class DiveLog {
         tankStartBar: parseDouble(json['tank_start_bar']),
         tankEndBar: parseDouble(json['tank_end_bar']),
         tankSizeL: parseDouble(json['tank_size_l']),
+        cylinderMaterial:
+            CylinderMaterialX.fromDb(json['cylinder_material'] as String?),
         gasMix: GasMixX.fromDb(json['gas_mix'] as String),
+        o2Pct: parseDouble(json['o2_pct']),
+        n2Pct: parseDouble(json['n2_pct']),
+        hePct: parseDouble(json['he_pct']),
         buddyName: json['buddy_name'] as String?,
         notes: json['notes'] as String?,
         rating: parseInt(json['rating']),

@@ -315,7 +315,12 @@ class DiveExportService {
         GasMix.air => 0.2095,
         GasMix.nitrox32 => 0.32,
         GasMix.nitrox36 => 0.36,
+        GasMix.nitrox40 => 0.40,
+        // "Enriched" is EANx without a stated percentage; EAN32 is the common
+        // fill. The log's own o2_pct wins where the diver recorded it.
+        GasMix.enriched => 0.32,
         GasMix.trimix => 0.21,
+        GasMix.rebreather => 0.21,
       };
 
   static double _heFraction(GasMix mix) => switch (mix) {

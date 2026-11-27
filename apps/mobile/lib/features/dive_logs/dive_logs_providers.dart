@@ -94,17 +94,26 @@ class DiveLogCreateInput {
     this.waterTempBottomC,
     this.visibilityM,
     this.currentStrength,
+    this.surgeStrength,
+    this.waterEntry,
+    this.waterType,
+    this.bodyOfWater,
     this.airTempC,
     this.sky,
     this.windStrength,
     this.swellM,
     this.suitType,
     this.weightKg,
+    this.weightFeel,
     this.gearItemIds = const [],
     this.tankStartBar,
     this.tankEndBar,
     this.tankSizeL,
+    this.cylinderMaterial,
     this.gasMix = GasMix.air,
+    this.o2Pct,
+    this.n2Pct,
+    this.hePct,
     this.buddyName,
     this.notes,
     this.rating,
@@ -125,17 +134,26 @@ class DiveLogCreateInput {
   final double? waterTempBottomC;
   final double? visibilityM;
   final CurrentStrength? currentStrength;
+  final SurgeStrength? surgeStrength;
+  final WaterEntry? waterEntry;
+  final WaterType? waterType;
+  final BodyOfWater? bodyOfWater;
   final double? airTempC;
   final SkyCondition? sky;
   final WindStrength? windStrength;
   final double? swellM;
   final SuitType? suitType;
   final double? weightKg;
+  final WeightFeel? weightFeel;
   final List<String> gearItemIds;
   final double? tankStartBar;
   final double? tankEndBar;
   final double? tankSizeL;
+  final CylinderMaterial? cylinderMaterial;
   final GasMix gasMix;
+  final double? o2Pct;
+  final double? n2Pct;
+  final double? hePct;
   final String? buddyName;
   final String? notes;
   final int? rating;
@@ -168,17 +186,26 @@ class DiveLogCreateInput {
         'water_temp_bottom_c': waterTempBottomC,
         'visibility_m': visibilityM,
         'current_strength': currentStrength?.dbValue,
+        'surge_strength': surgeStrength?.dbValue,
+        'water_entry': waterEntry?.dbValue,
+        'water_type': waterType?.dbValue,
+        'body_of_water': bodyOfWater?.dbValue,
         'air_temp_c': airTempC,
         'sky': sky?.dbValue,
         'wind_strength': windStrength?.dbValue,
         'swell_m': swellM,
         'suit_type': suitType?.dbValue,
         'weight_kg': weightKg,
+        'weight_feel': weightFeel?.dbValue,
         'gear_item_ids': gearItemIds,
         'tank_start_bar': tankStartBar,
         'tank_end_bar': tankEndBar,
         'tank_size_l': tankSizeL,
+        'cylinder_material': cylinderMaterial?.dbValue,
         'gas_mix': gasMix.dbValue,
+        'o2_pct': o2Pct,
+        'n2_pct': n2Pct,
+        'he_pct': hePct,
         'buddy_name': buddyName,
         'notes': notes,
         'rating': rating,

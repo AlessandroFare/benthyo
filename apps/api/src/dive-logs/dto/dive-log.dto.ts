@@ -92,6 +92,103 @@ export class CreateDiveLogDto {
   @IsEnum(['none', 'light', 'moderate', 'strong'])
   current_strength?: string;
 
+  @ApiPropertyOptional({ enum: ['light', 'moderate', 'strong'] })
+  @IsOptional()
+  @IsEnum(['light', 'moderate', 'strong'])
+  surge_strength?: string;
+
+  @ApiPropertyOptional({ enum: ['shore', 'boat', 'liveaboard', 'other'] })
+  @IsOptional()
+  @IsEnum(['shore', 'boat', 'liveaboard', 'other'])
+  water_entry?: string;
+
+  @ApiPropertyOptional({ enum: ['salt', 'fresh'] })
+  @IsOptional()
+  @IsEnum(['salt', 'fresh'])
+  water_type?: string;
+
+  @ApiPropertyOptional({
+    enum: ['ocean', 'sea', 'lake', 'quarry', 'river', 'spring', 'other'],
+  })
+  @IsOptional()
+  @IsEnum(['ocean', 'sea', 'lake', 'quarry', 'river', 'spring', 'other'])
+  body_of_water?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  air_temp_c?: number;
+
+  @ApiPropertyOptional({
+    enum: ['clear', 'partly_cloudy', 'overcast', 'rain', 'fog'],
+  })
+  @IsOptional()
+  @IsEnum(['clear', 'partly_cloudy', 'overcast', 'rain', 'fog'])
+  sky?: string;
+
+  @ApiPropertyOptional({ enum: ['none', 'light', 'moderate', 'strong'] })
+  @IsOptional()
+  @IsEnum(['none', 'light', 'moderate', 'strong'])
+  wind_strength?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  swell_m?: number;
+
+  @ApiPropertyOptional({
+    enum: [
+      'none',
+      'shorty',
+      'wetsuit_3mm',
+      'wetsuit_5mm',
+      'wetsuit_7mm',
+      'semidry',
+      'drysuit',
+    ],
+  })
+  @IsOptional()
+  @IsEnum([
+    'none',
+    'shorty',
+    'wetsuit_3mm',
+    'wetsuit_5mm',
+    'wetsuit_7mm',
+    'semidry',
+    'drysuit',
+  ])
+  suit_type?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  weight_kg?: number;
+
+  @ApiPropertyOptional({ enum: ['light', 'good', 'heavy'] })
+  @IsOptional()
+  @IsEnum(['light', 'good', 'heavy'])
+  weight_feel?: string;
+
+  @ApiPropertyOptional({ enum: ['steel', 'aluminum', 'other'] })
+  @IsOptional()
+  @IsEnum(['steel', 'aluminum', 'other'])
+  cylinder_material?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  o2_pct?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  n2_pct?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  he_pct?: number;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsNumber()
@@ -107,9 +204,27 @@ export class CreateDiveLogDto {
   @IsNumber()
   tank_size_l?: number;
 
-  @ApiPropertyOptional({ enum: ['air', 'nitrox32', 'nitrox36', 'trimix'] })
+  @ApiPropertyOptional({
+    enum: [
+      'air',
+      'nitrox32',
+      'nitrox36',
+      'nitrox40',
+      'enriched',
+      'trimix',
+      'rebreather',
+    ],
+  })
   @IsOptional()
-  @IsEnum(['air', 'nitrox32', 'nitrox36', 'trimix'])
+  @IsEnum([
+    'air',
+    'nitrox32',
+    'nitrox36',
+    'nitrox40',
+    'enriched',
+    'trimix',
+    'rebreather',
+  ])
   gas_mix?: string;
 
   @ApiPropertyOptional()

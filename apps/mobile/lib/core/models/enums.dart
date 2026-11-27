@@ -14,7 +14,7 @@ enum ConfidenceLevel { uncertain, likely, certain }
 
 enum CurrentStrength { none, light, moderate, strong }
 
-enum GasMix { air, nitrox32, nitrox36, trimix }
+enum GasMix { air, nitrox32, nitrox36, nitrox40, enriched, trimix, rebreather }
 
 enum DiveType { scuba, snorkel, freedive }
 
@@ -26,6 +26,26 @@ enum WindStrength { none, light, moderate, strong }
 
 /// What the diver was wearing (migration 077).
 enum SuitType { none, shorty, wetsuit3mm, wetsuit5mm, wetsuit7mm, semidry, drysuit }
+
+/// How the diver got in the water on this dive (migration 097). The site has
+/// its own access_type; this is what was actually done that day.
+enum WaterEntry { shore, boat, liveaboard, other }
+
+/// Salt or fresh water (migration 097).
+enum WaterType { salt, fresh }
+
+/// The kind of water body dived (migration 097).
+enum BodyOfWater { ocean, sea, lake, quarry, river, spring, other }
+
+/// Back-and-forth water movement, distinct from [CurrentStrength] which is the
+/// flow carrying the diver along (migration 097).
+enum SurgeStrength { light, moderate, strong }
+
+/// Whether the lead carried felt right (migration 097).
+enum WeightFeel { light, good, heavy }
+
+/// What the cylinder was made of (migration 097).
+enum CylinderMaterial { steel, aluminum, other }
 
 enum OperatorType { diveCenter, liveaboard, resort }
 
@@ -178,14 +198,20 @@ extension GasMixX on GasMix {
         GasMix.air => 'air',
         GasMix.nitrox32 => 'nitrox32',
         GasMix.nitrox36 => 'nitrox36',
+        GasMix.nitrox40 => 'nitrox40',
+        GasMix.enriched => 'enriched',
         GasMix.trimix => 'trimix',
+        GasMix.rebreather => 'rebreather',
       };
 
   String get label => switch (this) {
         GasMix.air => 'Air',
         GasMix.nitrox32 => 'Nitrox 32',
         GasMix.nitrox36 => 'Nitrox 36',
+        GasMix.nitrox40 => 'Nitrox 40',
+        GasMix.enriched => 'Enriched air',
         GasMix.trimix => 'Trimix',
+        GasMix.rebreather => 'Rebreather',
       };
 
   static GasMix fromDb(String value) => GasMix.values.firstWhere(
@@ -358,6 +384,122 @@ extension SuitTypeX on SuitType {
     return SuitType.values.firstWhere(
       (e) => e.dbValue == value,
       orElse: () => SuitType.none,
+    );
+  }
+}
+
+extension WaterEntryX on WaterEntry {
+  String get dbValue => name;
+
+  String get label => switch (this) {
+        WaterEntry.shore => 'Shore',
+        WaterEntry.boat => 'Boat',
+        WaterEntry.liveaboard => 'Liveaboard',
+        WaterEntry.other => 'Other',
+      };
+
+  static WaterEntry? fromDb(String? value) {
+    if (value == null) return null;
+    return WaterEntry.values.firstWhere(
+      (e) => e.dbValue == value,
+      orElse: () => WaterEntry.other,
+    );
+  }
+}
+
+extension WaterTypeX on WaterType {
+  String get dbValue => name;
+
+  String get label => switch (this) {
+        WaterType.salt => 'Salt',
+        WaterType.fresh => 'Fresh',
+      };
+
+  static WaterType? fromDb(String? value) {
+    if (value == null) return null;
+    return WaterType.values.firstWhere(
+      (e) => e.dbValue == value,
+      orElse: () => WaterType.salt,
+    );
+  }
+}
+
+extension BodyOfWaterX on BodyOfWater {
+  String get dbValue => name;
+
+  String get label => switch (this) {
+        BodyOfWater.ocean => 'Ocean',
+        BodyOfWater.sea => 'Sea',
+        BodyOfWater.lake => 'Lake',
+        BodyOfWater.quarry => 'Quarry',
+        BodyOfWater.river => 'River',
+        BodyOfWater.spring => 'Spring',
+        BodyOfWater.other => 'Other',
+      };
+
+  static BodyOfWater? fromDb(String? value) {
+    if (value == null) return null;
+    return BodyOfWater.values.firstWhere(
+      (e) => e.dbValue == value,
+      orElse: () => BodyOfWater.other,
+    );
+  }
+}
+
+extension SurgeStrengthX on SurgeStrength {
+  String get dbValue => name;
+
+  String get label => switch (this) {
+        SurgeStrength.light => 'Light',
+        SurgeStrength.moderate => 'Moderate',
+        SurgeStrength.strong => 'Strong',
+      };
+
+  static SurgeStrength? fromDb(String? value) {
+    if (value == null) return null;
+    return SurgeStrength.values.firstWhere(
+      (e) => e.dbValue == value,
+      orElse: () => SurgeStrength.light,
+    );
+  }
+}
+
+extension WeightFeelX on WeightFeel {
+  String get dbValue => name;
+
+  String get label => switch (this) {
+        WeightFeel.light => 'Light',
+        WeightFeel.good => 'Good',
+        WeightFeel.heavy => 'Heavy',
+      };
+
+  static WeightFeel? fromDb(String? value) {
+    if (value == null) return null;
+    return WeightFeel.values.firstWhere(
+      (e) => e.dbValue == value,
+      orElse: () => WeightFeel.good,
+    );
+  }
+}
+
+extension CylinderMaterialX on CylinderMaterial {
+  String get dbValue => switch (this) {
+        CylinderMaterial.steel => 'steel',
+        CylinderMaterial.aluminum => 'aluminum',
+        CylinderMaterial.other => 'other',
+      };
+
+  String get label => switch (this) {
+        CylinderMaterial.steel => 'Steel',
+        CylinderMaterial.aluminum => 'Aluminum',
+        CylinderMaterial.other => 'Other',
+      };
+
+  static CylinderMaterial? fromDb(String? value) {
+    if (value == null) return null;
+    return CylinderMaterial.values.firstWhere(
+      (e) => e.dbValue == value,
+      orElse: () => CylinderMaterial.other,
     );
   }
 }
