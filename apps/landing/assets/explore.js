@@ -152,11 +152,17 @@
   // ------------------------------------------------------------------ map
 
   function initMap() {
+    // A fixed zoom 2 shows a third of the world across a 390 px phone map,
+    // while the desktop column shows nearly all of it. Below one z1 world
+    // (512 px) the map opens one step further out; above it, zoom 2 already
+    // shows more than half and stays as the desktop sees it.
+    var mapW = el.mapWrap.clientWidth || window.innerWidth;
+    var narrow = mapW < 512;
     state.map = L.map(el.mapWrap, {
       center: [24, 10],
-      zoom: 2,
+      zoom: narrow ? 1 : 2,
       worldCopyJump: true,
-      minZoom: 2,
+      minZoom: narrow ? 1 : 2,
       maxZoom: 17,
       zoomControl: true,
       attributionControl: true,
