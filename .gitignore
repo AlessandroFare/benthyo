@@ -69,6 +69,8 @@ etl/.env.no-limits
 .quota-state.json
 .label-normalize-cache.json
 dive-map-vision-dry-run.jsonl
+# Species CSV export/fill round-trip (generated; the AI-filled copy comes back).
+species-fill*.csv
 
 # Tooling
 .cursor/

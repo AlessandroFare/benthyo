@@ -28,6 +28,8 @@
     "species:wikipedia": "tsx species-wikipedia/index.ts",
     "species:enrich": "tsx species-enrich/index.ts",
     "species:blue": "tsx species-blue/index.ts",
+    "species:export": "tsx species-csv/index.ts export",
+    "species:import": "tsx species-csv/index.ts import",
     "wikimedia:images": "tsx wikimedia-images/index.ts",
     "inat:observations": "tsx inat-observations/index.ts",
     "inat:taxon-lookup": "tsx inat-taxon-lookup/index.ts",
