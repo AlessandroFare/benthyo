@@ -83,6 +83,12 @@ async function main() {
     'dive_sites',
   );
   const siteRows = sites
+    .filter((s) => {
+      // Placeholder names from an open import ("a", "inland") are not places;
+      // they would put a dot in the Sahara and a one-letter site in Albania.
+      const name = String(s.name || '').trim();
+      return name.length > 1 && name.toLowerCase() !== 'inland';
+    })
     .map((s) => {
       const p = point(s.location);
       if (!p) return null;

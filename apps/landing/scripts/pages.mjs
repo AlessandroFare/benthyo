@@ -27,7 +27,7 @@ const QR = `
   <div class="qr-card">
     <div>
       <b>Get the app</b>
-      <span>Free on iPhone. Android is in closed testing. No ads, no subscription inside the app.</span>
+      <span>iPhone in review, Android in closed testing. No ads, no subscription inside the app.</span>
       <p style="margin-top:14px"><a class="btn btn-signal" href="/#get-the-app">Get the app</a></p>
     </div>
   </div>`;
@@ -79,10 +79,10 @@ const head1 = (eyebrow, h1, lede) => `
 // --------------------------------------------------------------------- pages
 
 const FEATURES = [
-  ['dive-sites', 'Dive sites', "50,012 dive sites on one chart, each with its depth range, its type and the source it came from."],
+  ['dive-sites', 'Dive sites', "36,520 dive sites and 13,490 wrecks on one chart, each with its depth range, its type and the source it came from."],
   ['dive-trips', 'Dive trips', "Plan the trip, collect the dives on it, and see the whole thing on a map and a day-by-day line."],
   ['dive-buddies', 'Dive buddies', "Dive with your people: their dives in your feed, the same site already filled in on your log."],
-  ['dive-centers', 'Dive centers', "Find a centre, club or liveaboard near the site you want, and keep the trip you booked with them."],
+  ['dive-centers', 'Dive centres', "Find a centre, club or liveaboard near the site you want, and keep the trip you booked with them."],
   ['dive-computers', 'Dive computers', "Download the dive from your computer, or bring a whole logbook in from the app your dives are in now."],
 ];
 
@@ -132,10 +132,10 @@ features.push({
 
 const FEATURE_BODIES = {
   'dive-sites': {
-    title: '50,012 dive sites, on your phone — Benthyo',
-    description: 'A chart of 50,012 dive sites and 13,490 registry wrecks, searchable by country and region, working with no signal.',
+    title: '36,520 dive sites, on your phone — Benthyo',
+    description: 'A chart of 36,520 dive sites and 13,490 registry wrecks, searchable by country and region, working with no signal.',
     eyebrow: 'Features › Dive sites',
-    h1: '50,012 dive sites, on your phone.',
+    h1: '36,520 dive sites, on your phone.',
     lede: 'Dive sites, wrecks and centres from open datasets and from divers, on a chart that keeps working on a boat, on a remote beach or in a hotel with no wifi.',
     show: 'dive-sites',
   },
@@ -156,9 +156,9 @@ const FEATURE_BODIES = {
     show: 'dive-buddies',
   },
   'dive-centers': {
-    title: 'Dive centers — Benthyo',
+    title: 'Dive centres - Benthyo',
     description: 'Find a centre, club, resort or liveaboard near a site, keep the trip you booked, and claim your own listing.',
-    eyebrow: 'Features › Dive centers',
+    eyebrow: 'Features › Dive centres',
     h1: 'Find the centre, keep the trip.',
     lede: "2,965 dive centres, clubs, resorts and liveaboards, listed with the source they came from, beside the sites you actually want to dive.",
     show: 'dive-centers',
@@ -238,7 +238,8 @@ const FEATURE_SECTIONS = {
   'dive-computers': `
       <h2>Download the dive</h2>
       <p>Read a compatible Bluetooth dive computer straight into the logbook: the profile,
-      the temperatures, the gas and the surface intervals, on iPhone and Android.</p>
+      the temperatures, the gas and the surface intervals. Android joins when the closed
+      test opens up.</p>
       <p>Coverage is still being verified, model by model. Check yours before you rely on it.
       We would rather say "not yet" than have you find out on the boat.</p>
       <h2>Bring the logbook you already have</h2>
@@ -291,7 +292,7 @@ const UPDATES = [
     ['Species', 'Reconciled against WoRMS', 'Names are checked against the register of marine species, so one fish has one name.'],
   ]],
   ['September 2026', '0.7', [
-    ['Chart', 'Browse by country', 'Country, then region, then the record — 50,012 sites reachable without the map.'],
+    ['Chart', 'Browse by country', 'Country, then region, then the record - 50,010 records reachable without the map.'],
     ['Centres', 'Dive centres and clubs listed', 'Clubs, resorts and liveaboards near the sites you want, marked unclaimed until they are.'],
     ['Verification', 'Verified is earned', 'A site counts as verified when a dive is logged there or a second source agrees. An account alone never counts.'],
   ]],
@@ -341,7 +342,7 @@ const compare = {
             <tbody>
               <tr><th>Price</th><td class="yes">Free</td><td>Free, or a subscription</td><td>The cost of the book</td></tr>
               <tr><th>Ads</th><td class="yes">None</td><td>Often</td><td class="yes">None</td></tr>
-              <tr><th>A chart of dive sites</th><td class="yes">50,012 sites, 13,490 wrecks</td><td>Some, or none</td><td class="no">None</td></tr>
+              <tr><th>A chart of dive sites</th><td class="yes">36,520 dive sites, 13,490 wrecks</td><td>Some, or none</td><td class="no">None</td></tr>
               <tr><th>Works with no signal</th><td class="yes">Log, edit and delete offline</td><td>Sometimes read-only</td><td class="yes">Always</td></tr>
               <tr><th>Depth profile</th><td class="yes">From a compatible computer</td><td>Usually</td><td class="no">Drawn by hand</td></tr>
               <tr><th>Marine life</th><td class="yes">7,450 species, sighting by sighting</td><td>Usually a list</td><td class="no">By hand, if at all</td></tr>
@@ -352,9 +353,9 @@ const compare = {
           </table>
         </div>
         <div class="cards">
-          <article class="card"><h3>The chart</h3><p>50,012 dive sites and 13,490 registry wrecks, each with its source.</p><a class="go" href="/explore">Explore the chart →</a></article>
+          <article class="card"><h3>The chart</h3><p>36,520 dive sites and 13,490 registry wrecks, each with its source.</p><a class="go" href="/explore">Explore the chart →</a></article>
           <article class="card"><h3>Bring your logbook</h3><p>Import the log you already keep instead of starting again.</p><a class="go" href="/dive-log-converter">Open the converter →</a></article>
-          <article class="card"><h3>Get the app</h3><p>Free on iPhone at launch; Android in closed testing.</p><a class="go" href="/#get-the-app">Get the app →</a></article>
+          <article class="card"><h3>Get the app</h3><p>iPhone in review; Android in closed testing.</p><a class="go" href="/#get-the-app">Get the app →</a></article>
         </div>
       </section>`,
 };
@@ -441,11 +442,11 @@ const POSTS = [
     slug: 'where-the-sites-come-from',
     kind: 'Catalogue',
     date: '2026-11-05',
-    title: 'Where the 50,012 dive sites actually come from',
+    title: 'Where the 50,010 catalogue records actually come from',
     lede: 'Nine datasets, one wreck registry and a pile of diver contributions, and why every record shows its source.',
     body: `
-      <p>Nobody dives 50,000 sites. So the catalogue is a compilation, and a compilation is
-      only as honest as its provenance.</p>
+      <p>Nobody dives every record in a catalogue. So the catalogue is a compilation, and a
+      compilation is only as honest as its provenance.</p>
       <h2>Open datasets</h2>
       <p>The bulk comes from open datasets: Wikidata, OpenStreetMap and its dive-site
       subsets, Wikivoyage, OpenDiveMap, OpenDiving Commons and the EMODnet shipwreck
@@ -577,15 +578,256 @@ const contact = {
       </section>`,
 };
 
+// ---------------------------------------------------------------------- legal
+//
+// These three live on the brand host, not on the operator dashboard: a store
+// reviewer or an unhappy user must reach them without a redirect to another
+// domain and without JavaScript. The text matches the dashboard's copy.
+
+const LEGAL_EFFECTIVE = '16 November 2026';
+
+const legalFoot = `
+          <p style="margin-top:40px">
+            <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> ·
+            <a href="/account-deletion">Delete your account</a> ·
+            <a href="/support">Support</a>
+          </p>`;
+
+const privacy = {
+  path: '/privacy',
+  flat: true,
+  title: 'Privacy policy — Benthyo',
+  description: 'What Benthyo collects, why, who processes it, how long it is kept and how to get a copy or delete it.',
+  body:
+    head1('Legal · effective ' + LEGAL_EFFECTIVE, 'Privacy policy',
+      'Benthyo is a dive logbook, dive-site chart and marine-life app. This policy explains what we collect, why, who processes it and how you control it.') +
+    `
+      <section class="wrap">
+        <div class="prose">
+          <h2>What we collect</h2>
+          <ul>
+            <li><strong>Account:</strong> email address, username, full name, avatar, bio, certification
+            level and agency. Passwords are handled by our authentication provider and are never visible
+            to us.</li>
+            <li><strong>Dive logs:</strong> dates and times, depths, temperatures, tank pressures and sizes,
+            gas mix, buddy name, notes, ratings, the site, and dive-computer profile samples you import.</li>
+            <li><strong>Sightings and photos:</strong> species, count, depth, confidence, notes, site,
+            timestamp, and the photos you attach.</li>
+            <li><strong>Community content:</strong> messages, feed posts, reviews, and the report or block
+            actions you take.</li>
+            <li><strong>Location:</strong> with your permission, your device location centres the chart and
+            shows distance to sites. Coordinates are stored only when you attach them to a log, a sighting
+            or a review.</li>
+            <li><strong>Device and diagnostics:</strong> app version, device model, operating system and
+            crash reports, used to keep the app working.</li>
+          </ul>
+
+          <h2>Why we use it</h2>
+          <ul>
+            <li>To run your account and sync your logbook offline and across devices.</li>
+            <li>To show dive sites, sea conditions and safety prep for the dives you plan.</li>
+            <li>To identify species from photos you choose to submit. The app asks for your permission
+            before the first photo leaves the device.</li>
+            <li>To publish the feed, messages and reviews you create.</li>
+            <li>To moderate abuse, investigate reports and keep divers safe.</li>
+            <li>To build public biodiversity records when you opt in to citizen-science sharing.</li>
+            <li>To fix crashes and improve the app.</li>
+          </ul>
+
+          <h2>Who receives it</h2>
+          <p>We use service providers that process data on our instructions:</p>
+          <ul>
+            <li><strong>Supabase</strong> — authentication, database and file metadata hosting.</li>
+            <li><strong>Cloudflare R2</strong> — storage and delivery of the photos you upload.</li>
+            <li><strong>Sentry</strong> — crash and error diagnostics, where it is enabled in the build.</li>
+            <li><strong>Groq</strong> — receives the photo you submit for AI-assisted species
+            identification and returns a candidate species.</li>
+            <li><strong>iNaturalist</strong> — receives the photo you submit for species identification.</li>
+            <li><strong>Esri, EMODnet, OpenSeaMap and Open-Meteo</strong> — receive map tile or coordinate
+            requests so the chart and the marine forecast can load.</li>
+            <li><strong>Stripe</strong> — processes payments for real-world services sold by dive operators
+            through the operator dashboard, not inside the Benthyo app.</li>
+            <li><strong>GBIF</strong> — receives verified occurrence records when you opt in to public
+            biodiversity sharing.</li>
+          </ul>
+          <p>We do not sell personal data and the app carries no advertising or tracking SDKs. We disclose
+          data only when the law requires it, or when it is necessary to protect someone's safety.</p>
+
+          <h2>What is public</h2>
+          <p>Your profile and logbook are private by default. If you enable a public logbook, other people
+          can see your username, avatar, certification level, dive summaries and life list — never your
+          email, notes or exact location unless you add them yourself. Verified sightings shared with GBIF
+          are published as occurrence records under CC BY 4.0, with your Benthyo username as the
+          contributor.</p>
+
+          <h2>How long we keep it</h2>
+          <p>Account data and logs are kept while your account exists. Reports and moderation records are
+          kept as long as needed to investigate and prevent repeat abuse. Backups rotate on a rolling
+          schedule. When you delete your account we remove your profile, logs, sightings, photos, messages
+          and feed posts, except records we must keep for legal or security reasons.</p>
+
+          <h2>Your choices and rights</h2>
+          <ul>
+            <li><strong>Access and export:</strong> Settings → Download my data gives you a JSON copy of
+            what we store.</li>
+            <li><strong>Delete:</strong> Settings → Delete my account erases your account and its content.
+            There is <a href="/account-deletion">a page for it</a>, and you can email us.</li>
+            <li><strong>Correct:</strong> edit your profile, logs and sightings in the app.</li>
+            <li><strong>Object or restrict:</strong> email
+            <a href="mailto:hello@benthyo.com">hello@benthyo.com</a>. If you are in the EEA or the UK you
+            may also complain to your data-protection authority.</li>
+          </ul>
+
+          <h2>Children</h2>
+          <p>Benthyo is not directed to children under 13. Junior divers use the app with a parent or
+          guardian. If you believe a child under 13 has created an account, contact us and we will remove
+          it.</p>
+
+          <h2>Security and changes</h2>
+          <p>Data is encrypted in transit with TLS and access is restricted with row-level security. No
+          system is perfect: report a concern to <a href="mailto:hello@benthyo.com">hello@benthyo.com</a>.
+          If we make a material change to this policy we announce it in the app before it takes effect.</p>
+          ${legalFoot}
+        </div>
+      </section>`,
+};
+
+const terms = {
+  path: '/terms',
+  flat: true,
+  title: 'Terms and community rules — Benthyo',
+  description: 'The agreement between you and Benthyo: your content, community rules, dive safety, bookings and limits of liability.',
+  body:
+    head1('Legal · effective ' + LEGAL_EFFECTIVE, 'Terms and community rules',
+      'These terms are an agreement between you and Benthyo. By creating an account or using the app you accept them. If you do not agree, do not use the service.') +
+    `
+      <section class="wrap">
+        <div class="prose">
+          <h2>Who can use Benthyo</h2>
+          <p>You must be at least 13 years old and able to enter into a binding agreement. Junior divers
+          use the app with a parent or guardian. You are responsible for your account and for keeping your
+          password safe.</p>
+
+          <h2>Your content</h2>
+          <p>You keep ownership of your logs, photos, sightings, posts and messages. You give us a
+          worldwide, non-exclusive licence to host, store, display and moderate that content so we can run
+          the service. You confirm you have the right to share what you upload.</p>
+          <p>Verified sightings you choose to share with citizen-science partners are published as
+          biodiversity occurrence records under CC BY 4.0, with attribution to your Benthyo username.</p>
+
+          <h2>Zero tolerance for abuse</h2>
+          <p>There is no place on Benthyo for harassment, hate speech, threats, nudity or sexual content,
+          spam, scams, impersonation, illegal activity, or content that endangers divers or wildlife. That
+          applies to every profile, message, feed post, review and photo.</p>
+          <ul>
+            <li>Use <strong>Report</strong> on any post, message or profile. Reports are reviewed within
+            24 hours.</li>
+            <li>Use <strong>Block</strong> to stop messages and hide that person's content from your
+            account.</li>
+            <li>We may remove content, suspend or terminate accounts, and report serious abuse to the
+            authorities. We keep a record of moderation decisions to protect the community.</li>
+            <li>Urgent safety or legal issue: <a href="mailto:hello@benthyo.com">hello@benthyo.com</a>.</li>
+          </ul>
+
+          <h2>Dive safety</h2>
+          <p>Benthyo is a planning and logging companion, not a dive computer, a supervisor or a substitute
+          for training. Depths, currents, visibility, weather, marine forecasts and site notes are
+          indicative and can be wrong or out of date. Always dive within your certification, use a buddy,
+          run your own gas and decompression plan, check local conditions and follow your operator's
+          briefing. You dive at your own risk.</p>
+
+          <h2>Bookings and payments</h2>
+          <p>Dive trips, courses, gear rental and other real-world services are sold by independent
+          operators, not by Benthyo. The contract is between you and the operator, and their prices,
+          cancellation rules and safety requirements apply. Payments are processed by Stripe. Benthyo does
+          not sell digital content or subscriptions inside the mobile app.</p>
+
+          <h2>Acceptable use</h2>
+          <ul>
+            <li>Do not scrape, overload, reverse-engineer or disrupt the service.</li>
+            <li>Do not upload malware or attempt to reach another person's data.</li>
+            <li>Do not post false sightings that could mislead research or safety.</li>
+            <li>Do not use the app to break diving, wildlife or maritime law.</li>
+          </ul>
+
+          <h2>Our content</h2>
+          <p>The Benthyo name, the chart design, the software and the editorial content belong to us or our
+          licensors. Map, bathymetry and forecast data belong to their providers and are used under their
+          terms. You may not copy or resell the service without permission.</p>
+
+          <h2>Availability and liability</h2>
+          <p>We work to keep Benthyo available, but the service is provided “as is”. To the extent the law
+          allows, we are not liable for indirect loss, lost data, missed dives, or decisions you make from
+          indicative conditions. Nothing here limits liability that cannot be limited by law, including
+          your mandatory consumer rights.</p>
+
+          <h2>Ending the agreement</h2>
+          <p>You can delete your account at any time in Settings. We may suspend or end access if you break
+          these terms or pose a risk to others. Sections that by their nature should survive — content
+          licences, disclaimers and liability limits — survive termination.</p>
+
+          <h2>Changes and law</h2>
+          <p>We may update these terms and will announce material changes in the app. Continued use after
+          the change means you accept the new terms. These terms are governed by the laws applicable to the
+          Benthyo entity providing the service, without affecting mandatory consumer protections in your
+          country.</p>
+          ${legalFoot}
+        </div>
+      </section>`,
+};
+
+const accountDeletion = {
+  path: '/account-deletion',
+  flat: true,
+  title: 'Delete your account — Benthyo',
+  description: 'How to delete your Benthyo account and everything attached to it, in the app or by email.',
+  body:
+    head1('Account · effective ' + LEGAL_EFFECTIVE, 'Delete your account',
+      'You can delete your Benthyo account and its data at any time. There is no charge and no reason needed.') +
+    `
+      <section class="wrap">
+        <div class="prose">
+          <h2>In the app (fastest)</h2>
+          <ol>
+            <li>Open Benthyo and sign in.</li>
+            <li>Go to Profile → Settings → Delete my account.</li>
+            <li>Type DELETE to confirm.</li>
+          </ol>
+          <p>The account and its content are erased immediately. Sign in with Apple tokens are revoked as
+          part of the same step.</p>
+
+          <h2>By email</h2>
+          <p>If you cannot sign in, email
+          <a href="mailto:hello@benthyo.com?subject=Delete%20my%20account">hello@benthyo.com</a> from the
+          address on the account with the subject “Delete my account”. We verify the request and complete
+          it within 30 days.</p>
+
+          <h2>What is deleted</h2>
+          <ul>
+            <li>Your profile, email, username, avatar and bio.</li>
+            <li>Dive logs, sightings, photos, life list and certifications.</li>
+            <li>Feed posts, messages, reviews and reports you created.</li>
+            <li>Saved sites, and the device-local logbook data on your next sign-in.</li>
+          </ul>
+          <p>We may keep a limited record of moderation reports and security events where the law requires
+          it. Backups rotate on a rolling schedule. Nothing in this process cancels a trip, a course or a
+          rental you booked with an independent dive operator: contact that operator directly.</p>
+          ${legalFoot}
+        </div>
+      </section>`,
+};
+
 // ---------------------------------------------------------------------- write
 
-const pages = [ ...features, updates, compare, converter, blog, ...posts, writeWithUs, contact ];
+const pages = [ ...features, updates, compare, converter, blog, ...posts, writeWithUs, contact, privacy, terms, accountDeletion ];
 
 export function buildPages() {
   fs.mkdirSync(outDir, { recursive: true });
   let n = 0;
   for (const p of pages) {
-    const rel = p.path === '/' ? 'index.html' : `${p.path.replace(/^\//, '')}/index.html`;
+    const rel = p.path === '/' ? 'index.html'
+      : p.flat ? `${p.path.replace(/^\//, '')}.html`
+      : `${p.path.replace(/^\//, '')}/index.html`;
     const file = path.join(outDir, rel);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, page(p));

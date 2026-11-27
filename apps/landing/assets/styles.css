@@ -23,17 +23,18 @@
   --raised: #0a2028;
   --inset: #0e2a33;
   --ink: #eef4f3;
-  --ink2: #a5b9b8;
-  --ink3: #7d9596;
+  --ink2: #b3c6c4;
+  --ink3: #93aaa9;
   --rule-dark: #1b3a42;
   --data: #eef4f3;
+  --link: #7ad6d0;
 
   /* Raised ground — what used to be "salt paper" bands */
-  --paper: #05171d;
+  --paper: #071e25;
   --sheet: #0a2028;
   --ink-on-paper: #eef4f3;
-  --ink2-on-paper: #a5b9b8;
-  --ink3-on-paper: #7d9596;
+  --ink2-on-paper: #b3c6c4;
+  --ink3-on-paper: #93aaa9;
   --rule: #1b3a42;
   --water: #0e2a33;
   --deep: #eef4f3;
@@ -78,9 +79,10 @@ h1, h2, h3 {
   letter-spacing: -0.015em;
   line-height: 1.02;
   margin: 0;
+  text-wrap: balance;
 }
 
-p { margin: 0; }
+p { margin: 0; text-wrap: pretty; }
 
 ::selection { background: var(--water); color: var(--ink-on-paper); }
 
@@ -167,7 +169,7 @@ section[id] { scroll-margin-top: 80px; }
   letter-spacing: 0.01em;
 }
 .brand svg { width: 26px; height: 26px; }
-.nav-links { display: flex; gap: 26px; margin-left: auto; }
+.nav-links { display: flex; align-items: center; gap: 26px; margin-left: auto; }
 .nav-links a {
   text-decoration: none;
   color: var(--ink2);
@@ -175,6 +177,10 @@ section[id] { scroll-margin-top: 80px; }
   font-weight: 500;
 }
 .nav-links a:hover { color: var(--ink); }
+.nav-links > a,
+.nav-split-main,
+.nav-split-arrow { min-height: 44px; }
+.nav-links > a { display: inline-flex; align-items: center; }
 .nav .btn { min-height: 40px; padding: 0 18px; }
 .nav-toggle { display: none; }
 
@@ -185,7 +191,7 @@ section[id] { scroll-margin-top: 80px; }
   background: var(--ground);
   color: var(--ink);
 }
-.band-dark .eyebrow { color: var(--ink3); }
+.band-dark .eyebrow { color: var(--link); }
 
 .field {
   position: absolute;
@@ -193,6 +199,15 @@ section[id] { scroll-margin-top: 80px; }
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+
+/* The chart contours are texture behind the phone, never behind the words. */
+.isobaths {
+  opacity: 0.5;
+  mask-image: linear-gradient(90deg, transparent 30%, rgba(0, 0, 0, 0.5) 55%, #000 78%);
+}
+@media (min-width: 900px) {
+  .isobaths { opacity: 1; mask-image: linear-gradient(90deg, transparent 6%, rgba(0, 0, 0, 0.4) 34%, #000 58%); }
 }
 
 .hero-grid {
@@ -220,18 +235,18 @@ section[id] { scroll-margin-top: 80px; }
 .hero-note {
   margin-top: 18px;
   font-size: 13px;
-  color: var(--ink3);
+  color: var(--ink2);
 }
 .hero-explore { margin-top: 10px; font-size: 14px; }
 .hero-explore a {
-  color: var(--data);
+  color: var(--link);
   font-weight: 600;
   text-decoration: none;
   border-bottom: 1px solid transparent;
 }
-.hero-explore a:hover { border-bottom-color: var(--data); }
+.hero-explore a:hover { border-bottom-color: var(--link); }
 
-/* the sounding: a depth ruler, 0 -> 60 m, coral marker at the dive depth */
+/* the sounding: a depth ruler, 0 -> 60 m, turquoise marker at the dive depth */
 .sounding { margin-top: 58px; max-width: 380px; }
 .sounding .ruler {
   position: relative;
@@ -243,10 +258,10 @@ section[id] { scroll-margin-top: 80px; }
 .sounding .mark {
   position: absolute;
   top: -7px;
-  left: 62%;
+  left: 64%;
   width: 3px;
   height: 58px;
-  background: var(--signal);
+  background: var(--link);
   border-radius: 2px;
 }
 .sounding .mark span {
@@ -266,6 +281,13 @@ section[id] { scroll-margin-top: 80px; }
   margin-top: 8px;
   font-size: 12px;
   letter-spacing: 0.08em;
+  color: var(--ink2);
+}
+.sounding-note {
+  margin-top: 10px;
+  max-width: 42ch;
+  font-size: 12px;
+  line-height: 1.5;
   color: var(--ink3);
 }
 
@@ -296,16 +318,24 @@ section[id] { scroll-margin-top: 80px; }
   overflow: hidden;
   background: #05080a;
 }
-.phone img { width: 100%; height: auto; }
+.phone .win > img { width: 100%; height: auto; }
 
-.hero-phone { display: flex; justify-content: center; }
+.hero-phone { display: flex; flex-direction: column; align-items: center; }
 .hero-phone .phone { width: 320px; }
+.hero-demo-note {
+  margin: 15px 0 0;
+  max-width: 296px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink3);
+}
 
 /* ------------------------------------------------------------------ section */
 
 .section { padding: 88px 0; }
 .section-salt { background: var(--paper); color: var(--ink-on-paper); }
-.section-salt .eyebrow { color: var(--ink3); }
+.section-salt .eyebrow { color: var(--link); }
 
 .section-head { max-width: 60ch; margin-bottom: 52px; }
 .section-head h2 {
@@ -319,47 +349,157 @@ section[id] { scroll-margin-top: 80px; }
 }
 .band-dark .section-head p { color: var(--ink2); }
 
-/* Three reasons, three ruled columns: the screenshots sit in the same device
-   frame the hero and the showcase use, so the page shows one object. */
+/* Three reasons, one screen at a time. Each panel is sticky, so scrolling
+   hands the next one over the last instead of stacking three small columns. */
+.section-reasons { padding-bottom: 0; }
+.reason-stack { position: relative; }
+.reason-panel {
+  position: sticky;
+  top: 64px;
+  z-index: 1;
+  min-height: calc(100svh - 64px);
+  display: flex;
+  align-items: center;
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+  box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.28);
+}
+.reason-panel:first-child { border-top: 0; box-shadow: none; }
+.reason-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.72fr);
+  gap: clamp(32px, 6vw, 88px);
+  align-items: center;
+  padding-top: 52px;
+  padding-bottom: 52px;
+}
+.reason-copy .num {
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--link);
+}
+.reason-copy h3 {
+  font-size: clamp(30px, 4.2vw, 52px);
+  margin: 12px 0 0;
+  max-width: 18ch;
+}
+.reason-copy p {
+  margin-top: 18px;
+  max-width: 46ch;
+  color: var(--ink2-on-paper);
+  font-size: 18px;
+}
+.reason-copy p a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+.reason-panel .phone { width: min(320px, 34vh); justify-self: center; }
+
+/* Support page still uses three ruled columns. */
 .reasons {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 24px;
 }
-.reason {
-  border-top: 1px solid var(--rule);
-  padding-top: 22px;
-  display: flex;
-  flex-direction: column;
-}
+.reason { border-top: 1px solid var(--rule); padding-top: 22px; }
 .reason .num {
   font-family: var(--display);
   font-size: 16px;
   font-weight: 600;
   letter-spacing: 0.1em;
-  color: var(--deep);
+  color: var(--link);
 }
 .reason h3 { font-size: 26px; margin: 10px 0 0; }
 .reason p { margin-top: 12px; color: var(--ink2-on-paper); font-size: 16px; }
-.reason p a { color: var(--deep); text-decoration: underline; text-underline-offset: 2px; }
-.reason .phone { width: 100%; max-width: 218px; margin: 28px auto 0; }
-.reason .phone img { width: 100%; height: auto; }
+.reason p a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
 
-/* Showcase: the product in four frames, ruled. */
-.gallery {
+/* A closer look: four large frames on the same sticky rhythm, so the screens
+   are legible instead of four thumbnails in a row. */
+.section-look { padding-bottom: 0; }
+.look-stack { position: relative; }
+.look-panel {
+  position: sticky;
+  top: 64px;
+  z-index: 1;
+  min-height: calc(100svh - 64px);
+  display: flex;
+  align-items: center;
+  margin: 0;
+  background: var(--ground);
+  border-top: 1px solid var(--rule-dark);
+  box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.4);
+}
+.look-panel:first-child { border-top: 0; box-shadow: none; }
+.look-inner {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 28px;
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 0.8fr);
+  gap: clamp(32px, 6vw, 88px);
+  align-items: center;
+  padding-top: 44px;
+  padding-bottom: 44px;
 }
-.frame { display: flex; flex-direction: column; align-items: center; gap: 16px; }
-.frame .phone { width: 100%; max-width: 230px; }
-.frame figcaption {
-  text-align: center;
-  font-size: 12px;
-  letter-spacing: 0.05em;
-  color: var(--ink3);
+.look-inner figcaption .num {
+  display: block;
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--link);
 }
+.look-inner h3 { font-size: clamp(28px, 3.8vw, 44px); margin: 12px 0 0; max-width: 16ch; }
+.look-inner p { margin-top: 16px; max-width: 42ch; font-size: 18px; color: var(--ink2); }
+.look-panel .phone { width: min(330px, 33vh); justify-self: center; }
+
+/* One real reef, full bleed, between the product screens. */
+.depth-band { position: relative; min-height: 460px; display: flex; align-items: flex-end; overflow: hidden; background: var(--ground); }
+.depth-band > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.depth-band::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(4, 22, 28, 0.35) 0%, rgba(4, 22, 28, 0.55) 45%, rgba(4, 22, 28, 0.94) 100%);
+}
+.depth-band-inner { position: relative; z-index: 1; padding-top: 120px; padding-bottom: 40px; }
+.depth-band-inner .eyebrow { color: var(--link); }
+.depth-quote {
+  margin-top: 12px;
+  max-width: 22ch;
+  font-family: var(--display);
+  font-size: clamp(32px, 5vw, 56px);
+  font-weight: 700;
+  line-height: 1.02;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.depth-credit { margin-top: 16px; font-size: 12px; color: var(--ink2); }
+
+/* The operator side gets one light band, the gauge face of the site. */
+.section-surface {
+  background: #dfe9e7;
+  color: #0a2229;
+}
+.section-surface .eyebrow { color: #1e6a68; }
+.operator {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 36px;
+}
+.operator-copy { max-width: 640px; }
+.operator h2 { font-size: clamp(32px, 4.4vw, 50px); margin-top: 12px; max-width: 16ch; }
+.operator .lede { margin-top: 16px; max-width: 44ch; font-size: 18px; color: #2c4a4f; }
+.operator-list { list-style: none; margin: 26px 0 30px; padding: 0; display: grid; gap: 0; border-top: 1px solid #b9ccca; }
+.operator-list li { display: grid; gap: 3px; padding: 13px 0; border-bottom: 1px solid #b9ccca; }
+.operator-list b { font-size: 16px; }
+.operator-list span { font-size: 14px; color: #3a5a5e; }
+.operator-shot { margin: 0; }
+.operator-shot img {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid #b9ccca;
+  box-shadow: 0 24px 60px rgba(10, 34, 41, 0.18);
+}
+.operator-shot figcaption { margin-top: 10px; font-size: 12px; color: #47676a; }
+
 
 /* The closing rule: the app's own chart rule with the coral scale tick. */
 .rule-draw {
@@ -417,7 +557,7 @@ section[id] { scroll-margin-top: 80px; }
 }
 .faq details[open] summary::after { content: "\2013"; }
 .faq .a { padding: 0 0 26px; max-width: 72ch; color: var(--ink2-on-paper); font-size: 16px; }
-.faq .a a { color: var(--deep); text-decoration: underline; text-underline-offset: 2px; }
+.faq .a a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
 
 /* ----------------------------------------------------------------- download */
 
@@ -446,7 +586,12 @@ section[id] { scroll-margin-top: 80px; }
 }
 .store svg { width: 24px; height: 24px; flex: none; }
 .store b { display: block; font-family: var(--display); font-size: 20px; font-weight: 600; line-height: 1.1; }
-.store small { display: block; font-size: 12px; line-height: 1.35; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink3); }
+.store small { display: block; font-size: 12px; line-height: 1.35; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink2); }
+
+/* Official store artwork is 40px tall; the row is the waitlist, not a link. */
+.store-badge { height: 44px; width: auto; }
+.store-note { margin-top: 22px; }
+.store-note .btn { margin: 0 auto; }
 
 /* -------------------------------------------------------------------- footer */
 
@@ -459,18 +604,19 @@ section[id] { scroll-margin-top: 80px; }
 }
 .footer-top {
   display: grid;
-  grid-template-columns: minmax(200px, 320px) 1fr;
+  grid-template-columns: minmax(200px, 1fr) minmax(260px, 440px);
   gap: 24px 48px;
   align-items: start;
   padding-bottom: 34px;
   border-bottom: 1px solid var(--rule-dark);
 }
 .footer .brand { color: var(--ink); font-size: 18px; }
-.footer-promise { margin-top: 14px; max-width: 34ch; line-height: 1.5; }
+.footer-promise { margin-top: 0; max-width: 44ch; line-height: 1.5; }
 .footer-cols {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 24px;
+  padding-top: 30px;
 }
 .footer-cols nav { display: flex; flex-direction: column; gap: 9px; }
 .footer-cols h2 {
@@ -480,7 +626,7 @@ section[id] { scroll-margin-top: 80px; }
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink3);
-  margin-bottom: 4px;
+  margin: 0 0 4px;
 }
 .footer a { color: var(--ink2); text-decoration: none; }
 .footer a:hover { color: var(--ink); }
@@ -497,41 +643,79 @@ section[id] { scroll-margin-top: 80px; }
 
 @media (max-width: 980px) {
   .hero-grid { grid-template-columns: 1fr; gap: 56px; padding: 64px 0 76px; }
+  .hero-phone { justify-content: flex-start; }
   .reasons { grid-template-columns: 1fr; }
-  .gallery { grid-template-columns: repeat(2, 1fr); gap: 32px; }
   .not { grid-template-columns: 1fr; gap: 16px; }
+  .operator { grid-template-columns: 1fr; }
+  .footer-cols { grid-template-columns: repeat(2, 1fr); gap: 30px 24px; }
+}
+
+@media (max-width: 860px) {
+  /* A 660px screen plus its copy cannot share one phone screen: stop the
+     sticky hand-off and let the panels stack normally. */
+  .reason-panel, .look-panel {
+    position: static;
+    min-height: 0;
+    box-shadow: none;
+  }
+  .reason-inner, .look-inner {
+    grid-template-columns: 1fr;
+    gap: 30px;
+    padding-top: 44px;
+    padding-bottom: 44px;
+  }
+  .reason-copy h3, .look-inner h3 { max-width: 22ch; }
+  .reason-panel .phone, .look-panel .phone { width: min(310px, 100%); justify-self: start; }
+  .look-inner figcaption { order: 2; }
+  .look-panel .phone { order: 1; }
+  .depth-band { min-height: 380px; }
+  .depth-band-inner { padding-top: 80px; }
 }
 
 @media (max-width: 760px) {
   .nav-links { display: none; }
   .section { padding: 64px 0; }
   .hero h1 { font-size: clamp(40px, 12vw, 56px); }
-  .gallery { gap: 22px; }
+  .footer-top { grid-template-columns: 1fr; gap: 22px; }
   .footer nav { margin-left: 0; }
 }
 
 @media (max-width: 520px) {
   .hero .lede { font-size: 18px; }
-  /* The gallery becomes a swipe strip instead of four stacked screens. */
-  .gallery {
-    display: flex;
-    gap: 16px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    max-width: none;
-    margin: 0 calc(var(--pad) * -1);
-    padding: 0 var(--pad) 4px;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-  .gallery::-webkit-scrollbar { display: none; }
-  .frame { flex: 0 0 64%; scroll-snap-align: center; }
+  .hero-phone .phone { width: 100%; max-width: 320px; }
+  .sounding { margin-top: 48px; }
+  .footer-cols { grid-template-columns: 1fr; gap: 26px; }
+  .operator-list b { font-size: 15px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }
+  .js .reveal { opacity: 1 !important; transform: none !important; }
 }
+
+/* ------------------------------------------------------------- motion */
+/* Everything is visible without JS. The script opts in, then reveals as the
+   section arrives; the sticky panels do the parallax on their own. */
+.js .reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1), transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.js .reveal.in { opacity: 1; transform: none; }
+
+.hero-copy > * { animation: rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.hero-copy > *:nth-child(2) { animation-delay: 60ms; }
+.hero-copy > *:nth-child(3) { animation-delay: 120ms; }
+.hero-copy > *:nth-child(4) { animation-delay: 180ms; }
+.hero-copy > *:nth-child(5) { animation-delay: 240ms; }
+.hero-copy > *:nth-child(6) { animation-delay: 300ms; }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+[data-parallax] { will-change: transform; }
 
 /* ===========================================================================
    Site chrome — nav, dock, and the shared page furniture
@@ -549,7 +733,7 @@ section[id] { scroll-margin-top: 80px; }
 
 /* Nav: Explore is a split control — the label, then an arrow that opens the
    four catalogue views. Same shape as the app's grouped control. */
-.nav-split { position: relative; display: inline-flex; align-items: stretch; }
+.nav-split { position: relative; display: inline-flex; align-items: center; }
 .nav-split-main {
   text-decoration: none;
   color: var(--ink2);
@@ -557,14 +741,14 @@ section[id] { scroll-margin-top: 80px; }
   font-weight: 500;
   display: inline-flex;
   align-items: center;
-  padding: 6px 2px 6px 0;
+  padding: 0 2px 0 0;
 }
 .nav-split-arrow {
   background: none;
   border: 0;
   color: var(--ink3);
   cursor: pointer;
-  padding: 6px 4px;
+  padding: 0 4px;
   display: inline-flex;
   align-items: center;
   border-radius: 8px;
@@ -759,7 +943,7 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
   color: var(--ink3);
   margin: 6px auto 18px;
 }
-.crumbs a { color: var(--data); text-decoration: none; }
+.crumbs a { color: var(--link); text-decoration: none; }
 .crumbs a:hover { text-decoration: underline; }
 .crumbs i { font-style: normal; color: var(--ink3); }
 .crumbs [aria-current="page"] { color: var(--ink2); }
@@ -794,10 +978,27 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 .stat-v { font-family: var(--display); font-size: 24px; font-weight: 600; }
 
 /* Maps */
-/* The Esri ocean chart is light; inverted it becomes the dark seabed the
-   page already lives on. Labels stay in their own pane, unfiltered. */
-.leaflet-bathy-pane { z-index: 200; filter: invert(1) hue-rotate(180deg) saturate(0.55) brightness(0.9) contrast(1.05); }
+/* The Esri ocean chart is shaded, not inverted: pale land stays lighter than
+   the water, so the coastline reads and land no longer looks like a hole.
+   Labels live in their own pane, white with a halo, above the markers. */
+.leaflet-bathy-pane {
+  z-index: 200;
+  filter: hue-rotate(-12deg) saturate(1.45) brightness(0.52) contrast(1.06);
+}
 .leaflet-labels-pane { z-index: 250; }
+
+/* World imagery, used from zoom 10 in, held back so the markers still win. */
+.leaflet-imagery-pane {
+  z-index: 200;
+  filter: brightness(0.9) saturate(1.06) contrast(1.02);
+}
+
+/* The street locator is Esri's light map; inverting it keeps the page dark
+   while roads, parking and harbour detail stay readable. */
+.leaflet-street-pane {
+  z-index: 200;
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) saturate(0.6) contrast(1.08);
+}
 .map-wrap { margin: 0 auto 26px; position: relative; }
 .map {
   height: 420px;
@@ -852,18 +1053,44 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 .pop { display: grid; gap: 4px; }
 .pop strong { font-size: 14px; }
 .pop span { color: var(--ink3); font-size: 12px; }
-.pop a { display: inline-block; padding: 6px 0; color: var(--signal); text-decoration: none; font-weight: 600; }
+.pop a { display: inline-block; padding: 6px 0; color: var(--link); text-decoration: none; font-weight: 600; }
 .pop a:hover { text-decoration: underline; }
 
-/* Marker clusters, re-skinned to the coral accent. */
-.marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background: rgba(255, 122, 85, 0.28); }
-.marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div {
-  background: rgba(10, 32, 40, 0.94);
+/* Marker clusters, sized and weighted by how many records they hold: the eye
+   reads a dense coast before it reads the number. */
+.cluster,
+.marker-cluster-small div,
+.marker-cluster-medium div,
+.marker-cluster-large div {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(4, 24, 32, 0.92);
+  border: 1px solid rgba(122, 214, 208, 0.7);
   color: var(--ink);
-  border: 1px solid var(--signal);
-  font-weight: 600;
-  font-size: 12px;
+  font: 600 12px/1 var(--body);
+  white-space: nowrap;
+  box-shadow: 0 0 0 4px rgba(122, 214, 208, 0.14);
 }
+.cluster-m { min-width: 38px; height: 38px; font-size: 13px; border-color: rgba(122, 214, 208, 0.9); box-shadow: 0 0 0 5px rgba(122, 214, 208, 0.17); }
+.cluster-l { min-width: 48px; height: 48px; font-size: 15px; border-width: 2px; border-color: #7ad6d0; box-shadow: 0 0 0 6px rgba(122, 214, 208, 0.2); }
+.marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background: rgba(122, 214, 208, 0.16); }
+
+/* Tooltip on a marker: dark chip, readable over any basemap. */
+.leaflet-tooltip.pin-tip {
+  background: rgba(4, 24, 32, 0.96);
+  border: 1px solid var(--rule-dark);
+  color: var(--ink);
+  font: 600 12px/1.3 var(--body);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  padding: 6px 9px;
+}
+.leaflet-tooltip-top.pin-tip::before { border-top-color: var(--rule-dark); }
 
 /* Chips */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px auto 22px; }
@@ -923,11 +1150,36 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 .more-note { margin: 16px auto 0; font-size: 14px; color: var(--ink3); }
 .link-btn {
   background: none; border: 0; padding: 0;
-  color: var(--data); font-family: var(--body); font-size: 14px;
+  color: var(--link); font-family: var(--body); font-size: 14px;
   cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
 }
+
+/* Pager: every record in a long list is reachable, fifty at a time. */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin: 34px auto 0;
+  flex-wrap: wrap;
+}
+.pager-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--rule-dark);
+  background: none;
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pager-btn:hover:not(:disabled) { border-color: var(--link); color: var(--link); }
+.pager-btn:disabled { color: var(--ink3); cursor: default; opacity: 0.6; }
+.pager-count { font-size: 13px; letter-spacing: 0.04em; color: var(--ink2); }
 .xlink { margin: 30px auto 0; font-size: 16px; }
-.xlink a { color: var(--data); text-decoration: none; font-weight: 600; }
+.xlink a { color: var(--link); text-decoration: none; font-weight: 600; }
 .xlink a:hover { text-decoration: underline; }
 .empty { color: var(--ink3); padding: 20px 0; }
 
@@ -958,7 +1210,7 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
   font-size: 16px;
 }
 .prov { margin-top: 18px; font-size: 14px; line-height: 1.6; color: var(--ink3); max-width: 68ch; }
-.prov a { color: var(--data); }
+.prov a { color: var(--link); }
 .near-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule-dark); }
 .near-list li { border-bottom: 1px solid var(--rule-dark); }
 .near-list a { display: grid; gap: 2px; padding: 11px 0; text-decoration: none; color: var(--ink); }
@@ -1021,7 +1273,7 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 .prose h3 { font-size: 20px; margin-top: 32px; }
 .prose p, .prose li { color: var(--ink2); font-size: 16px; line-height: 1.62; }
 .prose ul, .prose ol { padding-left: 20px; display: grid; gap: 8px; }
-.prose a { color: var(--data); text-decoration: underline; text-underline-offset: 2px; }
+.prose a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
 .prose strong { color: var(--ink); }
 .prose blockquote {
   margin: 32px 0 0;
@@ -1048,7 +1300,7 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 .card .num { font-family: var(--display); font-size: 16px; letter-spacing: 0.1em; color: var(--ink3); }
 .card h3 { font-size: 22px; }
 .card p { color: var(--ink2); font-size: 16px; }
-.card .go { margin-top: auto; color: var(--data); text-decoration: none; font-weight: 600; font-size: 14px; }
+.card .go { margin-top: auto; color: var(--link); text-decoration: none; font-weight: 600; font-size: 14px; }
 .card .go:hover { text-decoration: underline; }
 .card a { color: inherit; }
 

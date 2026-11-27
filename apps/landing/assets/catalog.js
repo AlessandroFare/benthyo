@@ -22,8 +22,10 @@
   var DATA = '/assets/explore/';
   var FAMILY = window.__catalog || '';
   var OCEAN = 'https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}';
-  var STREET = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
-  var LABELS = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+  var STREET = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+  // White place labels with a dark halo: they sit on the shaded ocean chart
+  // instead of disappearing under the clusters.
+  var LABELS = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places_Alternate/MapServer/tile/{z}/{y}/{x}';
 
   var SOURCE_LABELS = {
     wikidata: 'Wikidata (CC0)',
@@ -53,10 +55,23 @@
 
   function load(name) {
     if (!cache[name]) {
-      cache[name] = fetch(DATA + name).then(function (r) {
-        if (!r.ok) throw new Error(name + ': HTTP ' + r.status);
-        return r.json();
-      });
+      cache[name] = fetch(DATA + name)
+        .then(function (r) {
+          if (!r.ok) throw new Error(name + ': HTTP ' + r.status);
+          return r.json();
+        })
+        .then(function (data) {
+          // Rows of records carry lat/lng first; a name at [2] that is a bare
+          // placeholder ("a", "inland") came from an open import and is not a
+          // place. Country and species indexes fail the lat/lng test and pass
+          // through untouched.
+          if (!Array.isArray(data) || !Array.isArray(data[0])) return data;
+          if (typeof data[0][0] !== 'number' || typeof data[0][1] !== 'number') return data;
+          return data.filter(function (row) {
+            var n = String(row[2] == null ? '' : row[2]).trim();
+            return n.length > 1 && n.toLowerCase() !== 'inland';
+          });
+        });
     }
     return cache[name];
   }
@@ -116,6 +131,53 @@
     }).join('') + '</nav>';
   }
 
+  // ------------------------------------------------------------- pagination
+  // The catalogue is 50k records. A page is 50 rows, with Prev/Next and a
+  // page count, so every record is reachable instead of only the first slice.
+  var PAGE_SIZE = 50;
+
+  function pagerHtml(page, pages) {
+    if (pages < 2) return '';
+    return '<nav class="pager" aria-label="Pages">' +
+      '<button type="button" class="pager-btn" data-page="prev"' + (page === 0 ? ' disabled' : '') + '>← Previous</button>' +
+      '<span class="pager-count">Page ' + (page + 1) + ' of ' + pages + '</span>' +
+      '<button type="button" class="pager-btn" data-page="next"' + (page >= pages - 1 ? ' disabled' : '') + '>Next →</button>' +
+      '</nav>';
+  }
+
+  function mountPaged(id, rows, listFn) {
+    var box = document.getElementById(id);
+    if (!box) return null;
+    var page = 0;
+    var current = rows;
+    var emptyMsg = 'Nothing here yet.';
+    function paint() {
+      var pages = Math.max(1, Math.ceil(current.length / PAGE_SIZE));
+      if (page >= pages) page = pages - 1;
+      box.innerHTML = current.length
+        ? listFn(current.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)) + pagerHtml(page, pages)
+        : '<p class="empty">' + esc(emptyMsg) + '</p>';
+      var count = box.querySelector('.pager-count');
+      if (count) count.setAttribute('aria-live', 'polite');
+    }
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-page]');
+      if (!b || b.disabled) return;
+      page += b.getAttribute('data-page') === 'next' ? 1 : -1;
+      paint();
+      box.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+    paint();
+    return {
+      setRows: function (next, empty) {
+        current = next;
+        emptyMsg = empty || 'Nothing here yet.';
+        page = 0;
+        paint();
+      }
+    };
+  }
+
   // Sites keep `source` at [11], operators at [6].
   function siteSource(row) { return sourceLabel(row[11]); }
   function opSource(row) { return sourceLabel(row[6]); }
@@ -124,20 +186,28 @@
 
   function tile(map, kind) {
     if (kind === 'street') {
-      return L.layerGroup([
-        L.tileLayer(STREET, { maxNativeZoom: 19, maxZoom: 17, attribution: 'Esri, HERE, Garmin, © OpenStreetMap contributors' }),
-        L.tileLayer(LABELS, { maxNativeZoom: 19, maxZoom: 17 }),
-      ]);
+      // Carto's free basemaps now answer "API KEY REQUIRED", so the locator
+      // view is Esri's street map, which keeps roads, parking and harbour
+      // detail. It is a light map; the street pane inverts it back to the
+      // page's dark ground.
+      return L.tileLayer(STREET, {
+        pane: 'street', maxNativeZoom: 18, maxZoom: 17,
+        attribution: 'Esri, HERE, Garmin, © OpenStreetMap contributors',
+      });
     }
-    // The ocean chart is a light map. Inverted in the bathy pane it becomes a
-    // dark bathymetric chart; place labels sit on top, unfiltered.
+    // The ocean chart is shaded rather than inverted: its pale land stays
+    // lighter than the water, so coastlines read, and the bathy pane shifts the
+    // blue toward the chart's turquoise without turning land into a hole.
+    // Past zoom 9 the chart returns "map data not available", so the base
+    // switches to real imagery, which is what an entry point needs anyway.
     return L.layerGroup([
-      L.tileLayer(OCEAN, { pane: 'bathy', maxNativeZoom: 13, maxZoom: 17, attribution: 'Esri, GEBCO, NOAA, National Geographic' }),
+      L.tileLayer(OCEAN, { pane: 'bathy', maxZoom: 9, maxNativeZoom: 9, attribution: 'Esri, GEBCO, NOAA, National Geographic' }),
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { pane: 'imagery', minZoom: 10, maxNativeZoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics' }),
       L.tileLayer(LABELS, { pane: 'labels', maxNativeZoom: 19, maxZoom: 17 }),
     ]);
   }
 
-  var KIND_COLOR = { dive_site: '#eef4f3', wreck_registry: '#ff7a55', operators: '#7ad6d0' };
+  var KIND_COLOR = { dive_site: '#7ad6d0', wreck_registry: '#ff9d6e', operators: '#5cbfb8' };
 
   // The ocean basemap has no tiles past zoom ~12, so anything closer than a
   // country view opens on the street map instead of a blue void.
@@ -150,7 +220,12 @@
     });
     map.attributionControl.setPrefix(false);
     map.createPane('bathy');
+    map.createPane('imagery');
+    map.createPane('street');
     map.createPane('labels');
+    // Fat hit tolerance: a 14px dot still gets a 24px target, 44px on touch.
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    map.__renderer = L.canvas({ padding: 0.4, tolerance: coarse ? 15 : 5 });
     var ocean = tile(map, 'ocean');
     var street = tile(map, 'street');
     map.__base = { ocean: ocean, street: street, current: start };
@@ -182,23 +257,38 @@
     });
   }
 
-  function marker(row, kind, popup) {
+  function marker(row, kind, popup, renderer) {
     var m = L.circleMarker([row[0], row[1]], {
-      radius: kind === 'operators' ? 5.5 : 5,
-      weight: 1.5,
-      color: '#04161c',
+      radius: 7,
+      weight: 2,
+      color: '#eef4f3',
       fillColor: KIND_COLOR[kind],
-      fillOpacity: 0.9,
+      fillOpacity: 1,
+      renderer: renderer,
     });
+    m.on('mouseover', function () {
+      if (!m.getTooltip()) m.bindTooltip(row[2], { direction: 'top', offset: [0, -8], className: 'pin-tip' });
+      m.openTooltip();
+    });
+    m.on('popupopen', function () { m.setStyle({ color: '#7ad6d0', weight: 3 }); });
+    m.on('popupclose', function () { m.setStyle({ color: '#eef4f3', weight: 2 }); });
     if (popup) m.bindPopup(popup, { maxWidth: 280 });
     return m;
   }
 
-  function cluster(rows, kind, popupFor) {
+  function cluster(rows, kind, popupFor, renderer) {
     var group = L.markerClusterGroup({
       chunkedLoading: true, chunkInterval: 120, chunkDelay: 25,
       maxClusterRadius: 54, disableClusteringAtZoom: 12,
       spiderfyOnMaxZoom: true, showCoverageOnHover: false,
+      iconCreateFunction: function (c) {
+        var n = c.getChildCount();
+        return L.divIcon({
+          html: '<span>' + num(n) + '</span>',
+          className: 'cluster' + (n < 10 ? '' : n < 200 ? ' cluster-m' : ' cluster-l'),
+          iconSize: null,
+        });
+      },
     });
     group.on('click', function (e) {
       var l = e.layer;
@@ -209,7 +299,7 @@
     for (var i = 0; i < rows.length; i += CHUNK) {
       var slice = rows.slice(i, i + CHUNK);
       var markers = slice.map(function (r) {
-        var m = marker(r, kind);
+        var m = marker(r, kind, null, renderer);
         m._row = r;
         return m;
       });
@@ -343,17 +433,6 @@
     }).join('') + '</ul>';
   }
 
-  function siteResults(rows) {
-    if (!rows.length) return '<p class="empty">No dive sites here yet.</p>';
-    var CAP = 300;
-    var head = rows.slice(0, CAP);
-    var rest = rows.slice(CAP);
-    return siteList(head) +
-      (rest.length ? '<div class="more-note">Showing ' + num(CAP) + ' of ' + num(rows.length) +
-        '. <button type="button" class="link-btn" id="show-all">Show all ' + num(rows.length) + '</button>' +
-        '<span hidden id="rest-html">' + siteList(rest) + '</span></div>' : '');
-  }
-
   async function sitesCountry(slug) {
     var countries = await load('countries.json');
     var c = countries.filter(function (x) { return x[1] === slug; })[0];
@@ -363,6 +442,7 @@
     var wrecks = rows.filter(function (r) { return r[9] === 'wreck_registry'; });
     var regions = {};
     sites.forEach(function (r) { regions[r[5] || 'Elsewhere'] = 1; });
+    var sorted = sites.slice().sort(function (a, b) { return a[2].localeCompare(b[2]); });
 
     title('Dive sites in ' + c[2]);
     setMeta(num(sites.length) + ' dive sites in ' + c[2] + ', from public and contributed sources.');
@@ -381,12 +461,12 @@
       demo(function (D) { return D.favourites(slug, sites); }) +
       regionChips(sites) +
       '<h2 class="hub-sub">Dive sites</h2>' +
-      siteResults(sites.slice().sort(function (a, b) { return a[2].localeCompare(b[2]); })) +
+      '<div id="site-results"></div>' +
       '<p class="xlink"><a href="' + esc(countryPath('pages', slug)) + '">Dive centres and clubs in ' + esc(c[2]) + ' →</a></p>';
 
     var map = makeMap(document.getElementById('map'), 3);
     addBaseToggle(document.getElementById('map-bar'), map);
-    var group = cluster(sites, 'dive_site', sitePopup).addTo(map);
+    var group = cluster(sites, 'dive_site', sitePopup, map.__renderer).addTo(map);
     var wgroup = null;
     if (sites.length) {
       var b = L.latLngBounds(sites.map(function (r) { return [r[0], r[1]]; }));
@@ -395,18 +475,18 @@
     var tw = document.getElementById('toggle-wrecks');
     if (tw) {
       tw.addEventListener('click', function () {
-        if (!wgroup) wgroup = cluster(wrecks, 'wreck_registry', sitePopup);
+        if (!wgroup) wgroup = cluster(wrecks, 'wreck_registry', sitePopup, map.__renderer);
         var on = tw.getAttribute('data-on') === '1';
         if (on) { map.removeLayer(wgroup); tw.textContent = 'show ' + num(wrecks.length) + ' registry wrecks'; }
         else { wgroup.addTo(map); tw.textContent = 'hide registry wrecks'; }
         tw.setAttribute('data-on', on ? '0' : '1');
       });
     }
-    wireRegionFilter();
-    wireShowAll();
+    var page = mountPaged('site-results', sorted, siteList);
+    wireRegionFilter(sorted, function (next) { page.setRows(next); });
   }
 
-  function wireRegionFilter() {
+  function wireRegionFilter(allRows, onChange) {
     var chips = document.querySelector('.chips');
     if (!chips) return;
     chips.addEventListener('click', function (e) {
@@ -422,25 +502,7 @@
         c.setAttribute('aria-pressed', c === b ? 'true' : 'false');
       });
       var want = b.dataset.region;
-      Array.prototype.forEach.call(document.querySelectorAll('.rec'), function (a) {
-        a.parentNode.hidden = !!want && a.dataset.region !== want;
-      });
-    });
-  }
-
-  function wireShowAll() {
-    var b = document.getElementById('show-all');
-    if (!b) return;
-    b.addEventListener('click', function () {
-      var rest = document.getElementById('rest-html');
-      var list = b.closest('.rec-list, p');
-      if (rest) {
-        var ul = rest.querySelector('ul');
-        // Append the hidden <li>s to the visible list, then drop the note.
-        var visible = document.querySelector('.rec-list');
-        while (ul && ul.firstElementChild) visible.appendChild(ul.firstElementChild);
-        list.remove();
-      }
+      onChange(want ? allRows.filter(function (r) { return (r[5] || 'Elsewhere') === want; }) : allRows);
     });
   }
 
@@ -568,18 +630,22 @@
       '<header class="rec-head"><h1>Dive centres in ' + esc(c[2]) + '</h1>' +
       '<p class="rec-sub">' + num(rows.length) + ' centres and clubs.</p></header>' +
       '<figure class="map-wrap"><div class="map" id="map"></div><div class="map-bar" id="map-bar"></div></figure>' +
-      (rows.length ? '<ul class="rec-list">' + rows.sort(function (a, b) { return a[2].localeCompare(b[2]); }).map(function (r) {
+      '<div id="centre-results"></div>' +
+      '<p class="xlink"><a href="' + esc(countryPath('sites', slug)) + '">Dive sites in ' + esc(c[2]) + ' →</a></p>';
+
+    mountPaged('centre-results', rows.slice().sort(function (a, b) { return a[2].localeCompare(b[2]); }), function (slice) {
+      return '<ul class="rec-list">' + slice.map(function (r) {
         var meta = [typeLabel(r[5]), r[7] ? 'unclaimed listing' : ''].filter(Boolean).join(' · ');
         return '<li><a class="rec" href="' + esc(centrePath(r)) + '">' +
           '<span class="rec-dot centre"></span>' +
           '<span class="rec-body"><b>' + esc(r[2]) + '</b><em>' + esc(meta) + '</em></span>' +
           '<i class="rec-go" aria-hidden="true">›</i></a></li>';
-      }).join('') + '</ul>' : '<p class="empty">No centres here yet.</p>') +
-      '<p class="xlink"><a href="' + esc(countryPath('sites', slug)) + '">Dive sites in ' + esc(c[2]) + ' →</a></p>';
+      }).join('') + '</ul>';
+    });
 
     var map = makeMap(document.getElementById('map'), 3);
     addBaseToggle(document.getElementById('map-bar'), map);
-    if (rows.length) cluster(rows, 'operators', opPopup).addTo(map);
+    if (rows.length) cluster(rows, 'operators', opPopup, map.__renderer).addTo(map);
     var b = L.latLngBounds(rows.map(function (r) { return [r[0], r[1]]; }));
     if (b.isValid()) map.fitBounds(b, { padding: [26, 26], maxZoom: 8 });
   }
@@ -616,7 +682,7 @@
     var map = makeMap(document.getElementById('map'), 12);
     map.setView([row[0], row[1]], 12);
     addBaseToggle(document.getElementById('map-bar'), map);
-    marker(row, 'operators', opPopup(row)).addTo(map).openPopup();
+    marker(row, 'operators', opPopup(row), map.__renderer).addTo(map).openPopup();
   }
 
   function nearbyCentres(operators, row) {
@@ -650,8 +716,10 @@
     var rows = await load('species.json');
     title('Marine life');
     setMeta('Look up ' + num(rows.length) + ' marine species: family, depth range, size and conservation status.');
+    // Photographed species first, then the rest: every one of them is reachable
+    // through the pager, not just the first screen.
     var withPhoto = rows.filter(function (r) { return r[5]; });
-    var first = (withPhoto.length ? withPhoto : rows).slice(0, 60);
+    var without = rows.filter(function (r) { return !r[5]; });
     app.innerHTML =
       hubHead('Life list', 'Marine life',
         num(rows.length) + ' species to look up before a dive, with family, depth range, size and conservation status. ' +
@@ -659,31 +727,29 @@
       '<div class="hub-tools"><label class="hub-search"><span class="sr-only">Find a species</span>' +
       '<input id="sp-q" type="search" placeholder="Find a species by name or family" autocomplete="off"><\/label>' +
       '<span class="hub-count" id="sp-count">' + num(rows.length) + ' species</span></div>' +
-      '<div class="sp-grid" id="sp-grid">' + first.map(function (r) { return speciesCard(r, '/species/' + r[0]); }).join('') + '</div>' +
-      '<p class="more-note" id="sp-note"></p>';
-    wireSpeciesSearch(rows);
+      '<div id="sp-results"></div>';
+    wireSpeciesSearch(rows, mountPaged('sp-results', withPhoto.concat(without), speciesGrid));
   }
 
-  function wireSpeciesSearch(rows) {
+  function speciesGrid(slice) {
+    return '<div class="sp-grid">' + slice.map(function (r) {
+      return speciesCard(r, '/species/' + r[0]);
+    }).join('') + '</div>';
+  }
+
+  function wireSpeciesSearch(rows, pager) {
     var input = document.getElementById('sp-q');
-    var grid = document.getElementById('sp-grid');
-    var note = document.getElementById('sp-note');
     var count = document.getElementById('sp-count');
     var timer;
     input.addEventListener('input', function () {
       clearTimeout(timer);
       timer = setTimeout(function () {
         var q = input.value.trim().toLowerCase();
-        var hits = [];
-        for (var i = 0; i < rows.length && hits.length < 120; i++) {
-          var r = rows[i];
-          if (!q || (r[1] + ' ' + r[2] + ' ' + r[3] + ' ' + r[4] + ' ' + r[7]).toLowerCase().indexOf(q) >= 0) hits.push(r);
-        }
-        count.textContent = q ? num(hits.length) + (hits.length === 120 ? '+' : '') + ' matches' : num(rows.length) + ' species';
-        grid.innerHTML = hits.length
-          ? hits.map(function (r) { return speciesCard(r, '/species/' + r[0]); }).join('')
-          : '<p class="empty">Nothing matches “' + esc(q) + '”.</p>';
-        note.textContent = hits.length === 120 ? 'Showing the first 120 matches — keep typing to narrow it.' : '';
+        var hits = q ? rows.filter(function (r) {
+          return (r[1] + ' ' + r[2] + ' ' + r[3] + ' ' + r[4] + ' ' + r[7]).toLowerCase().indexOf(q) >= 0;
+        }) : rows;
+        count.textContent = q ? num(hits.length) + (hits.length === 1 ? ' match' : ' matches') : num(rows.length) + ' species';
+        pager.setRows(hits.length ? hits : [], hits.length ? '' : 'Nothing matches “' + q + '”.');
       }, 160);
     });
   }
@@ -760,6 +826,11 @@
       notFound('Something went wrong loading this page: ' + err.message);
     }
   }
+
+  // The home-page app demo builds the same chart inside the phone frame, so the
+  // basemap (panes, the ocean/imagery zoom swap) and the pin style live here
+  // once instead of being copied into a second file.
+  window.BenthyoMap = { makeMap: makeMap, marker: marker, kindColor: KIND_COLOR };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', route);
   else route();

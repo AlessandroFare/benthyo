@@ -6,7 +6,7 @@
     <title>Explore dive sites, wrecks and centres — Benthyo</title>
     <meta
       name="description"
-      content="Browse every dive site, wreck and dive centre in the Benthyo chart: 50,000+ sites from open sources, searchable by name, country and region, with depth and provenance."
+      content="Browse every dive site, wreck and dive centre in the Benthyo chart: 36,520 dive sites and 13,490 registry wrecks from open sources, searchable by name, country and region, with depth and provenance."
     />
     <meta name="theme-color" content="#041820" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
@@ -16,7 +16,7 @@
     <meta property="og:title" content="Explore the Benthyo dive chart" />
     <meta
       property="og:description"
-      content="50,000+ dive sites and wrecks, 2,965 dive centres, 7,450 marine species — searchable on one map."
+      content="36,520 dive sites, 13,490 registry wrecks, 2,965 dive centres and 7,450 marine species — searchable on one map."
     />
     <meta property="og:image" content="https://benthyo.pages.dev/assets/og.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -75,6 +75,23 @@
           <button type="button" data-tab="species" aria-pressed="false">Species</button>
         </div>
 
+        <div class="explore-tools">
+          <div class="explore-depth" id="depth-filter" role="group" aria-label="Depth">
+            <button type="button" data-depth="all" aria-pressed="true">Any depth</button>
+            <button type="button" data-depth="0-18" aria-pressed="false">0–18 m</button>
+            <button type="button" data-depth="18-30" aria-pressed="false">18–30 m</button>
+            <button type="button" data-depth="30-45" aria-pressed="false">30–45 m</button>
+            <button type="button" data-depth="45+" aria-pressed="false">45 m +</button>
+          </div>
+          <button type="button" class="explore-near" id="near-me">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.2" />
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke-linecap="round" />
+            </svg>
+            Near me
+          </button>
+        </div>
+
         <p class="explore-browse">
           <a href="/dive-sites">Browse dive sites by country</a>
           <a href="/pages">Dive centres and clubs</a>
@@ -93,6 +110,10 @@
             ScubaBoard (CC BY-SA), Wikivoyage (CC BY-SA), OpenDiving Commons (ODbL) —
             and each row keeps its provenance. Benthyo does not claim them as its own.
           </p>
+          <p>
+            <strong>Not a nautical chart.</strong> Coast and seabed detail comes from
+            public charts and imagery at a resolution that shows context, not a shoal.
+            Do not navigate by it.</p>
           <p id="explore-perf" class="explore-perf"></p>
         </footer>
       </aside>
@@ -102,6 +123,12 @@
         <div class="explore-basemap" role="group" aria-label="Basemap">
           <button type="button" data-base="ocean" aria-pressed="true">Ocean</button>
           <button type="button" data-base="street" aria-pressed="false">Street</button>
+        </div>
+        <div class="explore-legend" role="note" aria-label="Map legend">
+          <span><i class="lg-dot lg-site"></i>Dive site</span>
+          <span><i class="lg-dot lg-wreck"></i>Wreck</span>
+          <span><i class="lg-dot lg-op"></i>Centre</span>
+          <span><i class="lg-cluster"></i>Group, sized by count</span>
         </div>
       </div>
     </main>

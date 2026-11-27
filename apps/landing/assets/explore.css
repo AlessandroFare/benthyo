@@ -143,6 +143,105 @@ body.explore-page {
   font-variant-numeric: tabular-nums;
 }
 
+/* Depth band + the one location ask. Both sit under the type tabs. */
+.explore-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.explore-depth { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 220px; }
+
+.explore-depth button {
+  appearance: none;
+  min-height: 30px;
+  padding: 5px 9px;
+  border: 1px solid var(--rule-dark);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink2);
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.explore-depth button:hover { border-color: var(--link); color: var(--ink); }
+
+.explore-depth button[aria-pressed="true"] {
+  background: rgba(122, 214, 208, 0.14);
+  border-color: var(--link);
+  color: var(--ink);
+}
+
+.explore-depth[hidden] { display: none; }
+
+.explore-near {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 5px 11px;
+  border: 1px solid var(--rule-dark);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--link);
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.explore-near:hover { border-color: var(--link); }
+.explore-near:disabled { opacity: 0.6; cursor: default; }
+.explore-near[hidden] { display: none; }
+
+/* Legend: what the dots on the map mean, in the same colours as the markers. */
+.explore-legend {
+  position: absolute;
+  z-index: 500;
+  left: 12px;
+  bottom: 24px;
+  display: grid;
+  gap: 5px;
+  padding: 9px 11px;
+  background: rgba(4, 24, 32, 0.88);
+  border: 1px solid var(--rule-dark);
+  border-radius: 10px;
+  backdrop-filter: blur(6px);
+  font-size: 11.5px;
+  line-height: 1.2;
+  color: var(--ink2);
+  pointer-events: none;
+}
+
+.explore-legend span { display: flex; align-items: center; gap: 7px; }
+
+.explore-legend .lg-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #eef4f3;
+}
+
+.lg-site { background: #7ad6d0; }
+.lg-wreck { background: #ff9d6e; }
+.lg-op { background: #5cbfb8; }
+
+.explore-legend .lg-cluster {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(122, 214, 208, 0.8);
+  box-shadow: 0 0 0 3px rgba(122, 214, 208, 0.14);
+}
+
+@media (max-width: 860px) {
+  .explore-legend { display: none; }
+}
+
 .explore-body { flex: 1 1 auto; }
 
 /* results: country groups and matched rows */
@@ -190,6 +289,22 @@ body.explore-page {
   line-height: 1.5;
   padding: 10px 0;
 }
+
+.explore-more {
+  display: block;
+  width: 100%;
+  margin: 14px 0 4px;
+  min-height: 44px;
+  border: 1px solid var(--rule-dark);
+  border-radius: 999px;
+  background: none;
+  color: var(--link);
+  font-family: var(--body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.explore-more:hover { border-color: var(--link); }
 
 /* species card */
 .species-card {
@@ -326,27 +441,40 @@ body.explore-page {
 .leaflet-popup-content strong { font-family: var(--display); font-size: 18px; letter-spacing: 0; }
 .leaflet-popup-content .pop-meta { display: block; color: var(--ink2); margin-top: 2px; }
 .leaflet-popup-content .pop-src { display: block; color: var(--ink3); font-size: 12px; margin-top: 6px; }
-.leaflet-popup-content .pop-link { display: inline-block; margin-top: 8px; color: var(--signal); font-weight: 600; }
+.leaflet-popup-content .pop-link { display: inline-block; margin-top: 8px; color: var(--link); font-weight: 600; }
 .leaflet-container a.leaflet-popup-close-button { color: var(--ink3); }
+
+.leaflet-tooltip.pin-tip {
+  background: rgba(4, 24, 32, 0.96);
+  border: 1px solid var(--rule-dark);
+  color: var(--ink);
+  font: 600 12px/1.3 var(--body);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  padding: 6px 9px;
+}
+.leaflet-tooltip-top.pin-tip::before { border-top-color: var(--rule-dark); }
 
 .cluster {
   display: inline-flex; align-items: center; justify-content: center;
-  height: 30px; padding: 0 9px; border-radius: 15px;
-  background: rgba(4, 24, 32, 0.92); border: 1px solid var(--data);
-  color: var(--data); font: 600 12px/1 var(--body); white-space: nowrap;
-  box-shadow: 0 0 0 5px rgba(103, 224, 210, 0.18);
+  min-width: 30px; height: 30px; padding: 0 9px; border-radius: 999px;
+  background: rgba(4, 24, 32, 0.92); border: 1px solid rgba(122, 214, 208, 0.7);
+  color: var(--ink); font: 600 12px/1 var(--body); white-space: nowrap;
+  box-shadow: 0 0 0 4px rgba(122, 214, 208, 0.14);
 }
+.cluster-m { min-width: 38px; height: 38px; font-size: 13px; border-color: rgba(122, 214, 208, 0.9); box-shadow: 0 0 0 5px rgba(122, 214, 208, 0.17); }
+.cluster-l { min-width: 48px; height: 48px; font-size: 15px; border-width: 2px; border-color: #7ad6d0; box-shadow: 0 0 0 6px rgba(122, 214, 208, 0.2); }
 .marker-cluster-small,
 .marker-cluster-medium,
-.marker-cluster-large { background: rgba(103, 224, 210, 0.18); }
+.marker-cluster-large { background: rgba(122, 214, 208, 0.16); }
 .marker-cluster-small div,
 .marker-cluster-medium div,
 .marker-cluster-large div {
   background: rgba(4, 24, 32, 0.92);
-  color: var(--data);
+  color: var(--ink);
   font-family: var(--body);
   font-weight: 600;
-  border: 1px solid var(--data);
+  border: 1px solid var(--link);
 }
 
 /* --------------------------------------------------------- responsive */

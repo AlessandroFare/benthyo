@@ -16,7 +16,7 @@
     <meta property="og:title" content="Benthyo: a dive chart with a logbook that works offline" />
     <meta
       property="og:description"
-      content="Read the seabed, log the dive, keep the marine life. Free on iPhone at launch."
+      content="Read the seabed, log the dive, keep the marine life. iPhone at launch, Android in closed testing."
     />
     <meta property="og:image" content="https://benthyo.pages.dev/assets/og.jpg" />
     <meta property="og:image:width" content="1200" />
@@ -34,34 +34,36 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="assets/styles.css" />
+    <link rel="stylesheet" href="assets/app-demo.css" />
   </head>
   <body>
     <!--#nav-->
 
     <main id="top">
       <!-- --------------------------------------------------------------- hero -->
-      <section class="band band-dark" aria-labelledby="hero-title">
-        <svg class="field" viewBox="0 0 1440 820" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <g fill="none" stroke="#4d7e77" stroke-opacity="0.32">
-            <g transform="translate(1210,140) rotate(-8)">
-              <ellipse rx="380" ry="244" stroke-width="1.4" />
-              <ellipse rx="306" ry="196" stroke-width="1.4" />
-              <ellipse rx="232" ry="148" stroke-width="1.4" />
-              <ellipse rx="158" ry="100" stroke-width="1.4" />
-              <ellipse rx="86" ry="54" stroke-width="1.4" />
+      <section class="band band-dark hero-band" aria-labelledby="hero-title">
+        <svg class="field isobaths" viewBox="0 0 1440 820" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <g fill="none" stroke="#4d7e77" stroke-opacity="0.42">
+            <g data-drift="18">
+              <path d="M1585 360 C1591 432 1555 541 1484 588 C1413 634 1269 622 1157 638 C1045 654 908 709 810 684 C713 658 599 558 573 487 C548 415 618 328 659 254 C699 180 731 75 815 42 C899 10 1057 42 1163 60 C1268 79 1377 103 1447 153 C1518 203 1579 288 1585 360Z" />
+              <path d="M1541 360 C1523 422 1424 470 1361 517 C1297 565 1246 626 1160 647 C1073 669 913 680 841 647 C769 614 755 514 727 449 C699 384 646 313 672 258 C697 203 801 143 880 119 C960 95 1052 107 1149 111 C1247 115 1400 102 1465 143 C1531 184 1558 298 1541 360Z" />
+              <path d="M1400 360 C1393 410 1372 455 1331 500 C1290 546 1224 625 1156 634 C1088 642 987 584 923 551 C858 519 797 484 768 438 C739 393 721 319 750 277 C778 235 871 217 938 187 C1005 158 1080 99 1152 100 C1224 102 1329 154 1370 197 C1411 241 1406 310 1400 360Z" />
+              <path d="M1318 360 C1328 400 1355 466 1324 497 C1293 527 1192 540 1132 541 C1072 543 1015 523 963 504 C910 485 832 460 816 426 C800 393 845 344 866 306 C888 267 900 221 945 196 C991 170 1085 144 1138 154 C1192 164 1235 223 1265 258 C1295 292 1308 320 1318 360Z" />
+              <path d="M1296 360 C1299 388 1275 432 1244 451 C1214 470 1157 467 1114 471 C1071 476 1017 490 984 479 C952 467 932 428 920 401 C908 374 905 347 914 318 C922 289 939 239 972 227 C1006 215 1073 235 1115 244 C1157 253 1195 261 1225 280 C1255 300 1293 332 1296 360Z" />
+              <path d="M1216 360 C1213 376 1179 390 1161 403 C1142 416 1127 433 1105 436 C1083 440 1048 435 1029 426 C1010 417 1001 400 990 384 C978 367 954 344 960 329 C967 314 1006 301 1029 295 C1053 288 1078 290 1102 293 C1127 295 1158 296 1177 307 C1196 319 1218 344 1216 360Z" />
+              <path d="M1117 360 C1117 365 1115 370 1110 374 C1106 379 1098 384 1091 385 C1085 385 1077 381 1070 378 C1062 376 1051 374 1048 369 C1045 365 1046 356 1050 351 C1053 347 1063 345 1070 342 C1077 340 1085 335 1091 335 C1098 336 1106 341 1110 346 C1115 350 1117 355 1117 360Z" />
             </g>
-            <g transform="translate(120,760) rotate(7)">
-              <ellipse rx="340" ry="220" stroke-width="1.2" />
-              <ellipse rx="266" ry="172" stroke-width="1.2" />
-              <ellipse rx="192" ry="124" stroke-width="1.2" />
-              <ellipse rx="120" ry="78" stroke-width="1.2" />
+            <g data-drift="-12">
+              <path d="M330 830 C333 868 315 924 277 948 C240 972 166 966 107 974 C49 983 -22 1011 -73 998 C-123 985 -183 933 -196 896 C-209 859 -173 814 -152 775 C-131 737 -114 682 -70 665 C-27 648 56 664 110 674 C165 684 222 697 258 722 C295 748 327 792 330 830Z" />
+              <path d="M307 830 C298 862 247 887 213 912 C180 937 154 968 109 979 C64 991 -19 997 -57 979 C-94 962 -102 910 -116 876 C-131 842 -158 805 -145 777 C-132 748 -78 717 -36 705 C5 692 53 699 104 701 C154 703 234 696 268 717 C302 739 316 798 307 830Z" />
+              <path d="M234 830 C230 856 219 879 198 903 C177 927 142 968 107 972 C72 977 19 946 -14 929 C-48 912 -80 895 -95 871 C-110 847 -119 809 -104 787 C-90 765 -41 755 -6 740 C29 725 68 694 105 695 C142 696 197 723 218 745 C240 768 237 804 234 830Z" />
             </g>
           </g>
         </svg>
 
         <div class="wrap hero">
           <div class="hero-grid">
-            <div>
+            <div class="hero-copy">
               <p class="eyebrow">Benthyo · dive chart and logbook</p>
               <h1 id="hero-title">Know what is below the surface.</h1>
               <p class="lede">
@@ -73,103 +75,112 @@
                 <a class="btn btn-signal" href="#get-the-app">Get the app</a>
                 <a class="btn btn-quiet" href="#closer">See the product</a>
               </div>
-              <p class="hero-note">Free. No ads, no subscription in the app.</p>
+              <p class="hero-note">Free. No ads, no subscription in the app. iPhone at launch, Android in closed testing.</p>
               <p class="hero-explore">
-                <a href="/explore">Explore 50,000 dive sites, wrecks and dive centres on the chart &rarr;</a>
+                <a href="/explore">Explore 36,520 dive sites, 13,490 registry wrecks and 2,965 dive centres on the chart &rarr;</a>
               </p>
 
               <!-- the sounding: the app's own depth scale, 0 to 60 m -->
-              <div class="sounding" aria-hidden="true">
-                <div class="ruler">
+              <div class="sounding">
+                <div class="ruler" aria-hidden="true">
                   <div class="mark"><span>38.4 m</span></div>
                 </div>
-                <div class="scale"><span>0 m</span><span>30</span><span>60 m</span></div>
+                <div class="scale" aria-hidden="true"><span>0 m</span><span>30</span><span>60 m</span></div>
+                <p class="sounding-note">Logged max depth of the last dive, on the app's 0&ndash;60&nbsp;m&nbsp;scale.</p>
               </div>
             </div>
-            <div class="hero-phone">
+            <div class="hero-phone" data-parallax="0.05">
               <div class="phone">
-                <div class="win">
-                  <img src="assets/shot-chart.jpg" width="660" height="1434" alt="The Benthyo dive chart with a dive site open: depth, level and sea conditions." />
+                <div class="win app-win" id="app-demo">
+                  <img class="app-fallback" src="assets/shot-hero.jpg" width="660" height="1434" alt="The Benthyo app open on the Ustica Secca della Colobbara record: advanced reef, 5–45 m, boat access, and divers who logged it." />
                 </div>
               </div>
+              <p class="hero-demo-note">The app, running here. Pick a tab, open a site, log a dive.</p>
             </div>
           </div>
         </div>
       </section>
 
       <!-- ------------------------------------------------------------ reasons -->
-      <section class="section section-salt" id="reasons" aria-labelledby="reasons-title">
+      <section class="section section-salt section-reasons" id="reasons" aria-labelledby="reasons-title">
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">Three reasons</p>
             <h2 id="reasons-title">Built for the boat, not the browser.</h2>
             <p>
-              The chart is the product. The logbook is what you keep. Neither one stops
-              working when the signal does.
+              The chart is the product. The logbook is what you keep, and it keeps working
+              when the signal does.
             </p>
           </div>
+        </div>
 
-          <div class="reasons">
-            <article class="reason">
-              <p class="num">01</p>
-              <h3>Read the seabed before you book the boat</h3>
-              <p>
-                Bathymetric contours on a dark sea chart, a street map behind the same
-                points, and every site carrying its depth range, its level and the
-                conditions other divers logged there.
-              </p>
-              <div class="phone">
-                <div class="win"><img src="assets/shot-site.jpg" width="660" height="1434" alt="A dive site in Benthyo with its depth, level, access and the marine forecast." /></div>
+        <div class="reason-stack">
+          <article class="reason-panel">
+            <div class="wrap reason-inner">
+              <div class="reason-copy">
+                <p class="num">01</p>
+                <h3>Read the seabed before you book the boat</h3>
+                <p>
+                  Bathymetric contours on a dark sea chart, a street map behind the same
+                  points, and every site carrying its depth range, its level and the
+                  conditions other divers logged there.
+                </p>
               </div>
-            </article>
+              <div class="phone">
+                <div class="win"><img loading="lazy" src="assets/shot-map.jpg" width="660" height="1434" alt="The Benthyo chart over the Tyrrhenian Sea, with dive sites grouped by area." /></div>
+              </div>
+            </div>
+          </article>
 
-            <article class="reason">
-              <p class="num">02</p>
-              <h3>Keep the dive when the signal drops</h3>
-              <p>
-                One slider and one tap for the common dive. Your logbook is cached on the
-                phone, and edits queue offline with a visible list of what has not reached
-                the server yet.
-              </p>
-              <div class="phone">
-                <div class="win"><img src="assets/shot-offline.jpg" width="660" height="1434" alt="The Benthyo logbook with changes waiting to sync." /></div>
+          <article class="reason-panel">
+            <div class="wrap reason-inner">
+              <div class="reason-copy">
+                <p class="num">02</p>
+                <h3>Keep the dive when the signal drops</h3>
+                <p>
+                  One slider and one tap for the common dive. Your logbook is cached on the
+                  phone, so the dives you already have stay open offshore, and anything you
+                  change syncs when you are back.
+                </p>
               </div>
-            </article>
+              <div class="phone">
+                <div class="win"><img loading="lazy" src="assets/shot-offline.jpg" width="660" height="1434" alt="The Benthyo logbook offline, showing 16 saved dives." /></div>
+              </div>
+            </div>
+          </article>
 
-            <article class="reason">
-              <p class="num">03</p>
-              <h3>Name what you saw</h3>
-              <p>
-                Photograph a fish and get a proposed species, then tick it off on the dive.
-                Your life list keeps everything you have ever logged, each sighting with the
-                dive it belongs to.
-              </p>
-              <div class="phone">
-                <div class="win"><img src="assets/shot-species.jpg" width="660" height="1434" alt="A species page in Benthyo with its photo and the best months to see it." /></div>
+          <article class="reason-panel">
+            <div class="wrap reason-inner">
+              <div class="reason-copy">
+                <p class="num">03</p>
+                <h3>Name what you saw</h3>
+                <p>
+                  Photograph a fish and get a proposed species, then tick it off on the dive.
+                  Your life list keeps everything you have ever logged, each sighting with the
+                  dive it belongs to.
+                </p>
               </div>
-            </article>
-          </div>
+              <div class="phone">
+                <div class="win"><img loading="lazy" src="assets/shot-species.jpg" width="660" height="1434" alt="A species page in Benthyo with its photo and the best months to see it." /></div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ----------------------------------------------------------- atmosphere -->
+      <section class="depth-band" aria-label="The reef">
+        <img src="assets/reef.jpg" width="1920" height="1440" alt="" loading="lazy" />
+        <div class="wrap depth-band-inner">
+          <p class="eyebrow">The water, not the feed</p>
+          <p class="depth-quote">A chart is only as good as the seabed under it.</p>
+          <p class="depth-credit">Photo: Amanda Meyer, U.S. Fish and Wildlife Service · public domain</p>
         </div>
       </section>
 
       <!-- ----------------------------------------------------------- showcase -->
-      <section class="band band-dark section" id="closer" aria-labelledby="closer-title">
-        <svg class="field" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <g fill="none" stroke="#4d7e77" stroke-opacity="0.24">
-            <g transform="translate(60,120) rotate(6)">
-              <ellipse rx="360" ry="230" stroke-width="1.3" />
-              <ellipse rx="286" ry="184" stroke-width="1.3" />
-              <ellipse rx="212" ry="138" stroke-width="1.3" />
-              <ellipse rx="138" ry="90" stroke-width="1.3" />
-            </g>
-            <g transform="translate(1330,820) rotate(-7)">
-              <ellipse rx="340" ry="216" stroke-width="1.2" />
-              <ellipse rx="262" ry="168" stroke-width="1.2" />
-              <ellipse rx="184" ry="120" stroke-width="1.2" />
-            </g>
-          </g>
-        </svg>
-        <div class="wrap" style="position: relative">
+      <section class="band band-dark section section-look" id="closer" aria-labelledby="closer-title">
+        <div class="wrap">
           <div class="rule-draw"></div>
           <div class="section-head">
             <p class="eyebrow">A closer look</p>
@@ -180,31 +191,69 @@
               with.
             </p>
           </div>
+        </div>
 
-          <div class="gallery">
-            <figure class="frame">
+        <div class="look-stack">
+          <figure class="look-panel">
+            <div class="wrap look-inner">
+              <figcaption>
+                <span class="num">01</span>
+                <h3>Depth profile, gas, marine life</h3>
+                <p>One dive, one page: the profile, the gas, the photos and every species you spotted.</p>
+              </figcaption>
               <div class="phone">
-                <div class="win"><img src="assets/shot-dive.jpg" width="660" height="1434" alt="A dive in Benthyo with its depth profile, gas, marine life and photos." /></div>
+                <div class="win"><img loading="lazy" src="assets/shot-dive.jpg" width="660" height="1434" alt="A dive in Benthyo with its depth profile, gas, marine life and photos." /></div>
               </div>
-              <figcaption>Depth profile, gas, marine life</figcaption>
-            </figure>
-            <figure class="frame">
+            </div>
+          </figure>
+          <figure class="look-panel">
+            <div class="wrap look-inner">
+              <figcaption>
+                <span class="num">02</span>
+                <h3>The trip, day by day</h3>
+                <p>Route, stops and dives on one timeline, so the trip survives the return flight.</p>
+              </figcaption>
               <div class="phone">
-                <div class="win"><img src="assets/shot-trip.jpg" width="660" height="1434" alt="A dive trip in Benthyo: the route and the dives on it, day by day." /></div>
+                <div class="win"><img loading="lazy" src="assets/shot-trip.jpg" width="660" height="1434" alt="A dive trip in Benthyo: the route and the dives on it, day by day." /></div>
               </div>
-              <figcaption>The trip, day by day</figcaption>
-            </figure>
-            <figure class="frame">
+            </div>
+          </figure>
+          <figure class="look-panel">
+            <div class="wrap look-inner">
+              <figcaption>
+                <span class="num">03</span>
+                <h3>Dive with your people</h3>
+                <p>Dives and photos from the divers you follow, without a feed that keeps score.</p>
+              </figcaption>
               <div class="phone">
-                <div class="win"><img src="assets/shot-feed.jpg" width="660" height="1434" alt="The Benthyo feed: dives and photos from the divers you follow." /></div>
+                <div class="win"><img loading="lazy" src="assets/shot-feed.jpg" width="660" height="1434" alt="The Benthyo feed: dives and photos from the divers you follow." /></div>
               </div>
-              <figcaption>Dive with your people</figcaption>
-            </figure>
-            <figure class="frame">
-              <div class="phone">
-                <div class="win"><img src="assets/shot-quicklog.jpg" width="660" height="1434" alt="Quick log in Benthyo: site, depth, duration and one tap to save." /></div>
-              </div>
-              <figcaption>Log in under a minute</figcaption>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <!-- --------------------------------------------------------- dive centre -->
+      <section class="section section-surface" id="for-centres" aria-labelledby="centres-title">
+        <div class="wrap">
+          <div class="operator">
+            <div class="operator-copy">
+              <p class="eyebrow">For dive centres and clubs</p>
+              <h2 id="centres-title">Run the operation, not the spreadsheet.</h2>
+              <p class="lede">
+                The operator dashboard keeps customers, trip slots and rental gear in one
+                place, and shows which sites and species your divers are logging.
+              </p>
+              <ul class="operator-list">
+                <li><b>Customers and trips</b><span>Bookings, trip slots and gear, without a second system.</span></li>
+                <li><b>Your pages</b><span>Claim the centre record, correct the details and add your own sites.</span></li>
+                <li><b>What divers see</b><span>Species and site activity from the dives logged with you.</span></li>
+              </ul>
+              <a class="btn btn-signal" href="https://benthyo-dashboard.pages.dev" target="_blank" rel="noopener">Open the operator dashboard</a>
+            </div>
+            <figure class="operator-shot">
+              <img loading="lazy" src="assets/dashboard.jpg" width="1200" height="750" alt="The Benthyo operator dashboard: sightings, dive sites, species and customers at a glance." />
+              <figcaption>Demo data. The dashboard runs beside the app, under the same account.</figcaption>
             </figure>
           </div>
         </div>
@@ -240,8 +289,8 @@
             <details>
               <summary>Does it work offline?</summary>
               <p class="a">
-                The logbook does, including edits and deletes, with a visible list of what has
-                not reached the server yet. Map tiles you have already opened stay cached. A
+                The logbook does: the dives you already have stay open, and changes sync
+                when the signal returns. Map tiles you have already opened stay cached. A
                 full offline map download is not in the first release.
               </p>
             </details>
@@ -279,47 +328,37 @@
       <section class="band band-dark download" id="get-the-app" aria-labelledby="dl-title">
         <svg class="field" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <g fill="none" stroke="#4d7e77" stroke-opacity="0.3">
-            <g transform="translate(720,260)">
-              <ellipse rx="360" ry="180" stroke-width="1.3" />
-              <ellipse rx="280" ry="140" stroke-width="1.3" />
-              <ellipse rx="200" ry="100" stroke-width="1.3" />
-              <ellipse rx="120" ry="60" stroke-width="1.3" />
+            <g data-drift="-10">
+              <path d="M1080 260 C1083 322 1006 372 897 396 C788 420 628 419 536 402 C445 385 383 351 396 310 C409 269 508 234 611 210 C714 186 879 174 968 191 C1057 208 1077 198 1080 260Z" />
+              <path d="M1004 260 C1000 302 918 329 829 345 C740 361 604 363 533 349 C462 335 421 307 438 278 C455 249 544 226 625 213 C706 200 828 195 901 208 C974 221 1008 218 1004 260Z" />
+              <path d="M908 260 C911 285 854 302 789 311 C724 320 630 320 583 311 C536 302 519 286 536 270 C553 254 611 241 665 234 C719 227 797 223 845 231 C893 239 905 235 908 260Z" />
+              <path d="M792 260 C790 274 758 279 726 283 C694 287 653 287 632 282 C611 277 607 269 620 261 C633 253 662 246 686 243 C710 240 744 241 764 245 C784 249 793 246 792 260Z" />
             </g>
           </g>
         </svg>
         <div class="wrap" style="position: relative">
-          <p class="eyebrow">Free on iPhone and Android</p>
+          <p class="eyebrow">iPhone at launch · Android in closed testing</p>
           <h2 id="dl-title">Take the chart with you.</h2>
           <p class="lede">
-            Read the seabed, log the dive, keep the marine life. Benthyo is in review for the
-            App Store, and Android is in closed testing.
+            Benthyo is in review for the App Store, and the Android build is in closed
+            testing. Join the beta and we will send the link when your platform is ready.
           </p>
 
-          <!-- TODO(owner): at launch, turn these into <a href="..."> with the real
-               App Store and Google Play listing URLs and drop the "soon" tag. -->
           <div class="stores">
-            <span class="store" aria-disabled="true" role="img" aria-label="App Store, coming soon">
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M16.4 12.9c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-2.9-.8-1.5 0-2.9.9-3.7 2.2-1.6 2.7-.4 6.7 1.1 8.9.7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7 1.3 0 1.7.7 2.9.7 1.2 0 2-1.1 2.7-2.2.9-1.2 1.2-2.4 1.2-2.5-.1 0-2.4-.9-2.4-3.5z" />
-                <path d="M14.4 6.3c.6-.8 1-1.9.9-3-.9 0-2 .6-2.6 1.3-.6.7-1.1 1.8-.9 2.9 1 .1 2-.5 2.6-1.2z" />
-              </svg>
-              <span><b>App Store</b><small>iPhone · soon</small></span>
-            </span>
-            <span class="store" aria-disabled="true" role="img" aria-label="Google Play, coming soon">
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M4.4 2.6c-.3.3-.4.6-.4 1.1v16.6c0 .5.2.8.5 1.1l9.6-9.4-9.7-9.4z" opacity=".55" />
-                <path d="M17.9 8.9 6.2 2.2c-.4-.2-.8-.2-1.1 0l9.5 9.3 3.3-2.6z" />
-                <path d="M17.9 15.1l-3.3-2.6-9.5 9.3c.3.2.7.2 1.1 0l11.7-6.7z" />
-              </svg>
-              <span><b>Google Play</b><small>Android · closed testing</small></span>
-            </span>
+            <img class="store-badge" src="assets/appstore.svg" width="120" height="40" alt="Download on the App Store — in review" />
+            <img class="store-badge" src="assets/googleplay.png" width="104" height="40" alt="Get it on Google Play — closed testing" />
           </div>
+          <p class="store-note">
+            <a class="btn btn-signal" href="mailto:hello@benthyo.com?subject=Join%20the%20Benthyo%20beta">Join the beta</a>
+          </p>
         </div>
       </section>
     </main>
 
     <!--#footer-->
     <!--#dock-->
+    <script src="/assets/app-demo.js" defer></script>
+    <script src="/assets/home.js" defer></script>
     <script src="/assets/site.js" defer></script>
   </body>
 </html>

@@ -7,8 +7,3 @@
 /dive-sites/*       /dive-sites   200
 /pages/*            /centres      200
 /species/*          /species      200
-
-# Owned by the dashboard app.
-/privacy            https://benthyo-dashboard.pages.dev/privacy                     301
-/terms              https://benthyo-dashboard.pages.dev/terms                       301
-/account-deletion   https://benthyo-dashboard.pages.dev/account-deletion            301

@@ -20,8 +20,10 @@ const files = [
   '404.html',
   'robots.txt', '_redirects', '_headers',
   'assets/styles.css', 'assets/explore.css', 'assets/explore.js', 'assets/catalog.js', 'assets/site.js',
+  'assets/home.js',
+  'assets/app-demo.css', 'assets/app-demo.js',
   'assets/demo.js',
-  'assets/favicon.svg', 'assets/logo.svg',
+  'assets/favicon.svg', 'assets/logo.svg', 'assets/appstore.svg', 'assets/googleplay.png',
 ];
 for (const f of files) {
   const src = path.join(here, f);

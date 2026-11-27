@@ -32,9 +32,9 @@
   };
 
   var KIND_COLOR = {
-    dive_site: '#67e0d2',
+    dive_site: '#7ad6d0',
     wreck_registry: '#ff9d6e',
-    operators: '#8ab4ff',
+    operators: '#5cbfb8',
   };
 
   var REGION_NAMES = (function () {
@@ -54,6 +54,10 @@
     meta: null,
     tab: 'dive_site',
     query: '',
+    depth: 'all',
+    near: null,
+    limit: 80,
+    allGroups: false,
     kinds: {
       dive_site: { rows: [], markers: [], group: null },
       wreck_registry: { rows: [], markers: [], group: null },
@@ -72,6 +76,9 @@
     lede: document.getElementById('explore-lede'),
     perf: document.getElementById('explore-perf'),
     baseButtons: Array.prototype.slice.call(document.querySelectorAll('.explore-basemap [data-base]')),
+    depthBox: document.getElementById('depth-filter'),
+    depthButtons: Array.prototype.slice.call(document.querySelectorAll('[data-depth]')),
+    nearBtn: document.getElementById('near-me'),
     mapWrap: document.getElementById('map'),
   };
 
@@ -107,6 +114,31 @@
     return lo + '–' + (max == null ? '?' : max) + ' m';
   }
 
+  // Filters run on the deepest stated number: a 40 m wall is not a 5 m reef
+  // because the flat top is at 5.
+  function depthOk(row) {
+    if (state.depth === 'all') return true;
+    var d = row[8] == null ? row[7] : row[8];
+    if (d == null) return false;
+    if (state.depth === '0-18') return d <= 18;
+    if (state.depth === '18-30') return d > 18 && d <= 30;
+    if (state.depth === '30-45') return d > 30 && d <= 45;
+    return d > 45;
+  }
+
+  function kmBetween(aLat, aLng, bLat, bLng) {
+    var rad = Math.PI / 180;
+    var dLat = (bLat - aLat) * rad;
+    var dLng = (bLng - aLng) * rad;
+    var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 6371 * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+  }
+
+  function kmLabel(km) {
+    return km < 10 ? km.toFixed(1) + ' km' : num(Math.round(km)) + ' km';
+  }
+
   function raf() {
     return new Promise(function (resolve) {
       requestAnimationFrame(function () { resolve(); });
@@ -131,23 +163,33 @@
     });
 
     state.map.createPane('bathy');
+    state.map.createPane('imagery');
+    state.map.createPane('street');
     state.map.createPane('labels');
-    // Same two basemaps as the catalogue: the ocean chart inverted to a dark
-    // seabed, and a dark locator street map, each with labels on top.
-    var labels = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+    // One canvas for every marker, with a fat hit tolerance: a 14px dot still
+    // gets a 24px target, and 44px on touch.
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    state.renderer = L.canvas({ padding: 0.4, tolerance: coarse ? 15 : 5 });
+    // The ocean chart stops at zoom 9 (past that Esri serves "map data not yet
+    // available"); from 10 in, the base becomes real imagery, which is the
+    // useful thing on a dive: the reef edge and the entry point.
+    var labels = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places_Alternate/MapServer/tile/{z}/{y}/{x}';
     state.base.ocean = L.layerGroup([
       L.tileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}',
-        { pane: 'bathy', maxNativeZoom: 13, maxZoom: 17, attribution: 'Esri, GEBCO, NOAA, National Geographic' },
+        { pane: 'bathy', maxZoom: 9, maxNativeZoom: 9, attribution: 'Esri, GEBCO, NOAA, National Geographic' },
+      ),
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        { pane: 'imagery', minZoom: 10, maxNativeZoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics' },
       ),
       L.tileLayer(labels, { pane: 'labels', maxNativeZoom: 19, maxZoom: 17 }),
     ]);
     state.base.street = L.layerGroup([
       L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-        { maxNativeZoom: 19, maxZoom: 17, attribution: 'Esri, HERE, Garmin, © OpenStreetMap contributors' },
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        { pane: 'street', maxNativeZoom: 18, attribution: 'Esri, HERE, Garmin, © OpenStreetMap contributors' },
       ),
-      L.tileLayer(labels, { maxNativeZoom: 19, maxZoom: 17 }),
     ]);
     state.base.ocean.addTo(state.map);
   }
@@ -173,7 +215,7 @@
         '<span class="pop-meta">' + esc(opMeta) + '</span>' +
         (row[7] ? '<span class="pop-meta">Unclaimed listing</span>' : '') +
         '<span class="pop-src">Source: ' + esc(sourceLabel(row[6])) + '</span>' +
-        '<a class="pop-link" href="/#get-the-app">Open in the app</a>'
+        '<a class="pop-link" href="' + esc('/pages/' + row[8] + '-' + row[3]) + '">Open the record</a>'
       );
     }
     var meta = [countryName(row[4]), row[5], (row[6] || '').replace(/_/g, ' '), depthRange(row[7], row[8])]
@@ -189,20 +231,29 @@
       '<span class="pop-meta">' + esc(meta) + '</span>' +
       '<span class="pop-meta">' + esc(badge) + '</span>' +
       '<span class="pop-src">Source: ' + esc(sourceLabel(row[11])) + '</span>' +
-      '<a class="pop-link" href="/#get-the-app">Open in the app</a>'
+      '<a class="pop-link" href="' + esc('/dive-sites/' + (row[4] || 'XX').toLowerCase() + '/' + row[12] + '-' + row[3]) + '">Open the record</a>'
     );
   }
 
   function makeMarker(row, kind) {
     var marker = L.circleMarker([row[0], row[1]], {
-      radius: kind === 'operators' ? 5 : 4.5,
-      weight: 1,
-      color: '#041820',
+      radius: 7,
+      weight: 2,
+      color: '#eef4f3',
       fillColor: KIND_COLOR[kind],
-      fillOpacity: 0.82,
+      fillOpacity: 1,
+      renderer: state.renderer,
     });
     marker._row = row;
     marker._kind = kind;
+    // The tooltip is built on first hover: 50k bound tooltips is a lot of
+    // objects for a phone to hold before anyone points at one.
+    marker.on('mouseover', function () {
+      if (!marker.getTooltip()) marker.bindTooltip(row[2], { direction: 'top', offset: [0, -8], className: 'pin-tip' });
+      marker.openTooltip();
+    });
+    marker.on('popupopen', function () { marker.setStyle({ color: '#7ad6d0', weight: 3 }); });
+    marker.on('popupclose', function () { marker.setStyle({ color: '#eef4f3', weight: 2 }); });
     return marker;
   }
 
@@ -218,9 +269,11 @@
       showCoverageOnHover: false,
       removeOutsideVisibleBounds: true,
       iconCreateFunction: function (cluster) {
+        var n = cluster.getChildCount();
+        var tier = n < 10 ? '' : n < 200 ? ' cluster-m' : ' cluster-l';
         return L.divIcon({
-          html: '<span>' + cluster.getChildCount().toLocaleString('en-US') + '</span>',
-          className: 'cluster',
+          html: '<span>' + n.toLocaleString('en-US') + '</span>',
+          className: 'cluster' + tier,
           iconSize: null,
         });
       },
@@ -261,6 +314,7 @@
     var bucket = state.kinds[kind];
     if (!bucket.group) {
       await buildGroup(kind);
+      bucket.appliedDepth = 'all';
     }
 
     Object.keys(state.kinds).forEach(function (k) {
@@ -273,8 +327,11 @@
       }
     });
 
+    applyDepthFilter();
+
+    var visible = visibleRows(kind).length;
     el.status.textContent =
-      bucket.rows.length.toLocaleString('en-US') + ' ' +
+      visible.toLocaleString('en-US') + ' ' +
       (kind === 'operators' ? 'dive centres' : kind === 'wreck_registry' ? 'registry wrecks' : 'dive sites') +
       ' on the map';
   }
@@ -336,10 +393,18 @@
     );
   }
 
+  function visibleRows(kind) {
+    var rows = state.kinds[kind].rows;
+    if (kind === 'operators' || state.depth === 'all') return rows;
+    return rows.filter(depthOk);
+  }
+
   function renderGroups(kind) {
     var rows = state.kinds[kind].rows;
-    var groups = countryGroups(rows);
-    var html = groups.slice(0, 40).map(function (g) {
+    var visible = visibleRows(kind);
+    var groups = countryGroups(visible);
+    var shown = state.allGroups ? groups : groups.slice(0, 40);
+    var html = shown.map(function (g) {
       return (
         '<button type="button" class="explore-group" data-country="' + esc(g.code) + '" data-kind="' + kind + '">' +
         '<span>' + esc(countryName(g.code)) + '</span>' +
@@ -347,15 +412,20 @@
         '</button>'
       );
     }).join('');
-    el.body.innerHTML = html || '<p class="explore-empty">No records.</p>';
-    el.status.textContent = groups.length + ' countries · ' + num(rows.length) + ' records · pick one to zoom';
+    if (!state.allGroups && groups.length > 40) {
+      html += '<button type="button" class="explore-more" data-more-groups>Show all ' + groups.length + ' countries</button>';
+    }
+    el.body.innerHTML = html || '<p class="explore-empty">Nothing in this depth band. Widen it, or clear it.</p>';
+    el.status.textContent = groups.length + ' countries · ' + num(visible.length) +
+      (state.depth === 'all' ? ' records' : ' records in this depth band') + ' · pick one to zoom';
   }
 
   function renderSiteResults(kind, q) {
     var rows = state.kinds[kind].rows;
     var matcher = kind === 'operators' ? matchesOperator : matchesSite;
     var hits = [];
-    for (var i = 0; i < rows.length && hits.length < 80; i++) {
+    for (var i = 0; i < rows.length; i++) {
+      if (!depthOk(rows[i])) continue;
       if (matcher(rows[i], q)) hits.push(i);
     }
     if (!hits.length) {
@@ -363,14 +433,17 @@
       el.status.textContent = 'No matches';
       return;
     }
-    el.body.innerHTML = hits.map(function (i) {
+    var shown = hits.slice(0, state.limit);
+    el.body.innerHTML = shown.map(function (i) {
       var row = rows[i];
       var meta = kind === 'operators'
         ? [countryName(row[4]), (row[5] || '').replace(/_/g, ' ')].filter(Boolean).join(' · ')
         : [countryName(row[4]), row[5], (row[6] || '').replace(/_/g, ' '), depthRange(row[7], row[8])].filter(Boolean).join(' · ');
       return resultRow(kind, i, row[2], meta);
-    }).join('');
-    el.status.textContent = 'Showing ' + hits.length + (hits.length === 80 ? '+' : '') + ' matches';
+    }).join('') + (hits.length > shown.length
+      ? '<button type="button" class="explore-more" data-more>Show ' + num(Math.min(80, hits.length - shown.length)) + ' more</button>'
+      : '');
+    el.status.textContent = 'Showing ' + num(shown.length) + ' of ' + num(hits.length) + ' matches';
   }
 
   function renderSpecies(q) {
@@ -378,28 +451,113 @@
     var hits = [];
     var i;
     if (!q) {
-      for (i = 0; i < rows.length && hits.length < 60; i++) {
+      for (i = 0; i < rows.length; i++) {
         if (rows[i][5]) hits.push(i);
       }
-      if (!hits.length) for (i = 0; i < rows.length && hits.length < 60; i++) hits.push(i);
+      for (i = 0; i < rows.length; i++) {
+        if (!rows[i][5]) hits.push(i);
+      }
       el.status.textContent = num(rows.length) + ' species in the catalogue · search to filter';
     } else {
-      for (i = 0; i < rows.length && hits.length < 80; i++) {
+      for (i = 0; i < rows.length; i++) {
         if (matchesSpecies(rows[i], q)) hits.push(i);
       }
       el.status.textContent = hits.length
-        ? 'Showing ' + hits.length + (hits.length === 80 ? '+' : '') + ' species'
+        ? 'Showing ' + num(Math.min(state.limit, hits.length)) + ' of ' + num(hits.length) + ' species'
         : 'No species match “' + q + '”';
     }
     if (!hits.length) {
       el.body.innerHTML = '<p class="explore-empty">No species match “' + esc(q) + '”.</p>';
       return;
     }
-    el.body.innerHTML = hits.map(function (index) {
+    var shown = hits.slice(0, state.limit);
+    el.body.innerHTML = shown.map(function (index) {
       var row = rows[index];
       var meta = [row[2], row[7]].filter(Boolean).join(' · ') || row[1];
       return resultRow('species', index, row[1], meta);
-    }).join('');
+    }).join('') + (hits.length > shown.length
+      ? '<button type="button" class="explore-more" data-more>Show ' + num(Math.min(80, hits.length - shown.length)) + ' more</button>'
+      : '');
+  }
+
+  function renderNear() {
+    var kind = state.tab;
+    var list = state.near || [];
+    var rows = state.kinds[kind].rows;
+    var shown = list.slice(0, state.limit);
+    el.body.innerHTML = shown.map(function (hit) {
+      var row = rows[hit.i];
+      var meta = [
+        kmLabel(hit.km),
+        kind === 'operators'
+          ? (row[5] || '').replace(/_/g, ' ')
+          : depthRange(row[7], row[8]),
+      ].filter(Boolean).join(' · ');
+      return resultRow(kind, hit.i, row[2], meta);
+    }).join('') + (list.length > shown.length
+      ? '<button type="button" class="explore-more" data-more>Show ' + num(Math.min(80, list.length - shown.length)) + ' more</button>'
+      : '');
+    el.status.textContent = list.length
+      ? num(list.length) + ' nearest from your location'
+      : 'Nothing charted near that location.';
+  }
+
+  function applyDepthFilter() {
+    var kind = state.tab;
+    if (kind === 'operators' || kind === 'species') return;
+    var bucket = state.kinds[kind];
+    if (!bucket.group) return;
+    if ((bucket.appliedDepth || 'all') === state.depth) return;
+    bucket.group.clearLayers();
+    if (state.depth === 'all') {
+      bucket.group.addLayers(bucket.markers);
+    } else {
+      var keep = [];
+      for (var i = 0; i < bucket.rows.length; i++) {
+        if (depthOk(bucket.rows[i])) keep.push(bucket.markers[i]);
+      }
+      bucket.group.addLayers(keep);
+    }
+    bucket.appliedDepth = state.depth;
+  }
+
+  function nearMe() {
+    if (state.tab === 'species') return;
+    if (!navigator.geolocation) {
+      el.status.textContent = 'This browser will not share a location. Search by country instead.';
+      return;
+    }
+    var kind = state.tab;
+    el.nearBtn.disabled = true;
+    el.status.textContent = 'Finding you…';
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        var lat = pos.coords.latitude;
+        var lng = pos.coords.longitude;
+        var rows = state.kinds[kind].rows;
+        var list = [];
+        for (var i = 0; i < rows.length; i++) {
+          if (!depthOk(rows[i])) continue;
+          list.push({ i: i, km: kmBetween(lat, lng, rows[i][0], rows[i][1]) });
+        }
+        list.sort(function (a, b) { return a.km - b.km; });
+        state.near = list.slice(0, 40);
+        state.query = '';
+        state.limit = 80;
+        el.q.value = '';
+        renderPanel();
+        var box = L.latLngBounds(state.near.slice(0, 10).map(function (hit) {
+          return [rows[hit.i][0], rows[hit.i][1]];
+        }));
+        if (box.isValid()) state.map.fitBounds(box, { padding: [40, 40], maxZoom: 9 });
+        el.nearBtn.disabled = false;
+      },
+      function () {
+        el.status.textContent = 'No location shared. Search by country instead.';
+        el.nearBtn.disabled = false;
+      },
+      { timeout: 9000, maximumAge: 60000 },
+    );
   }
 
   function renderPanel() {
@@ -410,6 +568,7 @@
       return;
     }
     if (state.query) renderSiteResults(state.tab, state.query);
+    else if (state.near) renderNear();
     else renderGroups(state.tab);
   }
 
@@ -475,8 +634,14 @@
       throw new Error('snapshot fetch failed');
     }
     var parsed = await Promise.all(responses.map(function (r) { return r.json(); }));
-    state.sites = parsed[0];
-    state.operators = parsed[1];
+    // Two rows arrived from an open import with a placeholder instead of a
+    // name ("a", "inland"). They are not sites and must not reach the map.
+    function usable(row) {
+      var n = (row[2] || '').trim();
+      return n.length > 1 && n.toLowerCase() !== 'inland';
+    }
+    state.sites = parsed[0].filter(usable);
+    state.operators = parsed[1].filter(usable);
     state.species = parsed[2];
     state.meta = parsed[3];
     state.perf = performance.now() - t0;
@@ -485,21 +650,27 @@
     state.kinds.wreck_registry.rows = state.sites.filter(function (r) { return r[9] === 'wreck_registry'; });
     state.kinds.operators.rows = state.operators;
 
-    var countries = {};
+    var diveCodes = {};
+    var wreckCodes = {};
     var international = 0;
     for (var i = 0; i < state.sites.length; i++) {
       var code = state.sites[i][4];
       if (!code || code === 'XX') international++;
-      else countries[code] = 1;
+      else if (state.sites[i][9] === 'dive_site') diveCodes[code] = 1;
+      else wreckCodes[code] = 1;
     }
-    var countryCount = Object.keys(countries).length;
+    var diveCountryCount = Object.keys(diveCodes).length;
+    var wreckOnly = Object.keys(wreckCodes).filter(function (c) { return !diveCodes[c]; }).length;
 
+    // 201 countries is sites plus wrecks; say which is which rather than
+    // print two different country counts on one screen.
     el.lede.textContent =
-      num(state.kinds.dive_site.rows.length) + ' dive sites and ' +
-      num(state.kinds.wreck_registry.rows.length) + ' registry wrecks in ' + countryCount +
-      ' countries' + (international ? ' and international waters' : '') +
-      ', plus ' + num(state.operators.length) + ' dive centres and ' +
-      num(state.species.length) + ' marine species. Search, then open a record on the map.';
+      num(state.kinds.dive_site.rows.length) + ' dive sites in ' + diveCountryCount + ' countries, ' +
+      num(state.kinds.wreck_registry.rows.length) + ' registry wrecks' +
+      (wreckOnly ? ' (' + wreckOnly + ' more countries hold wrecks but no charted site yet)' : '') +
+      ', ' + num(state.operators.length) + ' dive centres and ' + num(state.species.length) +
+      ' marine species. ' + num(international) + ' records sit in international waters. ' +
+      'Search, then open a record on the map.';
 
     el.perf.textContent =
       'Loaded ' + num(state.sites.length) + ' sites, ' + num(state.operators.length) +
@@ -514,6 +685,9 @@
     el.form.addEventListener('submit', function (e) {
       e.preventDefault();
       state.query = el.q.value.trim().toLowerCase();
+      state.near = null;
+      state.limit = 80;
+      state.allGroups = false;
       renderPanel();
     });
 
@@ -522,16 +696,40 @@
       clearTimeout(debounce);
       debounce = setTimeout(function () {
         state.query = el.q.value.trim().toLowerCase();
+        state.near = null;
+        state.limit = 80;
+        state.allGroups = false;
         renderPanel();
       }, 180);
     });
 
+    el.depthButtons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        state.depth = button.dataset.depth;
+        state.limit = 80;
+        state.allGroups = false;
+        el.depthButtons.forEach(function (b) {
+          b.setAttribute('aria-pressed', b === button ? 'true' : 'false');
+        });
+        applyDepthFilter();
+        renderPanel();
+      });
+    });
+
+    el.nearBtn.addEventListener('click', nearMe);
+
     el.tabs.forEach(function (button) {
       button.addEventListener('click', function () {
         state.tab = button.dataset.tab;
+        state.limit = 80;
+        state.allGroups = false;
+        state.near = null;
         el.tabs.forEach(function (b) {
           b.setAttribute('aria-pressed', b === button ? 'true' : 'false');
         });
+        var spatial = state.tab === 'dive_site' || state.tab === 'wreck_registry';
+        el.depthBox.hidden = !spatial;
+        el.nearBtn.hidden = state.tab === 'species';
         renderPanel();
         if (state.tab !== 'species') {
           showKind(state.tab);
@@ -540,6 +738,16 @@
     });
 
     el.body.addEventListener('click', function (e) {
+      if (e.target.closest('[data-more]')) {
+        state.limit += 80;
+        renderPanel();
+        return;
+      }
+      if (e.target.closest('[data-more-groups]')) {
+        state.allGroups = true;
+        renderPanel();
+        return;
+      }
       var result = e.target.closest('.result');
       if (result) {
         var index = Number(result.dataset.index);
