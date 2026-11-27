@@ -321,7 +321,9 @@ section[id] { scroll-margin-top: 80px; }
 .phone .win > img { width: 100%; height: auto; }
 
 .hero-phone { display: flex; flex-direction: column; align-items: center; }
-.hero-phone .phone { width: 320px; }
+/* The hero band clips at its edges, so a 320 px frame on a 320 px phone loses
+   its right side. Never outgrow the column. */
+.hero-phone .phone { width: min(320px, 100%); }
 .hero-demo-note {
   margin: 15px 0 0;
   max-width: 296px;
@@ -1363,6 +1365,8 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 .form { display: grid; gap: 14px; margin-top: 24px; max-width: 620px; }
 .form label { display: grid; gap: 6px; font-size: 13px; color: var(--ink3); }
 .form input, .form textarea, .form select {
+  width: 100%;
+  min-width: 0;
   background: var(--raised);
   border: 1px solid var(--rule-dark);
   border-radius: var(--radius-control);
@@ -1608,7 +1612,9 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 }
 
 @media (max-width: 760px) {
-  .nav-toggle { display: flex; }
+  /* nothing sits to the right of the toggle once the links and the CTA are
+     hidden, so it has to push itself over */
+  .nav-toggle { display: flex; margin-left: auto; }
   .nav-cta { display: none; }
   .nav-links {
     display: none;
@@ -1648,4 +1654,17 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 @media (max-width: 520px) {
   .letter ul { grid-template-columns: 1fr; }
   .footer-cols { grid-template-columns: 1fr; }
+}
+
+/* A short laptop window (1280x610 with browser chrome) otherwise cuts the hero
+   off above its call to action. Pull the hero up so it fits. */
+@media (min-width: 761px) and (max-height: 720px) {
+  .hero-grid { padding-top: 40px; padding-bottom: 56px; }
+}
+
+/* Windows High Contrast removes backgrounds, so a control whose only edge was a
+   fill has no edge at all. Give those an explicit boundary. */
+@media (forced-colors: active) {
+  .nav-split-main { outline: 1px solid CanvasText; }
+  .nav-split-arrow, .dock-x, .gal-x, .gal-open, .link-btn, .base-toggle button { border: 1px solid CanvasText; }
 }
