@@ -29,6 +29,7 @@ import { backfillCountry } from './scripts/backfill-operator-country';
 import { runSpeciesSeedEtl } from './species-seed/index';
 import { runSpeciesWikipediaEtl } from './species-wikipedia/index';
 import { runSpeciesEnrichEtl } from './species-enrich/index';
+import { runSpeciesBlueEtl } from './species-blue/index';
 import { runTavilySpeciesEtl } from './tavily-species/index';
 import { runWikimediaImagesEtl } from './wikimedia-images/index';
 import { runWormsEtl } from './worms/index';
@@ -64,6 +65,8 @@ import { createClient } from '@supabase/supabase-js';
  *      (CC BY-SA; source URL kept in metadata.wikipedia).
  *  11. species-enrich: iNaturalist names (en/it/es) + licensed photos, GBIF
  *      vernaculars + descriptions, only where still empty.
+ *  12. species-blue: species.blue's curated dive catalogue (en/es/fr names,
+ *      size, depth, IUCN, CC-BY photos) for the rows still missing them.
  *
  * Each top-level step is isolated: a failure is logged and the pipeline
  * continues to the next step, so one flaky upstream (e.g. a Tavily 429 or
@@ -279,6 +282,11 @@ export async function runAllDataEtl(): Promise<void> {
   //     descriptions from GBIF. Free, no key, fill-when-empty, tombstoned per
   //     row so it is resumable.
   await step('species-enrich', runSpeciesEnrichEtl);
+
+  // 12. species.blue's curated dive catalogue (en/es/fr names, size, depth,
+  //     IUCN, CC-BY photos) for the species that still miss those. Free public
+  //     PostgREST, fill-when-empty, idempotent.
+  await step('species-blue', runSpeciesBlueEtl);
 
   const elapsed = Date.now() - startedAt;
   if (failures.length > 0) {
