@@ -191,6 +191,7 @@ rationale.
 10. inat:taxon-lookup                 ─ resolve inat_taxon_id; MUST precede the image backfills
 11. images (sequential):              ─ wikimedia:images → inaturalist:images → tavily:species
 12. species-wikipedia                 ─ descriptions + English common names (CC BY-SA, fill-when-empty)
+13. species-enrich                    ─ iNaturalist names (en/it/es) + licensed photos, GBIF vernaculars + descriptions
 ```
 
 Two zero-budget, high-correctness sources were added:

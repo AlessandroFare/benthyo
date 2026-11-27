@@ -152,8 +152,12 @@ export async function runWikimediaImagesEtl(): Promise<void> {
 
   for (const row of species ?? []) {
     const sci = row.scientific_name as string;
-    // Build a search query that's likely to match marine-life photos.
-    const query = `${sci} marine fish underwater photo`;
+    // Search the exact binomial. Appending English words
+    // ("marine fish underwater photo") used to zero out the query for most
+    // species, because Commons file descriptions rarely carry those words;
+    // measured 2026-11-27, the plain binomial returned 5 hits where the old
+    // query returned 0 (Cheilinus fasciatus, Posidonia oceanica).
+    const query = sci;
     try {
       const titles = await searchCommons(query);
       if (titles.length === 0) {

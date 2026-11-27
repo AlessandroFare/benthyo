@@ -184,6 +184,7 @@
 6. **inat:taxon-lookup** — resolves `inat_taxon_id`; MUST run before image backfills.
 7. **image backfills** — `wikimedia` → `inaturalist` → `tavily`, in increasing cost / decreasing quality.
 8. **species-wikipedia** — descriptions + English common names for species still empty (CC BY-SA); runs last so it never overwrites WoRMS/FishBase names.
+9. **species-enrich** — iNaturalist localized names (en/it/es) + CC photos and GBIF vernaculars + descriptions, only where still empty (free, no key, resumable).
 
 Each top-level step is failure-isolated (logged and skipped on error); the run exits non-zero if any step failed.
 
