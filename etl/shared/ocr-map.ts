@@ -96,12 +96,12 @@ const NOISE_PATTERNS: RegExp[] = [
  * every name ("59 Sweet Dreams S", "B Ebo'sreef B"), and annotations OCR cut
  * off mid-word ("Cantarel (eagle Ray Wall").
  */
-function cleanLabel(raw: string): string {
+export function cleanLabel(raw: string): string {
   let text = raw
     .replace(/[\u2018\u2019\u201B\u02BC\uFFFD]/g, "'") // curly apostrophes
     .replace(/\s+/g, ' ')
     .replace(/^[^\p{L}\p{N}]+/u, '')
-    .replace(/[\s=~|*·:;"'”’.,—–-]+$/u, '')
+    .replace(/[\s=~|*·:;"'”’#.,()\[\]{}\u2013\u2014-]+$/u, '')
     .replace(/\s*\(?\b\d+\s*(?:min|mins|minutes?)\b\)?$/i, '')
     .trim();
 
@@ -157,6 +157,13 @@ export function isPlausibleMapLabel(raw: string): boolean {
   // A one-word fragment ("Gas", "Dat", "Tho") is not a name; the real
   // single-word sites ("Twins", "Galapagos", "Tawigan") are longer.
   if (tokens.length === 1 && tokens[0].length < 5) return false;
+  // A leading map index glued to a cut-off label ("46 Sme", "15 Mic") or a bare
+  // leading zero ("0 Shoal") is debris; a real numbered site keeps a full word
+  // ("3 Pools", "1000 Steps").
+  if (/^\d+$/.test(tokens[0] ?? '')) {
+    if (tokens[0] === '0') return false;
+    if (tokens.length > 1 && tokens[1].length <= 4) return false;
+  }
   // A label built only from filler words is a sentence cut across the page
   // ("Lots Of", "Then Sl").
   if (tokens.every((t) => t.length <= 2 || STOPWORDS.has(t.toLowerCase()))) return false;

@@ -211,7 +211,7 @@ export function cleanLabel(raw: string): string {
     // "Paradise TM" -> "Paradise".
     .replace(/\s*\bTM\b\s*$/i, ' ')
     .replace(/^[\s\-.,;:\/|()\[\]{}"'\u2013\u2014]+/, '')
-    .replace(/[\s\-.,;:\/|()\[\]{}"'\u2013\u2014]+$/, '')
+    .replace(/[\s\-.,;:\/|()\[\]{}"'#\u2013\u2014]+$/, '')
     // A cut-off annotation: "Cantarel (eagle Ray Wall" -> "Cantarel".
     .replace(/\s*\([^)]*$/, '')
     .replace(/\s+/g, ' ')
@@ -762,14 +762,11 @@ async function processDestination(
   // cannot claim the same one.
   for (const site of voted) {
     const info = enriched.get(site.key);
-    // Cross-map agreement is the main filter. A name seen on one map only is
-    // kept when the domain model confirms it AND it is a full name (two words
-    // or more) — never a lone OCR token like "Gas" or "Dat" that the model will
-    // describe anyway. Enrichment can also REJECT a name it knows is no dive
-    // site; it never confirms one into existence on its own.
-    const confirmedSingle =
-      info?.is_real_dive_site === true && site.name.split(' ').filter(Boolean).length >= 2;
-    if (site.votes < MIN_VOTES && !confirmedSingle) {
+    // Cross-map agreement is the gate: a real site name repeats on a
+    // destination's maps, an OCR fragment does not. The text model cannot be
+    // the gate — it happily "confirms" debris like "46 Sme" and describes it.
+    // Enrichment can still REJECT a name it knows is no dive site.
+    if (site.votes < MIN_VOTES) {
       result.skipped += 1;
       continue;
     }

@@ -79,6 +79,23 @@ describe('isPlausibleMapLabel', () => {
     expect(isPlausibleMapLabel('Gato Island')).toBe(true);
     expect(isPlausibleMapLabel('Blue Hole')).toBe(true);
   });
+
+  it('rejects a map index glued to a cut-off label or a bare leading zero', () => {
+    expect(isPlausibleMapLabel('46 Sme')).toBe(false);
+    expect(isPlausibleMapLabel('15 Mic')).toBe(false);
+    expect(isPlausibleMapLabel('20 Pan')).toBe(false);
+    expect(isPlausibleMapLabel('0 Shoal')).toBe(false);
+    // Real numbered sites keep a full word.
+    expect(isPlausibleMapLabel('3 Pools')).toBe(true);
+    expect(isPlausibleMapLabel('1000 Steps')).toBe(true);
+    expect(isPlausibleMapLabel('2 Buttons')).toBe(true);
+  });
+
+  it('rejects a duration OCR wrapped in stray brackets', () => {
+    expect(isPlausibleMapLabel('120 MIN.)')).toBe(false);
+    expect(isPlausibleMapLabel('MIN.)')).toBe(false);
+    expect(isPlausibleMapLabel('20 pan.)')).toBe(false);
+  });
 });
 
 describe('MapExtractionSchema', () => {
