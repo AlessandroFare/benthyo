@@ -18,13 +18,13 @@ class ApiConfig {
     defaultValue: 'https://benthyo-dashboard.pages.dev',
   );
 
-  /// Public web host carried by share links (`/u/:username`, `/dive-logs/:id`,
-  /// `/feed/post/:id`, `/trips/:id`). The dashboard host until `benthyo.com`
-  /// exists: a link to an unregistered domain is a dead link. Hash routing, so
-  /// the route rides behind `/#`.
+  /// Host carried by share links (`/u/:username`, `/dive-logs/:id`,
+  /// `/feed/post/:id`, `/trips/:id`). It is this app, not the dashboard: those
+  /// are Flutter routes and the dashboard is a `BrowserRouter` serving only
+  /// `/embed/...`. Points at the live deployment until `benthyo.com` exists.
   static const String publicWebUrl = String.fromEnvironment(
     'PUBLIC_WEB_URL',
-    defaultValue: 'https://benthyo-dashboard.pages.dev',
+    defaultValue: 'https://benthyo-app.pages.dev',
   );
 
   /// A share link to an app route. The Flutter web build uses hash routing

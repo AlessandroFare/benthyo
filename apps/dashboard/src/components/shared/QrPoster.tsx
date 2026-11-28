@@ -3,10 +3,13 @@ import QRCode from "qrcode";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-/** Where the codes point when the domain is not configured yet. */
+/** Where the codes point when the host is not configured yet. It must be the
+ * installable app, not the dashboard: `/waiver/:slug` is a Flutter route behind
+ * the app's hash routing. Swap it for `https://benthyo.com` when that domain
+ * exists. */
 const PUBLIC_WEB_URL =
   (import.meta.env.VITE_PUBLIC_WEB_URL as string | undefined) ??
-  "https://benthyo.com";
+  "https://benthyo-app.pages.dev";
 
 /**
  * The poster a centre prints and leaves on the counter. The code opens the

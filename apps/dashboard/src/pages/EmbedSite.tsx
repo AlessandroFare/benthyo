@@ -4,6 +4,12 @@ import { useParams } from "react-router-dom";
 import { api } from "@/lib/api-client";
 import { formatDate, formatNumber } from "@/lib/utils";
 
+/** The app's public dive-site page. There is no per-site page on the landing
+ * or the dashboard, so "View full site" opens the app route (hash routing). */
+const APP_WEB_URL =
+  (import.meta.env.VITE_PUBLIC_WEB_URL as string | undefined) ??
+  "https://benthyo-app.pages.dev";
+
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 type SiteCard = {
@@ -126,9 +132,9 @@ function SiteCardShell({
         <span className="text-[11px] text-muted-foreground">
           Powered by <strong className="font-semibold text-foreground">Benthyo</strong>
         </span>
-        {data.slug && (
+        {data.site_id && (
           <a
-            href={`https://benthyo.com/sites/${data.slug}`}
+            href={`${APP_WEB_URL}/#/dive-sites/${data.site_id}`}
             target="_blank"
             rel="noopener noreferrer"
             className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary underline underline-offset-4 hover:text-foreground"
