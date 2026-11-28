@@ -68,6 +68,36 @@ class DiveSiteFilters {
     return n;
   }
 
+  @override
+  bool operator ==(Object other) =>
+      other is DiveSiteFilters &&
+      other.countryCode == countryCode &&
+      other.region == region &&
+      other.difficulty == difficulty &&
+      other.siteType == siteType &&
+      other.accessType == accessType &&
+      other.minDepth == minDepth &&
+      other.maxDepth == maxDepth &&
+      other.critterGroupId == critterGroupId &&
+      other.verifiedOnly == verifiedOnly &&
+      other.sortBy == sortBy &&
+      other.query == query;
+
+  @override
+  int get hashCode => Object.hash(
+        countryCode,
+        region,
+        difficulty,
+        siteType,
+        accessType,
+        minDepth,
+        maxDepth,
+        critterGroupId,
+        verifiedOnly,
+        sortBy,
+        query,
+      );
+
   DiveSiteFilters copyWith({
     String? countryCode,
     String? region,

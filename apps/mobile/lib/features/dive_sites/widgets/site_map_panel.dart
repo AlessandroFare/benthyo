@@ -9,12 +9,12 @@ import '../../../core/models/enums.dart';
 import '../../../core/theme/app_theme.dart';
 import 'dive_map_layers.dart';
 
-/// The site on its own chart, with the way into the 3D seafloor view.
+/// The site on its own chart, with the way into the 3D view.
 ///
 /// The Explore chart is a catalogue view; this is the entry point, so it sits
 /// at zoom 13 with a ring for the site's footprint. The 3D view is a MapLibre
 /// terrain page on the marketing site: it needs a browser canvas, so the app
-/// hands it off rather than pretending to draw the seafloor in 2D.
+/// hands it off rather than pretending to draw the coast in 2D.
 class SiteMapPanel extends StatelessWidget {
   const SiteMapPanel({super.key, required this.site});
 
@@ -86,7 +86,7 @@ class SiteMapPanel extends StatelessWidget {
                   launchUrl(_reliefUri, mode: LaunchMode.externalApplication);
                 },
                 icon: const Icon(Icons.terrain, size: 18),
-                label: const Text('3D seafloor'),
+                label: const Text('3D view'),
               ),
             ),
           ],

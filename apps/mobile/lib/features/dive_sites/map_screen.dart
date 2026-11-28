@@ -65,21 +65,17 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   final _searchFocus = FocusNode();
   Timer? _searchDebounce;
   Timer? _boundsDebounce;
-  Timer? _pointsDebounce;
   List<DiveSiteMapPoint> _points = const [];
+  List<ClusterMarker> _markers = const [];
   int _total = 0;
   bool _pointsLoading = false;
   Object? _pointsError;
 
-  /// The camera the current points answer, so a pan or zoom can tell whether
-  /// what is on screen is still in the loaded viewport.
-  int? _fetchedZoom;
-  LatLng? _fetchedCenter;
-  double _fetchedLatSpan = 0;
-
-  /// Requests overtake each other during a fast pinch: only the newest answer
-  /// may replace what is on screen, or a coarse zoom lands on a closer view.
-  int _pointsSeq = 0;
+  /// The filter set the current points answer. The catalogue is loaded once
+  /// and clustered on the device, so only a filter change asks again.
+  DiveSiteFilters? _loadedFilters;
+  DiveSiteFilters? _loadingFilters;
+  int _loadSeq = 0;
   String _query = '';
   List<String> _recentSearches = const [];
   DiveSite? _selectedSite;
@@ -261,72 +257,54 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     _selectSite(site);
   }
 
-  /// True when the chart has moved far enough that the loaded points no longer
-  /// cover it. The request is padded by half a screen on every side, so a short
-  /// pan is already covered.
-  bool _pointsStale() {
-    if (!_mapReady) return false;
-    final camera = _mapController.camera;
-    if (_fetchedZoom != camera.zoom.round().clamp(0, 19)) return true;
-    final center = _fetchedCenter;
-    if (center == null) return true;
-    final slack = _fetchedLatSpan * 0.35;
-    return (camera.center.latitude - center.latitude).abs() > slack ||
-        (camera.center.longitude - center.longitude).abs() > slack;
-  }
-
-  void _schedulePointsLoad({bool immediate = false}) {
-    _pointsDebounce?.cancel();
-    if (immediate) {
-      unawaited(_loadPoints());
-      return;
-    }
-    _pointsDebounce = Timer(
-      const Duration(milliseconds: 350),
-      () => unawaited(_loadPoints()),
-    );
-  }
-
+  /// One request per filter set: every point comes back, then zoom and pan are
+  /// local (the landing chart's behaviour). No viewport argument, so a gesture
+  /// can never queue a request.
   Future<void> _loadPoints() async {
-    if (!_mapReady || !mounted) return;
-    final seq = ++_pointsSeq;
-    final camera = _mapController.camera;
-    final bounds = camera.visibleBounds;
-    final latSpan = (bounds.north - bounds.south).abs();
-    final lngSpan = (bounds.east - bounds.west).abs();
-    final zoom = camera.zoom.round().clamp(0, 19);
-    // Half a screen of margin each way, so panning does not immediately run
-    // off the loaded area.
-    final south = (bounds.south - latSpan * 0.5).clamp(-85.0, 85.0);
-    final north = (bounds.north + latSpan * 0.5).clamp(-85.0, 85.0);
+    if (!mounted) return;
+    final filters = ref.read(diveSiteFiltersProvider);
+    // The map can announce itself more than once while the shell settles, and
+    // a rebuilt filter instance can carry the same values: one answer per
+    // filter set is enough, and this is a 1.5 MB answer.
+    if (_loadedFilters == filters && _pointsError == null) return;
+    if (_loadingFilters == filters) return;
+    _loadingFilters = filters;
+    final seq = ++_loadSeq;
     setState(() {
       _pointsLoading = true;
       _pointsError = null;
     });
     try {
-      final result = await ref.read(diveSitesRepositoryProvider).fetchMapPoints(
-            ref.read(diveSiteFiltersProvider),
-            zoom: zoom,
-            south: south,
-            north: north,
-            west: bounds.west - lngSpan * 0.5,
-            east: bounds.east + lngSpan * 0.5,
-          );
-      if (!mounted || seq != _pointsSeq) return;
+      final result =
+          await ref.read(diveSitesRepositoryProvider).fetchAllMapPoints(filters);
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _points = result.points;
+        // Built once per load: the layer indexes it and must not see a new
+        // list on every frame, or it would re-project 50k points each build.
+        _markers = [
+          for (final point in result.points)
+            ClusterMarker(
+              id: point.id ?? '',
+              point: point.location,
+              label: point.name,
+              siteType: point.siteType,
+              depthM: point.depthMax?.toDouble(),
+            ),
+        ];
         _total = result.total;
         _pointsLoading = false;
-        _fetchedZoom = zoom;
-        _fetchedCenter = camera.center;
-        _fetchedLatSpan = latSpan == 0 ? 1 : latSpan;
+        _loadedFilters = filters;
       });
     } catch (error) {
-      if (!mounted || seq != _pointsSeq) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _pointsLoading = false;
         _pointsError = error;
       });
+    } finally {
+      // A failed or superseded load must not block the next attempt.
+      if (seq == _loadSeq) _loadingFilters = null;
     }
   }
 
@@ -402,7 +380,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   void dispose() {
     _searchDebounce?.cancel();
     _boundsDebounce?.cancel();
-    _pointsDebounce?.cancel();
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -464,7 +441,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     // New filters mean new points, even though the camera has not moved. The
     // chart stays as it is until they arrive; it is never gated on a request.
     ref.listen(diveSiteFiltersProvider, (previous, next) {
-      if (previous != next) _schedulePointsLoad(immediate: true);
+      if (previous != next) unawaited(_loadPoints());
     });
     final online = ref.watch(isOnlineStreamProvider).valueOrNull;
     final units = ref.watch(unitsProvider);
@@ -520,6 +497,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   initialZoom: (savedView?.zoom ?? 6).clamp(_minZoom, _maxZoom),
                   minZoom: _minZoom,
                   maxZoom: _maxZoom,
+                  // North-up like the landing chart: a pinch cannot rotate it.
+                  interactionOptions: const InteractionOptions(
+                    flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+                  ),
                   // Stops the chart from wandering off the sheet: past this the
                   // whole world is a small island floating on grey.
                   cameraConstraint: CameraConstraint.containCenter(
@@ -536,13 +517,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   onMapReady: () {
                     _mapReady = true;
                     _updateMarineBounds(immediate: true);
-                    _schedulePointsLoad(immediate: true);
+                    unawaited(_loadPoints());
                   },
                   onMapEvent: (event) {
                     if (event is MapEventMoveEnd) _updateMarineBounds();
-                  },
-                  onPositionChanged: (camera, hasGesture) {
-                    if (_pointsStale()) _schedulePointsLoad();
                   },
                 ),
                 children: [
@@ -563,37 +541,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     error: (_, __) => const SizedBox.shrink(),
                   ),
                   MarkerClusterLayer(
-                    markers: [
-                      for (final point in _points)
-                        ClusterMarker(
-                          id: point.id ?? '',
-                          point: point.location,
-                          label: point.name,
-                          siteType: point.siteType,
-                          depthM: point.depthMax?.toDouble(),
-                          count: point.count,
-                        ),
-                    ],
+                    markers: _markers,
                     selectedId: _selectedSite?.id,
                     onClusterTap: (items) {
-                      // A cell the server built has no members on the device:
-                      // zooming in is what it asks for.
-                      if (items.length == 1 && items.first.count > 1) {
-                        _mapController.move(
-                          items.first.point,
-                          (_mapController.camera.zoom + 2)
-                              .clamp(_minZoom, _maxZoom),
-                        );
-                        _schedulePointsLoad();
-                        return;
-                      }
-                      if (items.length < 2) {
-                        final point = _points
-                            .where((p) => p.id == items.first.id)
-                            .firstOrNull;
-                        if (point != null) _selectPoint(point);
-                        return;
-                      }
                       // Fit the group rather than jumping to a fixed zoom: a
                       // two-site cluster at zoom 10 lands both sites just off
                       // screen, so the chart looks empty after the tap.
@@ -661,7 +611,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 onAction: _loadPoints,
               ),
             ),
-          if (_pointsError == null && !_pointsLoading && _total == 0)
+          if (_pointsError == null &&
+              !_pointsLoading &&
+              _loadedFilters != null &&
+              _total == 0)
             Center(
               child: _MapMessage(
                 icon: Icons.search_off,

@@ -24,7 +24,11 @@ IconData siteTypeIcon(SiteType? type) {
 /// Animated marker cluster that groups nearby dive sites into a single
 /// visual unit. Single markers show a type icon in an ink stamp; clusters
 /// show a count stamp.
-class MarkerClusterLayer extends StatelessWidget {
+///
+/// The whole catalogue arrives once and is bucketed here, in map space, so a
+/// zoom step costs one pass and a pan costs nothing: the landing chart works
+/// the same way. Only the markers inside the frame are built.
+class MarkerClusterLayer extends StatefulWidget {
   const MarkerClusterLayer({
     super.key,
     required this.markers,
@@ -39,49 +43,125 @@ class MarkerClusterLayer extends StatelessWidget {
   final ValueChanged<ClusterMarker> onMarkerTap;
   final String? selectedId;
 
-  /// Screen-space bucket size. Clustering therefore depends on zoom, not on a
-  /// fixed metre radius that behaves the same at every scale.
+  /// Screen-space bucket size. The grid is anchored to the map, not the
+  /// screen, so panning never regroups.
   final double cellSize;
+
+  @override
+  State<MarkerClusterLayer> createState() => _MarkerClusterLayerState();
+}
+
+class _MarkerClusterLayerState extends State<MarkerClusterLayer> {
+  /// From here in every site is drawn on its own, as on the landing.
+  static const _maxClusterZoom = 12;
+
+  /// The catalogue in Web Mercator 0..1. Projected once per data load.
+  List<double> _x = const [];
+  List<double> _y = const [];
+  List<ClusterMarker> _source = const [];
+
+  /// Buckets per integer zoom, built on first use. Three levels cover a pinch
+  /// in and back out; the oldest is dropped after that.
+  final Map<int, List<_Group>> _levels = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _index(widget.markers);
+  }
+
+  @override
+  void didUpdateWidget(covariant MarkerClusterLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.markers, widget.markers)) _index(widget.markers);
+  }
+
+  void _index(List<ClusterMarker> markers) {
+    final n = markers.length;
+    final xs = List<double>.filled(n, 0);
+    final ys = List<double>.filled(n, 0);
+    for (var i = 0; i < n; i++) {
+      final point = markers[i].point;
+      xs[i] = (point.longitude + 180) / 360;
+      ys[i] = _mercatorY(point.latitude);
+    }
+    _x = xs;
+    _y = ys;
+    _source = markers;
+    _levels.clear();
+  }
+
+  List<_Group> _groupsAt(int zoom) {
+    final cached = _levels[zoom];
+    if (cached != null) return cached;
+    final groups = <_Group>[
+      for (final cell in bucketByWorldCell(_x, _y, zoom,
+          cellSize: widget.cellSize))
+        _Group.fromMercator(cell.x, cell.y, cell.ids),
+    ];
+    if (_levels.length >= 3) _levels.remove(_levels.keys.first);
+    _levels[zoom] = groups;
+    return groups;
+  }
 
   @override
   Widget build(BuildContext context) {
     final camera = MapCamera.of(context);
-    // A server-built cell (count > 1) already stands for its own group; only
-    // the single sites are grouped here, on 64px screen buckets.
-    final preset = markers.where((m) => m.count > 1).toList();
-    final singles = markers.where((m) => m.count <= 1).toList();
-    final groups = <List<ClusterMarker>>[
-      for (final marker in preset) [marker],
-      ...clusterMarkersByScreenCell(
-        singles,
-        (m) => camera.latLngToScreenPoint(m.point),
-        cellSize: cellSize,
-      ),
-    ];
+    final zoom = camera.zoom.floor().clamp(0, 20);
+    // The frame in normalised Mercator, with a margin so a marker just off
+    // screen is already built when it slides in.
+    final world = 256.0 * math.pow(2, camera.zoom).toDouble();
+    final halfX = camera.size.x / 2 / world * 1.15;
+    final halfY = camera.size.y / 2 / world * 1.15;
+    final centerX = (camera.center.longitude + 180) / 360;
+    final centerY = _mercatorY(camera.center.latitude);
 
-    return MarkerLayer(
-      markers: [for (final items in groups) _markerFor(items)],
-    );
+    bool inFrame(double x, double y) {
+      var dx = x - centerX;
+      if (dx > 0.5) dx -= 1;
+      if (dx < -0.5) dx += 1;
+      return dx.abs() <= halfX && (y - centerY).abs() <= halfY;
+    }
+
+    final markers = <Marker>[];
+    if (zoom >= _maxClusterZoom) {
+      for (var i = 0; i < _source.length; i++) {
+        if (!inFrame(_x[i], _y[i])) continue;
+        markers.add(_markerFor([_source[i]], _source[i].point));
+      }
+    } else {
+      for (final group in _groupsAt(zoom)) {
+        if (!inFrame(group.x, group.y)) continue;
+        markers.add(
+          _markerFor(
+            [for (final i in group.ids) _source[i]],
+            LatLng(group.lat, group.lng),
+          ),
+        );
+      }
+    }
+    return MarkerLayer(markers: markers);
   }
 
-  Marker _markerFor(List<ClusterMarker> items) {
-    final centroid = _centroid(items);
-    final count = items.length > 1 ? items.length : items.first.count;
+  Marker _markerFor(List<ClusterMarker> items, LatLng point) {
+    final count = items.length;
     final isCluster = count > 1;
-    final selected = !isCluster && items.first.id == selectedId;
-    final size = selected ? 64.0 : (isCluster ? 52.0 : 44.0);
+    final selected = !isCluster && items.first.id == widget.selectedId;
+    // A cluster box is its bubble, with a thumb-sized floor; the single dot
+    // keeps a 44 px target even though it draws at 15 px.
+    final size = selected ? 64.0 : (isCluster && count >= 200 ? 48.0 : 44.0);
     return Marker(
       width: size,
       height: size,
-      point: centroid,
+      point: point,
       child: _ClusterBubble(
-        cluster: _Cluster(centroid, items, count),
+        cluster: _Cluster(items),
         selected: selected,
         onTap: () {
           if (isCluster) {
-            onClusterTap(items);
+            widget.onClusterTap(items);
           } else {
-            onMarkerTap(items.first);
+            widget.onMarkerTap(items.first);
           }
         },
       ),
@@ -89,65 +169,70 @@ class MarkerClusterLayer extends StatelessWidget {
   }
 }
 
-LatLng _centroid(List<ClusterMarker> items) {
-  var lat = 0.0;
-  var lng = 0.0;
-  for (final m in items) {
-    lat += m.point.latitude;
-    lng += m.point.longitude;
-  }
-  return LatLng(lat / items.length, lng / items.length);
+double _mercatorY(double lat) {
+  final sinLat = math.sin(lat * math.pi / 180).clamp(-0.9999, 0.9999);
+  return 0.5 - math.log((1 + sinLat) / (1 - sinLat)) / (4 * math.pi);
 }
 
-/// Groups markers that fall in the same [cellSize] screen bucket.
+/// Groups normalised Web Mercator points by the cell they fall in at [zoom],
+/// and places each group at the cell's centre rather than at its members'
+/// average: two neighbouring cells can have averages a few pixels apart, and
+/// the bubbles would then overlap.
 ///
-/// Pure and testable: pass any projector. One pass, O(n), instead of the old
-/// greedy haversine pair scan.
+/// The grid is anchored to the map, so panning never changes a group: only a
+/// zoom step does. One pass, O(n), with an integer key. The x and y lists are
+/// kept apart so a zoom step does not allocate a point per site.
 @visibleForTesting
-List<List<ClusterMarker>> clusterMarkersByScreenCell(
-  List<ClusterMarker> markers,
-  math.Point<double> Function(ClusterMarker) project, {
+List<WorldCell> bucketByWorldCell(
+  List<double> xs,
+  List<double> ys,
+  int zoom, {
   double cellSize = 64,
 }) {
-  final buckets = <String, List<ClusterMarker>>{};
-  for (final marker in markers) {
-    final p = project(marker);
-    final key = '${(p.x / cellSize).floor()}:${(p.y / cellSize).floor()}';
-    buckets.putIfAbsent(key, () => <ClusterMarker>[]).add(marker);
+  // The world is 256 * 2^zoom px; one bucket is cellSize px across.
+  final cells = (256 * (1 << zoom) / cellSize).round();
+  final buckets = <int, List<int>>{};
+  for (var i = 0; i < xs.length; i++) {
+    final cx = (xs[i] * cells).floor().clamp(0, cells - 1);
+    final cy = (ys[i] * cells).floor().clamp(0, cells - 1);
+    (buckets[cx * cells + cy] ??= <int>[]).add(i);
   }
-
-  // Bucket edges can leave two count rings almost on top of each other. Merge
-  // any group whose centroid would overlap the previous one.
-  final groups = <List<ClusterMarker>>[];
-  final centroids = <math.Point<double>>[];
-  for (final bucket in buckets.values) {
-    final centre = _screenCentroid(bucket, project);
-    final hit = centroids.indexWhere(
-      (c) => c.distanceTo(centre) < cellSize * 0.85,
-    );
-    if (hit == -1) {
-      groups.add([...bucket]);
-      centroids.add(centre);
-    } else {
-      groups[hit].addAll(bucket);
-      centroids[hit] = _screenCentroid(groups[hit], project);
-    }
-  }
-  return groups;
+  return [
+    for (final entry in buckets.entries)
+      WorldCell(
+        x: (entry.key ~/ cells + 0.5) / cells,
+        y: (entry.key % cells + 0.5) / cells,
+        ids: entry.value,
+      ),
+  ];
 }
 
-math.Point<double> _screenCentroid(
-  List<ClusterMarker> group,
-  math.Point<double> Function(ClusterMarker) project,
-) {
-  var x = 0.0;
-  var y = 0.0;
-  for (final marker in group) {
-    final p = project(marker);
-    x += p.x;
-    y += p.y;
-  }
-  return math.Point(x / group.length, y / group.length);
+class _Group {
+  _Group.fromMercator(this.x, this.y, this.ids)
+      : lat = _mercatorLat(y),
+        lng = x * 360 - 180;
+
+  final double lat;
+  final double lng;
+  final List<int> ids;
+  final double x;
+  final double y;
+}
+
+double _mercatorLat(double y) {
+  return math.atan(_sinh(math.pi * (1 - 2 * y))) * 180 / math.pi;
+}
+
+double _sinh(double v) => (math.exp(v) - math.exp(-v)) / 2;
+
+/// One cell of the clustering grid: its centre in normalised Web Mercator and
+/// the indices of the sites that fell in it.
+@visibleForTesting
+class WorldCell {
+  const WorldCell({required this.x, required this.y, required this.ids});
+  final double x;
+  final double y;
+  final List<int> ids;
 }
 
 class ClusterMarker {
@@ -157,25 +242,21 @@ class ClusterMarker {
     this.label,
     this.siteType,
     this.depthM,
-    this.count = 1,
   });
   final String id;
   final LatLng point;
   final String? label;
   final SiteType? siteType;
   final double? depthM;
-
-  /// Sites this marker stands for when the server already grouped them. Above
-  /// 1 the marker is a count stamp whose tap zooms in.
-  final int count;
 }
 
 class _Cluster {
-  _Cluster(this.centroid, this.items, this.count);
-  final LatLng centroid;
+  _Cluster(this.items);
   final List<ClusterMarker> items;
-  final int count;
-  bool get isCluster => count > 1;
+  // Derived, never passed: a count that disagrees with the members is how a
+  // group of one ended up drawn as a "1" bubble.
+  int get count => items.length;
+  bool get isCluster => items.length > 1;
 }
 
 class _ClusterBubble extends StatefulWidget {
@@ -324,26 +405,51 @@ class _ClusterStamp extends StatelessWidget {
   const _ClusterStamp({required this.count});
   final int count;
 
+  /// `1234` → `1,234`: the landing prints the real number, and a wall of
+  /// "99+" bubbles tells the diver nothing about where the sites are.
+  static String label(int n) {
+    final digits = '$n';
+    final out = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+      out.write(digits[i]);
+    }
+    return out.toString();
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final size = count > 99 ? 52.0 : 44.0;
+    final large = count >= 200;
+    final size = large ? 48.0 : 38.0;
     return Center(
       child: Container(
         width: size,
         height: size,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: const Color(0xFF06343E).withValues(alpha: 0.94),
-          border: Border.all(color: AppColors.data, width: 1.5),
+          border: Border.all(color: AppColors.data, width: large ? 2 : 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.data.withValues(alpha: 0.18),
+              blurRadius: 0,
+              spreadRadius: large ? 5 : 4,
+            ),
+          ],
         ),
         alignment: Alignment.center,
-        child: Text(
-          count > 99 ? '99+' : '$count',
-          style: text.displaySmall?.copyWith(
-            fontSize: count > 99 ? 15 : 18,
-            height: 1,
-            color: AppColors.chartInk,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label(count),
+            maxLines: 1,
+            style: text.displaySmall?.copyWith(
+              fontSize: large ? 15 : 13,
+              height: 1,
+              color: AppColors.chartInk,
+            ),
           ),
         ),
       ),

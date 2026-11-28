@@ -556,7 +556,7 @@
       '</div>' +
 
       '<figure class="map-wrap"><div class="map map-tall" id="map"></div><div class="map-bar" id="map-bar"></div></figure>' +
-      '<p class="map-note"><a href="' + esc(reliefUrl(row, name)) + '">See the seafloor in 3D →</a> — the shelf, the drop-off and where you enter the water.</p>' +
+      '<p class="map-note"><a href="' + esc(reliefUrl(row, name)) + '">See the site in 3D →</a> — the real coastline, the shelf and where you enter the water.</p>' +
 
       '<div class="two-col">' +
       '<section><h2 class="hub-sub">The record</h2><dl class="facts">' +

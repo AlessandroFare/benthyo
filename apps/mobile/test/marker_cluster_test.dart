@@ -1,61 +1,54 @@
-import 'dart:math' as math;
-
 import 'package:benthyo/features/dive_sites/widgets/marker_cluster_layer.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:latlong2/latlong.dart';
 
 void main() {
-  ClusterMarker marker(String id, double lat, double lng) =>
-      ClusterMarker(id: id, point: LatLng(lat, lng));
-
-  // 0.001 degrees maps to 10 px, so markers within 0.006 degrees land in the
-  // same 64 px bucket.
-  math.Point<double> project(ClusterMarker m) =>
-      math.Point(m.point.longitude * 10000, m.point.latitude * 10000);
-
-  test('groups nearby markers into one screen cell', () {
-    final groups = clusterMarkersByScreenCell(
-      [
-        marker('a', 0, 0),
-        marker('b', 0, 0.001),
-        marker('c', 10, 10),
-      ],
-      project,
+  // Normalised Web Mercator. At zoom 2 the world is 16 cells wide, so one
+  // cell is 0.0625 across.
+  test('groups points that share a world cell', () {
+    final cells = bucketByWorldCell(
+      [0.50, 0.51, 0.80],
+      [0.50, 0.51, 0.20],
+      2,
     );
 
-    expect(groups.length, 2);
-    expect(groups.any((group) => group.length == 2), isTrue);
-    expect(groups.expand((group) => group).length, 3);
+    expect(cells.length, 2);
+    expect(cells.any((cell) => cell.ids.length == 2), isTrue);
+    expect(cells.expand((cell) => cell.ids).length, 3);
   });
 
-  test('separates markers one cell apart', () {
-    final groups = clusterMarkersByScreenCell(
-      [
-        marker('a', 0, 0),
-        marker('b', 0, 0.01),
-        marker('c', 0, 0.02),
-      ],
-      project,
+  test('separates points one cell apart', () {
+    final cells = bucketByWorldCell(
+      [0.50, 0.57, 0.64],
+      [0.50, 0.50, 0.50],
+      2,
     );
 
-    expect(groups.length, 3);
-    expect(groups.every((group) => group.length == 1), isTrue);
+    expect(cells.length, 3);
+    expect(cells.every((cell) => cell.ids.length == 1), isTrue);
   });
 
-  test('merges groups that would overlap across a cell edge', () {
-    final groups = clusterMarkersByScreenCell(
-      [
-        marker('a', 0, 0.0060),
-        marker('b', 0, 0.0068),
-      ],
-      project,
-    );
+  test('places a cell at its centre, so neighbours never overlap', () {
+    // Two points at opposite edges of one cell must not pull the bubble to
+    // either edge: the bubble sits at 0.5 cell.
+    final cells = bucketByWorldCell([0.501, 0.561], [0.50, 0.50], 2);
 
-    expect(groups.length, 1);
-    expect(groups.single.length, 2);
+    expect(cells.length, 1);
+    expect(cells.single.x, closeTo(0.53125, 1e-9));
+    expect(cells.single.y, closeTo(0.53125, 1e-9));
+  });
+
+  test('the same points group the same way at the same zoom', () {
+    final a = bucketByWorldCell([0.10, 0.11, 0.90], [0.10, 0.11, 0.90], 5);
+    final b = bucketByWorldCell([0.10, 0.11, 0.90], [0.10, 0.11, 0.90], 5);
+
+    expect(a.length, b.length);
+    expect(
+      a.map((cell) => cell.ids.length).toList()..sort(),
+      b.map((cell) => cell.ids.length).toList()..sort(),
+    );
   });
 
   test('keeps an empty list empty', () {
-    expect(clusterMarkersByScreenCell(const [], project), isEmpty);
+    expect(bucketByWorldCell(const [], const [], 2), isEmpty);
   });
 }

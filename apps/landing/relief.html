@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>3D seafloor — Benthyo</title>
+    <title>3D view — Benthyo</title>
     <meta
       name="description"
-      content="The seafloor around a dive site in 3D: the shelf, the drop-off and where you enter the water."
+      content="The dive site in 3D: the real coastline from satellite imagery, and the seafloor relief around the entry point."
     />
     <meta name="theme-color" content="#04161c" />
     <meta name="robots" content="noindex" />
@@ -40,7 +40,7 @@
       .relief-back:hover { border-color: var(--data); }
       .relief-card {
         position: absolute; left: 16px; bottom: 16px; z-index: 5;
-        max-width: min(360px, calc(100vw - 32px));
+        max-width: min(380px, calc(100vw - 32px));
         padding: 14px 16px 12px;
         background: rgba(6, 26, 34, 0.9); border: 1px solid var(--rule);
         border-radius: 14px; backdrop-filter: blur(6px);
@@ -52,10 +52,21 @@
       .relief-card h1 { margin: 0 0 4px; font-family: var(--display); font-size: 24px; line-height: 1.1; letter-spacing: 0.2px; }
       .relief-card p { margin: 0; color: var(--ink3); font-size: 13px; line-height: 1.45; }
       .relief-hint { margin-top: 8px !important; font-size: 12px !important; opacity: 0.8; }
+      .relief-modes {
+        display: inline-flex; gap: 4px; margin-top: 10px; padding: 3px;
+        border: 1px solid var(--rule); border-radius: 999px;
+      }
+      .relief-modes button {
+        font-family: var(--body); font-size: 12px; font-weight: 500; cursor: pointer;
+        padding: 6px 12px; border-radius: 999px; border: 0;
+        background: transparent; color: var(--ink3);
+      }
+      .relief-modes button[aria-pressed='true'] { background: var(--data); color: #04161c; }
       .relief-depth {
         display: flex; align-items: center; gap: 8px; margin-top: 10px;
         font-size: 11px; color: var(--ink3); letter-spacing: 0.4px;
       }
+      .relief-depth[hidden] { display: none; }
       .relief-depth i {
         flex: 1; height: 6px; border-radius: 3px;
         background: linear-gradient(90deg, #071c26, #0d3a4a 35%, #176b7a 62%, #3fb3ac 82%, #cfe6a8 100%);
@@ -86,14 +97,18 @@
     </style>
   </head>
   <body>
-    <div id="map" role="application" aria-label="3D seafloor around the dive site"></div>
+    <div id="map" role="application" aria-label="3D view of the dive site"></div>
     <a class="relief-back" href="/explore">← Back to the chart</a>
-    <p class="relief-credit">Terrain: Mapzen / AWS (ETOPO1, SRTM)<br />Basemap: Esri, GEBCO, NOAA</p>
+    <p class="relief-credit">Imagery: Esri, Maxar, Earthstar Geographics<br />Terrain: Mapzen / AWS (ETOPO1, SRTM)</p>
     <div class="relief-card">
-      <span class="relief-eyebrow">Seafloor relief</span>
+      <span class="relief-eyebrow" id="relief-eyebrow">The site in 3D</span>
       <h1 id="relief-name">Dive site</h1>
-      <p id="relief-meta">The slope and the drop-off around the entry point.</p>
-      <div class="relief-depth"><span>deep</span><i aria-hidden="true"></i><span>shallow</span></div>
+      <p id="relief-meta">The real coastline, tilted. Drag to look around.</p>
+      <div class="relief-modes" role="group" aria-label="View">
+        <button type="button" data-mode="real" aria-pressed="true">Real view</button>
+        <button type="button" data-mode="seafloor" aria-pressed="false">Seafloor</button>
+      </div>
+      <div class="relief-depth" id="relief-depth" hidden><span>deep</span><i aria-hidden="true"></i><span>shallow</span></div>
       <p class="relief-hint">Drag to turn and tilt · scroll or pinch to zoom</p>
     </div>
     <div class="relief-actions">

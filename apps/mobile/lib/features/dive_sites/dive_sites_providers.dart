@@ -52,21 +52,38 @@ class DiveSitesRepository {
         .toList();
   }
 
-  /// The chart's points for one viewport and zoom: a few hundred grid cells
-  /// while zoomed out, the sites themselves from zoom 9, plus the filtered
-  /// total. Asking for the whole catalogue (36.7k points, 5.7 MB) and
-  /// clustering it on the device made the chart crawl; `dive_site_map_points`
-  /// (migration 103) does the bucketing next to the data.
-  Future<({int total, List<DiveSiteMapPoint> points})> fetchMapPoints(
-    DiveSiteFilters filters, {
-    required int zoom,
-    required double south,
-    required double north,
-    required double west,
-    required double east,
-  }) async {
+  /// Every filtered point in one answer, clustered on the device from then on.
+  /// The landing works the same way: one load, then zoom and pan are local.
+  /// `dive_site_map_points_all` (migration 104) keeps the payload to one
+  /// [lat, lng, id, site_type, depth_max] array per point (~1.5 MB gzipped).
+  Future<({int total, List<DiveSiteMapPoint> points})> fetchAllMapPoints(
+    DiveSiteFilters filters,
+  ) async {
+    // The map can ask twice while the shell settles; both callers get the same
+    // 1.5 MB answer instead of two of them.
+    final inFlight = _allPointsInFlight;
+    if (inFlight != null && _allPointsFilters == filters) return inFlight;
+    _allPointsFilters = filters;
+    final future = _fetchAllMapPoints(filters);
+    _allPointsInFlight = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_allPointsInFlight, future)) {
+        _allPointsInFlight = null;
+        _allPointsFilters = null;
+      }
+    }
+  }
+
+  Future<({int total, List<DiveSiteMapPoint> points})>? _allPointsInFlight;
+  DiveSiteFilters? _allPointsFilters;
+
+  Future<({int total, List<DiveSiteMapPoint> points})> _fetchAllMapPoints(
+    DiveSiteFilters filters,
+  ) async {
     final data = await _client.rpc<Map<String, dynamic>>(
-      'dive_site_map_points',
+      'dive_site_map_points_all',
       params: {
         'p_country': filters.countryCode,
         'p_region': filters.region,
@@ -78,16 +95,11 @@ class DiveSitesRepository {
         'p_verified_only': filters.verifiedOnly,
         'p_query': filters.query.trim(),
         'p_critter_group': filters.critterGroupId,
-        'p_zoom': zoom,
-        'p_south': south,
-        'p_north': north,
-        'p_west': west,
-        'p_east': east,
       },
     );
     final points = (data['points'] as List? ?? const [])
-        .cast<Map<String, dynamic>>()
-        .map(DiveSiteMapPoint.fromJson)
+        .cast<List<dynamic>>()
+        .map(DiveSiteMapPoint.fromArray)
         .toList();
     return (
       total: (data['total'] as num?)?.toInt() ?? points.length,
@@ -313,33 +325,25 @@ class DiveSiteMapPoint {
     this.id,
     this.name,
     this.depthMax,
-    this.count = 1,
   });
 
-  /// Null on a cluster: there is no single site behind the bubble.
   final String? id;
   final String? name;
   final LatLng location;
   final SiteType siteType;
   final int? depthMax;
 
-  /// Sites this point stands for. Above 1 it is a grid cell the server built;
-  /// tapping it zooms in rather than opening a site.
-  final int count;
-
-  bool get isCluster => count > 1;
-
-  factory DiveSiteMapPoint.fromJson(Map<String, dynamic> json) {
+  /// `dive_site_map_points_all` rows are arrays to keep 50k of them small:
+  /// `[lat, lng, id, site_type, depth_max]`.
+  factory DiveSiteMapPoint.fromArray(List<dynamic> row) {
     return DiveSiteMapPoint(
-      id: json['id'] as String?,
-      name: (json['name'] as String?)?.trim(),
       location: LatLng(
-        (json['lat'] as num).toDouble(),
-        (json['lng'] as num).toDouble(),
+        (row[0] as num).toDouble(),
+        (row[1] as num).toDouble(),
       ),
-      siteType: SiteTypeX.fromDb(json['site_type'] as String? ?? 'other'),
-      depthMax: (json['depth_max'] as num?)?.toInt(),
-      count: (json['count'] as num?)?.toInt() ?? 1,
+      id: row[2] as String?,
+      siteType: SiteTypeX.fromDb(row[3] as String? ?? 'other'),
+      depthMax: (row[4] as num?)?.toInt(),
     );
   }
 }
