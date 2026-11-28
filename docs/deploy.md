@@ -44,34 +44,66 @@ supabase secrets set CRON_SHARED_SECRET=$(openssl rand -hex 32)
 
 ## 2. Railway (NestJS API)
 
-```bash
-# 2.1 Set the env vars (the full list lives in apps/api/.env.example).
-#    Required:
-#      NODE_ENV=production
-#      PORT=3000
-#      SUPABASE_URL
-#      SUPABASE_ANON_KEY
-#      SUPABASE_SERVICE_ROLE_KEY
-#      R2_ACCOUNT_ID
-#      R2_ACCESS_KEY_ID
-#      R2_SECRET_ACCESS_KEY
-#      R2_BUCKET_NAME
-#      R2_PUBLIC_URL
-#      RESEND_API_KEY
-#      STRIPE_SECRET_KEY
-#      STRIPE_WEBHOOK_SECRET
-#      CRON_SHARED_SECRET (same as Supabase)
-#      ADMIN_API_KEY (rotate per release)
-#      SENTRY_DSN
-#      MEDICAL_ENCRYPTION_MASTER_KEY (rotation documented in runbook.md)
+The app is a pnpm monorepo and `apps/api` has no internal `@benthyo/*`
+deps, so Railway builds best from the **repo root** (that is where
+`pnpm-lock.yaml` lives; a fresh `apps/api` root has no lockfile).
 
-# 2.2 Deploy. The Railway project is wired to the GitHub repo; pushing
-#    to main triggers a build + deploy automatically. For a manual
-#    push, use the Railway CLI:
+```
+# 2.1 Service settings (Settings tab)
+Root Directory     leave at the repo root (empty / ".")
+Build Command      pnpm install --frozen-lockfile && pnpm --filter @benthyo/api build
+Start Command      node apps/api/dist/main.js
+Healthcheck Path   /health
+# If Nixpacks picks an old Node, add a variable NIXPACKS_NODE_VERSION=22.
+```
+
+```bash
+# 2.2 Environment variables (Variables tab). "REQUIRED" = the API
+#     fails fast at boot without it in NODE_ENV=production.
+#
+#   NODE_ENV=production                      REQUIRED
+#   CORS_ORIGIN=https://benthyo-dashboard.pages.dev   REQUIRED
+#     (comma-separated allow-list; production refuses to boot without it.
+#      Add the future app origin when benthyo.com exists.)
+#   SUPABASE_URL=https://qegekqgpfrqxcayivsgu.supabase.co   REQUIRED
+#   SUPABASE_ANON_KEY=<publishable key>      REQUIRED (see .env.production)
+#   SUPABASE_SERVICE_ROLE_KEY=<secret key>   REQUIRED
+#   MEDICAL_ENCRYPTION_MASTER_KEY=<32-byte-hex>  REQUIRED (>=16 chars)
+#   MEDICAL_ENCRYPTION_KEY_SALT=<32-byte-hex>
+#
+#   PORT         do NOT set it: Railway injects $PORT and the code reads it.
+#   R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY
+#   R2_BUCKET (or R2_BUCKET_NAME) / R2_PUBLIC_URL / R2_REGION=auto
+#   RESEND_API_KEY                       (fromEmail defaults to hello@benthyo.com)
+#   STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET
+#   INTERNAL_API_KEY                     (internal cron/notification calls)
+#   ADMIN_API_KEY                        (moderation routes)
+#   API_BASE_URL=<railway public url>/api/v1   (sync dead-letter retry)
+#   GROQ_API_KEY                         (optional: AI photo species id)
+#   SENTRY_DSN                           (optional)
+#   APPLE_TEAM_ID / APPLE_KEY_ID / APPLE_CLIENT_ID / APPLE_PRIVATE_KEY
+#     (optional: revokes Sign in with Apple tokens on account deletion)
+#
+#   Redis is NOT needed: the API does not connect to it.
+
+# CRON_SHARED_SECRET stays on Supabase only (edge functions), not the API.
+
+# 2.3 Networking → Generate Domain, then copy the https://...up.railway.app
+#     URL. It feeds two other places:
+#       - Cloudflare Pages secret VITE_API_URL = <url>/api/v1
+#       - mobile release       --dart-define=API_URL=<url>/api/v1
+#     Repo-side defaults currently point at the not-yet-registered
+#     api.benthyo.com, so both must be overridden until the domain exists.
+
+# 2.4 Deploy. Connect the repo (or use the CLI from the repo root):
 railway up
 
-# 2.3 Tail the logs for the first 10 minutes:
+# 2.5 Tail the logs for the first 10 minutes:
 railway logs --follow
+
+# 2.6 Smoke test:
+curl https://<url>/health
+curl https://<url>/api/v1/health
 ```
 
 ## 3. Cloudflare Pages (Dashboard)
