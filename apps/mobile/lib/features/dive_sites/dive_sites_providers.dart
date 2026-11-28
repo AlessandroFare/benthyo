@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/models/critter_group.dart';
 import '../../core/models/dive_site.dart';
 import '../../core/models/dive_site_filters.dart';
 import '../../core/models/nearby_site.dart';
@@ -113,6 +114,29 @@ class DiveSitesRepository {
   /// supports country, region, difficulty, site type, access type,
   /// min/max depth, verified-only, and sort.
   Future<List<DiveSite>> fetchFiltered(DiveSiteFilters filters) async {
+    // A marine-life group is a join, not a column, so it cannot ride the REST
+    // builder below; it goes through `filtered_dive_sites` (migration 099),
+    // which applies every other filter too. Intersecting in the client was
+    // wrong: the base fetch is capped, so only the alphabetical head survived.
+    if (filters.critterGroupId != null) {
+      final data = await _client.rpc<List<Map<String, dynamic>>>(
+        'filtered_dive_sites',
+        params: {
+          'p_country': filters.countryCode,
+          'p_region': filters.region,
+          'p_difficulty': filters.difficulty?.name,
+          'p_site_type': filters.siteType?.name,
+          'p_access_type': filters.accessType?.name,
+          'p_min_depth': filters.minDepth,
+          'p_max_depth': filters.maxDepth,
+          'p_verified_only': filters.verifiedOnly,
+          'p_query': filters.query.trim(),
+          'p_critter_group': filters.critterGroupId,
+          'p_sort': filters.sortBy.dbColumn,
+        },
+      );
+      return data.map(DiveSite.fromJson).toList();
+    }
     var query = _client
         .from('dive_sites')
         .select()
@@ -150,6 +174,33 @@ class DiveSitesRepository {
     final data = await query.order(filters.sortBy.dbColumn, ascending: ascending).limit(5000);
     final rows = (data as List).cast<Map<String, dynamic>>();
     return rows.map(DiveSite.fromJson).toList();
+  }
+
+  /// Curated marine-life groups, each with the number of dive sites it has
+  /// been sighted at. Two small reads: the group list and its aggregate view.
+  Future<List<CritterGroup>> fetchCritterGroups() async {
+    final groups = await _client
+        .from('critter_groups')
+        .select('id,slug,name,name_it,sort_order')
+        .order('sort_order', ascending: true);
+    final counts = await _client
+        .from('critter_group_site_counts')
+        .select('critter_group_id,site_count');
+    final byId = <String, int>{
+      for (final c in (counts as List).cast<Map<String, dynamic>>())
+        c['critter_group_id'] as String: (c['site_count'] as num).toInt(),
+    };
+    return (groups as List).cast<Map<String, dynamic>>().map((g) {
+      final id = g['id'] as String;
+      return CritterGroup(
+        id: id,
+        slug: g['slug'] as String,
+        name: g['name'] as String,
+        nameIt: g['name_it'] as String?,
+        sortOrder: (g['sort_order'] as num?)?.toInt() ?? 0,
+        siteCount: byId[id] ?? 0,
+      );
+    }).toList();
   }
 
   /// Distinct country codes that have at least one dive site. Used to
@@ -268,6 +319,12 @@ final diveSiteFiltersProvider =
 final availableCountriesProvider =
     FutureProvider<List<({String code, String name})>>((ref) {
   return ref.watch(diveSitesRepositoryProvider).fetchAvailableCountries();
+});
+
+/// Curated marine-life groups with their site counts. Backs the "Marine life"
+/// section of the filter sheet.
+final critterGroupsProvider = FutureProvider<List<CritterGroup>>((ref) {
+  return ref.watch(diveSitesRepositoryProvider).fetchCritterGroups();
 });
 
 /// Filtered + sorted list of dive sites. The map screen, the list

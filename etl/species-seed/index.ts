@@ -17,6 +17,7 @@
  * idempotent: re-running only fills gaps / refreshes data.
  *
  * Usage:  pnpm --filter @benthyo/etl species-seed   (or tsx species-seed/index.ts)
+ *         tsx species-seed/index.ts --only-missing  # insert absent names, never rewrite
  */
 
 import '../shared/env';
@@ -74,6 +75,17 @@ const ICONIC_SPECIES: string[] = [
   'Thunnus albacares', // yellowfin tuna
   'Caranx ignobilis', // giant trevally
   'Taeniura meyeni', // blotched fantail ray
+  'Carcharodon carcharias', // great white shark
+  'Cetorhinus maximus', // basking shark
+  'Alopias vulpinus', // common thresher
+  'Prionace glauca', // blue shark
+  'Sphyrna zygaena', // smooth hammerhead
+  'Scyliorhinus canicula', // smallspotted catshark
+  'Raja clavata', // thornback ray
+  'Dasyatis pastinaca', // common stingray
+  'Myliobatis aquila', // common eagle ray
+  'Torpedo marmorata', // marbled electric ray
+  'Rhinobatos rhinobatos', // common guitarfish
   // Seahorses & pipefish
   'Hippocampus bargibanti', // pygmy seahorse
   'Hippocampus kuda', // common seahorse
@@ -108,6 +120,16 @@ const ICONIC_SPECIES: string[] = [
   'Posidonia oceanica', // neptune grass
   'Pinna nobilis', // noble pen shell
   'Paramuricea clavata', // red gorgonian
+  'Corallium rubrum', // red coral
+  // Mediterranean staples every local diver expects to find
+  'Paracentrotus lividus', // purple sea urchin
+  'Sphaerechinus granularis', // violet sea urchin
+  'Echinaster sepositus', // red starfish
+  'Antedon mediterranea', // Mediterranean feather star
+  'Holothuria tubulosa', // cotton spinner sea cucumber
+  'Loligo vulgaris', // common squid
+  'Sabella spallanzanii', // Mediterranean fanworm
+  'Spirastrella cunctatrix', // orange encrusting sponge
 ];
 
 interface InatTaxonResult {
@@ -234,14 +256,37 @@ async function resolveWorms(scientificName: string): Promise<{
   }
 }
 
-export async function runSpeciesSeedEtl(): Promise<void> {
+export async function runSpeciesSeedEtl(opts?: { onlyMissing?: boolean }): Promise<void> {
   const startedAt = Date.now();
   logger.info(`Starting iconic species seed ETL (${ICONIC_SPECIES.length} curated species)`);
+
+  // Fill-when-empty: with --only-missing the run touches nothing we already
+  // have, so adding a curated name can never rewrite an existing row. The
+  // default keeps the pipeline's refresh behaviour.
+  let targets = ICONIC_SPECIES;
+  if (opts?.onlyMissing) {
+    const existing = new Set<string>();
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await getSupabase()
+        .from('species')
+        .select('scientific_name')
+        .is('deleted_at', null)
+        .order('scientific_name')
+        .range(from, from + 999);
+      if (error) throw new Error(`Failed to load species: ${error.message}`);
+      for (const r of (data ?? []) as { scientific_name: string }[]) {
+        existing.add(r.scientific_name.toLowerCase().trim());
+      }
+      if ((data?.length ?? 0) < 1000) break;
+    }
+    targets = ICONIC_SPECIES.filter((n) => !existing.has(n.toLowerCase().trim()));
+    logger.info(`only-missing: ${targets.length} of ${ICONIC_SPECIES.length} curated species are absent`);
+  }
 
   const rows: Record<string, unknown>[] = [];
   const errors: string[] = [];
 
-  for (const scientificName of ICONIC_SPECIES) {
+  for (const scientificName of targets) {
     const [inat, worms] = await Promise.all([
       resolveInat(scientificName),
       resolveWorms(scientificName),
@@ -281,7 +326,7 @@ export async function runSpeciesSeedEtl(): Promise<void> {
   const result = await upsertBatch('species', rows, 'scientific_name');
 
   logJobSummary('species-seed', {
-    processed: ICONIC_SPECIES.length,
+    processed: targets.length,
     upserted: result.upserted,
     skipped: result.skipped,
     errors: [...errors, ...result.errors],
@@ -291,7 +336,7 @@ export async function runSpeciesSeedEtl(): Promise<void> {
 }
 
 if (isMainModule(import.meta.url)) {
-  runSpeciesSeedEtl().catch((err) => {
+  runSpeciesSeedEtl({ onlyMissing: process.argv.includes('--only-missing') }).catch((err) => {
     logger.error('Species seed ETL failed', { error: err instanceof Error ? err.message : String(err) });
     process.exit(1);
   });

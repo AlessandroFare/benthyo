@@ -7,6 +7,11 @@ import '../../../core/settings/units.dart';
 import '../../../core/theme/app_theme.dart';
 import '../dive_sites_providers.dart';
 
+/// Top of the max-depth slider, in metres. Sitting at the top means "no
+/// maximum", so a diver who wants the deep technical sites is not cut off by
+/// the filter.
+const double _maxFilterDepthM = 100;
+
 /// Bottom sheet for editing the active [DiveSiteFilters] on the map
 /// screen. Chart language: ruled sections, square stamps, one signal
 /// "Apply" button.
@@ -192,11 +197,22 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                       ),
                     ),
                     _Section(
+                      title: 'Marine life',
+                      child: _CritterGroupChips(
+                        selected: _draft.critterGroupId,
+                        onSelect: (id) => setState(() {
+                          _draft = id == null
+                              ? _draft.copyWith(clearCritterGroup: true)
+                              : _draft.copyWith(critterGroupId: id);
+                        }),
+                      ),
+                    ),
+                    _Section(
                       title: 'Max depth (${units.depthUnit})',
                       child: _RangeSlider(
                         units: units,
                         min: _draft.minDepth?.toDouble() ?? 0,
-                        max: _draft.maxDepth?.toDouble() ?? 60,
+                        max: _draft.maxDepth?.toDouble() ?? _maxFilterDepthM,
                         onMinChanged: (v) => setState(() {
                           _draft = v == 0
                               ? _draft.copyWith(clearMinDepth: true)
@@ -205,7 +221,8 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                                 );
                         }),
                         onMaxChanged: (v) => setState(() {
-                          _draft = v == units.displayDepth(60).toDouble()
+                          _draft = v ==
+                                  units.displayDepth(_maxFilterDepthM).toDouble()
                               ? _draft.copyWith(clearMaxDepth: true)
                               : _draft.copyWith(
                                   maxDepth: units.depthFromDisplay(v).round(),
@@ -338,6 +355,58 @@ class _ChoiceChip extends StatelessWidget {
   }
 }
 
+/// Marine-life group chips. Groups nobody has sighted yet are hidden: a filter
+/// that can only ever return nothing is noise. The label carries the site
+/// count so the choice is informed.
+class _CritterGroupChips extends ConsumerWidget {
+  const _CritterGroupChips({required this.selected, required this.onSelect});
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final groups = ref.watch(critterGroupsProvider);
+    return groups.when(
+      data: (list) {
+        final shown = list.where((g) => g.siteCount > 0).toList();
+        if (shown.isEmpty) {
+          return Text(
+            'No marine life logged at these sites yet',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.chartInk3,
+                ),
+          );
+        }
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final g in shown)
+              _ChoiceChip(
+                label: '${g.name} · ${g.siteCount}',
+                selected: selected == g.id,
+                onTap: () => onSelect(selected == g.id ? null : g.id),
+              ),
+          ],
+        );
+      },
+      loading: () => const Center(
+        child: SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      ),
+      error: (e, _) => Text(
+        'Could not load marine life',
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.error,
+            ),
+      ),
+    );
+  }
+}
+
 class _CountryChips extends ConsumerWidget {
   const _CountryChips({required this.selected, required this.onSelect});
   final String? selected;
@@ -456,7 +525,7 @@ class _RangeSlider extends StatelessWidget {
   final ValueChanged<double> onMaxChanged;
   @override
   Widget build(BuildContext context) {
-    final bound = units.displayDepth(60).toDouble();
+    final bound = units.displayDepth(_maxFilterDepthM).toDouble();
     final displayMin = units.displayDepth(min).toDouble();
     final displayMax = units.displayDepth(max).toDouble();
     return Column(
@@ -476,7 +545,8 @@ class _RangeSlider extends StatelessWidget {
           child: RangeSlider(
             min: 0,
             max: bound,
-            divisions: units.isMetric ? 60 : 40,
+            // 1 m per step in metric; imperial just gets finer.
+            divisions: _maxFilterDepthM.round(),
             values: RangeValues(displayMin, displayMax),
             labels: RangeLabels(
               '${displayMin.round()}',

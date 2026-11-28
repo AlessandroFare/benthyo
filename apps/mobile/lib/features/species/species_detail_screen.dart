@@ -80,6 +80,8 @@ class SpeciesDetailScreen extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.sm),
                     OceanTagRow(
                       tags: [
+                        if (species.critterGroupName != null)
+                          OceanTag(label: species.critterGroupName!),
                         if (species.family != null)
                           OceanTag(label: species.family!),
                         if (species.conservationStatus != null)

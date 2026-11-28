@@ -24,6 +24,7 @@ class Species {
     this.conservationStatus,
     this.imageUrl,
     required this.metadata,
+    this.critterGroupName,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -49,6 +50,10 @@ class Species {
   final ConservationStatus? conservationStatus;
   final String? imageUrl;
   final Map<String, dynamic> metadata;
+
+  /// Curated marine-life group name (e.g. "Sharks"), read from the embedded
+  /// `critter_groups` row. Null on rows fetched without the embed.
+  final String? critterGroupName;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -85,6 +90,8 @@ class Species {
             ConservationStatusX.fromDb(json['conservation_status'] as String?),
         imageUrl: json['image_url'] as String?,
         metadata: parseMetadata(json['metadata']),
+        critterGroupName:
+            (json['critter_groups'] as Map<String, dynamic>?)?['name'] as String?,
         createdAt: DateTime.parse(json['created_at'] as String),
         updatedAt: DateTime.parse(json['updated_at'] as String),
       );

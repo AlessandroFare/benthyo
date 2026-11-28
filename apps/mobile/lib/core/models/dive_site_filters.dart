@@ -16,6 +16,7 @@ class DiveSiteFilters {
     this.accessType,
     this.minDepth,
     this.maxDepth,
+    this.critterGroupId,
     this.verifiedOnly = false,
     this.sortBy = DiveSiteSort.name,
     this.query = '',
@@ -28,6 +29,11 @@ class DiveSiteFilters {
   final AccessType? accessType;
   final int? minDepth;
   final int? maxDepth;
+
+  /// A `critter_groups.id`: keep only sites where a species of that group has
+  /// been sighted. Applied by the `filtered_dive_sites` RPC, since the group is
+  /// a join the REST builder cannot express.
+  final String? critterGroupId;
   final bool verifiedOnly;
   final DiveSiteSort sortBy;
   final String query;
@@ -44,6 +50,7 @@ class DiveSiteFilters {
       accessType == null &&
       minDepth == null &&
       maxDepth == null &&
+      critterGroupId == null &&
       !verifiedOnly &&
       query.isEmpty;
 
@@ -56,6 +63,7 @@ class DiveSiteFilters {
     if (accessType != null) n++;
     if (minDepth != null) n++;
     if (maxDepth != null) n++;
+    if (critterGroupId != null) n++;
     if (verifiedOnly) n++;
     return n;
   }
@@ -68,6 +76,7 @@ class DiveSiteFilters {
     AccessType? accessType,
     int? minDepth,
     int? maxDepth,
+    String? critterGroupId,
     bool? verifiedOnly,
     DiveSiteSort? sortBy,
     String? query,
@@ -78,6 +87,7 @@ class DiveSiteFilters {
     bool clearAccessType = false,
     bool clearMinDepth = false,
     bool clearMaxDepth = false,
+    bool clearCritterGroup = false,
     bool clearQuery = false,
   }) {
     return DiveSiteFilters(
@@ -88,6 +98,8 @@ class DiveSiteFilters {
       accessType: clearAccessType ? null : (accessType ?? this.accessType),
       minDepth: clearMinDepth ? null : (minDepth ?? this.minDepth),
       maxDepth: clearMaxDepth ? null : (maxDepth ?? this.maxDepth),
+      critterGroupId:
+          clearCritterGroup ? null : (critterGroupId ?? this.critterGroupId),
       verifiedOnly: verifiedOnly ?? this.verifiedOnly,
       sortBy: sortBy ?? this.sortBy,
       query: clearQuery ? '' : (query ?? this.query),

@@ -53,16 +53,20 @@ class SpeciesRepository {
   Future<List<Species>> fetchAll({int limit = 100, int offset = 0}) async {
     final data = await _client
         .from('species')
-        .select()
-        .order('scientific_name')
+        .select('*, critter_groups(name)')
+        // postgrest's order() defaults to descending; the catalogue is A→Z.
+        .order('scientific_name', ascending: true)
         .range(offset, offset + limit - 1);
     final rows = (data as List).cast<Map<String, dynamic>>();
     return rows.map(Species.fromJson).toList();
   }
 
   Future<Species?> fetchById(String id) async {
-    final data =
-        await _client.from('species').select().eq('id', id).maybeSingle();
+    final data = await _client
+        .from('species')
+        .select('*, critter_groups(name)')
+        .eq('id', id)
+        .maybeSingle();
     if (data == null) return null;
     return Species.fromJson(data);
   }
@@ -74,7 +78,7 @@ class SpeciesRepository {
     final safe = q.replaceAll(RegExp(r'[,()]'), ' ');
     final data = await _client
         .from('species')
-        .select()
+        .select('*, critter_groups(name)')
         .or(
           'scientific_name.ilike.%$safe%,common_name.ilike.%$safe%,common_name_it.ilike.%$safe%,family.ilike.%$safe%',
         )
