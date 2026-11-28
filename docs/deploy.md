@@ -106,6 +106,39 @@ curl https://<url>/health
 curl https://<url>/api/v1/health
 ```
 
+## 2b. Render free (the alternative to §2)
+
+The API is a plain NestJS process that listens on `$PORT`, with no cron,
+websocket, Redis or local disk, so any Node host runs it. Render's free web
+service costs nothing and needs no code change; pick this over Railway if the
+$5/month Hobby plan matters.
+
+```bash
+# 2b.1 New + > Blueprint, point Render at this repository. It reads
+#      render.yaml at the root: build, start, healthcheck, region (frankfurt)
+#      and NODE_ENV=production come from there, and the four secrets
+#      (SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, and the two
+#      MEDICAL_ENCRYPTION_* values) are prompted at creation.
+
+# 2b.2 The trade for free: the instance sleeps after ~15 min without traffic,
+#      so the first request after a pause takes ~30-60 s. Render's free plan
+#      also caps the monthly instance hours — one service kept warm 24/7 fits,
+#      a second free service does not. Keep it warm with a free external
+#      monitor on /health every 5-10 min (UptimeRobot), or accept the cold
+#      start. Nothing else changes.
+
+# 2b.3 Optional variables, same names as §2.2, are added in the dashboard
+#      later: GROQ_API_KEY (photo species id), RESEND_API_KEY (email),
+#      SENTRY_DSN, INTERNAL_API_KEY, ADMIN_API_KEY, API_BASE_URL,
+#      R2_* (presigned uploads), and the medical salt must MATCH whatever the
+#      existing rows were encrypted with.
+
+# 2b.4 Smoke test: the same two curls as §2.6. The URL feeds the same two
+#      places: VITE_API_URL for the dashboard (§3.3) and API_URL for the
+#      Flutter web build (§4.3). Until benthyo.com exists it is
+#      https://<name>.onrender.com/api/v1.
+```
+
 ## 3. Cloudflare Pages (Dashboard)
 
 ```bash
@@ -119,7 +152,7 @@ pnpm --filter @benthyo/dashboard build
 pnpm --filter @benthyo/dashboard exec wrangler pages deploy dist --project-name=benthyo-dashboard
 
 # 3.3 Set the dashboard env vars in the Cloudflare Pages dashboard:
-#      VITE_API_URL=https://api.benthyo.com/api/v1
+#      VITE_API_URL=<api host>/api/v1   (§2 or §2b until benthyo.com exists)
 #      VITE_SUPABASE_URL
 #      VITE_SUPABASE_ANON_KEY
 #      VITE_SENTRY_DSN

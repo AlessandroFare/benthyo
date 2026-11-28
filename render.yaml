@@ -1,0 +1,42 @@
+# Render Blueprint — the NestJS API, and only that.
+#
+# Landing, dashboard and the installable web app live on Cloudflare Pages;
+# Supabase is external; nothing here needs a disk, Redis or a cron. Create the
+# service with New + > Blueprint, point Render at this repo, and fill the four
+# secrets it prompts for.
+#
+# Free plan: the instance sleeps after ~15 min without traffic, so the first
+# request after a pause takes ~30-60 s. Ping /health every 5-10 min from
+# outside (UptimeRobot and friends) to keep it warm.
+
+services:
+  - type: web
+    name: benthyo-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    # Nixpacks-style auto-detection would run the ROOT build script (types +
+    # ui), so both commands name the workspace on purpose.
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @benthyo/api build
+    startCommand: node apps/api/dist/main.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: NODE_ENV
+        value: production
+      # Public, not a secret: the browser origins allowed to call the API.
+      - key: CORS_ORIGIN
+        value: https://benthyo-dashboard.pages.dev,https://benthyo-app.pages.dev,https://benthyo.pages.dev
+      - key: SUPABASE_URL
+        value: https://qegekqgpfrqxcayivsgu.supabase.co
+      # Prompted at creation, stored encrypted: the anon (publishable) key, the
+      # service-role (secret) key, and the medical key pair (see docs/deploy.md).
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: MEDICAL_ENCRYPTION_MASTER_KEY
+        sync: false
+      - key: MEDICAL_ENCRYPTION_KEY_SALT
+        sync: false
