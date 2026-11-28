@@ -73,7 +73,8 @@ export class DiveLogsService {
 
   async update(token: string, userId: string, id: string, dto: UpdateDiveLogDto): Promise<DiveLog> {
     const client = this.supabase.createClient(token);
-    const { client_request_id, ...rest } = dto;
+    // Drop the offline idempotency key: an update must not rewrite the row id.
+    const { client_request_id: _client_request_id, ...rest } = dto;
 
     const log = assertNoError(
       await client

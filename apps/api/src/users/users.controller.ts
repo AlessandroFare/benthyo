@@ -7,7 +7,6 @@ import { AuthUser } from '../common/types/auth-user.interface';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
 import { GdprService } from './gdpr.service';
-import { AppleRevokeService } from './apple-revoke.service';
 import { IsOptional, IsString } from 'class-validator';
 
 class DeleteAccountDto {
