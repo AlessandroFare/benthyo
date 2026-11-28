@@ -269,7 +269,7 @@ class DiveLogsRepository {
       try {
         final data = await _client
             .from('dive_logs')
-            .select()
+            .select('*, dive_sites(name)')
             .eq('id', id)
             .maybeSingle();
         if (data == null) return null;

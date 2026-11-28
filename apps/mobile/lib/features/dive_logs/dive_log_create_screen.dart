@@ -201,6 +201,10 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
 
     _diveDate = dateOnly(log.diveDate);
     _siteId = log.diveSiteId;
+    // The capped site catalogue may not contain this site, so carry its name
+    // from the log itself; otherwise the step reads "Optional" for a log that
+    // does have a site.
+    _siteName = log.siteName;
     _diveType = log.diveType;
     _gasMix = log.gasMix;
     _current = log.currentStrength;
