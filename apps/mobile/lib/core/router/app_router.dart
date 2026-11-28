@@ -312,6 +312,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const MessagesScreen(),
       ),
       GoRoute(
+        path: '/messages/op/:operatorId',
+        builder: (context, state) => ChatScreen(
+          operatorId: state.pathParameters['operatorId']!,
+          conversationId: state.uri.queryParameters['conv'],
+        ),
+      ),
+      GoRoute(
         path: '/messages/:recipientId',
         builder: (context, state) => ChatScreen(
           recipientId: state.pathParameters['recipientId']!,

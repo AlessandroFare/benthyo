@@ -258,6 +258,12 @@ class ProfileScreen extends ConsumerWidget {
                 subtitle: 'Instructors: scan a diver\'s code',
                 onTap: () => context.push('/verify'),
               ),
+              _NavItem(
+                icon: Icons.forum_outlined,
+                label: 'Messages',
+                subtitle: 'Chat with your dive buddies',
+                onTap: () => context.push('/messages'),
+              ),
               const SizedBox(height: AppSpacing.lg),
               const SectionHeader(title: 'Badges'),
               AsyncValueWidget(

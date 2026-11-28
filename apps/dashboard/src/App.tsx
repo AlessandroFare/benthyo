@@ -21,6 +21,9 @@ const CustomersPage = lazy(() =>
 const CustomerDetailPage = lazy(() =>
   import("@/pages/CustomerDetail").then((m) => ({ default: m.CustomerDetailPage })),
 );
+const MessagesPage = lazy(() =>
+  import("@/pages/Messages").then((m) => ({ default: m.MessagesPage })),
+);
 const AnalyticsPage = lazy(() =>
   import("@/pages/Analytics").then((m) => ({ default: m.AnalyticsPage })),
 );
@@ -207,6 +210,14 @@ export default function App() {
           element={
             <PageLoader>
               <CustomerDetailPage />
+            </PageLoader>
+          }
+        />
+        <Route
+          path="messages"
+          element={
+            <PageLoader>
+              <MessagesPage />
             </PageLoader>
           }
         />

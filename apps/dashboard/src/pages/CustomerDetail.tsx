@@ -1,6 +1,8 @@
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Fish, MapPin, Users } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Fish, MapPin, MessageSquare, Users } from "lucide-react";
 import { useCustomer } from "@/hooks/useCustomers";
+import { useEnsureOperatorConversation } from "@/hooks/useOperatorChat";
+import { useToast } from "@/components/shared/Toast";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageSkeleton } from "@/components/shared/LoadingSkeleton";
 import { AnimatedPage, AnimatedItem } from "@/components/shared/AnimatedPage";
@@ -26,6 +28,9 @@ import { formatDate, formatNumber } from "@/lib/utils";
 export function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data: customer, isLoading, isError, refetch } = useCustomer(id);
+  const navigate = useNavigate();
+  const ensure = useEnsureOperatorConversation();
+  const { toast } = useToast();
 
   if (isLoading) {
     return <PageSkeleton />;
@@ -51,6 +56,22 @@ export function CustomerDetailPage() {
     );
   }
 
+  const customerId = customer.id;
+
+  async function openChat() {
+    try {
+      const conversationId = await ensure.mutateAsync(customerId);
+      navigate(`/messages?thread=${conversationId}`);
+    } catch (error) {
+      toast({
+        title: "Could not open the chat",
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+        variant: "error",
+      });
+    }
+  }
+
   return (
     <AnimatedPage>
       <AnimatedItem>
@@ -70,6 +91,16 @@ export function CustomerDetailPage() {
               {customer.first_name} {customer.last_name}
             </CardTitle>
             <CardDescription>{customer.email}</CardDescription>
+            <div className="pt-2">
+              <Button
+                size="sm"
+                onClick={() => void openChat()}
+                disabled={ensure.isPending}
+              >
+                <MessageSquare className="mr-2 h-4 w-4" />
+                Message
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>

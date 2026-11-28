@@ -486,6 +486,57 @@ BEGIN
   DELETE FROM dive_sites WHERE id = v_site;
 END$$;
 
+-- ─── 9. operator chat: staff reach only their own centre's threads (100) ───
+DO $$
+DECLARE
+  v_conv  UUID := '00000000-0000-0000-0000-000000000080';
+  v_count INTEGER;
+BEGIN
+  -- Alice opens an OpA thread with the diver "expert". participant_a is the
+  -- diver and participant_b stays NULL; the participant INSERT policy does not
+  -- match (alice is not a participant), so this only lands through the new
+  -- operator INSERT policy.
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}';
+  INSERT INTO buddy_conversations (id, participant_a, operator_id)
+  VALUES (v_conv, '00000000-0000-0000-0000-000000000004',
+          '00000000-0000-0000-0000-000000000010');
+
+  INSERT INTO buddy_messages (conversation_id, sender_id, body)
+  VALUES (v_conv, '00000000-0000-0000-0000-000000000001', 'Hi from OpA');
+
+  -- Carol (OpB owner) must see neither the thread nor its messages.
+  SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000003","role":"authenticated"}';
+  SELECT count(*) INTO v_count FROM buddy_conversations WHERE id = v_conv;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'carol (OpB) could see an OpA operator thread';
+  END IF;
+  SELECT count(*) INTO v_count FROM buddy_messages WHERE conversation_id = v_conv;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'carol (OpB) could read OpA operator messages';
+  END IF;
+
+  -- The diver sees the centre's message and can answer.
+  SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000004","role":"authenticated"}';
+  SELECT count(*) INTO v_count FROM buddy_messages WHERE conversation_id = v_conv;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'the diver could not read the centre message, got %', v_count;
+  END IF;
+  INSERT INTO buddy_messages (conversation_id, sender_id, body)
+  VALUES (v_conv, '00000000-0000-0000-0000-000000000004', 'Hi back');
+
+  -- And Alice (OpA staff) reads the reply through the operator policy.
+  SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}';
+  SELECT count(*) INTO v_count FROM buddy_messages WHERE conversation_id = v_conv;
+  IF v_count <> 2 THEN
+    RAISE EXCEPTION 'OpA staff could not read the reply, got %', v_count;
+  END IF;
+  RESET ROLE;
+
+  DELETE FROM buddy_messages WHERE conversation_id = v_conv;
+  DELETE FROM buddy_conversations WHERE id = v_conv;
+END$$;
+
 COMMIT;
 
 \echo '✓ All Benthyo RLS tests passed.'

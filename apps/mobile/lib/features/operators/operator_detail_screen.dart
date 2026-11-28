@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/models/enums.dart';
+import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -57,6 +58,8 @@ class OperatorDetailScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+              const SizedBox(height: AppSpacing.md),
+              _MessageCentre(operatorId: operatorId, operatorName: op.name),
               if (op.description != null) ...[
                 const SizedBox(height: AppSpacing.md),
                 Text(
@@ -101,6 +104,34 @@ class OperatorDetailScreen extends ConsumerWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Opens the diver <-> centre chat. A signed-out diver is asked to sign in.
+class _MessageCentre extends ConsumerWidget {
+  const _MessageCentre({required this.operatorId, required this.operatorName});
+
+  final String operatorId;
+  final String operatorName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return FilledButton.tonalIcon(
+      onPressed: () {
+        if (ref.read(currentUserProvider) == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Sign in to message a dive centre')),
+          );
+          return;
+        }
+        context.push('/messages/op/$operatorId');
+      },
+      icon: const Icon(Icons.forum_outlined, size: 18),
+      label: Text('Message $operatorName'),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(AppSpacing.minTapTarget),
       ),
     );
   }

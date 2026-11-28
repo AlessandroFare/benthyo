@@ -20,11 +20,22 @@ const _reactionEmoji = ['👍', '❤️', '😂', '🎉', '🐠', '🦈'];
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({
     super.key,
-    required this.recipientId,
+    this.recipientId,
+    this.operatorId,
+    this.title = 'Chat',
     this.conversationId,
-  });
+  }) : assert(
+          recipientId != null || operatorId != null,
+          'ChatScreen needs a recipientId or an operatorId',
+        );
 
-  final String recipientId;
+  /// The other diver, for a buddy DM.
+  final String? recipientId;
+
+  /// The dive centre, for a diver <-> operator thread.
+  final String? operatorId;
+
+  final String title;
   final String? conversationId;
 
   @override
@@ -37,6 +48,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   List<Map<String, dynamic>> _messages = [];
   List<Map<String, dynamic>> _reactions = [];
   String? _conversationId;
+  late String _title = widget.title;
   RealtimeChannel? _channel;
   bool _loading = true;
 
@@ -48,9 +60,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _bootstrap() async {
+    await _loadTitle();
     await _resolveConversationId();
     await _loadMessages();
     _subscribeRealtime();
+  }
+
+  /// A diver <-> centre thread is titled with the centre's name; the buddy DM
+  /// keeps whatever the caller passed.
+  Future<void> _loadTitle() async {
+    final operatorId = widget.operatorId;
+    if (operatorId == null) return;
+    final row = await ref
+        .read(supabaseClientProvider)
+        .from('operators')
+        .select('name')
+        .eq('id', operatorId)
+        .maybeSingle();
+    final name = row?['name'] as String?;
+    if (name != null && name.isNotEmpty && mounted) {
+      setState(() => _title = name);
+    }
   }
 
   Future<void> _resolveConversationId() async {
@@ -60,7 +90,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final me = supabase.auth.currentUser?.id;
     if (me == null) return;
 
+    final operatorId = widget.operatorId;
+    if (operatorId != null) {
+      final row = await supabase
+          .from('buddy_conversations')
+          .select('id')
+          .eq('operator_id', operatorId)
+          .eq('participant_a', me)
+          .maybeSingle();
+      if (row != null && mounted) {
+        setState(() => _conversationId = row['id'] as String);
+      }
+      return;
+    }
+
     final other = widget.recipientId;
+    if (other == null) return;
     final a = me.compareTo(other) < 0 ? me : other;
     final b = me.compareTo(other) < 0 ? other : me;
 
@@ -220,7 +265,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Future<void> _ensureConversation(String me) async {
     final client = ref.read(supabaseClientProvider);
-    final id = await openConversation(client, me, widget.recipientId);
+    final operatorId = widget.operatorId;
+    final id = operatorId != null
+        ? await openOperatorConversation(client, me, operatorId)
+        : await openConversation(client, me, widget.recipientId!);
     if (mounted) {
       setState(() => _conversationId = id);
       _subscribeRealtime();
@@ -310,25 +358,28 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
+    final recipientId = widget.recipientId;
     return AppScaffold(
-      title: 'Chat',
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.more_vert),
-          tooltip: 'Report or block',
-          onPressed: () async {
-            final result = await showModerationSheet(
-              context,
-              ref: ref,
-              userId: widget.recipientId,
-            );
-            if (result == ModerationResult.blocked && context.mounted) {
-              ref.invalidate(conversationsProvider);
-              context.pop();
-            }
-          },
-        ),
-      ],
+      title: _title,
+      actions: recipientId == null
+          ? null
+          : [
+              IconButton(
+                icon: const Icon(Icons.more_vert),
+                tooltip: 'Report or block',
+                onPressed: () async {
+                  final result = await showModerationSheet(
+                    context,
+                    ref: ref,
+                    userId: recipientId,
+                  );
+                  if (result == ModerationResult.blocked && context.mounted) {
+                    ref.invalidate(conversationsProvider);
+                    context.pop();
+                  }
+                },
+              ),
+            ],
       body: Column(
         children: [
           Expanded(

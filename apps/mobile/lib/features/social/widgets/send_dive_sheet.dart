@@ -34,7 +34,10 @@ class _SendDiveSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final threadsAsync = ref.watch(conversationsProvider);
+    // A dive is for a diver, not a dive-centre thread.
+    final threadsAsync = ref
+        .watch(conversationsProvider)
+        .whenData((threads) => threads.where((t) => !t.isOperator).toList());
     final text = Theme.of(context).textTheme;
     final title = siteName ?? 'a dive site';
 

@@ -9,6 +9,7 @@ import {
   Globe,
   ListChecks,
   MapPin,
+  MessageSquare,
   Package,
   Settings,
   ShieldCheck,
@@ -39,6 +40,7 @@ const navGroups: {
     heading: "Operations",
     items: [
       { to: "/customers", label: "Customers", icon: Users },
+      { to: "/messages", label: "Messages", icon: MessageSquare },
       { to: "/slots", label: "Trip slots", icon: CalendarRange },
       { to: "/rental-gear", label: "Rental gear", icon: Package },
       { to: "/analytics", label: "Analytics", icon: BarChart3 },

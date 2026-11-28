@@ -30,6 +30,30 @@ Future<String> openConversation(
   return inserted['id'] as String;
 }
 
+/// A diver <-> dive centre thread. Same table as buddy DMs, tagged with
+/// operator_id and with participant_b NULL (the centre side is whichever staff
+/// member of that operator answers). One thread per diver per centre.
+Future<String> openOperatorConversation(
+  SupabaseClient client,
+  String me,
+  String operatorId,
+) async {
+  final row = await client
+      .from('buddy_conversations')
+      .select('id')
+      .eq('operator_id', operatorId)
+      .eq('participant_a', me)
+      .maybeSingle();
+  if (row != null) return row['id'] as String;
+
+  final inserted = await client
+      .from('buddy_conversations')
+      .insert({'participant_a': me, 'operator_id': operatorId})
+      .select('id')
+      .single();
+  return inserted['id'] as String;
+}
+
 Future<void> sendBuddyMessage(
   SupabaseClient client, {
   required String conversationId,
