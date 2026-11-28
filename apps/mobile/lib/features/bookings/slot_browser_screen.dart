@@ -15,6 +15,9 @@ class SlotBrowserScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final slotsAsync = ref.watch(availableSlotsProvider(null));
+    final bookedIds = activeBookedSlotIds(
+      ref.watch(myBookingsProvider).valueOrNull ?? const [],
+    );
 
     return AppScaffold(
       title: 'Upcoming departures',
@@ -31,6 +34,7 @@ class SlotBrowserScreen extends ConsumerWidget {
           children: [
             SlotRows(
               slots: slots,
+              bookedSlotIds: bookedIds,
               onBook: (slotId) => context.push('/book/$slotId'),
             ),
           ],

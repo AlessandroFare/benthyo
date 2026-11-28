@@ -156,12 +156,16 @@ export class SpeciesService {
   }
 
   async identify(dto: IdentifySpeciesDto): Promise<InatIdentification[]> {
-    // SSRF guard (H-1). We only allow URLs on our public R2 bucket.
+    // SSRF guard (H-1). We only allow URLs on our own public media hosts.
     // The previous implementation forwarded arbitrary client-supplied URLs
     // to iNaturalist's /identifications endpoint, which performed a
     // server-side fetch — a classic SSRF chain.
+    const supabaseUrl = process.env['SUPABASE_URL'];
     const allowedPrefixes = [
       process.env['R2_PUBLIC_URL'],
+      // The mobile app falls back to Supabase Storage when the direct R2 PUT
+      // fails (e.g. bucket CORS), so its uploads carry a Supabase public URL.
+      supabaseUrl ? `${supabaseUrl}/storage/v1/object/public/` : undefined,
       // Local development defaults so the dev experience keeps working.
       'http://127.0.0.1:54321',
       'http://localhost:54321',
@@ -172,7 +176,7 @@ export class SpeciesService {
     );
     if (!isAllowed) {
       throw new BadRequestException(
-        'image_url must be hosted on the configured R2 bucket',
+        'image_url must be hosted on Benthyo storage',
       );
     }
 

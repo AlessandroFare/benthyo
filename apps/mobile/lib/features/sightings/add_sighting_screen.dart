@@ -11,8 +11,9 @@ import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
-import '../../core/widgets/async_value_widget.dart';
 import '../dive_sites/dive_sites_providers.dart';
+import '../dive_sites/widgets/site_picker_sheet.dart';
+import '../dive_sites/widgets/species_picker_sheet.dart';
 import '../species/species_providers.dart';
 import '../uploads/uploads_repository.dart';
 import 'sightings_providers.dart';
@@ -211,9 +212,11 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final sitesAsync = ref.watch(diveSitesProvider);
-    final speciesAsync = ref.watch(speciesListProvider);
     final units = ref.watch(unitsProvider);
+    final siteAsync =
+        _siteId == null ? null : ref.watch(diveSiteProvider(_siteId!));
+    final speciesAsync =
+        _speciesId == null ? null : ref.watch(speciesProvider(_speciesId!));
 
     return AppScaffold(
       title: 'Report Sighting',
@@ -222,38 +225,32 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AsyncValueWidget(
-              value: sitesAsync,
-              data: (sites) => DropdownButtonFormField<String>(
-                value: _siteId,
-                decoration: const InputDecoration(labelText: 'Dive site'),
-                items: sites
-                    .map(
-                      (s) => DropdownMenuItem(
-                        value: s.id,
-                        child: Text(s.name),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (v) => setState(() => _siteId = v),
-              ),
+            _PickerTile(
+              icon: Icons.place_outlined,
+              label: 'Dive site',
+              value: _siteId == null
+                  ? 'Select a dive site'
+                  : (siteAsync?.valueOrNull?.name ?? 'Loading…'),
+              hasValue: _siteId != null,
+              onTap: () async {
+                final site = await SitePickerSheet.pick(context);
+                if (site != null && mounted) setState(() => _siteId = site.id);
+              },
             ),
             const SizedBox(height: AppSpacing.md),
-            AsyncValueWidget(
-              value: speciesAsync,
-              data: (species) => DropdownButtonFormField<String>(
-                value: _speciesId,
-                decoration: const InputDecoration(labelText: 'Species'),
-                items: species
-                    .map(
-                      (s) => DropdownMenuItem(
-                        value: s.id,
-                        child: Text(s.displayName()),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (v) => setState(() => _speciesId = v),
-              ),
+            _PickerTile(
+              icon: Icons.pest_control_outlined,
+              label: 'Species',
+              value: _speciesId == null
+                  ? 'Select a species'
+                  : (speciesAsync?.valueOrNull?.displayName() ?? 'Loading…'),
+              hasValue: _speciesId != null,
+              onTap: () async {
+                final species = await SpeciesPickerSheet.pick(context);
+                if (species != null && mounted) {
+                  setState(() => _speciesId = species.id);
+                }
+              },
             ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<ConfidenceLevel>(
@@ -356,6 +353,46 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
               },
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PickerTile extends StatelessWidget {
+  const _PickerTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.hasValue,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final bool hasValue;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: Icon(icon),
+          suffixIcon: const Icon(Icons.expand_more),
+        ),
+        child: Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: hasValue ? scheme.onSurface : scheme.onSurfaceVariant,
+          ),
         ),
       ),
     );

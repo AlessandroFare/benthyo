@@ -15,7 +15,6 @@ import '../../core/widgets/main_navigation.dart';
 import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/staggered_list_animation.dart';
 import '../discovery/widgets/conservation_alerts_section.dart';
-import '../dive_sites/dive_sites_providers.dart';
 import 'dive_logs_providers.dart';
 import 'export/dive_export_service.dart';
 import 'paper_logbook_providers.dart';
@@ -83,12 +82,16 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
   @override
   Widget build(BuildContext context) {
     final logsAsync = ref.watch(diveLogsProvider);
-    final sites = ref.watch(diveSitesProvider).valueOrNull ?? const [];
     final units = ref.watch(unitsProvider);
     final paper =
         ref.watch(paperLogbookProvider).valueOrNull ?? PaperLogbook.empty;
+    // Site names ride along with each log (dive_sites(name) embed), so a site
+    // outside the first page of the catalogue still resolves a name.
+    final logs = logsAsync.valueOrNull ?? const <DiveLog>[];
     final siteNames = <String, String>{
-      for (final site in sites) site.id: site.name,
+      for (final log in logs)
+        if (log.diveSiteId != null && log.siteName != null)
+          log.diveSiteId!: log.siteName!,
     };
     final dateFormat = DateFormat.yMMMd();
     final scheme = Theme.of(context).colorScheme;
@@ -112,7 +115,6 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
           icon: const Icon(Icons.download_outlined),
           tooltip: 'Export logbook (CSV)',
           onPressed: () async {
-            final logs = logsAsync.valueOrNull ?? const <DiveLog>[];
             if (logs.isEmpty) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('No dives to export yet.')),
@@ -198,9 +200,7 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
                           key: ValueKey(log.id),
                           units: units,
                           date: dateFormat.format(log.diveDate),
-                          siteName: log.diveSiteId == null
-                              ? null
-                              : siteNames[log.diveSiteId],
+                          siteName: log.siteName,
                           depth: log.maxDepthM,
                           duration: log.durationMin,
                           diveType: log.diveType,
@@ -257,7 +257,14 @@ class _SearchRow extends StatelessWidget {
               decoration: InputDecoration(
                 isDense: true,
                 hintText: 'Search site, buddy, notes',
-                prefixIcon: const Icon(Icons.search, size: 18),
+                prefixIcon: const Padding(
+                  padding: EdgeInsets.only(left: 12, right: 8),
+                  child: Icon(Icons.search, size: 18),
+                ),
+                prefixIconConstraints: const BoxConstraints(
+                  minWidth: 36,
+                  minHeight: 36,
+                ),
                 suffixIcon: onClear == null
                     ? null
                     : IconButton(

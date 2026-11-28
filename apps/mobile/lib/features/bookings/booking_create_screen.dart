@@ -9,6 +9,7 @@ import '../../core/config/api_config.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
+import 'bookings_providers.dart';
 
 class BookingCreateScreen extends ConsumerStatefulWidget {
   const BookingCreateScreen({super.key, required this.slotId});
@@ -16,7 +17,8 @@ class BookingCreateScreen extends ConsumerStatefulWidget {
   final String slotId;
 
   @override
-  ConsumerState<BookingCreateScreen> createState() => _BookingCreateScreenState();
+  ConsumerState<BookingCreateScreen> createState() =>
+      _BookingCreateScreenState();
 }
 
 class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
@@ -29,7 +31,8 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
   bool _paymentPending = false;
 
   Future<void> _book() async {
-    final token = ref.read(supabaseClientProvider).auth.currentSession?.accessToken;
+    final token =
+        ref.read(supabaseClientProvider).auth.currentSession?.accessToken;
     if (token == null) {
       context.go('/login');
       return;
@@ -58,6 +61,10 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
 
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final stripe = data['stripe'] as Map<String, dynamic>?;
+      // The departures list and My bookings cache their rows: drop them so the
+      // seat count and the new booking show on return.
+      ref.invalidate(availableSlotsProvider);
+      ref.invalidate(myBookingsProvider);
       setState(() {
         _joined = true;
         _paymentPending = stripe?['client_secret'] != null;
@@ -73,6 +80,13 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    // A seat already held for this departure (from a previous visit or
+    // another device) opens straight into the joined state, so the diver
+    // cannot book a second seat.
+    final alreadyBooked = activeBookedSlotIds(
+      ref.watch(myBookingsProvider).valueOrNull ?? const [],
+    ).contains(widget.slotId);
+    final joined = _joined || alreadyBooked;
 
     return AppScaffold(
       title: 'Join this dive',
@@ -93,13 +107,13 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                     border: Border.all(color: scheme.outline),
                   ),
                   child: Icon(
-                    !_joined
+                    !joined
                         ? Icons.scuba_diving_outlined
                         : _paymentPending
                             ? Icons.schedule_outlined
                             : Icons.check,
                     size: 30,
-                    color: !_joined
+                    color: !joined
                         ? scheme.onSurface
                         : _paymentPending
                             ? scheme.onSurfaceVariant
@@ -109,7 +123,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
-                !_joined
+                !joined
                     ? 'Join this dive?'
                     : _paymentPending
                         ? 'Seat held'
@@ -119,7 +133,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                !_joined
+                !joined
                     ? 'Your seat is reserved. A free departure is confirmed '
                         'straight away; a paid one stays held until you settle '
                         'it with the centre.'
@@ -136,7 +150,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              if (_joined)
+              if (joined)
                 FilledButton(
                   onPressed: () => context.go('/bookings'),
                   child: const Text('View my bookings'),

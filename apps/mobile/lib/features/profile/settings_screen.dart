@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +19,8 @@ import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/wheel_picker_sheet.dart';
 import '../auth/auth_providers.dart';
+import '../dive_logs/export/download_text_native.dart'
+    if (dart.library.html) '../dive_logs/export/download_text_web.dart';
 import '../dive_logs/paper_logbook_providers.dart';
 import '../species/species_identify_providers.dart';
 import '../sync/dead_letter_banner.dart';
@@ -53,11 +56,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final user = ref.read(supabaseClientProvider).auth.currentUser;
     if (user == null) return;
     try {
-      final row = await ref.read(supabaseClientProvider).from('users').select(
+      final row = await ref
+          .read(supabaseClientProvider)
+          .from('users')
+          .select(
             'gbif_export_opt_in, weekly_digest_opt_in, conservation_alerts_opt_in, '
             'public_logbook, notify_likes, notify_comments, notify_mentions, '
             'notify_follows, notify_posts, notify_reviews',
-          ).eq('id', user.id).maybeSingle();
+          )
+          .eq('id', user.id)
+          .maybeSingle();
       if (!mounted) return;
       setState(() {
         _gbifOptIn = row?['gbif_export_opt_in'] as bool? ?? false;
@@ -81,43 +89,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _patchPref(String field, bool value) async {
-    final token =
-        ref.read(supabaseClientProvider).auth.currentSession?.accessToken;
-    if (token == null) return;
-    bool ok;
+    final client = ref.read(supabaseClientProvider);
+    final me = client.auth.currentUser?.id;
+    if (me == null) return;
     try {
-      final res = await http.patch(
-        Uri.parse('${ApiConfig.baseUrl}/users/me'),
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({field: value}),
-      );
-      ok = res.statusCode >= 200 && res.statusCode < 300;
-    } catch (_) {
-      ok = false;
-    }
-    if (!ok) {
-      if (!mounted) return;
-      setState(() {
-        if (field == 'weekly_digest_opt_in') _digestOptIn = !value;
-        if (field == 'conservation_alerts_opt_in') _conservationOptIn = !value;
-        if (field == 'gbif_export_opt_in') _gbifOptIn = !value;
-        if (field == 'public_logbook') _publicLogbook = !value;
-        if (field == 'notify_likes') _notifyLikes = !value;
-        if (field == 'notify_comments') _notifyComments = !value;
-        if (field == 'notify_mentions') _notifyMentions = !value;
-        if (field == 'notify_follows') _notifyFollows = !value;
-        if (field == 'notify_posts') _notifyPosts = !value;
-        if (field == 'notify_reviews') _notifyReviews = !value;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save preference')),
-      );
+      // Written straight from the client: the `users` update policy lets the
+      // row's owner, and the API's free host sleeps for a minute after idle,
+      // which made every switch look broken until it woke.
+      await client.from('users').update({field: value}).eq('id', me);
+      ref.invalidate(userProfileProvider);
       return;
+    } catch (_) {
+      // fall through to the rollback below
     }
-    ref.invalidate(userProfileProvider);
+    if (!mounted) return;
+    setState(() {
+      if (field == 'weekly_digest_opt_in') _digestOptIn = !value;
+      if (field == 'conservation_alerts_opt_in') _conservationOptIn = !value;
+      if (field == 'gbif_export_opt_in') _gbifOptIn = !value;
+      if (field == 'public_logbook') _publicLogbook = !value;
+      if (field == 'notify_likes') _notifyLikes = !value;
+      if (field == 'notify_comments') _notifyComments = !value;
+      if (field == 'notify_mentions') _notifyMentions = !value;
+      if (field == 'notify_follows') _notifyFollows = !value;
+      if (field == 'notify_posts') _notifyPosts = !value;
+      if (field == 'notify_reviews') _notifyReviews = !value;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Could not save preference')),
+    );
   }
 
   /// One per-type notification switch: optimistic, rolled back by [_patchPref].
@@ -266,8 +266,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         title: item.type == SyncEntityType.diveLog
                             ? 'Dive log'
                             : 'Sighting',
-                        subtitle:
-                            'Queued ${item.createdAt.toLocal()} · '
+                        subtitle: 'Queued ${item.createdAt.toLocal()} · '
                             '${item.operation.name}',
                       ),
                     )
@@ -353,7 +352,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ],
           const _PaperLogbookSection(),
-          const SectionHeader(title: 'In-app notifications'),          if (!_prefsLoading) ...[
+          if (!_prefsLoading) ...[
+            const SectionHeader(title: 'In-app notifications'),
             _ChartRow(
               icon: Icons.inbox_outlined,
               title: 'Open notifications',
@@ -406,13 +406,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 subtitle: consent == true
                     ? 'On · photos go to Groq and iNaturalist'
                     : 'Off · photos stay on the device',
-                onTap: consent == null
-                    ? null
-                    : () => _setPhotoConsent(!consent),
+                onTap:
+                    consent == null ? null : () => _setPhotoConsent(!consent),
                 trailing: Switch(
                   value: consent ?? false,
-                  onChanged:
-                      consent == null ? null : (value) => _setPhotoConsent(value),
+                  onChanged: consent == null
+                      ? null
+                      : (value) => _setPhotoConsent(value),
                 ),
               );
             },
@@ -518,8 +518,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _ChartRow(
             icon: Icons.file_download_outlined,
             title: 'Download my data (GDPR)',
-            subtitle:
-                'Receive a JSON file with everything we store about you',
+            subtitle: 'Receive a JSON file with everything we store about you',
             onTap: () => _downloadData(context, ref),
           ),
           _ChartRow(
@@ -556,6 +555,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
       if (!context.mounted) return;
       if (res.statusCode == 200) {
+        // The web has no temp directory and no share sheet: hand the file to
+        // the browser instead, or the button does nothing.
+        if (kIsWeb) {
+          downloadTextFile('benthyo_export.json', res.body, 'application/json');
+          return;
+        }
         final dir = await getTemporaryDirectory();
         final file = File('${dir.path}/benthyo_export.json');
         await file.writeAsString(res.body, flush: true);
@@ -799,25 +804,23 @@ class _PaperLogbookSection extends ConsumerWidget {
                     title: 'Dives before Benthyo',
                     initial: value.priorDives,
                     onSave: (v) => repo.save(
-                          priorDives: v,
-                          priorBottomTimeMinutes: value.priorBottomTimeMinutes,
-                        ),
+                      priorDives: v,
+                      priorBottomTimeMinutes: value.priorBottomTimeMinutes,
+                    ),
                   ),
         ),
         _ChartRow(
           title: 'Bottom time before Benthyo',
-          subtitle: value.priorBottomTimeMinutes == 0
-              ? 'None'
-              : '$hours h',
+          subtitle: value.priorBottomTimeMinutes == 0 ? 'None' : '$hours h',
           onTap: paper == null
               ? null
               : () => edit(
                     title: 'Hours before Benthyo',
                     initial: hours,
                     onSave: (v) => repo.save(
-                          priorDives: value.priorDives,
-                          priorBottomTimeMinutes: v * 60,
-                        ),
+                      priorDives: value.priorDives,
+                      priorBottomTimeMinutes: v * 60,
+                    ),
                   ),
         ),
       ],

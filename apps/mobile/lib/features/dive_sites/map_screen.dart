@@ -21,6 +21,7 @@ import '../../core/models/species.dart';
 import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/country_names.dart';
 import '../../core/widgets/main_navigation.dart';
 import 'dive_sites_providers.dart';
 import 'map_explore_providers.dart';
@@ -230,6 +231,14 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     setState(() => _marineBounds = rounded);
   }
 
+  /// A marker carries only the point's four fields; the preview sheet needs
+  /// the whole site, so fetch it by id before showing the panel.
+  Future<void> _selectPoint(DiveSiteMapPoint point) async {
+    final site = await ref.read(diveSiteProvider(point.id).future);
+    if (!mounted || site == null) return;
+    _selectSite(site);
+  }
+
   void _selectSite(DiveSite site) {
     setState(() => _selectedSite = site);
     if (!_mapReady) return;
@@ -359,7 +368,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final sitesAsync = ref.watch(diveSitesFilteredProvider);
+    final sitesAsync = ref.watch(diveSiteMapPointsProvider);
     final filters = ref.watch(diveSiteFiltersProvider);
     final sites = sitesAsync.valueOrNull;
     final savedView = ref.read(mapViewStateProvider);
@@ -408,12 +417,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               title: 'The chart could not load',
               subtitle: error.toString(),
               actionLabel: 'Retry',
-              onAction: () => ref.invalidate(diveSitesFilteredProvider),
+              onAction: () => ref.invalidate(diveSiteMapPointsProvider),
             ),
-            data: (loaded) {
-              final filtered = loaded;
-              final center = filtered.isNotEmpty
-                  ? filtered.first.location
+            data: (points) {
+              final center = points.isNotEmpty
+                  ? points.first.location
                   : const LatLng(38.0, 14.0);
               final contourLayer = DiveMapLayers.contours(
                 enabled: _showContours,
@@ -460,24 +468,24 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     error: (_, __) => const SizedBox.shrink(),
                   ),
                   MarkerClusterLayer(
-                    markers: filtered
+                    markers: points
                         .map(
-                          (site) => ClusterMarker(
-                            id: site.id,
-                            point: site.location,
-                            label: site.name,
-                            siteType: site.siteType,
-                            depthM: site.depthMax,
+                          (point) => ClusterMarker(
+                            id: point.id,
+                            point: point.location,
+                            label: point.name,
+                            siteType: point.siteType,
+                            depthM: point.depthMax?.toDouble(),
                           ),
                         )
                         .toList(),
                     selectedId: _selectedSite?.id,
                     onClusterTap: (items) {
                       if (items.length < 2) {
-                        final site = filtered
-                            .where((s) => s.id == items.first.id)
+                        final point = points
+                            .where((p) => p.id == items.first.id)
                             .firstOrNull;
-                        if (site != null) _selectSite(site);
+                        if (point != null) _selectPoint(point);
                         return;
                       }
                       // Fit the group rather than jumping to a fixed zoom: a
@@ -493,9 +501,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       );
                     },
                     onMarkerTap: (marker) {
-                      final site =
-                          filtered.where((s) => s.id == marker.id).firstOrNull;
-                      if (site != null) _selectSite(site);
+                      final point =
+                          points.where((p) => p.id == marker.id).firstOrNull;
+                      if (point != null) _selectPoint(point);
                     },
                   ),
                   _ChartScaleBar(units: units),
@@ -707,7 +715,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                             if (filters.countryCode != null)
                               _MapStatusChip(
                                 icon: Icons.flag_outlined,
-                                label: filters.countryCode!,
+                                label: countryName(filters.countryCode),
                                 onTap: () {
                                   ref
                                       .read(diveSiteFiltersProvider.notifier)
@@ -1374,7 +1382,7 @@ class _SearchSuggestions extends ConsumerWidget {
   }
 
   static String? _place(NearbySite site) {
-    final parts = [site.region, site.countryCode]
+    final parts = [site.region, countryName(site.countryCode)]
         .whereType<String>()
         .where((p) => p.isNotEmpty)
         .toList();

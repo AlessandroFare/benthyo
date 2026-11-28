@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../../core/config/api_config.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -68,7 +69,7 @@ class MarketplaceScreen extends ConsumerWidget {
                 if ((item['region'] as String?)?.isNotEmpty == true)
                   item['region'] as String
                 else if ((op['country_code'] as String?)?.isNotEmpty == true)
-                  op['country_code'] as String,
+                  countryName(op['country_code'] as String),
               ].join(' · ');
 
               return InkWell(

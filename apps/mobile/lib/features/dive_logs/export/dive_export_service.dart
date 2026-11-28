@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -8,6 +9,8 @@ import '../../../core/models/dive_log.dart';
 import '../../../core/models/enums.dart';
 import '../widgets/dive_profile_chart.dart';
 import 'dive_csv.dart';
+import 'download_text_native.dart'
+    if (dart.library.html) 'download_text_web.dart';
 
 /// Generates GPX 1.1, UDDF 3.2 and CSV export files from [DiveLog]s and
 /// exposes them via the system share sheet.
@@ -51,6 +54,11 @@ class DiveExportService {
         mimeType = 'text/csv';
     }
 
+    if (kIsWeb) {
+      downloadTextFile(filename, content, mimeType);
+      return;
+    }
+
     final tempDir = await getTemporaryDirectory();
     final file = File('${tempDir.path}/$filename');
     await file.writeAsString(content, flush: true);
@@ -71,6 +79,10 @@ class DiveExportService {
     if (logs.isEmpty) return;
     final content = buildDiveLogCsv(logs, siteNames: siteNames);
     final filename = 'benthyo_logbook_${_safeDate(DateTime.now())}.csv';
+    if (kIsWeb) {
+      downloadTextFile(filename, content, 'text/csv');
+      return;
+    }
     final tempDir = await getTemporaryDirectory();
     final file = File('${tempDir.path}/$filename');
     await file.writeAsString(content, flush: true);
@@ -79,7 +91,6 @@ class DiveExportService {
       subject: filename,
     );
   }
-
 
   // ---------------------------------------------------------------------------
   // GPX 1.1 builder
@@ -98,9 +109,7 @@ class DiveExportService {
     final buf = StringBuffer();
     final ts = log.entryTime ?? log.diveDate;
     final hasCoords = latitude != null && longitude != null;
-    final samples = log.profileSamples
-        .map(DiveProfileSample.fromJson)
-        .toList()
+    final samples = log.profileSamples.map(DiveProfileSample.fromJson).toList()
       ..sort((a, b) => a.timeSec.compareTo(b.timeSec));
 
     buf.writeln('<?xml version="1.0" encoding="UTF-8"?>');
@@ -118,7 +127,8 @@ class DiveExportService {
     buf.writeln('    <time>${ts.toUtc().toIso8601String()}</time>');
     buf.writeln('  </metadata>');
     buf.writeln('  <trk>');
-    buf.writeln('    <name>Dive ${log.diveNumber ?? log.id.substring(0, 8)}</name>');
+    buf.writeln(
+        '    <name>Dive ${log.diveNumber ?? log.id.substring(0, 8)}</name>');
     buf.writeln('    <type>diving</type>');
 
     if (!hasCoords) {
@@ -134,10 +144,8 @@ class DiveExportService {
     } else {
       buf.writeln('    <trkseg>');
       for (final s in samples) {
-        final sampleTime =
-            ts.add(Duration(seconds: s.timeSec.round()));
-        buf.writeln(
-            _gpxTrkpt(sampleTime, s.depthM, latitude, longitude));
+        final sampleTime = ts.add(Duration(seconds: s.timeSec.round()));
+        buf.writeln(_gpxTrkpt(sampleTime, s.depthM, latitude, longitude));
       }
       buf.writeln('    </trkseg>');
     }
@@ -170,15 +178,12 @@ class DiveExportService {
   static String _buildUddf(DiveLog log) {
     final buf = StringBuffer();
     final ts = log.entryTime ?? log.diveDate;
-    final samples = log.profileSamples
-        .map(DiveProfileSample.fromJson)
-        .toList()
+    final samples = log.profileSamples.map(DiveProfileSample.fromJson).toList()
       ..sort((a, b) => a.timeSec.compareTo(b.timeSec));
 
     final o2Fraction = _o2Fraction(log.gasMix);
     final heFraction = _heFraction(log.gasMix);
-    final n2Fraction =
-        (1.0 - o2Fraction - heFraction).clamp(0.0, 1.0);
+    final n2Fraction = (1.0 - o2Fraction - heFraction).clamp(0.0, 1.0);
 
     buf.writeln('<?xml version="1.0" encoding="UTF-8"?>');
     buf.writeln(
@@ -204,12 +209,9 @@ class DiveExportService {
     buf.writeln('  <gasdefinitions>');
     buf.writeln('    <mix id="mix1">');
     buf.writeln('      <name>${log.gasMix.dbValue.toUpperCase()}</name>');
-    buf.writeln(
-        '      <o2>${o2Fraction.toStringAsFixed(4)}</o2>');
-    buf.writeln(
-        '      <n2>${n2Fraction.toStringAsFixed(4)}</n2>');
-    buf.writeln(
-        '      <he>${heFraction.toStringAsFixed(4)}</he>');
+    buf.writeln('      <o2>${o2Fraction.toStringAsFixed(4)}</o2>');
+    buf.writeln('      <n2>${n2Fraction.toStringAsFixed(4)}</n2>');
+    buf.writeln('      <he>${heFraction.toStringAsFixed(4)}</he>');
     buf.writeln('    </mix>');
     buf.writeln('  </gasdefinitions>');
 
@@ -221,7 +223,8 @@ class DiveExportService {
     if (log.diveNumber != null) {
       buf.writeln('          <divenumber>${log.diveNumber}</divenumber>');
     }
-    buf.writeln('          <datetime>${ts.toUtc().toIso8601String()}</datetime>');
+    buf.writeln(
+        '          <datetime>${ts.toUtc().toIso8601String()}</datetime>');
     if (log.tankStartBar != null) {
       buf.writeln(
           '          <tankpressurebegin>${_barToPa(log.tankStartBar!)}</tankpressurebegin>');
@@ -249,21 +252,18 @@ class DiveExportService {
       buf.writeln('            <depth>0.00</depth>');
       buf.writeln('          </waypoint>');
       buf.writeln('          <waypoint>');
-      buf.writeln(
-          '            <divetime>${(durSec / 2).round()}</divetime>');
+      buf.writeln('            <divetime>${(durSec / 2).round()}</divetime>');
       buf.writeln(
           '            <depth>${log.maxDepthM.toStringAsFixed(2)}</depth>');
       buf.writeln('          </waypoint>');
       buf.writeln('          <waypoint>');
-      buf.writeln(
-          '            <divetime>${durSec.round()}</divetime>');
+      buf.writeln('            <divetime>${durSec.round()}</divetime>');
       buf.writeln('            <depth>0.00</depth>');
       buf.writeln('          </waypoint>');
     } else {
       for (final s in samples) {
         buf.writeln('          <waypoint>');
-        buf.writeln(
-            '            <divetime>${s.timeSec.round()}</divetime>');
+        buf.writeln('            <divetime>${s.timeSec.round()}</divetime>');
         buf.writeln(
             '            <depth>${s.depthM.toStringAsFixed(2)}</depth>');
         buf.writeln('          </waypoint>');
@@ -301,15 +301,13 @@ class DiveExportService {
   // ---------------------------------------------------------------------------
   // Helpers
   // ---------------------------------------------------------------------------
-  static String _safeDate(DateTime d) =>
-      DateFormat('yyyyMMdd').format(d);
+  static String _safeDate(DateTime d) => DateFormat('yyyyMMdd').format(d);
 
   /// Bar → Pascals (UDDF uses Pascals for pressure).
   static int _barToPa(double bar) => (bar * 100000).round();
 
   /// Celsius → Kelvin (UDDF uses Kelvin for temperature).
-  static String _celsiusToKelvin(double c) =>
-      (c + 273.15).toStringAsFixed(2);
+  static String _celsiusToKelvin(double c) => (c + 273.15).toStringAsFixed(2);
 
   static double _o2Fraction(GasMix mix) => switch (mix) {
         GasMix.air => 0.2095,

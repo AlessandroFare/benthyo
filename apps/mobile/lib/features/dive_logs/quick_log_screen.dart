@@ -9,6 +9,8 @@ import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/sounding.dart';
+import '../dive_sites/dive_sites_providers.dart';
+import '../dive_sites/widgets/site_picker_sheet.dart';
 import 'dive_logs_providers.dart';
 
 /// Minimal dive log flow — depth, duration, optional site (Apple Watch style).
@@ -27,6 +29,16 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
   DiveType _diveType = DiveType.scuba;
   bool _loading = false;
   DateTime _diveDate = dateOnly(DateTime.now());
+
+  /// Optional site; pre-filled when quick-log is opened from a site page.
+  String? _siteId;
+  String? _siteName;
+
+  @override
+  void initState() {
+    super.initState();
+    _siteId = widget.initialSiteId;
+  }
 
   /// Each type gets its own plausible starting depth, so switching to snorkel
   /// never carries an 18 m default into a 5 m session.
@@ -69,7 +81,7 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
             userId: user.id,
             input: DiveLogCreateInput(
               diveDate: _diveDate,
-              diveSiteId: widget.initialSiteId,
+              diveSiteId: _siteId,
               diveType: _diveType,
               maxDepthM: _depthM,
               durationMin: _durationMin,
@@ -98,6 +110,11 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final units = ref.watch(unitsProvider);
+    final siteLabel = _siteId == null
+        ? 'Optional'
+        : (_siteName ??
+            ref.watch(diveSiteProvider(_siteId!)).valueOrNull?.name ??
+            'Loading…');
     final (depthMin, depthMax, depthDivisions) = switch (_diveType) {
       DiveType.scuba => units.isMetric ? (5.0, 60.0, 11) : (20.0, 200.0, 18),
       DiveType.snorkel => units.isMetric ? (0.0, 15.0, 15) : (0.0, 50.0, 10),
@@ -147,6 +164,53 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
                         ),
                         const Icon(
                           Icons.calendar_today_outlined,
+                          size: 18,
+                          color: AppColors.ink3,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Divider(height: 1, color: AppColors.rule),
+                InkWell(
+                  onTap: () async {
+                    final site = await SitePickerSheet.pick(context);
+                    if (site != null && mounted) {
+                      setState(() {
+                        _siteId = site.id;
+                        _siteName = site.name;
+                      });
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.sm + 4,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'DIVE SITE',
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: AppColors.ink3,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                siteLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.titleMedium,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.place_outlined,
                           size: 18,
                           color: AppColors.ink3,
                         ),

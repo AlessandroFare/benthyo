@@ -38,7 +38,8 @@ class BookingListScreen extends ConsumerWidget {
             final status = b['status'] as String? ?? 'unknown';
             final tripDate = slot['trip_date'] as String? ?? '';
             final price = (b['price_cents'] as num?)?.toInt() ?? 0;
-            final date = tripDate.isNotEmpty ? DateTime.tryParse(tripDate) : null;
+            final date =
+                tripDate.isNotEmpty ? DateTime.tryParse(tripDate) : null;
 
             return _BookingRow(
               siteName: slotSiteName(slot),
@@ -59,8 +60,10 @@ class BookingListScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _cancelBooking(BuildContext context, WidgetRef ref, String bookingId) async {
-    final token = ref.read(supabaseClientProvider).auth.currentSession?.accessToken;
+  Future<void> _cancelBooking(
+      BuildContext context, WidgetRef ref, String bookingId) async {
+    final token =
+        ref.read(supabaseClientProvider).auth.currentSession?.accessToken;
     if (token == null) return;
 
     final res = await http.post(

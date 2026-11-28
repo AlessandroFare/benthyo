@@ -5,12 +5,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/models/critter_group.dart';
 import '../../core/models/dive_site.dart';
 import '../../core/models/dive_site_filters.dart';
+import '../../core/models/enums.dart';
 import '../../core/models/nearby_site.dart';
 import '../../core/models/recent_diver.dart';
 import '../../core/models/seasonal_forecast.dart';
 import '../../core/models/site_conditions.dart';
 import '../../core/models/site_public_card.dart';
+import '../../core/settings/saved_sites.dart';
 import '../../core/supabase/supabase_client.dart';
+import '../../core/utils/country_names.dart';
 
 class DiveSitesRepository {
   DiveSitesRepository(this._client);
@@ -36,6 +39,45 @@ class DiveSitesRepository {
         await _client.from('dive_sites').select().eq('id', id).maybeSingle();
     if (data == null) return null;
     return DiveSite.fromJson(data);
+  }
+
+  /// The sites the diver saved, read by id so a saved site outside the first
+  /// page of the catalogue still loads.
+  Future<List<DiveSite>> fetchByIds(List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final data =
+        await _client.from('dive_sites').select().inFilter('id', ids);
+    return (data as List)
+        .cast<Map<String, dynamic>>()
+        .map(DiveSite.fromJson)
+        .toList();
+  }
+
+  /// Every curated site as a lightweight point, filtered. The REST builder
+  /// caps a response at 1000 rows, so the chart used to show only the
+  /// alphabetical head of the catalogue; `dive_site_map_points` (migration
+  /// 101) aggregates the same filter into one jsonb array, which PostgREST
+  /// returns whole.
+  Future<List<DiveSiteMapPoint>> fetchMapPoints(DiveSiteFilters filters) async {
+    final data = await _client.rpc<List<dynamic>>(
+      'dive_site_map_points',
+      params: {
+        'p_country': filters.countryCode,
+        'p_region': filters.region,
+        'p_difficulty': filters.difficulty?.name,
+        'p_site_type': filters.siteType?.name,
+        'p_access_type': filters.accessType?.name,
+        'p_min_depth': filters.minDepth,
+        'p_max_depth': filters.maxDepth,
+        'p_verified_only': filters.verifiedOnly,
+        'p_query': filters.query.trim(),
+        'p_critter_group': filters.critterGroupId,
+      },
+    );
+    return data
+        .cast<Map<String, dynamic>>()
+        .map(DiveSiteMapPoint.fromJson)
+        .toList();
   }
 
   Future<List<DiveSite>> search(String query) async {
@@ -213,38 +255,13 @@ class DiveSitesRepository {
         .not('country_code', 'is', null)
         .limit(2000);
     final rows = (data as List).cast<Map<String, dynamic>>();
-    final codes = <String>{};
-    String nameFor(String code) {
-      // Lightweight ISO 3166 alpha-2 -> English short name. Avoids a
-      // heavyweight package; for the small set of countries we ship in
-      // the seed this is more than enough.
-      const names = <String, String>{
-        'AD': 'Andorra', 'AL': 'Albania', 'AT': 'Austria',
-        'BA': 'Bosnia and Herzegovina', 'BE': 'Belgium',
-        'BG': 'Bulgaria', 'CH': 'Switzerland', 'CY': 'Cyprus',
-        'CZ': 'Czechia', 'DE': 'Germany', 'DK': 'Denmark',
-        'EE': 'Estonia', 'EG': 'Egypt', 'ES': 'Spain',
-        'FI': 'Finland', 'FR': 'France', 'GB': 'United Kingdom',
-        'GR': 'Greece', 'HR': 'Croatia', 'HU': 'Hungary',
-        'IE': 'Ireland', 'IL': 'Israel', 'IS': 'Iceland',
-        'IT': 'Italy', 'JO': 'Jordan', 'LB': 'Lebanon',
-        'LI': 'Liechtenstein', 'LT': 'Lithuania', 'LU': 'Luxembourg',
-        'LV': 'Latvia', 'MA': 'Morocco', 'MC': 'Monaco',
-        'ME': 'Montenegro', 'MT': 'Malta', 'NL': 'Netherlands',
-        'NO': 'Norway', 'PL': 'Poland', 'PT': 'Portugal',
-        'RO': 'Romania', 'RS': 'Serbia', 'RU': 'Russia',
-        'SE': 'Sweden', 'SI': 'Slovenia', 'SK': 'Slovakia',
-        'TN': 'Tunisia', 'TR': 'Turkey', 'UA': 'Ukraine',
-        'US': 'United States',
-      };
-      return names[code] ?? code;
-    }
-    for (final row in rows) {
-      final code = row['country_code'] as String?;
-      if (code != null) codes.add(code);
-    }
+    final codes = <String>{
+      for (final row in rows)
+        if ((row['country_code'] as String?)?.isNotEmpty ?? false)
+          row['country_code'] as String,
+    };
     final sorted = codes.toList()..sort();
-    return sorted.map((c) => (code: c, name: nameFor(c))).toList();
+    return sorted.map((c) => (code: c, name: countryName(c))).toList();
   }
 
   Future<SeasonalForecast> fetchSeasonalForecast({
@@ -272,6 +289,37 @@ class DiveSitesRepository {
         .cast<Map<String, dynamic>>()
         .map(SiteOperator.fromJson)
         .toList();
+  }
+}
+
+/// One marker on the Explore chart: the four fields a marker needs, not the
+/// whole site row. The full [DiveSite] is fetched by id when one is tapped.
+class DiveSiteMapPoint {
+  const DiveSiteMapPoint({
+    required this.id,
+    required this.name,
+    required this.location,
+    required this.siteType,
+    this.depthMax,
+  });
+
+  final String id;
+  final String name;
+  final LatLng location;
+  final SiteType siteType;
+  final int? depthMax;
+
+  factory DiveSiteMapPoint.fromJson(Map<String, dynamic> json) {
+    return DiveSiteMapPoint(
+      id: json['id'] as String,
+      name: (json['name'] as String?)?.trim() ?? 'Dive site',
+      location: LatLng(
+        (json['lat'] as num).toDouble(),
+        (json['lng'] as num).toDouble(),
+      ),
+      siteType: SiteTypeX.fromDb(json['site_type'] as String? ?? 'other'),
+      depthMax: (json['depth_max'] as num?)?.toInt(),
+    );
   }
 }
 
@@ -321,6 +369,12 @@ final availableCountriesProvider =
   return ref.watch(diveSitesRepositoryProvider).fetchAvailableCountries();
 });
 
+/// The diver's saved sites, resolved by id from the saved-ids list.
+final savedDiveSitesProvider = FutureProvider<List<DiveSite>>((ref) {
+  final ids = ref.watch(savedSitesProvider).toList();
+  return ref.watch(diveSitesRepositoryProvider).fetchByIds(ids);
+});
+
 /// Curated marine-life groups with their site counts. Backs the "Marine life"
 /// section of the filter sheet.
 final critterGroupsProvider = FutureProvider<List<CritterGroup>>((ref) {
@@ -334,6 +388,16 @@ final diveSitesFilteredProvider =
     FutureProvider<List<DiveSite>>((ref) async {
   final filters = ref.watch(diveSiteFiltersProvider);
   return ref.watch(diveSitesRepositoryProvider).fetchFiltered(filters);
+});
+
+/// Every marker on the chart for the current filters, uncapped. The map
+/// screen watches this instead of [diveSitesFilteredProvider]: the latter is
+/// built on a REST response PostgREST caps at 1000 rows, which is why the
+/// chart used to read "All 1000".
+final diveSiteMapPointsProvider =
+    FutureProvider<List<DiveSiteMapPoint>>((ref) async {
+  final filters = ref.watch(diveSiteFiltersProvider);
+  return ref.watch(diveSitesRepositoryProvider).fetchMapPoints(filters);
 });
 
 final diveSiteProvider = FutureProvider.family<DiveSite?, String>((ref, id) {

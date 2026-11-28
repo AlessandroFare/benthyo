@@ -8,6 +8,7 @@ import '../../core/models/site_public_card.dart';
 import '../../core/settings/saved_sites.dart';
 import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/parallax_hero_photo.dart';
@@ -80,7 +81,7 @@ class DiveSiteDetailScreen extends ConsumerWidget {
                       imageUrl: imageUrl,
                       title: site.name,
                       subtitle:
-                          '${site.region ?? 'Unknown'}  •  ${site.countryCode}',
+                          '${site.region ?? 'Unknown'}  •  ${countryName(site.countryCode)}',
                       tags: [
                         Chip(label: Text(site.difficulty.label)),
                         Chip(label: Text(site.siteType.label)),
@@ -324,7 +325,7 @@ class _AboutTab extends ConsumerWidget {
         ),
         _InfoRow(
           icon: Icons.public,
-          label: '${site.region ?? 'Unknown'} · ${site.countryCode}',
+          label: '${site.region ?? 'Unknown'} · ${countryName(site.countryCode)}',
         ),
         _InfoRow(
           icon: Icons.place_outlined,
@@ -526,7 +527,7 @@ class _NearbyTab extends ConsumerWidget {
                   subtitle: Text(
                     [
                       if (nearby.region != null) nearby.region!,
-                      nearby.countryCode,
+                      countryName(nearby.countryCode),
                       units.distanceKm(nearby.distanceM / 1000),
                     ].where((s) => s.isNotEmpty).join(' · '),
                   ),

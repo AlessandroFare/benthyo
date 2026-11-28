@@ -7,6 +7,7 @@ class DiveLog {
     required this.id,
     required this.userId,
     this.diveSiteId,
+    this.siteName,
     this.operatorId,
     required this.diveDate,
     this.diveNumber,
@@ -56,6 +57,10 @@ class DiveLog {
   final String id;
   final String userId;
   final String? diveSiteId;
+
+  /// The site's name, present only when the row was read with the
+  /// `dive_sites(name)` embed (list/detail reads). Never written back.
+  final String? siteName;
   final String? operatorId;
   final DateTime diveDate;
   final int? diveNumber;
@@ -108,6 +113,7 @@ class DiveLog {
         id: json['id'] as String,
         userId: json['user_id'] as String,
         diveSiteId: json['dive_site_id'] as String?,
+        siteName: (json['dive_sites'] as Map<String, dynamic>?)?['name'] as String?,
         operatorId: json['operator_id'] as String?,
         diveDate: DateTime.parse(json['dive_date'] as String),
         diveNumber: parseInt(json['dive_number']),

@@ -33,6 +33,7 @@ class SlotRows extends StatelessWidget {
     required this.slots,
     required this.onBook,
     this.showOperator = true,
+    this.bookedSlotIds = const {},
   });
 
   final List<Map<String, dynamic>> slots;
@@ -40,6 +41,10 @@ class SlotRows extends StatelessWidget {
   /// Called with the slot id. Null on a row means it is full.
   final void Function(String slotId) onBook;
   final bool showOperator;
+
+  /// The departures this diver already holds a seat on: their row reads
+  /// "Booked" and cannot be joined twice (the RPC refuses too).
+  final Set<String> bookedSlotIds;
 
   @override
   Widget build(BuildContext context) {
@@ -59,9 +64,9 @@ class SlotRows extends StatelessWidget {
               (slot['price_cents'] as num?)?.toInt() ?? 0,
               slot['currency'] as String? ?? 'eur',
             ),
-            capacityLabel:
-                '${(slot['booked_count'] as num?)?.toInt() ?? 0}/'
+            capacityLabel: '${(slot['booked_count'] as num?)?.toInt() ?? 0}/'
                 '${(slot['max_capacity'] as num?)?.toInt() ?? 0} booked',
+            booked: bookedSlotIds.contains(slot['id'] as String),
             full: ((slot['booked_count'] as num?)?.toInt() ?? 0) >=
                 ((slot['max_capacity'] as num?)?.toInt() ?? 0),
             onBook: () => onBook(slot['id'] as String),
@@ -89,6 +94,7 @@ class _SlotRow extends StatelessWidget {
     required this.priceLabel,
     required this.capacityLabel,
     required this.full,
+    required this.booked,
     this.onBook,
   });
 
@@ -99,6 +105,7 @@ class _SlotRow extends StatelessWidget {
   final String priceLabel;
   final String capacityLabel;
   final bool full;
+  final bool booked;
   final VoidCallback? onBook;
 
   @override
@@ -198,8 +205,9 @@ class _SlotRow extends StatelessWidget {
                             borderRadius: BorderRadius.circular(AppRadius.sm),
                           ),
                         ),
-                        onPressed: full ? null : onBook,
-                        child: Text(full ? 'Full' : 'Join'),
+                        onPressed: (full || booked) ? null : onBook,
+                        child:
+                            Text(booked ? 'Booked' : (full ? 'Full' : 'Join')),
                       ),
                     ),
                   ],

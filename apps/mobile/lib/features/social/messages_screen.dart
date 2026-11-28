@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
+import 'widgets/diver_search_sheet.dart';
 import 'widgets/moderation_sheet.dart';
 import 'widgets/profile_qr_sheet.dart';
 
@@ -288,50 +289,12 @@ class MessagesScreen extends ConsumerWidget {
     );
   }
 
-  /// Starts a conversation by username. The username is resolved through the
-  /// users table (public read) and the thread opens straight away.
+  /// Starts a conversation with a diver picked from the directory. The old
+  /// flow asked for an exact username, which is unforgiving on a phone.
   Future<void> _startChat(BuildContext context, WidgetRef ref) async {
-    final controller = TextEditingController();
-    final username = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Message a diver'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Username',
-            hintText: 'e.g. kim_dives',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Open chat'),
-          ),
-        ],
-      ),
-    );
-    if (username == null || username.isEmpty || !context.mounted) return;
-
-    final client = ref.read(supabaseClientProvider);
-    final row = await client
-        .from('users')
-        .select('id')
-        .eq('username', username.replaceFirst('@', '').trim())
-        .maybeSingle();
-    if (!context.mounted) return;
-    if (row == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No diver called @$username')),
-      );
-      return;
-    }
-    context.push('/messages/${row['id']}');
+    final otherId = await DiverSearchSheet.pick(context);
+    if (otherId == null || !context.mounted) return;
+    context.push('/messages/$otherId');
   }
 }
 

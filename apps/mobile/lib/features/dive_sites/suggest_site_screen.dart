@@ -8,6 +8,7 @@ import '../../core/models/enums.dart';
 import '../../core/models/site_submission.dart';
 import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
 import 'site_submissions_providers.dart';
 
@@ -416,7 +417,7 @@ class _SubmissionTile extends ConsumerWidget {
                 Text(
                   [
                     row.status.label,
-                    row.region ?? row.countryCode,
+                    row.region ?? countryName(row.countryCode),
                   ].join(' · '),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: color,

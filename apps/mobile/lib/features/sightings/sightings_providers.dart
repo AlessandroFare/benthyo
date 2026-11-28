@@ -17,12 +17,16 @@ class SightingsRepository {
   final _uuid = const Uuid();
 
   Future<List<SightingWithDetails>> fetchFeed({int limit = 50}) async {
+    // `nullsFirst: true` is not cosmetic: the client otherwise asks for
+    // `observed_at DESC NULLS LAST`, which no index on the 180k-row table
+    // satisfies, so Postgres sorted every row and the statement hit the
+    // 8 s timeout ("canceling statement due to statement timeout").
     final data = await _client
         .from('sightings')
         .select(
           '*, dive_sites(name), species(scientific_name, common_name, image_url)',
         )
-        .order('observed_at', ascending: false)
+        .order('observed_at', ascending: false, nullsFirst: true)
         .limit(limit);
     final rows = (data as List).cast<Map<String, dynamic>>();
     return rows.map(SightingWithDetails.fromJson).toList();
@@ -51,8 +55,7 @@ class SightingsRepository {
   // ─── Photo gallery methods ─────────────────────────────────────────────────
 
   /// Fetches all photos for [sightingId] ordered by [sort_order].
-  Future<List<SightingPhoto>> fetchPhotosForSighting(
-      String sightingId) async {
+  Future<List<SightingPhoto>> fetchPhotosForSighting(String sightingId) async {
     final data = await _client
         .from('sighting_photos')
         .select()

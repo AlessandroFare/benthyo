@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/async_value_widget.dart';
 import '../chat_repository.dart';
 import '../messages_screen.dart' show conversationsProvider;
+import 'diver_search_sheet.dart';
 
 /// Sends a dive to a buddy as a pre-filled message: the details they need to
 /// log the same dive themselves.
@@ -124,44 +125,9 @@ class _SendDiveSheet extends ConsumerWidget {
   }
 
   Future<void> _sendByUsername(BuildContext context, WidgetRef ref) async {
-    final controller = TextEditingController();
-    final username = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Send dive to'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Username'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Send'),
-          ),
-        ],
-      ),
-    );
-    if (username == null || username.isEmpty || !context.mounted) return;
-
-    final client = ref.read(supabaseClientProvider);
-    final row = await client
-        .from('users')
-        .select('id')
-        .eq('username', username.replaceFirst('@', '').trim())
-        .maybeSingle();
-    if (!context.mounted) return;
-    if (row == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No diver called @$username')),
-      );
-      return;
-    }
-    await _send(context, ref, otherId: row['id'] as String);
+    final otherId = await DiverSearchSheet.pick(context);
+    if (otherId == null || !context.mounted) return;
+    await _send(context, ref, otherId: otherId);
   }
 
   Future<void> _send(

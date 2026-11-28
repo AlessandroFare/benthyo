@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/models/enums.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -77,7 +78,7 @@ class OperatorListScreen extends ConsumerWidget {
                             const SizedBox(height: 2),
                             Text(
                               '${op.operatorType.label.toUpperCase()} · '
-                              '${op.countryCode ?? '—'}',
+                              '${countryName(op.countryCode)}',
                               style: textTheme.labelSmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                                 letterSpacing: 0.8,

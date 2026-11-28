@@ -29,7 +29,9 @@ class Sighting {
 
   final String id;
   final String userId;
-  final String diveSiteId;
+
+  /// Null when the observer could not name a site (open-water sighting).
+  final String? diveSiteId;
   final String speciesId;
   final String? diveLogId;
   final DateTime observedAt;
@@ -52,7 +54,7 @@ class Sighting {
   factory Sighting.fromJson(Map<String, dynamic> json) => Sighting(
         id: json['id'] as String,
         userId: json['user_id'] as String,
-        diveSiteId: json['dive_site_id'] as String,
+        diveSiteId: json['dive_site_id'] as String?,
         speciesId: json['species_id'] as String,
         diveLogId: json['dive_log_id'] as String?,
         observedAt: DateTime.parse(json['observed_at'] as String),
@@ -149,7 +151,7 @@ class SightingWithDetails extends Sighting {
     return SightingWithDetails(
       id: json['id'] as String,
       userId: json['user_id'] as String,
-      diveSiteId: json['dive_site_id'] as String,
+      diveSiteId: json['dive_site_id'] as String?,
       speciesId: json['species_id'] as String,
       diveLogId: json['dive_log_id'] as String?,
       observedAt: DateTime.parse(json['observed_at'] as String),

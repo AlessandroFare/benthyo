@@ -14,7 +14,7 @@ import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
-import '../dive_sites/dive_sites_providers.dart';
+import '../dive_sites/widgets/site_picker_sheet.dart';
 import 'trip_providers.dart';
 import 'trip_route_map.dart';
 
@@ -212,17 +212,12 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
   }
 
   Future<void> _addStop() async {
-    final siteId = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => const _SitePickerSheet(),
-    );
-    if (siteId == null) return;
+    final site = await SitePickerSheet.pick(context);
+    if (site == null) return;
     try {
       await ref
           .read(tripRepositoryProvider)
-          .addSite(tripId: _tripId, siteId: siteId);
+          .addSite(tripId: _tripId, siteId: site.id);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -759,79 +754,6 @@ class _CrewRow extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Site search for the "Add stop" flow, reading dive_sites directly.
-class _SitePickerSheet extends ConsumerStatefulWidget {
-  const _SitePickerSheet();
-
-  @override
-  ConsumerState<_SitePickerSheet> createState() => _SitePickerSheetState();
-}
-
-class _SitePickerSheetState extends ConsumerState<_SitePickerSheet> {
-  final _controller = TextEditingController();
-  String _query = '';
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final results = ref.watch(diveSiteSearchProvider(_query));
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.7,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              child: TextField(
-                controller: _controller,
-                autofocus: true,
-                onChanged: (v) => setState(() => _query = v),
-                decoration: const InputDecoration(
-                  hintText: 'Search dive sites',
-                  prefixIcon: Icon(Icons.search),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Expanded(
-              child: AsyncValueWidget(
-                value: results,
-                isEmpty: (items) => items.isEmpty,
-                empty: const Center(
-                  child: Text(
-                    'No sites match',
-                    style: TextStyle(color: AppColors.ink3),
-                  ),
-                ),
-                data: (sites) => ListView.builder(
-                  itemCount: sites.length,
-                  itemBuilder: (context, i) => ListTile(
-                    title: Text(sites[i].name),
-                    subtitle: Text(
-                      [sites[i].region, sites[i].countryCode]
-                          .whereType<String>()
-                          .join(' · '),
-                    ),
-                    onTap: () => Navigator.pop(context, sites[i].id),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

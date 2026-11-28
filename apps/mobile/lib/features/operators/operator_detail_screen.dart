@@ -147,9 +147,13 @@ class _Departures extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final slotsAsync = ref.watch(availableSlotsProvider(operatorId));
+    final bookedIds = activeBookedSlotIds(
+      ref.watch(myBookingsProvider).valueOrNull ?? const [],
+    );
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final quiet = textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
+    final quiet =
+        textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -176,13 +180,14 @@ class _Departures extends ConsumerWidget {
             ),
           ),
           // A centre page should stay readable when the API is down.
-          error: (_, __) => Text('Departures are unavailable right now.',
-              style: quiet),
+          error: (_, __) =>
+              Text('Departures are unavailable right now.', style: quiet),
           data: (slots) => slots.isEmpty
               ? Text('No trips published yet - call the centre.', style: quiet)
               : SlotRows(
                   slots: slots,
                   showOperator: false,
+                  bookedSlotIds: bookedIds,
                   onBook: (slotId) => context.push('/book/$slotId'),
                 ),
         ),
@@ -204,7 +209,8 @@ class _Updates extends ConsumerWidget {
     final postsAsync = ref.watch(operatorFeedProvider(operatorId));
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final quiet = textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
+    final quiet =
+        textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
 
     final posts = postsAsync.valueOrNull ?? const [];
     // Nothing to say and nothing to load: keep a centre page quiet.
@@ -234,7 +240,8 @@ class _Updates extends ConsumerWidget {
               ),
             ),
           ),
-          error: (_, __) => Text('Updates are unavailable right now.', style: quiet),
+          error: (_, __) =>
+              Text('Updates are unavailable right now.', style: quiet),
           data: (rows) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -257,7 +264,8 @@ class _UpdateTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final photoUrl = post['photo_url'] as String?;
-    final author = (post['user'] as Map<String, dynamic>?)?['username'] as String?;
+    final author =
+        (post['user'] as Map<String, dynamic>?)?['username'] as String?;
     final createdAt = DateTime.tryParse(post['created_at'] as String? ?? '');
 
     return Padding(

@@ -60,10 +60,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _bootstrap() async {
-    await _loadTitle();
-    await _resolveConversationId();
-    await _loadMessages();
-    _subscribeRealtime();
+    try {
+      await _loadTitle();
+      await _resolveConversationId();
+      await _loadMessages();
+      _subscribeRealtime();
+    } catch (_) {
+      // A failed read (offline, or a schema the server does not have yet) must
+      // still drop the spinner: the composer stays usable and sending retries.
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   /// A diver <-> centre thread is titled with the centre's name; the buddy DM
@@ -212,10 +218,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             final old = payload.oldRecord;
             setState(() {
               _reactions = _reactions
-                  .where((r) =>
-                      !(r['message_id'] == old['message_id'] &&
-                          r['user_id'] == old['user_id'] &&
-                          r['emoji'] == old['emoji']))
+                  .where((r) => !(r['message_id'] == old['message_id'] &&
+                      r['user_id'] == old['user_id'] &&
+                      r['emoji'] == old['emoji']))
                   .toList();
             });
           },
@@ -231,15 +236,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final me = client.auth.currentUser?.id;
     if (me == null) return;
 
-    // The conversation row must exist before the message can reference it.
-    if (_conversationId == null) {
-      await _ensureConversation(me);
-    }
-    final convId = _conversationId;
-    if (convId == null) return;
-
-    _controller.clear();
     try {
+      // The conversation row must exist before the message can reference it.
+      if (_conversationId == null) await _ensureConversation(me);
+      final convId = _conversationId;
+      if (convId == null) {
+        throw StateError('no conversation yet');
+      }
+
       final row = await client
           .from('buddy_messages')
           .insert({
@@ -249,6 +253,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           })
           .select()
           .single();
+      if (!mounted) return;
+      // Clear only after the row lands, so a rejected send keeps the text.
+      _controller.clear();
       final id = row['id'] as String?;
       if (id != null && !_messages.any((m) => m['id'] == id)) {
         setState(() => _messages = [..._messages, row]);
@@ -287,10 +294,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     setState(() {
       if (mine) {
         _reactions = _reactions
-            .where((r) =>
-                !(r['message_id'] == messageId &&
-                    r['user_id'] == me &&
-                    r['emoji'] == emoji))
+            .where((r) => !(r['message_id'] == messageId &&
+                r['user_id'] == me &&
+                r['emoji'] == emoji))
             .toList();
       } else {
         _reactions = [
@@ -467,8 +473,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                           _ReactionChip(
                                             emoji: entry.key,
                                             count: entry.value.length,
-                                            mine: entry.value
-                                                .contains(me ?? ''),
+                                            mine:
+                                                entry.value.contains(me ?? ''),
                                             onTap: () => _toggleReaction(
                                               id,
                                               entry.key,

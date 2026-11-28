@@ -12,6 +12,7 @@ import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/main_navigation.dart';
 import '../../core/widgets/shimmer_skeleton.dart';
+import '../../core/widgets/species_thumb.dart';
 import '../../core/widgets/staggered_list_animation.dart';
 import 'species_providers.dart';
 
@@ -207,42 +208,49 @@ class _SpeciesRow extends StatelessWidget {
           ),
           child: Row(
             children: [
-              if (imageUrl != null) ...[
-                Hero(
-                  tag: 'species-img-$displayName',
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    child: SizedBox(
-                      width: 52,
-                      height: 52,
-                      child: CachedNetworkImage(
-                        imageUrl: imageUrl!,
-                        fit: BoxFit.cover,
-                        placeholder: (_, __) => Container(
-                          color: AppColors.water,
-                          child: const Center(
-                            child: SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
+              Hero(
+                tag: 'species-img-$displayName',
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  child: SizedBox(
+                    width: 52,
+                    height: 52,
+                    child: imageUrl == null
+                        // Every row keeps the same left edge: a species with no
+                        // photograph gets the brand's deep-water tile instead
+                        // of jumping left.
+                        ? SpeciesThumb(
+                            width: 52,
+                            height: 52,
+                            variant: displayName.hashCode,
+                          )
+                        : CachedNetworkImage(
+                            imageUrl: imageUrl!,
+                            fit: BoxFit.cover,
+                            placeholder: (_, __) => Container(
+                              color: AppColors.water,
+                              child: const Center(
+                                child: SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            errorWidget: (_, __, ___) => Container(
+                              color: AppColors.water,
+                              child: const Icon(
+                                Icons.image_not_supported_outlined,
+                                color: AppColors.ink3,
                               ),
                             ),
                           ),
-                        ),
-                        errorWidget: (_, __, ___) => Container(
-                          color: AppColors.water,
-                          child: const Icon(
-                            Icons.image_not_supported_outlined,
-                            color: AppColors.ink3,
-                          ),
-                        ),
-                      ),
-                    ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.md),
-              ],
+              ),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

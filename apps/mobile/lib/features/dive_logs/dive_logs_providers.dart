@@ -249,7 +249,9 @@ class DiveLogsRepository {
     try {
       final data = await _client
           .from('dive_logs')
-          .select()
+          // Embed the site name so the logbook never falls back to a
+          // placeholder for a site outside the capped client-side catalogue.
+          .select('*, dive_sites(name)')
           .eq('user_id', userId)
           .order('dive_date', ascending: false);
       final rows = (data as List).cast<Map<String, dynamic>>();

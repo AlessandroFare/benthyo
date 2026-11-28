@@ -6,6 +6,7 @@ import '../../../core/models/dive_site.dart';
 import '../../../core/models/enums.dart';
 import '../../../core/settings/units.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/country_names.dart';
 import '../../../core/widgets/async_value_widget.dart';
 import '../dive_sites_providers.dart';
 import '../map_explore_providers.dart';
@@ -100,7 +101,8 @@ class SitePreviewSheet extends ConsumerWidget {
                       child: Text(
                         [
                           'DIVE SITE',
-                          (site.region ?? site.countryCode).toUpperCase(),
+                          (site.region ?? countryName(site.countryCode))
+                              .toUpperCase(),
                         ].join(' · '),
                         style: const TextStyle(
                           fontSize: 11,

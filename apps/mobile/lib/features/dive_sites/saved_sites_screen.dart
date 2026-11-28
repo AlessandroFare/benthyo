@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/settings/saved_sites.dart';
 import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -15,16 +16,14 @@ class SavedSitesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final saved = ref.watch(savedSitesProvider);
-    final sitesAsync = ref.watch(diveSitesProvider);
+    final sitesAsync = ref.watch(savedDiveSitesProvider);
     final units = ref.watch(unitsProvider);
 
     return AppScaffold(
       title: 'Saved sites',
       body: AsyncValueWidget(
         value: sitesAsync,
-        data: (sites) {
-          final list = sites.where((site) => saved.contains(site.id)).toList();
+        data: (list) {
           if (list.isEmpty) {
             return EmptyState(
               icon: Icons.bookmark_border,
@@ -44,7 +43,7 @@ class SavedSitesScreen extends ConsumerWidget {
               return _SavedSiteRow(
                 name: site.name,
                 subtitle:
-                    '${site.region ?? site.countryCode} · ${units.depthRange(site.depthMin, site.depthMax)}',
+                    '${site.region ?? countryName(site.countryCode)} · ${units.depthRange(site.depthMin, site.depthMax)}',
                 onOpen: () => context.push('/dive-sites/${site.id}'),
                 onRemove: () =>
                     ref.read(savedSitesProvider.notifier).toggle(site.id),
