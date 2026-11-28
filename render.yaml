@@ -15,9 +15,12 @@ services:
     runtime: node
     plan: free
     region: frankfurt
+    # NODE_ENV=production makes pnpm skip devDependencies, and @nestjs/cli
+    # (the `nest` binary) is one of them — the build needs them even though
+    # the runtime does not. Override it for the install only.
     # Nixpacks-style auto-detection would run the ROOT build script (types +
     # ui), so both commands name the workspace on purpose.
-    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @benthyo/api build
+    buildCommand: NODE_ENV=development pnpm install --frozen-lockfile && pnpm --filter @benthyo/api build
     startCommand: node apps/api/dist/main.js
     healthCheckPath: /health
     envVars:

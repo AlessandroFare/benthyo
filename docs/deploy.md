@@ -51,10 +51,14 @@ deps, so Railway builds best from the **repo root** (that is where
 ```
 # 2.1 Service settings (Settings tab)
 Root Directory     leave at the repo root (empty / ".")
-Build Command      pnpm install --frozen-lockfile && pnpm --filter @benthyo/api build
+Build Command      NODE_ENV=development pnpm install --frozen-lockfile && pnpm --filter @benthyo/api build
 Start Command      node apps/api/dist/main.js
 Healthcheck Path   /health
 # If Nixpacks picks an old Node, add a variable NIXPACKS_NODE_VERSION=22.
+# The NODE_ENV=development prefix is not decoration: with NODE_ENV=production
+# pnpm skips devDependencies and @nestjs/cli (`nest build`) is one of them, so
+# the build dies with "nest: not found" (seen on Render). It applies to the
+# install only; the service still runs with NODE_ENV=production.
 ```
 
 ```bash
