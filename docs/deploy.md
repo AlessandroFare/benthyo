@@ -96,8 +96,9 @@ Healthcheck Path   /health
 #     URL. It feeds two other places:
 #       - Cloudflare Pages secret VITE_API_URL = <url>/api/v1
 #       - mobile release       --dart-define=API_URL=<url>/api/v1
-#     Repo-side defaults currently point at the not-yet-registered
-#     api.benthyo.com, so both must be overridden until the domain exists.
+#     Repo-side defaults now point at the live host (Render, §2b), so a build
+#     without defines still works; api.benthyo.com takes over when the domain
+#     is registered.
 
 # 2.4 Deploy. Connect the repo (or use the CLI from the repo root):
 railway up
@@ -105,9 +106,10 @@ railway up
 # 2.5 Tail the logs for the first 10 minutes:
 railway logs --follow
 
-# 2.6 Smoke test:
+# 2.6 Smoke test (only /health: the global prefix excludes it, so
+#     /api/v1/health is a 404 by design):
 curl https://<url>/health
-curl https://<url>/api/v1/health
+curl https://<url>/api/v1/operators?limit=1
 ```
 
 ## 2b. Render free (the alternative to §2)
@@ -171,18 +173,18 @@ pnpm --filter @benthyo/dashboard exec wrangler pages deploy dist --project-name=
 # 4.1 Build the Android App Bundle (Play Store)
 cd apps/mobile
 flutter build appbundle --release \
-  --dart-define=API_URL=https://api.benthyo.com/api/v1 \
+  --dart-define=API_URL=https://benthyo-api.onrender.com/api/v1 \
   --dart-define=SUPABASE_URL=$SUPABASE_URL \
   --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
 
 # 4.2 Build the iOS archive (App Store)
 flutter build ipa --release \
-  --dart-define=API_URL=https://api.benthyo.com/api/v1
+  --dart-define=API_URL=https://benthyo-api.onrender.com/api/v1
 
 # 4.3 Build the Web release (Cloudflare Pages)
 flutter build web --release \
   --base-href=/ \
-  --dart-define=API_URL=https://api.benthyo.com/api/v1 \
+  --dart-define=API_URL=https://benthyo-api.onrender.com/api/v1 \
   --dart-define=SUPABASE_URL=<your-supabase-url> \
   --dart-define=SUPABASE_PUBLISHABLE_KEY=<your-anon-key>
 #    Output: apps/mobile/build/web/
@@ -200,7 +202,7 @@ git push origin v1.x.y
 
 ```bash
 # 5.1 In the Stripe dashboard, point the webhook to:
-#      https://api.benthyo.com/api/v1/billing/stripe/webhook
+#      https://benthyo-api.onrender.com/api/v1/billing/stripe/webhook
 
 # 5.2 Subscribe to the events:
 #      invoice.paid
@@ -240,9 +242,10 @@ upserts on `(source, external_id)` for occurrences and on
 ## 7. Post-deploy verification
 
 ```bash
-# 7.1 Health probes (should return 200)
-curl https://api.benthyo.com/health/live
-curl https://api.benthyo.com/health/ready
+# 7.1 Health probes (should return 200; the global prefix excludes both, so
+#     there is no /api/v1/health)
+curl https://benthyo-api.onrender.com/health
+curl https://benthyo-api.onrender.com/ready
 
 # 7.2 RLS test suite
 psql $DATABASE_URL -v ON_ERROR_STOP=1 -f supabase/tests/rls.sql

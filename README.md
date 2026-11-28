@@ -339,12 +339,13 @@ Three targets:
 
 | Target  | URL                                          | Deploy  |
 |---------|----------------------------------------------|---------|
-| API     | https://api.benthyo.com (not deployed yet) | Railway |
+| API     | https://benthyo-api.onrender.com              | Render (free plan) |
 | Dashboard | https://benthyo-dashboard.pages.dev        | Cloudflare Pages |
 | Mobile  | (Play Store / App Store)                    | Fastlane |
 
-The dashboard is live on Cloudflare Pages; `benthyo.com` is not registered yet, so
-the branded `app.benthyo.com` and `api.benthyo.com` hosts do not resolve.
+Live today: the API on Render and the dashboard on Cloudflare Pages. `benthyo.com`
+is not registered yet, so the branded `app.benthyo.com` and `api.benthyo.com`
+hosts do not resolve — use the URLs above.
 
 Deploys are triggered by the GitHub Actions workflows in
 `.github/workflows/`:

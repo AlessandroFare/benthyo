@@ -7,7 +7,7 @@ Benthyo exposes a NestJS REST API and Supabase RPC functions. All responses use 
 | Environment | URL |
 |-------------|-----|
 | Local | `http://localhost:3000` |
-| Production | `https://api.benthyo.com` |
+| Production | `https://benthyo-api.onrender.com` |
 
 Supabase RPCs are available at `{SUPABASE_URL}/rest/v1/rpc/{function_name}`.
 

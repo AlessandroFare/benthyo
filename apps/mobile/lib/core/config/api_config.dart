@@ -1,10 +1,11 @@
-/// API and web base URLs. The API defaults to production; the web base points
-/// at the live Cloudflare Pages site until `app.benthyo.com` exists. Override
-/// either with `--dart-define=...` for local work.
+/// API and web base URLs. The API defaults to the live host (Render, free
+/// plan); the web base points at the live Cloudflare Pages site until
+/// `app.benthyo.com` exists. Override either with `--dart-define=...`.
 class ApiConfig {
   static const String baseUrl = String.fromEnvironment(
     'API_URL',
-    defaultValue: 'https://api.benthyo.com/api/v1',
+    // Moves to https://api.benthyo.com/api/v1 when that domain is registered.
+    defaultValue: 'https://benthyo-api.onrender.com/api/v1',
   );
 
   /// Dashboard / embed pages.

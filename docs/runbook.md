@@ -23,8 +23,8 @@ update this file when you're done.
 
 ```bash
 # 1.1 Liveness / readiness probes
-curl https://api.benthyo.com/health/live
-curl https://api.benthyo.com/health/ready
+curl https://benthyo-api.onrender.com/health
+curl https://benthyo-api.onrender.com/ready
 
 # 1.2 If the readiness probe fails, check:
 #     - Supabase URL reachable?
