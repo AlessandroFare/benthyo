@@ -144,8 +144,15 @@ flutter build ipa --release \
 
 # 4.3 Build the Web release (Cloudflare Pages)
 flutter build web --release \
-  --dart-define=API_URL=https://api.benthyo.com/api/v1
+  --base-href=/ \
+  --dart-define=API_URL=https://api.benthyo.com/api/v1 \
+  --dart-define=SUPABASE_URL=<your-supabase-url> \
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=<your-anon-key>
 #    Output: apps/mobile/build/web/
+#    Deploy it as its own project (it is the installable PWA the landing links
+#    to at https://benthyo-app.pages.dev). Rebuild and redeploy whenever the
+#    API_URL changes:
+npx wrangler pages deploy apps/mobile/build/web --project-name=benthyo-app
 
 # 4.4 Tag the release in git.
 git tag -a v1.x.y -m "Release v1.x.y"

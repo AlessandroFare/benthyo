@@ -3,7 +3,7 @@
 
    This is a working preview of Benthyo, not a picture of it. It renders inside
    the same device frame the page already used, and opens on the chart: all
-   50,010 catalogue records, clustered, with a list of what is inside a cluster
+   {{records}} catalogue records, clustered, with a list of what is inside a cluster
    and a record screen for every point.
 
    The preview is read-only on purpose. Logging a dive, reporting a sighting,
@@ -565,7 +565,7 @@
   // ------------------------------------------------------------------ species
   function speciesScreen() {
     return '<div class="view"><div class="scr-head"><b class="h">Species</b>' +
-      '<p>7,311 in the catalogue · a slice, photo first</p></div>' +
+      '<p>{{species}} in the catalogue · a slice, photo first</p></div>' +
       '<div class="sp-search"><input id="sp-q" type="search" placeholder="Search species or common name" autocomplete="off" /></div>' +
       '<div class="a-grid" id="a-grid">' +
         '<p class="prof-note" style="grid-column:1/-1;margin:8px 2px">Loading the catalogue…</p>' +

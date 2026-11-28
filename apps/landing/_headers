@@ -8,6 +8,16 @@
   Cache-Control: public, max-age=86400
   X-Content-Type-Options: nosniff
 
+# Code carries the live catalogue counts (substituted at build), so it must not
+# inherit the year-long cache the images get below.
+/assets/*.js
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+  X-Content-Type-Options: nosniff
+
+/assets/*.css
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+  X-Content-Type-Options: nosniff
+
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
   X-Content-Type-Options: nosniff

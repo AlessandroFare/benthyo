@@ -77,7 +77,7 @@
               </div>
               <p class="hero-note">Free. No ads, no subscription in the app. iPhone in review, Android in closed testing.</p>
               <p class="hero-explore">
-                <a href="/explore">Explore 36,520 dive sites, 13,490 registry wrecks and 2,965 dive centres on the chart &rarr;</a>
+                <a href="/explore">Explore {{sites}} dive sites, {{wrecks}} registry wrecks and {{centres}} dive centres on the chart &rarr;</a>
               </p>
 
               <!-- the sounding: the app's own depth scale, 0 to 60 m -->
@@ -95,7 +95,7 @@
                   <img class="app-fallback" src="assets/shot-hero.jpg" width="660" height="1434" alt="The Benthyo app open on the chart: dive sites and wrecks clustered over the Mediterranean and Africa." />
                 </div>
               </div>
-              <p class="hero-demo-note">The app, running here. All 50,010 records: tap a cluster, or search one and open the record.</p>
+              <p class="hero-demo-note">The app, running here. All {{records}} records: tap a cluster, or search one and open the record.</p>
             </div>
           </div>
         </div>
@@ -337,11 +337,20 @@
           </g>
         </svg>
         <div class="wrap" style="position: relative">
-          <p class="eyebrow">iPhone in review · Android in closed testing</p>
+          <p class="eyebrow">Use it now in your browser · iPhone in review · Android in closed testing</p>
           <h2 id="dl-title">Take the chart with you.</h2>
           <p class="lede">
-            Benthyo is in review for the App Store, and the Android build is in closed
-            testing. Join the beta and we will send the link when your platform is ready.
+            Open Benthyo in your browser and start logging straight away — the logbook keeps
+            working with no signal. Install it to your home screen and it behaves like an app,
+            no store needed.
+          </p>
+
+          <p class="store-note">
+            <a class="btn btn-signal" href="https://benthyo-app.pages.dev">Open the app</a>
+          </p>
+          <p class="store-note">
+            To keep it on your phone: iPhone — Share, then <b>Add to Home Screen</b>;
+            Android — menu, then <b>Install app</b>. The App Store and Play listings are still in review.
           </p>
 
           <div class="stores">
@@ -349,7 +358,7 @@
             <img class="store-badge" src="assets/googleplay.png" width="104" height="40" alt="Get it on Google Play — closed testing" />
           </div>
           <p class="store-note">
-            <a class="btn btn-signal" href="mailto:hello@benthyo.com?subject=Join%20the%20Benthyo%20beta">Join the beta</a>
+            <a class="btn btn-quiet" href="mailto:hello@benthyo.com?subject=Join%20the%20Benthyo%20beta">Join the beta for the native app</a>
           </p>
         </div>
       </section>

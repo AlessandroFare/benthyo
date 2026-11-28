@@ -128,6 +128,7 @@ Authentication -> URL Configuration:
   - `http://localhost:5173/**`
   - `io.benthyo.com://login-callback`
   - `https://benthyo-dashboard.pages.dev/**`
+  - `https://benthyo-app.pages.dev/**`
   - later: `https://app.benthyo.com/**`
 
 Authentication -> Providers -> Email: turn **Confirm email** off while testing;

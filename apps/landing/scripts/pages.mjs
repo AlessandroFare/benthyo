@@ -27,8 +27,8 @@ const QR = `
   <div class="qr-card">
     <div>
       <b>Get the app</b>
-      <span>iPhone in review, Android in closed testing. No ads, no subscription inside the app.</span>
-      <p style="margin-top:14px"><a class="btn btn-signal" href="/#get-the-app">Get the app</a></p>
+      <span>Open it in your browser now — no store, no install. iPhone in review, Android in closed testing. No ads, no subscription inside the app.</span>
+      <p style="margin-top:14px"><a class="btn btn-signal" href="https://benthyo-app.pages.dev">Open the app</a></p>
     </div>
   </div>`;
 
@@ -79,7 +79,7 @@ const head1 = (eyebrow, h1, lede) => `
 // --------------------------------------------------------------------- pages
 
 const FEATURES = [
-  ['dive-sites', 'Dive sites', "36,520 dive sites and 13,490 wrecks on one chart, each with its depth range, its type and the source it came from."],
+  ['dive-sites', 'Dive sites', "{{sites}} dive sites and {{wrecks}} wrecks on one chart, each with its depth range, its type and the source it came from."],
   ['dive-trips', 'Dive trips', "Plan the trip, collect the dives on it, and see the whole thing on a map and a day-by-day line."],
   ['dive-buddies', 'Dive buddies', "Dive with your people: their dives in your feed, the same site already filled in on your log."],
   ['dive-centers', 'Dive centres', "Find a centre, club or liveaboard near the site you want, and keep the trip you booked with them."],
@@ -132,10 +132,10 @@ features.push({
 
 const FEATURE_BODIES = {
   'dive-sites': {
-    title: '36,520 dive sites, on your phone — Benthyo',
-    description: 'A chart of 36,520 dive sites and 13,490 registry wrecks, searchable by country and region, working with no signal.',
+    title: '{{sites}} dive sites, on your phone — Benthyo',
+    description: 'A chart of {{sites}} dive sites and {{wrecks}} registry wrecks, searchable by country and region, working with no signal.',
     eyebrow: 'Features › Dive sites',
-    h1: '36,520 dive sites, on your phone.',
+    h1: '{{sites}} dive sites, on your phone.',
     lede: 'Dive sites, wrecks and centres from open datasets and from divers, on a chart that keeps working on a boat, on a remote beach or in a hotel with no wifi.',
     show: 'dive-sites',
   },
@@ -160,7 +160,7 @@ const FEATURE_BODIES = {
     description: 'Find a centre, club, resort or liveaboard near a site, keep the trip you booked, and claim your own listing.',
     eyebrow: 'Features › Dive centres',
     h1: 'Find the centre, keep the trip.',
-    lede: "2,965 dive centres, clubs, resorts and liveaboards, listed with the source they came from, beside the sites you actually want to dive.",
+    lede: "{{centres}} dive centres, clubs, resorts and liveaboards, listed with the source they came from, beside the sites you actually want to dive.",
     show: 'dive-centers',
   },
   'dive-computers': {
@@ -193,7 +193,7 @@ const FEATURE_SECTIONS = {
       <div class="cards">
         <article class="card"><h3>Browse by country</h3><p>Country, then region, then the record. Every hub page is a real page.</p><a class="go" href="/dive-sites">Browse dive sites →</a></article>
         <article class="card"><h3>Or open the chart</h3><p>Search by name, country or type and jump straight to the point on the map.</p><a class="go" href="/explore">Explore the chart →</a></article>
-        <article class="card"><h3>And the wrecks</h3><p>13,490 registry wrecks, one toggle away, each marked with where it came from.</p><a class="go" href="/explore">See the wrecks →</a></article>
+        <article class="card"><h3>And the wrecks</h3><p>{{wrecks}} registry wrecks, one toggle away, each marked with where it came from.</p><a class="go" href="/explore">See the wrecks →</a></article>
       </div>`,
   'dive-trips': `
       <h2>Plan it in three steps</h2>
@@ -232,7 +232,7 @@ const FEATURE_SECTIONS = {
       <p>Attach the trip to the centre you booked it with, and the dives you do with them
       collect on the same page as the plan.</p>
       <div class="cards">
-        <article class="card"><h3>Browse centres</h3><p>2,965 centres and clubs, country by country, with the source on every record.</p><a class="go" href="/pages">Browse dive centres →</a></article>
+        <article class="card"><h3>Browse centres</h3><p>{{centres}} centres and clubs, country by country, with the source on every record.</p><a class="go" href="/pages">Browse dive centres →</a></article>
         <article class="card"><h3>Run a centre?</h3><p>Claim the listing and fix what is wrong with it.</p><a class="go" href="/contact">Claim a listing →</a></article>
       </div>`,
   'dive-computers': `
@@ -292,7 +292,7 @@ const UPDATES = [
     ['Species', 'Reconciled against WoRMS', 'Names are checked against the register of marine species, so one fish has one name.'],
   ]],
   ['September 2026', '0.7', [
-    ['Chart', 'Browse by country', 'Country, then region, then the record - 50,010 records reachable without the map.'],
+    ['Chart', 'Browse by country', 'Country, then region, then the record - {{records}} records reachable without the map.'],
     ['Centres', 'Dive centres and clubs listed', 'Clubs, resorts and liveaboards near the sites you want, marked unclaimed until they are.'],
     ['Verification', 'Verified is earned', 'A site counts as verified when a dive is logged there or a second source agrees. An account alone never counts.'],
   ]],
@@ -342,10 +342,10 @@ const compare = {
             <tbody>
               <tr><th>Price</th><td class="yes">Free</td><td>Free, or a subscription</td><td>The cost of the book</td></tr>
               <tr><th>Ads</th><td class="yes">None</td><td>Often</td><td class="yes">None</td></tr>
-              <tr><th>A chart of dive sites</th><td class="yes">36,520 dive sites, 13,490 wrecks</td><td>Some, or none</td><td class="no">None</td></tr>
+              <tr><th>A chart of dive sites</th><td class="yes">{{sites}} dive sites, {{wrecks}} wrecks</td><td>Some, or none</td><td class="no">None</td></tr>
               <tr><th>Works with no signal</th><td class="yes">Log, edit and delete offline</td><td>Sometimes read-only</td><td class="yes">Always</td></tr>
               <tr><th>Depth profile</th><td class="yes">From a compatible computer</td><td>Usually</td><td class="no">Drawn by hand</td></tr>
-              <tr><th>Marine life</th><td class="yes">7,311 species, sighting by sighting</td><td>Usually a list</td><td class="no">By hand, if at all</td></tr>
+              <tr><th>Marine life</th><td class="yes">{{species}} species, sighting by sighting</td><td>Usually a list</td><td class="no">By hand, if at all</td></tr>
               <tr><th>Provenance on site data</th><td class="yes">Source shown on every record</td><td class="no">Usually not</td><td class="no">—</td></tr>
               <tr><th>Your data out</th><td class="yes">Export, and delete for good</td><td>Varies</td><td class="yes">It is yours</td></tr>
               <tr><th>Plans decompression</th><td class="no">No. It is not a computer</td><td>Some do</td><td class="no">No</td></tr>
@@ -353,7 +353,7 @@ const compare = {
           </table>
         </div>
         <div class="cards">
-          <article class="card"><h3>The chart</h3><p>36,520 dive sites and 13,490 registry wrecks, each with its source.</p><a class="go" href="/explore">Explore the chart →</a></article>
+          <article class="card"><h3>The chart</h3><p>{{sites}} dive sites and {{wrecks}} registry wrecks, each with its source.</p><a class="go" href="/explore">Explore the chart →</a></article>
           <article class="card"><h3>Bring your logbook</h3><p>Import the log you already keep instead of starting again.</p><a class="go" href="/dive-log-converter">Open the converter →</a></article>
           <article class="card"><h3>Get the app</h3><p>iPhone in review; Android in closed testing.</p><a class="go" href="/#get-the-app">Get the app →</a></article>
         </div>
@@ -442,7 +442,7 @@ const POSTS = [
     slug: 'where-the-sites-come-from',
     kind: 'Catalogue',
     date: '2026-11-05',
-    title: 'Where the 50,010 catalogue records actually come from',
+    title: 'Where the {{records}} catalogue records actually come from',
     lede: 'Nine datasets, one wreck registry and a pile of diver contributions, and why every record shows its source.',
     body: `
       <p>Nobody dives every record in a catalogue. So the catalogue is a compilation, and a

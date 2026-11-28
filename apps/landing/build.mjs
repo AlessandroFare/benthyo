@@ -42,6 +42,21 @@ const partials = {
   '<!--#dock-->': fs.readFileSync(path.join(here, 'partials', 'dock.html'), 'utf8'),
 };
 
+// -------------------------------------------------------------- live counts
+// The catalogue counts live in assets/explore/meta.json (written by the ETL,
+// see scripts/explore-data.mjs). Pages carry {{sites}} / {{wrecks}} / etc. and
+// are filled here so the copy can never drift from the data. Hand-write a new
+// number never; change the ETL and rebuild.
+const meta = JSON.parse(fs.readFileSync(path.join(here, 'assets', 'explore', 'meta.json'), 'utf8'));
+const num = (v) => v.toLocaleString('en-US');
+const counts = {
+  '{{sites}}': num(meta.sites.dive_site),
+  '{{wrecks}}': num(meta.sites.wreck_registry),
+  '{{records}}': num(meta.sites.total),
+  '{{centres}}': num(meta.operators),
+  '{{species}}': num(meta.species),
+};
+
 // ----------------------------------------------------------- generated pages
 const generated = buildPages();
 
@@ -58,13 +73,18 @@ function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walk(full);
-    else if (entry.name.endsWith('.html')) {
-      let html = fs.readFileSync(full, 'utf8');
+    else if (entry.name.endsWith('.html') || entry.name.endsWith('.js')) {
+      let text = fs.readFileSync(full, 'utf8');
       let touched = false;
-      for (const [token, markup] of Object.entries(partials)) {
-        if (html.includes(token)) { html = html.replaceAll(token, markup); touched = true; }
+      for (const [token, markup] of Object.entries(counts)) {
+        if (text.includes(token)) { text = text.replaceAll(token, markup); touched = true; }
       }
-      if (touched) fs.writeFileSync(full, html);
+      if (entry.name.endsWith('.html')) {
+        for (const [token, markup] of Object.entries(partials)) {
+          if (text.includes(token)) { text = text.replaceAll(token, markup); touched = true; }
+        }
+      }
+      if (touched) fs.writeFileSync(full, text);
     }
   }
 }

@@ -1504,6 +1504,9 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 .rev-photo {
   width: 100%;
   max-width: 420px;
+  /* Without this the img height/width attributes win and the photo renders
+     at its natural 800px height, tall and uncropped on a phone. */
+  height: auto;
   aspect-ratio: 3 / 2;
   object-fit: cover;
   border-radius: var(--radius-control);
