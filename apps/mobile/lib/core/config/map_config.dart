@@ -53,6 +53,13 @@ class MapConfig {
   static const esriWorldImageryUrl =
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 
+  /// Country, city and coast names drawn over the chart. Without them the map
+  /// is pretty water you cannot orient yourself in.
+  /// The plain reference layer, not `_Alternate`: the alternate service prints
+/// each place twice (local name plus English), which reads as a smudge.
+  static const esriPlaceLabelsUrl =
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+
   /// EMODnet shaded relief — depth context for dive planning.
   static const emodnetBathymetryUrl =
       'https://tiles.emodnet-bathymetry.eu/2020/baselayer/web_mercator/{z}/{x}/{y}.png';
@@ -94,7 +101,9 @@ class MapConfig {
           id: 'ocean',
           label: 'Ocean',
           urlTemplate: esriOceanBaseUrl,
-          maxNativeZoom: 13,
+          // Esri serves no ocean base past zoom 9; from 10 in the chart puts
+          // satellite imagery underneath (see DiveMapLayers.basemap).
+          maxNativeZoom: 9,
           attribution: 'Esri, GEBCO, NOAA, National Geographic',
         ),
       DiveMapBasemap.bathymetry => const MapLayerPreset(
@@ -113,6 +122,14 @@ class MapConfig {
         ),
     };
   }
+
+  static const placeLabels = MapLayerPreset(
+    id: 'labels',
+    label: 'Place labels',
+    urlTemplate: esriPlaceLabelsUrl,
+    maxNativeZoom: 19,
+    attribution: 'Esri, HERE, Garmin, © OpenStreetMap contributors',
+  );
 
   static const contoursOverlay = MapLayerPreset(
     id: 'contours',

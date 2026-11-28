@@ -36,7 +36,7 @@ class TripRouteMap extends StatelessWidget {
         height: 220,
         child: FlutterMap(
           options: MapOptions(
-            backgroundColor: AppColors.chartGround,
+            backgroundColor: const Color(0xFFD9E7EC),
             initialCenter: latLngs.first,
             initialZoom: latLngs.length > 1 ? 9 : 11,
             initialCameraFit: latLngs.length > 1
@@ -50,7 +50,7 @@ class TripRouteMap extends StatelessWidget {
                 const InteractionOptions(flags: InteractiveFlag.none),
           ),
           children: [
-            DiveMapLayers.basemap(DiveMapBasemap.standard),
+            ...DiveMapLayers.basemap(DiveMapBasemap.standard),
             if (latLngs.length > 1)
               PolylineLayer(
                 polylines: [

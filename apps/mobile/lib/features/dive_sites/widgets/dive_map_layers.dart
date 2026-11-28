@@ -3,61 +3,47 @@ import 'package:flutter_map/flutter_map.dart';
 
 import '../../../core/config/map_config.dart';
 
-/// Builds [TileLayer] widgets for the dive exploration map.
+/// Builds the tile layers of the dive map from the same free Esri stack the
+/// landing chart uses, in the provider's own colours.
 ///
-/// Raster tiles are not the design: the chart is. The basemap is pushed through
-/// [chartFilter] so every provider lands on the same deep water instead of four
-/// different palettes, and the depth isolines stay unfiltered so they read as
-/// drawn linework on top.
+/// The chart used to push every basemap through a dark teal colour matrix. It
+/// looked like the app and read like a blank sheet: the place labels are drawn
+/// in black on the tiles, so tinting them to near-black left the diver with no
+/// country, city or coast name to orient by.
 class DiveMapLayers {
   DiveMapLayers._();
 
-  /// Luminance pushed to 5% red, 31% green, 36% blue: the map becomes the
-  /// chart's own ground (#0D4F5C at white) instead of a photographic relief.
-  static const chartFilter = ColorFilter.matrix(<double>[
-    0.0106,
-    0.0358,
-    0.0036,
-    0,
-    0,
-    0.0659,
-    0.2217,
-    0.0224,
-    0,
-    0,
-    0.0765,
-    0.2575,
-    0.0260,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]);
-
-  static Widget chartTile(
-    BuildContext context,
-    Widget tileWidget,
-    TileImage tile,
-  ) {
-    return ColorFiltered(colorFilter: chartFilter, child: tileWidget);
-  }
-
-  static TileLayer basemap(
+  /// Ocean mode is the landing's chart: the ocean base out to zoom 9 (past that
+  /// Esri has no data), then real imagery, both under the same place labels.
+  /// The two basemaps are swapped by [zoom] rather than stacked: the ocean base
+  /// has no data past 9, and zoomed tiles of it came back as blank grey.
+  static List<Widget> basemap(
     DiveMapBasemap mode, {
+    double zoom = 0,
     TileProvider? tileProvider,
   }) {
-    final preset = MapConfig.basemap(mode);
-    return TileLayer(
-      urlTemplate: preset.urlTemplate,
-      userAgentPackageName: 'com.benthyo.app',
-      maxNativeZoom: preset.maxNativeZoom,
-      subdomains: preset.subdomains,
-      tileProvider: tileProvider,
-      tileBuilder: chartTile,
-    );
+    TileLayer layer(MapLayerPreset preset) => TileLayer(
+          urlTemplate: preset.urlTemplate,
+          userAgentPackageName: 'com.benthyo.app',
+          maxNativeZoom: preset.maxNativeZoom,
+          subdomains: preset.subdomains,
+          tileProvider: tileProvider,
+        );
+
+    return switch (mode) {
+      DiveMapBasemap.ocean => [
+          // Overlap at zoom 9–9.5 so there is never a blank step between the
+          // chart and the imagery.
+          if (zoom < 9.5) layer(MapConfig.basemap(DiveMapBasemap.ocean)),
+          if (zoom >= 9.0) layer(MapConfig.basemap(DiveMapBasemap.satellite)),
+          layer(MapConfig.placeLabels),
+        ],
+      DiveMapBasemap.satellite => [
+          layer(MapConfig.basemap(DiveMapBasemap.satellite)),
+          layer(MapConfig.placeLabels),
+        ],
+      _ => [layer(MapConfig.basemap(mode))],
+    };
   }
 
   static TileLayer? contours({

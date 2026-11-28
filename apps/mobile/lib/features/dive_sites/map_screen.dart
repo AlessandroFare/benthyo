@@ -79,7 +79,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   String _query = '';
   List<String> _recentSearches = const [];
   DiveSite? _selectedSite;
-  DiveMapBasemap _basemap = DiveMapBasemap.standard;
+  DiveMapBasemap _basemap = DiveMapBasemap.ocean;
+  /// Kept in sync with the camera: the Ocean chart swaps its tiles at zoom 9.5.
+  double _zoom = 6;
   bool _showContours = true;
   bool _showSeamarks = true;
   bool _showLiveCurrents = true;
@@ -171,7 +173,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     setState(() {
       final saved = prefs.getString(_prefBasemap);
       _basemap =
-          DiveMapBasemap.values.asNameMap()[saved] ?? DiveMapBasemap.standard;
+          DiveMapBasemap.values.asNameMap()[saved] ?? DiveMapBasemap.ocean;
       _showContours = prefs.getBool(_prefContours) ?? !kIsWeb;
       _showSeamarks = prefs.getBool(_prefSeamarks) ?? true;
       _showLiveCurrents = prefs.getBool(_prefLiveCurrents) ?? true;
@@ -438,6 +440,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   Widget build(BuildContext context) {
     final filters = ref.watch(diveSiteFiltersProvider);
     final savedView = ref.read(mapViewStateProvider);
+    if (!_mapReady) _zoom = (savedView?.zoom ?? 6).clamp(_minZoom, _maxZoom);
     // New filters mean new points, even though the camera has not moved. The
     // chart stays as it is until they arrive; it is never gated on a request.
     ref.listen(diveSiteFiltersProvider, (previous, next) {
@@ -500,6 +503,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   // North-up like the landing chart: a pinch cannot rotate it.
                   interactionOptions: const InteractionOptions(
                     flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+                    // One wheel notch (~100px) is one zoom level, like the
+                    // landing chart; Flutter's 0.005 default halves that.
+                    scrollWheelVelocity: 0.01,
                   ),
                   // Stops the chart from wandering off the sheet: past this the
                   // whole world is a small island floating on grey.
@@ -509,7 +515,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       const LatLng(85, 180),
                     ),
                   ),
-                  backgroundColor: const Color(0xFF0C1824),
+                  backgroundColor: const Color(0xFFD9E7EC),
                   onTap: (_, __) {
                     _searchFocus.unfocus();
                     setState(() => _selectedSite = null);
@@ -521,11 +527,18 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   },
                   onMapEvent: (event) {
                     if (event is MapEventMoveEnd) _updateMarineBounds();
+                    // The Ocean chart hands over to imagery at zoom 9.5, so a
+                    // zoom keeps the tile stack honest (quarter-level steps).
+                    final zoom = event.camera.zoom;
+                    if ((zoom - _zoom).abs() >= 0.25) {
+                      setState(() => _zoom = zoom);
+                    }
                   },
                 ),
                 children: [
-                  DiveMapLayers.basemap(
+                  ...DiveMapLayers.basemap(
                     _basemap,
+                    zoom: _zoom,
                     tileProvider: tileProvider,
                   ),
                   if (contourLayer != null) contourLayer,

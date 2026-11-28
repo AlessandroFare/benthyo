@@ -47,13 +47,13 @@ class SiteMapPanel extends StatelessWidget {
                 initialZoom: 13,
                 minZoom: 2,
                 maxZoom: 16,
-                backgroundColor: const Color(0xFF0C1824),
+                backgroundColor: const Color(0xFFD9E7EC),
                 interactionOptions: const InteractionOptions(
                   flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                 ),
               ),
               children: [
-                DiveMapLayers.basemap(DiveMapBasemap.standard),
+                ...DiveMapLayers.basemap(DiveMapBasemap.standard),
                 CircleLayer(
                   circles: [
                     CircleMarker(
