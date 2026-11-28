@@ -19,11 +19,12 @@ class ApiConfig {
   );
 
   /// Public web host carried by share links (`/u/:username`, `/dive-logs/:id`,
-  /// `/feed/post/:id`, `/trips/:id`). The mobile app is served from here once
-  /// the domain is registered; meanwhile the links are the brand form.
+  /// `/feed/post/:id`, `/trips/:id`). The dashboard host until `benthyo.com`
+  /// exists: a link to an unregistered domain is a dead link. Hash routing, so
+  /// the route rides behind `/#`.
   static const String publicWebUrl = String.fromEnvironment(
     'PUBLIC_WEB_URL',
-    defaultValue: 'https://benthyo.com',
+    defaultValue: 'https://benthyo-dashboard.pages.dev',
   );
 
   /// A share link to an app route. The Flutter web build uses hash routing
