@@ -46,11 +46,18 @@ class MarkerClusterLayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final camera = MapCamera.of(context);
-    final groups = clusterMarkersByScreenCell(
-      markers,
-      (m) => camera.latLngToScreenPoint(m.point),
-      cellSize: cellSize,
-    );
+    // A server-built cell (count > 1) already stands for its own group; only
+    // the single sites are grouped here, on 64px screen buckets.
+    final preset = markers.where((m) => m.count > 1).toList();
+    final singles = markers.where((m) => m.count <= 1).toList();
+    final groups = <List<ClusterMarker>>[
+      for (final marker in preset) [marker],
+      ...clusterMarkersByScreenCell(
+        singles,
+        (m) => camera.latLngToScreenPoint(m.point),
+        cellSize: cellSize,
+      ),
+    ];
 
     return MarkerLayer(
       markers: [for (final items in groups) _markerFor(items)],
@@ -59,7 +66,8 @@ class MarkerClusterLayer extends StatelessWidget {
 
   Marker _markerFor(List<ClusterMarker> items) {
     final centroid = _centroid(items);
-    final isCluster = items.length > 1;
+    final count = items.length > 1 ? items.length : items.first.count;
+    final isCluster = count > 1;
     final selected = !isCluster && items.first.id == selectedId;
     final size = selected ? 64.0 : (isCluster ? 52.0 : 44.0);
     return Marker(
@@ -67,7 +75,7 @@ class MarkerClusterLayer extends StatelessWidget {
       height: size,
       point: centroid,
       child: _ClusterBubble(
-        cluster: _Cluster(centroid, items),
+        cluster: _Cluster(centroid, items, count),
         selected: selected,
         onTap: () {
           if (isCluster) {
@@ -149,19 +157,25 @@ class ClusterMarker {
     this.label,
     this.siteType,
     this.depthM,
+    this.count = 1,
   });
   final String id;
   final LatLng point;
   final String? label;
   final SiteType? siteType;
   final double? depthM;
+
+  /// Sites this marker stands for when the server already grouped them. Above
+  /// 1 the marker is a count stamp whose tap zooms in.
+  final int count;
 }
 
 class _Cluster {
-  _Cluster(this.centroid, this.items);
+  _Cluster(this.centroid, this.items, this.count);
   final LatLng centroid;
   final List<ClusterMarker> items;
-  bool get isCluster => items.length > 1;
+  final int count;
+  bool get isCluster => count > 1;
 }
 
 class _ClusterBubble extends StatefulWidget {
@@ -199,7 +213,7 @@ class _ClusterBubbleState extends State<_ClusterBubble>
   @override
   void didUpdateWidget(covariant _ClusterBubble old) {
     super.didUpdateWidget(old);
-    if (old.cluster.items.length != widget.cluster.items.length) {
+    if (old.cluster.count != widget.cluster.count) {
       _ctrl.forward(from: 0);
     }
   }
@@ -215,7 +229,7 @@ class _ClusterBubbleState extends State<_ClusterBubble>
     final c = widget.cluster;
     final first = c.items.first;
     final label = c.isCluster
-        ? '${c.items.length} dive sites. Tap to zoom in.'
+        ? '${c.count} dive sites. Tap to zoom in.'
         : '${first.label ?? 'Dive site'}. ${first.siteType?.label ?? ''}';
 
     return Semantics(
@@ -233,7 +247,7 @@ class _ClusterBubbleState extends State<_ClusterBubble>
             child: child,
           ),
           child: c.isCluster
-              ? _ClusterStamp(count: c.items.length)
+              ? _ClusterStamp(count: c.count)
               : _SingleMarker(
                   siteType: first.siteType,
                   depthM: first.depthM,

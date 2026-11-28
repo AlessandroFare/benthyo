@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>3D seafloor — Benthyo</title>
+    <meta
+      name="description"
+      content="The seafloor around a dive site in 3D: the shelf, the drop-off and where you enter the water."
+    />
+    <meta name="theme-color" content="#04161c" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --ground: #04161c;
+        --ink: #eef4f3;
+        --ink3: #9db4b6;
+        --data: #7ad6d0;
+        --rule: rgba(238, 244, 243, 0.16);
+        --body: 'Barlow', system-ui, sans-serif;
+        --display: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: var(--ground); color: var(--ink); font-family: var(--body); }
+      #map { position: absolute; inset: 0; }
+      .relief-back {
+        position: absolute; top: 16px; left: 16px; z-index: 5;
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 9px 14px; border-radius: 999px;
+        background: rgba(6, 26, 34, 0.9); border: 1px solid var(--rule);
+        color: var(--ink); text-decoration: none; font-size: 13px; font-weight: 500;
+        backdrop-filter: blur(6px);
+      }
+      .relief-back:hover { border-color: var(--data); }
+      .relief-card {
+        position: absolute; left: 16px; bottom: 16px; z-index: 5;
+        max-width: min(360px, calc(100vw - 32px));
+        padding: 14px 16px 12px;
+        background: rgba(6, 26, 34, 0.9); border: 1px solid var(--rule);
+        border-radius: 14px; backdrop-filter: blur(6px);
+      }
+      .relief-eyebrow {
+        display: block; font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase;
+        font-weight: 600; color: var(--data); margin-bottom: 6px;
+      }
+      .relief-card h1 { margin: 0 0 4px; font-family: var(--display); font-size: 24px; line-height: 1.1; letter-spacing: 0.2px; }
+      .relief-card p { margin: 0; color: var(--ink3); font-size: 13px; line-height: 1.45; }
+      .relief-hint { margin-top: 8px !important; font-size: 12px !important; opacity: 0.8; }
+      .relief-depth {
+        display: flex; align-items: center; gap: 8px; margin-top: 10px;
+        font-size: 11px; color: var(--ink3); letter-spacing: 0.4px;
+      }
+      .relief-depth i {
+        flex: 1; height: 6px; border-radius: 3px;
+        background: linear-gradient(90deg, #071c26, #0d3a4a 35%, #176b7a 62%, #3fb3ac 82%, #cfe6a8 100%);
+      }
+      .relief-actions { position: absolute; right: 16px; bottom: 16px; z-index: 5; display: flex; gap: 8px; }
+      .relief-actions button {
+        font-family: var(--body); font-size: 12px; font-weight: 500; cursor: pointer;
+        padding: 9px 13px; border-radius: 10px;
+        background: rgba(6, 26, 34, 0.9); border: 1px solid var(--rule); color: var(--ink);
+        backdrop-filter: blur(6px);
+      }
+      .relief-actions button:hover { border-color: var(--data); }
+      .relief-credit {
+        position: absolute; right: 16px; top: 16px; z-index: 5; margin: 0;
+        font-size: 10px; color: var(--ink3); text-align: right; line-height: 1.5;
+        max-width: 46vw;
+      }
+      .relief-fail {
+        position: absolute; inset: 0; display: grid; place-content: center; text-align: center;
+        padding: 24px; gap: 8px; z-index: 6; background: var(--ground);
+      }
+      .relief-fail a { color: var(--data); }
+      @media (max-width: 620px) {
+        .relief-card { left: 10px; right: 10px; bottom: 10px; max-width: none; }
+        .relief-actions { right: 10px; bottom: calc(100% - 64px); }
+        .relief-credit { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="map" role="application" aria-label="3D seafloor around the dive site"></div>
+    <a class="relief-back" href="/explore">← Back to the chart</a>
+    <p class="relief-credit">Terrain: Mapzen / AWS (ETOPO1, SRTM)<br />Basemap: Esri, GEBCO, NOAA</p>
+    <div class="relief-card">
+      <span class="relief-eyebrow">Seafloor relief</span>
+      <h1 id="relief-name">Dive site</h1>
+      <p id="relief-meta">The slope and the drop-off around the entry point.</p>
+      <div class="relief-depth"><span>deep</span><i aria-hidden="true"></i><span>shallow</span></div>
+      <p class="relief-hint">Drag to turn and tilt · scroll or pinch to zoom</p>
+    </div>
+    <div class="relief-actions">
+      <button type="button" id="relief-level">Eye level</button>
+      <button type="button" id="relief-top">From above</button>
+    </div>
+
+    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+    <script src="/assets/relief.js"></script>
+  </body>
+</html>

@@ -15,10 +15,26 @@ class DiveMapLayers {
   /// Luminance pushed to 5% red, 31% green, 36% blue: the map becomes the
   /// chart's own ground (#0D4F5C at white) instead of a photographic relief.
   static const chartFilter = ColorFilter.matrix(<double>[
-    0.0106, 0.0358, 0.0036, 0, 0,
-    0.0659, 0.2217, 0.0224, 0, 0,
-    0.0765, 0.2575, 0.0260, 0, 0,
-    0, 0, 0, 1, 0,
+    0.0106,
+    0.0358,
+    0.0036,
+    0,
+    0,
+    0.0659,
+    0.2217,
+    0.0224,
+    0,
+    0,
+    0.0765,
+    0.2575,
+    0.0260,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
   ]);
 
   static Widget chartTile(

@@ -45,21 +45,27 @@ class DiveSitesRepository {
   /// page of the catalogue still loads.
   Future<List<DiveSite>> fetchByIds(List<String> ids) async {
     if (ids.isEmpty) return const [];
-    final data =
-        await _client.from('dive_sites').select().inFilter('id', ids);
+    final data = await _client.from('dive_sites').select().inFilter('id', ids);
     return (data as List)
         .cast<Map<String, dynamic>>()
         .map(DiveSite.fromJson)
         .toList();
   }
 
-  /// Every curated site as a lightweight point, filtered. The REST builder
-  /// caps a response at 1000 rows, so the chart used to show only the
-  /// alphabetical head of the catalogue; `dive_site_map_points` (migration
-  /// 101) aggregates the same filter into one jsonb array, which PostgREST
-  /// returns whole.
-  Future<List<DiveSiteMapPoint>> fetchMapPoints(DiveSiteFilters filters) async {
-    final data = await _client.rpc<List<dynamic>>(
+  /// The chart's points for one viewport and zoom: a few hundred grid cells
+  /// while zoomed out, the sites themselves from zoom 9, plus the filtered
+  /// total. Asking for the whole catalogue (36.7k points, 5.7 MB) and
+  /// clustering it on the device made the chart crawl; `dive_site_map_points`
+  /// (migration 103) does the bucketing next to the data.
+  Future<({int total, List<DiveSiteMapPoint> points})> fetchMapPoints(
+    DiveSiteFilters filters, {
+    required int zoom,
+    required double south,
+    required double north,
+    required double west,
+    required double east,
+  }) async {
+    final data = await _client.rpc<Map<String, dynamic>>(
       'dive_site_map_points',
       params: {
         'p_country': filters.countryCode,
@@ -72,12 +78,21 @@ class DiveSitesRepository {
         'p_verified_only': filters.verifiedOnly,
         'p_query': filters.query.trim(),
         'p_critter_group': filters.critterGroupId,
+        'p_zoom': zoom,
+        'p_south': south,
+        'p_north': north,
+        'p_west': west,
+        'p_east': east,
       },
     );
-    return data
+    final points = (data['points'] as List? ?? const [])
         .cast<Map<String, dynamic>>()
         .map(DiveSiteMapPoint.fromJson)
         .toList();
+    return (
+      total: (data['total'] as num?)?.toInt() ?? points.length,
+      points: points
+    );
   }
 
   Future<List<DiveSite>> search(String query) async {
@@ -145,10 +160,7 @@ class DiveSitesRepository {
       'recent_divers_at_site',
       params: {'p_site_id': siteId, 'p_days': 90},
     );
-    return data
-        .cast<Map<String, dynamic>>()
-        .map(RecentDiver.fromJson)
-        .toList();
+    return data.cast<Map<String, dynamic>>().map(RecentDiver.fromJson).toList();
   }
 
   /// Fetch dive sites with the [DiveSiteFilters] applied. The previous
@@ -179,10 +191,8 @@ class DiveSitesRepository {
       );
       return data.map(DiveSite.fromJson).toList();
     }
-    var query = _client
-        .from('dive_sites')
-        .select()
-        .eq('site_status', 'dive_site');
+    var query =
+        _client.from('dive_sites').select().eq('site_status', 'dive_site');
     if (filters.countryCode != null) {
       query = query.eq('country_code', filters.countryCode!);
     }
@@ -213,7 +223,9 @@ class DiveSitesRepository {
     }
     final ascending = filters.sortBy == DiveSiteSort.name ||
         filters.sortBy == DiveSiteSort.country;
-    final data = await query.order(filters.sortBy.dbColumn, ascending: ascending).limit(5000);
+    final data = await query
+        .order(filters.sortBy.dbColumn, ascending: ascending)
+        .limit(5000);
     final rows = (data as List).cast<Map<String, dynamic>>();
     return rows.map(DiveSite.fromJson).toList();
   }
@@ -292,33 +304,42 @@ class DiveSitesRepository {
   }
 }
 
-/// One marker on the Explore chart: the four fields a marker needs, not the
-/// whole site row. The full [DiveSite] is fetched by id when one is tapped.
+/// One marker on the Explore chart: the fields a marker needs, not the whole
+/// site row. The full [DiveSite] is fetched by id when one is tapped.
 class DiveSiteMapPoint {
   const DiveSiteMapPoint({
-    required this.id,
-    required this.name,
     required this.location,
     required this.siteType,
+    this.id,
+    this.name,
     this.depthMax,
+    this.count = 1,
   });
 
-  final String id;
-  final String name;
+  /// Null on a cluster: there is no single site behind the bubble.
+  final String? id;
+  final String? name;
   final LatLng location;
   final SiteType siteType;
   final int? depthMax;
 
+  /// Sites this point stands for. Above 1 it is a grid cell the server built;
+  /// tapping it zooms in rather than opening a site.
+  final int count;
+
+  bool get isCluster => count > 1;
+
   factory DiveSiteMapPoint.fromJson(Map<String, dynamic> json) {
     return DiveSiteMapPoint(
-      id: json['id'] as String,
-      name: (json['name'] as String?)?.trim() ?? 'Dive site',
+      id: json['id'] as String?,
+      name: (json['name'] as String?)?.trim(),
       location: LatLng(
         (json['lat'] as num).toDouble(),
         (json['lng'] as num).toDouble(),
       ),
       siteType: SiteTypeX.fromDb(json['site_type'] as String? ?? 'other'),
       depthMax: (json['depth_max'] as num?)?.toInt(),
+      count: (json['count'] as num?)?.toInt() ?? 1,
     );
   }
 }
@@ -384,20 +405,9 @@ final critterGroupsProvider = FutureProvider<List<CritterGroup>>((ref) {
 /// Filtered + sorted list of dive sites. The map screen, the list
 /// screen, and the dashboard's "operators/me/sites" view all consume
 /// this single source of truth.
-final diveSitesFilteredProvider =
-    FutureProvider<List<DiveSite>>((ref) async {
+final diveSitesFilteredProvider = FutureProvider<List<DiveSite>>((ref) async {
   final filters = ref.watch(diveSiteFiltersProvider);
   return ref.watch(diveSitesRepositoryProvider).fetchFiltered(filters);
-});
-
-/// Every marker on the chart for the current filters, uncapped. The map
-/// screen watches this instead of [diveSitesFilteredProvider]: the latter is
-/// built on a REST response PostgREST caps at 1000 rows, which is why the
-/// chart used to read "All 1000".
-final diveSiteMapPointsProvider =
-    FutureProvider<List<DiveSiteMapPoint>>((ref) async {
-  final filters = ref.watch(diveSiteFiltersProvider);
-  return ref.watch(diveSitesRepositoryProvider).fetchMapPoints(filters);
 });
 
 final diveSiteProvider = FutureProvider.family<DiveSite?, String>((ref, id) {

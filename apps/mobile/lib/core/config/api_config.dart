@@ -34,4 +34,12 @@ class ApiConfig {
     final route = path.startsWith('/') ? path : '/$path';
     return '$publicWebUrl/#$route';
   }
+
+  /// The marketing site. Its `/relief` page draws the 3D seafloor around one
+  /// record; the app links out to it because MapLibre terrain needs a browser
+  /// canvas the Flutter app does not embed.
+  static const String landingUrl = String.fromEnvironment(
+    'LANDING_URL',
+    defaultValue: 'https://benthyo.pages.dev',
+  );
 }

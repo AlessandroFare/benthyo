@@ -47,6 +47,11 @@ const _prefRecentSearches = 'dive_map_recent_searches';
 // Ink stamp used by the map error and empty states.
 const _glassColor = Color(0xF207242F);
 
+/// The chart is a Mercator world map; below this the world is narrower than
+/// the screen and the tiles read as a small island in a grey sea.
+const _minZoom = 2.0;
+const _maxZoom = 18.0;
+
 class MapScreen extends ConsumerStatefulWidget {
   const MapScreen({super.key});
 
@@ -60,6 +65,21 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   final _searchFocus = FocusNode();
   Timer? _searchDebounce;
   Timer? _boundsDebounce;
+  Timer? _pointsDebounce;
+  List<DiveSiteMapPoint> _points = const [];
+  int _total = 0;
+  bool _pointsLoading = false;
+  Object? _pointsError;
+
+  /// The camera the current points answer, so a pan or zoom can tell whether
+  /// what is on screen is still in the loaded viewport.
+  int? _fetchedZoom;
+  LatLng? _fetchedCenter;
+  double _fetchedLatSpan = 0;
+
+  /// Requests overtake each other during a fast pinch: only the newest answer
+  /// may replace what is on screen, or a coarse zoom lands on a closer view.
+  int _pointsSeq = 0;
   String _query = '';
   List<String> _recentSearches = const [];
   DiveSite? _selectedSite;
@@ -234,9 +254,80 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   /// A marker carries only the point's four fields; the preview sheet needs
   /// the whole site, so fetch it by id before showing the panel.
   Future<void> _selectPoint(DiveSiteMapPoint point) async {
-    final site = await ref.read(diveSiteProvider(point.id).future);
+    final id = point.id;
+    if (id == null) return;
+    final site = await ref.read(diveSiteProvider(id).future);
     if (!mounted || site == null) return;
     _selectSite(site);
+  }
+
+  /// True when the chart has moved far enough that the loaded points no longer
+  /// cover it. The request is padded by half a screen on every side, so a short
+  /// pan is already covered.
+  bool _pointsStale() {
+    if (!_mapReady) return false;
+    final camera = _mapController.camera;
+    if (_fetchedZoom != camera.zoom.round().clamp(0, 19)) return true;
+    final center = _fetchedCenter;
+    if (center == null) return true;
+    final slack = _fetchedLatSpan * 0.35;
+    return (camera.center.latitude - center.latitude).abs() > slack ||
+        (camera.center.longitude - center.longitude).abs() > slack;
+  }
+
+  void _schedulePointsLoad({bool immediate = false}) {
+    _pointsDebounce?.cancel();
+    if (immediate) {
+      unawaited(_loadPoints());
+      return;
+    }
+    _pointsDebounce = Timer(
+      const Duration(milliseconds: 350),
+      () => unawaited(_loadPoints()),
+    );
+  }
+
+  Future<void> _loadPoints() async {
+    if (!_mapReady || !mounted) return;
+    final seq = ++_pointsSeq;
+    final camera = _mapController.camera;
+    final bounds = camera.visibleBounds;
+    final latSpan = (bounds.north - bounds.south).abs();
+    final lngSpan = (bounds.east - bounds.west).abs();
+    final zoom = camera.zoom.round().clamp(0, 19);
+    // Half a screen of margin each way, so panning does not immediately run
+    // off the loaded area.
+    final south = (bounds.south - latSpan * 0.5).clamp(-85.0, 85.0);
+    final north = (bounds.north + latSpan * 0.5).clamp(-85.0, 85.0);
+    setState(() {
+      _pointsLoading = true;
+      _pointsError = null;
+    });
+    try {
+      final result = await ref.read(diveSitesRepositoryProvider).fetchMapPoints(
+            ref.read(diveSiteFiltersProvider),
+            zoom: zoom,
+            south: south,
+            north: north,
+            west: bounds.west - lngSpan * 0.5,
+            east: bounds.east + lngSpan * 0.5,
+          );
+      if (!mounted || seq != _pointsSeq) return;
+      setState(() {
+        _points = result.points;
+        _total = result.total;
+        _pointsLoading = false;
+        _fetchedZoom = zoom;
+        _fetchedCenter = camera.center;
+        _fetchedLatSpan = latSpan == 0 ? 1 : latSpan;
+      });
+    } catch (error) {
+      if (!mounted || seq != _pointsSeq) return;
+      setState(() {
+        _pointsLoading = false;
+        _pointsError = error;
+      });
+    }
   }
 
   void _selectSite(DiveSite site) {
@@ -295,9 +386,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   /// coordinates they meant are already filled in.
   void _suggestSite() {
     final center = _mapReady ? _mapController.camera.center : null;
-    final query = center == null
-        ? ''
-        : '?lat=${center.latitude}&lng=${center.longitude}';
+    final query =
+        center == null ? '' : '?lat=${center.latitude}&lng=${center.longitude}';
     context.push('/suggest-site$query');
   }
 
@@ -312,6 +402,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   void dispose() {
     _searchDebounce?.cancel();
     _boundsDebounce?.cancel();
+    _pointsDebounce?.cancel();
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -368,10 +459,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final sitesAsync = ref.watch(diveSiteMapPointsProvider);
     final filters = ref.watch(diveSiteFiltersProvider);
-    final sites = sitesAsync.valueOrNull;
     final savedView = ref.read(mapViewStateProvider);
+    // New filters mean new points, even though the camera has not moved. The
+    // chart stays as it is until they arrive; it is never gated on a request.
+    ref.listen(diveSiteFiltersProvider, (previous, next) {
+      if (previous != next) _schedulePointsLoad(immediate: true);
+    });
     final online = ref.watch(isOnlineStreamProvider).valueOrNull;
     final units = ref.watch(unitsProvider);
     final distanceKm = _userLocation != null && _selectedSite != null
@@ -408,21 +502,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       body: Stack(
         children: [
           // ── Map ──────────────────────────────────────────────────────────
-          sitesAsync.when(
-            skipLoadingOnReload: true,
-            skipLoadingOnRefresh: true,
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, stack) => _MapMessage(
-              icon: Icons.cloud_off_outlined,
-              title: 'The chart could not load',
-              subtitle: error.toString(),
-              actionLabel: 'Retry',
-              onAction: () => ref.invalidate(diveSiteMapPointsProvider),
-            ),
-            data: (points) {
-              final center = points.isNotEmpty
-                  ? points.first.location
-                  : const LatLng(38.0, 14.0);
+          Builder(
+            builder: (context) {
               final contourLayer = DiveMapLayers.contours(
                 enabled: _showContours,
                 tileProvider: tileProvider,
@@ -435,8 +516,18 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               return FlutterMap(
                 mapController: _mapController,
                 options: MapOptions(
-                  initialCenter: savedView?.center ?? center,
-                  initialZoom: savedView?.zoom ?? 6,
+                  initialCenter: savedView?.center ?? const LatLng(38.0, 14.0),
+                  initialZoom: (savedView?.zoom ?? 6).clamp(_minZoom, _maxZoom),
+                  minZoom: _minZoom,
+                  maxZoom: _maxZoom,
+                  // Stops the chart from wandering off the sheet: past this the
+                  // whole world is a small island floating on grey.
+                  cameraConstraint: CameraConstraint.containCenter(
+                    bounds: LatLngBounds(
+                      const LatLng(-85, -180),
+                      const LatLng(85, 180),
+                    ),
+                  ),
                   backgroundColor: const Color(0xFF0C1824),
                   onTap: (_, __) {
                     _searchFocus.unfocus();
@@ -445,9 +536,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   onMapReady: () {
                     _mapReady = true;
                     _updateMarineBounds(immediate: true);
+                    _schedulePointsLoad(immediate: true);
                   },
                   onMapEvent: (event) {
                     if (event is MapEventMoveEnd) _updateMarineBounds();
+                  },
+                  onPositionChanged: (camera, hasGesture) {
+                    if (_pointsStale()) _schedulePointsLoad();
                   },
                 ),
                 children: [
@@ -468,21 +563,32 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     error: (_, __) => const SizedBox.shrink(),
                   ),
                   MarkerClusterLayer(
-                    markers: points
-                        .map(
-                          (point) => ClusterMarker(
-                            id: point.id,
-                            point: point.location,
-                            label: point.name,
-                            siteType: point.siteType,
-                            depthM: point.depthMax?.toDouble(),
-                          ),
-                        )
-                        .toList(),
+                    markers: [
+                      for (final point in _points)
+                        ClusterMarker(
+                          id: point.id ?? '',
+                          point: point.location,
+                          label: point.name,
+                          siteType: point.siteType,
+                          depthM: point.depthMax?.toDouble(),
+                          count: point.count,
+                        ),
+                    ],
                     selectedId: _selectedSite?.id,
                     onClusterTap: (items) {
+                      // A cell the server built has no members on the device:
+                      // zooming in is what it asks for.
+                      if (items.length == 1 && items.first.count > 1) {
+                        _mapController.move(
+                          items.first.point,
+                          (_mapController.camera.zoom + 2)
+                              .clamp(_minZoom, _maxZoom),
+                        );
+                        _schedulePointsLoad();
+                        return;
+                      }
                       if (items.length < 2) {
-                        final point = points
+                        final point = _points
                             .where((p) => p.id == items.first.id)
                             .firstOrNull;
                         if (point != null) _selectPoint(point);
@@ -502,7 +608,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     },
                     onMarkerTap: (marker) {
                       final point =
-                          points.where((p) => p.id == marker.id).firstOrNull;
+                          _points.where((p) => p.id == marker.id).firstOrNull;
                       if (point != null) _selectPoint(point);
                     },
                   ),
@@ -537,8 +643,25 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             },
           ),
 
-          // ── Empty result state ───────────────────────────────────────────
-          if (sites != null && sites.isEmpty && !sitesAsync.isLoading)
+          // ── Loading, empty and error states ──────────────────────────────
+          if (_pointsLoading && _total == 0)
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: LinearProgressIndicator(minHeight: 2),
+            ),
+          if (_pointsError != null && _points.isEmpty)
+            Center(
+              child: _MapMessage(
+                icon: Icons.cloud_off_outlined,
+                title: 'The chart could not load',
+                subtitle: _pointsError.toString(),
+                actionLabel: 'Retry',
+                onAction: _loadPoints,
+              ),
+            ),
+          if (_pointsError == null && !_pointsLoading && _total == 0)
             Center(
               child: _MapMessage(
                 icon: Icons.search_off,
@@ -671,10 +794,12 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                           padding: EdgeInsets.zero,
                           children: [
                             _MapChip(
-                              label: 'All ${sites?.length ?? 0}',
+                              label: 'All $_total',
                               selected: filters.siteType == null,
                               onTap: () {
-                                ref.read(diveSiteFiltersProvider.notifier).state =
+                                ref
+                                        .read(diveSiteFiltersProvider.notifier)
+                                        .state =
                                     filters.copyWith(clearSiteType: true);
                               },
                             ),
@@ -685,11 +810,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                 selected: filters.siteType == type,
                                 onTap: () {
                                   ref
-                                          .read(diveSiteFiltersProvider.notifier)
-                                          .state =
-                                      filters.siteType == type
-                                          ? filters.copyWith(clearSiteType: true)
-                                          : filters.copyWith(siteType: type);
+                                      .read(diveSiteFiltersProvider.notifier)
+                                      .state = filters.siteType ==
+                                          type
+                                      ? filters.copyWith(clearSiteType: true)
+                                      : filters.copyWith(siteType: type);
                                 },
                               ),
                             ],
@@ -1320,8 +1445,7 @@ class _SearchSuggestions extends ConsumerWidget {
                 data: (sites) {
                   // The RPC includes the point itself when it is a dive site;
                   // "0 m away" is not a suggestion.
-                  final nearby =
-                      sites.where((s) => s.distanceM > 0).toList();
+                  final nearby = sites.where((s) => s.distanceM > 0).toList();
                   if (nearby.isEmpty) {
                     return Padding(
                       padding: const EdgeInsets.all(AppSpacing.md),

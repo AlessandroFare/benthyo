@@ -19,6 +19,7 @@ import 'dive_sites_providers.dart';
 import 'map_explore_providers.dart';
 import 'services/marine_currents_service.dart';
 import 'widgets/site_detail_sections.dart';
+import 'widgets/site_map_panel.dart';
 
 class DiveSiteDetailScreen extends ConsumerWidget {
   const DiveSiteDetailScreen({super.key, required this.siteId});
@@ -36,8 +37,7 @@ class DiveSiteDetailScreen extends ConsumerWidget {
         IconButton(
           tooltip: saved ? 'Remove from saved sites' : 'Save this site',
           icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border),
-          onPressed: () =>
-              ref.read(savedSitesProvider.notifier).toggle(siteId),
+          onPressed: () => ref.read(savedSitesProvider.notifier).toggle(siteId),
         ),
       ],
       body: AsyncValueWidget(
@@ -165,8 +165,7 @@ class _DivesTab extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.lg),
         FilledButton.icon(
-          onPressed: () =>
-              context.push('/dive-logs/create?siteId=${site.id}'),
+          onPressed: () => context.push('/dive-logs/create?siteId=${site.id}'),
           icon: const Icon(Icons.add),
           label: const Text('Log a dive here'),
         ),
@@ -325,7 +324,8 @@ class _AboutTab extends ConsumerWidget {
         ),
         _InfoRow(
           icon: Icons.public,
-          label: '${site.region ?? 'Unknown'} · ${countryName(site.countryCode)}',
+          label:
+              '${site.region ?? 'Unknown'} · ${countryName(site.countryCode)}',
         ),
         _InfoRow(
           icon: Icons.place_outlined,
@@ -336,6 +336,8 @@ class _AboutTab extends ConsumerWidget {
           const SizedBox(height: AppSpacing.sm),
           const _VerifiedNote(),
         ],
+        const SizedBox(height: AppSpacing.lg),
+        SiteMapPanel(site: site),
         const SizedBox(height: AppSpacing.lg),
         SiteChartFacts(site: site),
         const SizedBox(height: AppSpacing.lg),
@@ -662,8 +664,18 @@ class _InfoRow extends StatelessWidget {
 String _shortDate(DateTime value) {
   final local = value.toLocal();
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   return '${months[local.month - 1]} ${local.day}, ${local.year}';
 }

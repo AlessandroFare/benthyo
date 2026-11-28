@@ -119,6 +119,14 @@
   }
   // Document-relative link back to a site/centre record.
   function sitePath(cc, row) { return '/dive-sites/' + cc.toLowerCase() + '/' + row[12] + '-' + row[3]; }
+  // The 3D relief page reads the record straight off the query string, so the
+  // link works as a bookmark and as a share target.
+  function reliefUrl(row, name) {
+    return '/relief?lat=' + row[0] + '&lng=' + row[1] +
+      '&name=' + encodeURIComponent(name) +
+      '&kind=' + encodeURIComponent(typeLabel(row[6])) +
+      (maxDepth(row) != null ? '&depth=' + maxDepth(row) : '');
+  }
   function centrePath(row) { return '/pages/' + row[8] + '-' + row[3]; }
   function countryPath(kind, slug) { return (kind === 'pages' ? '/pages/country/' : '/dive-sites/country/') + slug; }
 
@@ -548,6 +556,7 @@
       '</div>' +
 
       '<figure class="map-wrap"><div class="map map-tall" id="map"></div><div class="map-bar" id="map-bar"></div></figure>' +
+      '<p class="map-note"><a href="' + esc(reliefUrl(row, name)) + '">See the seafloor in 3D →</a> — the shelf, the drop-off and where you enter the water.</p>' +
 
       '<div class="two-col">' +
       '<section><h2 class="hub-sub">The record</h2><dl class="facts">' +
