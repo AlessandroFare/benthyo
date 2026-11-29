@@ -52,7 +52,9 @@ List<ParsedDive> parseDiveFile(String content) {
   if (content.length > _maxChars) {
     throw const ImportParseException('File is too large to import');
   }
-  final head = content.trimLeft();
+  // A Windows export often starts with a UTF-8 BOM; without this the file is
+  // taken for CSV and never parsed.
+  final head = content.replaceFirst(RegExp(r'^\uFEFF'), '').trimLeft();
   if (head.startsWith('<')) return parseUddf(content);
   return parseCsv(content);
 }
@@ -145,16 +147,6 @@ ParsedDive? _parseUddfBlock(String block) {
   final diveDate = parseFlexibleDate(datetime);
   if (diveDate == null) return null;
 
-  final maxDepthM = _numeric(_textBetween(block, 'greatestdepth')) ??
-      _numeric(_textBetween(block, 'maxdepth')) ??
-      _numeric(_textBetween(block, 'depth')) ??
-      0;
-  final durationSec = _numeric(_textBetween(block, 'duration')) ??
-      _numeric(_textBetween(block, 'diveduration')) ??
-      0;
-  final avgDepthM = _numeric(_textBetween(block, 'averagedepth')) ??
-      _numeric(_textBetween(block, 'meandepth'));
-
   final samples = <Map<String, dynamic>>[];
   for (final sampleXml in _extractProfileBlocks(block)) {
     if (samples.length >= _maxSamples) break;
@@ -170,6 +162,26 @@ ParsedDive? _parseUddfBlock(String block) {
       if (temp != null) 'temp_c': temp,
     });
   }
+
+  // A UDCF dive declares no bottom depth, only its samples (and often no
+  // duration): the deepest sample is the max depth, the last one the dive time.
+  var deepestSample = 0.0;
+  for (final sample in samples) {
+    final depth = (sample['depth_m'] as num).toDouble();
+    if (depth > deepestSample) deepestSample = depth;
+  }
+  final maxDepthM = _numeric(_textBetween(block, 'greatestdepth')) ??
+      _numeric(_textBetween(block, 'maxdepth')) ??
+      (samples.isEmpty
+          ? _numeric(_textBetween(block, 'depth'))
+          : deepestSample) ??
+      0;
+  final declaredSec = _numeric(_textBetween(block, 'duration')) ??
+      _numeric(_textBetween(block, 'diveduration'));
+  final durationSec = declaredSec ??
+      (samples.isEmpty ? 0.0 : (samples.last['t_sec'] as num).toDouble());
+  final avgDepthM = _numeric(_textBetween(block, 'averagedepth')) ??
+      _numeric(_textBetween(block, 'meandepth'));
 
   // The coldest reading is the bottom temperature; fall back to a declared
   // value, then to the samples.
@@ -222,49 +234,68 @@ List<ParsedDive> parseCsv(String content) {
     col[_norm(header[i])] = i;
   }
 
-  int? find(List<String> names) {
+  // The column and the header that matched it: the header carries the unit
+  // ("Max depth (ft)"), which the value has to be converted from.
+  ({int index, String header})? find(List<String> names) {
     for (final n in names) {
       final idx = col[n];
-      if (idx != null) return idx;
+      if (idx != null) return (index: idx, header: n);
     }
     // Real exports unit-suffix their headers: "Max depth (m)" normalises to
     // "maxdepthm". Accept a known column name as a prefix of the header.
     for (final n in names) {
       if (n.length < 3) continue;
       for (final entry in col.entries) {
-        if (entry.key.startsWith(n)) return entry.value;
+        if (entry.key.startsWith(n)) {
+          return (index: entry.value, header: entry.key);
+        }
       }
     }
     return null;
   }
 
-  final dateIdx = find([
-    'date', 'divedate', 'datetime', 'startdatetime', 'starttime', 'date/time',
+  final dateCol = find([
+    'date', 'divedate', 'datetime', 'startdatetime', 'starttime', 'start',
+    'entrytime', 'entrydate', 'divedatetime', 'datetimeofdive',
   ]);
-  final depthIdx = find([
-    'maxdepth', 'maximumdepth', 'maxdepthm', 'depth', 'depthm', 'maxdepthmeters',
+  final depthCol = find([
+    'maxdepth', 'maximumdepth', 'depth', 'deepest', 'deepestdepth',
+    'maxdepthmetres', 'maxdepthmeters',
   ]);
-  if (dateIdx == null || depthIdx == null) {
+  if (dateCol == null || depthCol == null) {
     throw const ImportParseException(
       'Could not find date and depth columns. Expected headers like '
       '"Date" and "Max depth".',
     );
   }
-  final durationIdx = find([
-    'duration', 'divetime', 'durationmin', 'durationminutes', 'bottomtime',
+  final durationCol = find([
+    'duration', 'divetime', 'bottomtime', 'runtime', 'totalduration',
+    'diveduration', 'durationminutes', 'durationmins', 'durationmin',
   ]);
-  final avgIdx = find(['avgdepth', 'averagedepth', 'meandepth', 'avgdepthm']);
-  final tempIdx = find([
+  final avgCol = find(['avgdepth', 'averagedepth', 'meandepth']);
+  final tempCol = find([
     'temperature', 'temp', 'watertemp', 'watertemperature', 'bottomtemp',
-    'minimumtemperature', 'tempmin',
+    'bottomtemperature', 'minimumtemperature', 'tempmin', 'mintemp',
   ]);
-  final siteIdx = find(['site', 'divesite', 'location', 'place', 'sitename']);
-  final buddyIdx = find(['buddy', 'buddy1', 'divebuddy', 'partner', 'buddy.name']);
-  final notesIdx = find(['notes', 'note', 'comment', 'comments']);
+  final siteCol = find([
+    'site', 'divesite', 'location', 'place', 'spot', 'sitename',
+  ]);
+  final buddyCol = find([
+    'buddy', 'buddy1', 'divebuddy', 'partner', 'buddyname',
+  ]);
+  final notesCol = find(['notes', 'note', 'comment', 'comments', 'description']);
 
-  String? cell(List<String> row, int? idx) {
-    if (idx == null || idx >= row.length) return null;
-    final v = row[idx].trim();
+  // Units come from the header, not the value: a US export writes feet and
+  // Fahrenheit, and a bare number under a seconds column is seconds.
+  final depthFeet = _headerIsFeet(depthCol.header);
+  final avgFeet = avgCol != null && _headerIsFeet(avgCol.header);
+  final tempFahrenheit = tempCol != null && _headerIsFahrenheit(tempCol.header);
+  final durationSeconds =
+      durationCol != null && _headerIsSeconds(durationCol.header);
+
+  String? cell(List<String> row, ({int index, String header})? column) {
+    if (column == null || column.index >= row.length) return null;
+    final v = row[column.index].trim();
     return v.isEmpty ? null : v;
   }
 
@@ -272,23 +303,30 @@ List<ParsedDive> parseCsv(String content) {
   for (final line in lines.skip(1)) {
     if (dives.length >= _maxDives) break;
     final row = _splitRow(line, delimiter);
-    final date = parseFlexibleDate(cell(row, dateIdx));
+    final date = parseFlexibleDate(cell(row, dateCol));
     if (date == null) continue;
-    final depth = _numeric(cell(row, depthIdx));
-    if (depth == null) continue;
-    final duration = _parseDuration(cell(row, durationIdx));
-    final temp = _numeric(cell(row, tempIdx));
+    final depthRaw = _numeric(cell(row, depthCol));
+    if (depthRaw == null) continue;
+    final depthM = depthFeet ? depthRaw * 0.3048 : depthRaw;
+    final avgRaw = _numeric(cell(row, avgCol));
+    final tempRaw = _numeric(cell(row, tempCol));
 
     dives.add(
       ParsedDive(
         diveDate: date,
-        maxDepthM: depth < 0 ? 0 : depth,
-        durationMin: duration,
-        siteName: cell(row, siteIdx),
-        avgDepthM: _numeric(cell(row, avgIdx)),
-        waterTempBottomC: temp,
-        buddyName: cell(row, buddyIdx),
-        notes: cell(row, notesIdx),
+        maxDepthM: depthM < 0 ? 0 : depthM,
+        durationMin: _durationMinutes(
+          cell(row, durationCol),
+          seconds: durationSeconds,
+        ),
+        siteName: cell(row, siteCol),
+        avgDepthM:
+            avgRaw == null ? null : (avgFeet ? avgRaw * 0.3048 : avgRaw),
+        waterTempBottomC: tempRaw == null
+            ? null
+            : (tempFahrenheit ? (tempRaw - 32) * 5 / 9 : tempRaw),
+        buddyName: cell(row, buddyCol),
+        notes: cell(row, notesCol),
       ),
     );
   }
@@ -355,11 +393,12 @@ List<String> _splitRow(String line, [String? delimiter]) {
   return fields.map((f) => f.trim()).toList();
 }
 
-/// Minutes from a duration cell. "45:23" and "1:02:33" are clock values;
-/// a bare number is read as minutes.
-/// shortcut: bare-number unit is assumed minutes, not seconds — revisit if a
-/// tester exports raw seconds.
-int _parseDuration(String? cell) {
+/// Minutes from a duration cell. "45:23" and "1:02:33" are clock values; a
+/// bare number is read in the column's unit (minutes unless the header says
+/// seconds).
+/// shortcut: a clock value under a seconds column is still read as a clock;
+/// revisit if a tester exports raw seconds as "mm:ss".
+int _durationMinutes(String? cell, {bool seconds = false}) {
   if (cell == null) return 1;
   final cleaned = cell.replaceAll(RegExp(r'[^0-9:.]'), '').trim();
   if (cleaned.isEmpty) return 1;
@@ -373,10 +412,24 @@ int _parseDuration(String? cell) {
     }
     return minutes < 1 ? 1 : minutes;
   }
-  final n = int.tryParse(cleaned.split('.').first);
-  final m = n ?? 1;
-  return m < 1 ? 1 : m;
+  final n = int.tryParse(cleaned.split('.').first) ?? 1;
+  final minutes = seconds ? (n / 60).round() : n;
+  return minutes < 1 ? 1 : minutes;
 }
+
+/// A depth header in feet ("Max depth (ft)", "Maximum depth in feet").
+bool _headerIsFeet(String header) =>
+    header.endsWith('ft') || header.contains('feet') || header.endsWith('foot');
+
+/// A duration header in seconds ("Duration (s)", "Dive time (sec)").
+bool _headerIsSeconds(String header) =>
+    header.contains('second') ||
+    header.endsWith('secs') ||
+    header.endsWith('sec');
+
+/// A temperature header in Fahrenheit ("Water temp (°F)").
+bool _headerIsFahrenheit(String header) =>
+    header.endsWith('f') && !header.endsWith('ft');
 
 // ---------------------------------------------------------------------------
 // Dates

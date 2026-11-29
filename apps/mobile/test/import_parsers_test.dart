@@ -61,6 +61,19 @@ void main() {
       expect(dive.durationMin, 10);
     });
 
+    test('a UDCF dive with only samples takes depth and time from them', () {
+      const xml = '<udcf><dive><informationbeforedive>'
+          '<datetime>2026-10-05</datetime></informationbeforedive>'
+          '<samples>'
+          '<sample><divetime>0</divetime><depth>0</depth></sample>'
+          '<sample><divetime>600</divetime><depth>22.5</depth></sample>'
+          '<sample><divetime>1800</divetime><depth>18</depth></sample>'
+          '</samples></dive></udcf>';
+      final dive = parseUddf(xml).single;
+      expect(dive.maxDepthM, 22.5);
+      expect(dive.durationMin, 30);
+    });
+
     test('throws when the file has no dives', () {
       expect(
         () => parseUddf('<uddf><generator><name>x</name></generator></uddf>'),
@@ -99,6 +112,33 @@ void main() {
       final dives = parseCsv(csv);
       expect(dives.single.diveDate, DateTime(2026, 10, 5));
       expect(dives.single.maxDepthM, 28);
+    });
+
+    test('reads a US export: feet, Fahrenheit, seconds', () {
+      const csv =
+          'Date,Max depth (ft),Avg depth (ft),Duration (sec),Water temp (\u00b0F)\n'
+          '2026-10-05,92,56,2820,64.4\n';
+      final dive = parseCsv(csv).single;
+      expect(dive.maxDepthM, closeTo(28.04, 0.1));
+      expect(dive.avgDepthM, closeTo(17.07, 0.1));
+      expect(dive.durationMin, 47);
+      expect(dive.waterTempBottomC, closeTo(18.0, 0.1));
+    });
+
+    test('skips a units row written under the header', () {
+      const csv = 'Date,Max depth,Duration\n(-),(m),(min)\n2026-10-05,28,47\n';
+      final dive = parseCsv(csv).single;
+      expect(dive.maxDepthM, 28);
+      expect(dive.durationMin, 47);
+    });
+
+    test('reads a Suunto-style header with periods', () {
+      const csv = 'Start time,Dive time,Max. depth,Water temp.\n'
+          '2026-10-05 08:30,47:00,28.0,18.3\n';
+      final dive = parseCsv(csv).single;
+      expect(dive.maxDepthM, 28.0);
+      expect(dive.durationMin, 47);
+      expect(dive.waterTempBottomC, 18.3);
     });
 
     test('throws when date or depth columns are missing', () {
