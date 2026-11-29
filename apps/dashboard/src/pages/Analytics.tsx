@@ -15,7 +15,7 @@ import {
 } from "recharts";
 import { useAnalytics } from "@/hooks/useAnalytics";
 import { useChartTheme } from "@/hooks/useChartTheme";
-import { useDashboardCharts, useDashboardKpis } from "@/hooks/useDashboard";
+import { useDashboardCharts, useDashboardKpis, useOperatorStats } from "@/hooks/useDashboard";
 import { MetricStrip } from "@/components/analytics/MetricStrip";
 import { AnalyticsAreaChart } from "@/components/charts/AnalyticsAreaChart";
 import { AnimatedPage, AnimatedItem } from "@/components/shared/AnimatedPage";
@@ -71,6 +71,7 @@ export function AnalyticsPage() {
   const [activeMetric, setActiveMetric] = useState("sightings");
   const kpisQuery = useDashboardKpis();
   const chartsQuery = useDashboardCharts();
+  const statsQuery = useOperatorStats();
   const { data, isLoading, isError, refetch } = useAnalytics();
   const chart = useChartTheme();
 
@@ -142,6 +143,24 @@ export function AnalyticsPage() {
 
   return (
     <AnimatedPage>
+      {statsQuery.data && (
+        <AnimatedItem>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-b border-border pb-5 sm:grid-cols-4">
+            {[
+              ["Followers", statsQuery.data.followers],
+              ["Page views · 30d", statsQuery.data.views_30d],
+              ["Bookings · 30d", statsQuery.data.bookings_30d],
+              ["Departures · next 30d", statsQuery.data.trips_next_30d],
+            ].map(([label, value]) => (
+              <div key={label as string}>
+                <dt className="label-chart text-muted-foreground">{label}</dt>
+                <dd className="mt-1 text-[26px] leading-none tabular">{formatNumber(value as number)}</dd>
+              </div>
+            ))}
+          </dl>
+        </AnimatedItem>
+      )}
+
       <AnimatedItem>
         <MetricStrip metrics={metrics} />
       </AnimatedItem>

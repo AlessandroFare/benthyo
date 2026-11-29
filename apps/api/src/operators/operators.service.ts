@@ -903,4 +903,63 @@ export class OperatorsService {
     ) as Array<Record<string, unknown>> | null;
     return rows ?? [];
   }
+
+  // ─── Followers, views, bookings stats ───────────────────────────────────
+
+  async getOperatorStats(token: string, operatorId: string) {
+    const client = this.supabase.createClient(token);
+    const { data, error } = await client.rpc('operator_stats', {
+      p_operator_id: operatorId,
+    });
+    if (error) throw new ForbiddenException(error.message);
+    return data;
+  }
+
+  async getFollowState(token: string | null, operatorId: string) {
+    const client = token ? this.supabase.createClient(token) : this.supabase.anonClient();
+    const followers = assertNoError(
+      await client.rpc('operator_follower_count', { p_operator_id: operatorId }),
+    ) as number | null;
+
+    let following = false;
+    if (token) {
+      const { data } = await client.auth.getUser(token);
+      const userId = data.user?.id;
+      if (userId) {
+        const row = await client
+          .from('operator_follows')
+          .select('operator_id')
+          .eq('operator_id', operatorId)
+          .eq('user_id', userId)
+          .maybeSingle();
+        following = Boolean(row.data);
+      }
+    }
+    return { followers: followers ?? 0, following };
+  }
+
+  async setFollowing(token: string, operatorId: string, userId: string, following: boolean) {
+    const client = this.supabase.createClient(token);
+    if (following) {
+      const { error } = await client
+        .from('operator_follows')
+        .upsert({ operator_id: operatorId, user_id: userId });
+      if (error) throw new ForbiddenException(error.message);
+    } else {
+      const { error } = await client
+        .from('operator_follows')
+        .delete()
+        .eq('operator_id', operatorId)
+        .eq('user_id', userId);
+      if (error) throw new ForbiddenException(error.message);
+    }
+    return this.getFollowState(token, operatorId);
+  }
+
+  /** Best effort: a profile view must never fail the page it measures. */
+  async recordView(token: string | null, operatorId: string) {
+    const client = token ? this.supabase.createClient(token) : this.supabase.anonClient();
+    await client.from('operator_page_views').insert({ operator_id: operatorId });
+    return { ok: true };
+  }
 }

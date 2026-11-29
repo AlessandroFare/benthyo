@@ -419,3 +419,14 @@ DateTime? _date(int year, int month, int day) {
   if (d.year != year || d.month != month || d.day != day) return null;
   return d;
 }
+
+/// Stable identity of an imported dive: its date, duration and bottom depth.
+/// Re-importing the same file must update nothing and add nothing, and two
+/// real dives almost never share all three.
+String importFingerprint(ParsedDive dive) {
+  final date =
+      '${dive.diveDate.year.toString().padLeft(4, '0')}-'
+      '${dive.diveDate.month.toString().padLeft(2, '0')}-'
+      '${dive.diveDate.day.toString().padLeft(2, '0')}';
+  return '$date|${dive.durationMin}|${dive.maxDepthM.toStringAsFixed(1)}';
+}

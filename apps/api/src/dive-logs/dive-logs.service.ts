@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { SupabaseService } from '../database/supabase.service';
 import { DiveLog } from '../database/database.types';
 import { assertNoError } from '../common/utils/supabase-error.util';
@@ -124,5 +124,15 @@ export class DiveLogsService {
     }
 
     return synced;
+  }
+
+  /** A centre confirms a dive that happened on one of its trips. */
+  async verify(token: string, logId: string) {
+    const client = this.supabase.createClient(token);
+    const { data, error } = await client.rpc('verify_dive_log', { p_log_id: logId });
+    if (error) throw new BadRequestException(error.message);
+    const result = data as { error?: string };
+    if (result?.error) throw new BadRequestException(result.error);
+    return result;
   }
 }

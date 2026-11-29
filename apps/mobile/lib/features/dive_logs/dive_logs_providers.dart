@@ -122,6 +122,8 @@ class DiveLogCreateInput {
     this.trainingCourseId,
     this.skills = const [],
     this.profileSamples = const [],
+    this.importFingerprint,
+    this.importSource,
   });
 
   final DateTime diveDate;
@@ -171,6 +173,12 @@ class DiveLogCreateInput {
   /// DB shape: `{t_sec, depth_m, temp_c?}`. Carried so an edit never wipes the
   /// dive computer's profile and so imports can store it.
   final List<Map<String, dynamic>> profileSamples;
+
+  /// Set only on imported dives: a stable hash of the source row, so the same
+  /// file imported twice does not double the logbook (unique index in
+  /// migration 109).
+  final String? importFingerprint;
+  final String? importSource;
 
   /// [synced] is false for queued writes so the UI can show PENDING SYNC.
   Map<String, dynamic> toPayload(
@@ -222,6 +230,8 @@ class DiveLogCreateInput {
         'log_kind': logKind.dbValue,
         'training_course_id': trainingCourseId,
         if (profileSamples.isNotEmpty) 'profile_samples': profileSamples,
+        if (importFingerprint != null) 'import_fingerprint': importFingerprint,
+        if (importSource != null) 'import_source': importSource,
         if (synced) 'synced_at': DateTime.now().toIso8601String(),
       };
 }

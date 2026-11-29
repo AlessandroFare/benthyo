@@ -151,8 +151,31 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
     final isOnline = await ref.read(isOnlineProvider.future);
     var imported = 0;
     var skipped = 0;
+    var duplicates = 0;
+
+    // Fingerprints already in the logbook: a second import of the same file
+    // is a no-op instead of doubling every dive.
+    final existing = <String>{};
+    try {
+      final rows = await client
+          .from('dive_logs')
+          .select('import_fingerprint')
+          .eq('user_id', user.id)
+          .not('import_fingerprint', 'is', null);
+      for (final row in (rows as List).cast<Map<String, dynamic>>()) {
+        existing.add(row['import_fingerprint'] as String);
+      }
+    } catch (_) {
+      // Offline or older schema: fall back to the unique index at insert.
+    }
 
     for (final dive in dives) {
+      final fingerprint = importFingerprint(dive);
+      if (existing.contains(fingerprint)) {
+        duplicates++;
+        continue;
+      }
+      existing.add(fingerprint);
       var siteId = await _resolveSite(client, dive.siteName);
       final notes = [
         'Imported from ${_fileName ?? 'file'}',
@@ -172,6 +195,8 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
             buddyName: dive.buddyName,
             notes: notes,
             profileSamples: dive.profileSamples,
+            importFingerprint: fingerprint,
+            importSource: _fileName,
           ),
         );
         imported++;
@@ -186,8 +211,11 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
       _parsed = null;
       _fileName = null;
       _result = imported == 0
-          ? 'Nothing imported. $skipped dive(s) could not be read.'
+          ? (duplicates > 0
+              ? 'Nothing new. $duplicates dive(s) were already in your logbook.'
+              : 'Nothing imported. $skipped dive(s) could not be read.')
           : 'Imported $imported dive(s)'
+              '${duplicates > 0 ? ' · $duplicates already logged' : ''}'
               '${skipped > 0 ? ' · $skipped skipped' : ''}';
     });
   }

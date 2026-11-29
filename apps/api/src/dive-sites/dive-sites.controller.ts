@@ -4,8 +4,10 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Req,
 } from '@nestjs/common';
@@ -15,6 +17,8 @@ import { CurrentUser, AccessToken } from '../common/decorators/current-user.deco
 import { Public } from '../common/decorators/public.decorator';
 import { AuthUser } from '../common/types/auth-user.interface';
 import {
+  BriefingDto,
+  BriefingPointsDto,
   CreateDiveSiteDto,
   ListDiveSitesDto,
   ListSiteSightingsDto,
@@ -71,6 +75,50 @@ export class DiveSitesController {
     @Req() req: Request,
   ) {
     return this.diveSitesService.getSightings(optionalToken(req), id, query);
+  }
+
+  @Public()
+  @Get(':id/briefing')
+  @ApiOperation({ summary: 'Entry, exit, mooring and briefing text for a site' })
+  getBriefing(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('language') language: string | undefined,
+    @Req() req: Request,
+  ) {
+    return this.diveSitesService.getBriefing(
+      optionalToken(req),
+      id,
+      language ?? 'en',
+    );
+  }
+
+  @Public()
+  @Get(':id/entry-suggestion')
+  @ApiOperation({ summary: 'Average entry point recorded in diver logs' })
+  suggestEntryPoint(@Param('id', ParseUUIDPipe) id: string) {
+    return this.diveSitesService.suggestEntryPoint(id);
+  }
+
+  @Put(':id/briefing')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Write briefing text for a site (operator)' })
+  saveBriefing(
+    @Param('id', ParseUUIDPipe) id: string,
+    @AccessToken() token: string,
+    @Body() dto: BriefingDto,
+  ) {
+    return this.diveSitesService.saveBriefing(token, id, dto);
+  }
+
+  @Put(':id/briefing-points')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Place entry, exit and mooring markers (operator)' })
+  saveBriefingPoints(
+    @Param('id', ParseUUIDPipe) id: string,
+    @AccessToken() token: string,
+    @Body() dto: BriefingPointsDto,
+  ) {
+    return this.diveSitesService.saveBriefingPoints(token, id, dto);
   }
 
   @Public()

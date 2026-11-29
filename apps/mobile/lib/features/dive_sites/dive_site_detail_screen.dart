@@ -18,6 +18,7 @@ import '../discovery/widgets/site_review_sheet.dart';
 import 'dive_sites_providers.dart';
 import 'map_explore_providers.dart';
 import 'services/marine_currents_service.dart';
+import 'widgets/site_briefing_card.dart';
 import 'widgets/site_detail_sections.dart';
 import 'widgets/site_map_panel.dart';
 
@@ -339,6 +340,7 @@ class _AboutTab extends ConsumerWidget {
         const SizedBox(height: AppSpacing.lg),
         SiteMapPanel(site: site),
         const SizedBox(height: AppSpacing.lg),
+        SiteBriefingCard(siteId: site.id),
         SiteChartFacts(site: site),
         const SizedBox(height: AppSpacing.lg),
         PrepCardSection(siteId: site.id, siteSlug: site.slug),

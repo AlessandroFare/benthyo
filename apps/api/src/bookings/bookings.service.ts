@@ -31,29 +31,60 @@ export class BookingsService {
 
   async listSlots(token: string, operatorId: string, query: SlotQueryDto) {
     const client = this.supabase.createClient(token);
-    let q = client.from('booking_slots').select('*').eq('operator_id', operatorId);
+    let q = client
+      .from('booking_slots')
+      .select(
+        '*, dive_site:dive_sites(id, name, slug, location), ' +
+          'boat:operator_boats(id, name)',
+      )
+      .eq('operator_id', operatorId);
 
     if (query.from_date) q = q.gte('trip_date', query.from_date);
     if (query.to_date) q = q.lte('trip_date', query.to_date);
 
-    return assertNoError(await q.order('trip_date', { ascending: true }));
+    const slots = assertNoError(await q.order('trip_date', { ascending: true }));
+    const rows = (slots ?? []) as unknown as Array<Record<string, unknown>>;
+    if (rows.length === 0) return rows;
+
+    const ids = rows.map((s) => s['id'] as string);
+    const waitlist = assertNoError(
+      await client
+        .from('booking_waitlist')
+        .select('slot_id')
+        .in('slot_id', ids),
+    ) as Array<{ slot_id: string }> | null;
+
+    const counts = new Map<string, number>();
+    for (const row of waitlist ?? []) {
+      counts.set(row.slot_id, (counts.get(row.slot_id) ?? 0) + 1);
+    }
+    return rows.map((s) => ({ ...s, waitlist_count: counts.get(s['id'] as string) ?? 0 }));
   }
 
   async createSlot(token: string, userId: string, operatorId: string, dto: CreateBookingSlotDto) {
+    if (!dto.dive_site_id && !dto.site_label) {
+      throw new BadRequestException('Give a dive_site_id or a site_label');
+    }
     const client = this.supabase.createClient(token);
     return assertNoError(
       await client
         .from('booking_slots')
         .insert({
           operator_id: operatorId,
-          dive_site_id: dto.dive_site_id,
+          dive_site_id: dto.dive_site_id ?? null,
+          site_label: dto.site_label ?? null,
           trip_date: dto.trip_date,
           depart_at: dto.depart_at ?? null,
           boat_id: dto.boat_id ?? null,
+          guide_id: dto.guide_id ?? null,
           price_cents: dto.price_cents,
           currency: dto.currency ?? 'eur',
           max_capacity: dto.max_capacity,
           description: dto.description ?? null,
+          meeting_point: dto.meeting_point ?? null,
+          meeting_time: dto.meeting_time ?? null,
+          return_time: dto.return_time ?? null,
+          checklist: dto.checklist ?? [],
           created_by: userId,
         })
         .select('*')
@@ -86,6 +117,96 @@ export class BookingsService {
         .eq('id', slotId)
         .eq('operator_id', operatorId),
     );
+  }
+
+  async duplicateSlot(token: string, slotId: string, tripDate?: string) {
+    const client = this.supabase.createClient(token);
+    const { data, error } = await client.rpc('duplicate_booking_slot', {
+      p_slot_id: slotId,
+      p_trip_date: tripDate ?? null,
+    });
+    if (error) throw new BadRequestException(error.message);
+    const result = data as { error?: string };
+    if (result?.error) throw new BadRequestException(result.error);
+    return result;
+  }
+
+  async listWaitlist(token: string, operatorId: string, slotId: string) {
+    const client = this.supabase.createClient(token);
+    const slot = assertNoError(
+      await client
+        .from('booking_slots')
+        .select('id')
+        .eq('id', slotId)
+        .eq('operator_id', operatorId)
+        .maybeSingle(),
+    );
+    if (!slot) throw new NotFoundException('Slot not found');
+
+    return assertNoError(
+      await client
+        .from('booking_waitlist')
+        .select(
+          'id, created_at, user:users(id, username, full_name, certification_level, total_dives)',
+        )
+        .eq('slot_id', slotId)
+        .order('created_at', { ascending: true }),
+    );
+  }
+
+  async getSlotReadiness(token: string, operatorId: string, slotId: string) {
+    const client = this.supabase.createClient(token);
+    const slot = assertNoError(
+      await client
+        .from('booking_slots')
+        .select('id')
+        .eq('id', slotId)
+        .eq('operator_id', operatorId)
+        .maybeSingle(),
+    );
+    if (!slot) throw new NotFoundException('Slot not found');
+    const { data, error } = await client.rpc('slot_readiness', { p_slot_id: slotId });
+    if (error) throw new BadRequestException(error.message);
+    return data ?? [];
+  }
+
+  async joinWaitlist(token: string, userId: string, slotId: string) {
+    const client = this.supabase.createClient(token);
+    const { data, error } = await client.rpc('join_waitlist', {
+      p_slot_id: slotId,
+      p_user_id: userId,
+    });
+    if (error) throw new BadRequestException(error.message);
+    const result = data as { error?: string };
+    if (result?.error) throw new BadRequestException(result.error);
+    return result;
+  }
+
+  async leaveWaitlist(token: string, userId: string, slotId: string) {
+    const client = this.supabase.createClient(token);
+    const { data, error } = await client.rpc('leave_waitlist', {
+      p_slot_id: slotId,
+      p_user_id: userId,
+    });
+    if (error) throw new BadRequestException(error.message);
+    const result = data as { error?: string };
+    if (result?.error) throw new BadRequestException(result.error);
+    return { success: true };
+  }
+
+  async listMyWaitlist(token: string, userId: string) {
+    const client = this.supabase.createClient(token);
+    const rows = assertNoError(
+      await client
+        .from('booking_waitlist')
+        .select(
+          'id, created_at, slot:booking_slots(*, ' +
+            'dive_site:dive_sites(id, name, slug), operator:operators(id, slug, name))',
+        )
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false }),
+    );
+    return rows ?? [];
   }
 
   // ─── Public slot browsing (diver-facing) ────────────────────────────────

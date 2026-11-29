@@ -467,3 +467,75 @@ final siteOperatorsProvider =
     FutureProvider.family<List<SiteOperator>, String>((ref, siteId) {
   return ref.watch(diveSitesRepositoryProvider).fetchSiteOperators(siteId);
 });
+
+/// The briefing a diver reads before getting in: entry, exit, mooring and the
+/// hazards, plus the marker coordinates the centre placed on the chart.
+class SiteBriefingData {
+  const SiteBriefingData({
+    this.entryNotes,
+    this.exitNotes,
+    this.mooringNotes,
+    this.hazards,
+    this.entryLat,
+    this.entryLng,
+    this.exitLat,
+    this.exitLng,
+    this.mooringLat,
+    this.mooringLng,
+  });
+
+  final String? entryNotes;
+  final String? exitNotes;
+  final String? mooringNotes;
+  final String? hazards;
+  final double? entryLat;
+  final double? entryLng;
+  final double? exitLat;
+  final double? exitLng;
+  final double? mooringLat;
+  final double? mooringLng;
+
+  bool get hasText =>
+      (entryNotes?.isNotEmpty ?? false) ||
+      (exitNotes?.isNotEmpty ?? false) ||
+      (mooringNotes?.isNotEmpty ?? false) ||
+      (hazards?.isNotEmpty ?? false);
+
+  bool get isEmpty => !hasText && entryLat == null && exitLat == null && mooringLat == null;
+}
+
+final siteBriefingProvider =
+    FutureProvider.family<SiteBriefingData?, String>((ref, siteId) async {
+  final client = ref.watch(supabaseClientProvider);
+
+  final site = await client
+      .from('dive_sites')
+      .select('entry_lat, entry_lng, exit_lat, exit_lng, mooring_lat, mooring_lng')
+      .eq('id', siteId)
+      .maybeSingle();
+  if (site == null) return null;
+
+  final rows = await client
+      .from('dive_site_briefings')
+      .select('language, entry_notes, exit_notes, mooring_notes, hazards')
+      .eq('dive_site_id', siteId);
+
+  final list = (rows as List).cast<Map<String, dynamic>>();
+  final chosen = list.where((r) => r['language'] == 'en').firstOrNull ??
+      list.firstOrNull;
+
+  double? d(Object? value) => (value as num?)?.toDouble();
+
+  return SiteBriefingData(
+    entryNotes: chosen?['entry_notes'] as String?,
+    exitNotes: chosen?['exit_notes'] as String?,
+    mooringNotes: chosen?['mooring_notes'] as String?,
+    hazards: chosen?['hazards'] as String?,
+    entryLat: d(site['entry_lat']),
+    entryLng: d(site['entry_lng']),
+    exitLat: d(site['exit_lat']),
+    exitLng: d(site['exit_lng']),
+    mooringLat: d(site['mooring_lat']),
+    mooringLng: d(site['mooring_lng']),
+  );
+});

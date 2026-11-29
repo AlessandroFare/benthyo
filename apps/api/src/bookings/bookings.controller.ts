@@ -18,6 +18,8 @@ import {
   CreateBookingSlotDto,
   UpdateBookingSlotDto,
   CreateBookingDto,
+  CreateWaitlistDto,
+  DuplicateSlotDto,
   SlotQueryDto,
 } from './dto/bookings.dto';
 
@@ -57,6 +59,38 @@ export class BookingsController {
   ) {
     const op = await this.operators.getMyOperator(token, user.id);
     return this.bookings.createSlot(token, user.id, op.id, dto);
+  }
+
+  @Post('operators/me/slots/:slotId/duplicate')
+  @ApiOperation({ summary: 'Copy a departure into a new date' })
+  duplicateSlot(
+    @Param('slotId') slotId: string,
+    @AccessToken() token: string,
+    @Body() body: DuplicateSlotDto,
+  ) {
+    return this.bookings.duplicateSlot(token, slotId, body?.trip_date);
+  }
+
+  @Get('operators/me/slots/:slotId/waitlist')
+  @ApiOperation({ summary: 'Divers waiting for a seat on a departure' })
+  async listWaitlist(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Param('slotId') slotId: string,
+  ) {
+    const op = await this.operators.getMyOperator(token, user.id);
+    return this.bookings.listWaitlist(token, op.id, slotId);
+  }
+
+  @Get('operators/me/slots/:slotId/readiness')
+  @ApiOperation({ summary: 'Certification and recent-dive check for a departure' })
+  async getSlotReadiness(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Param('slotId') slotId: string,
+  ) {
+    const op = await this.operators.getMyOperator(token, user.id);
+    return this.bookings.getSlotReadiness(token, op.id, slotId);
   }
 
   @Patch('operators/me/slots/:slotId')
@@ -99,6 +133,35 @@ export class BookingsController {
     @AccessToken() token: string,
   ) {
     return this.bookings.listMyBookings(token, user.id);
+  }
+
+  @Get('bookings/waitlist')
+  @ApiOperation({ summary: 'Departures I am waiting on' })
+  listMyWaitlist(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+  ) {
+    return this.bookings.listMyWaitlist(token, user.id);
+  }
+
+  @Post('bookings/waitlist')
+  @ApiOperation({ summary: 'Join the waitlist of a full departure' })
+  joinWaitlist(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Body() dto: CreateWaitlistDto,
+  ) {
+    return this.bookings.joinWaitlist(token, user.id, dto.slot_id);
+  }
+
+  @Delete('bookings/waitlist/:slotId')
+  @ApiOperation({ summary: 'Leave a waitlist' })
+  leaveWaitlist(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Param('slotId') slotId: string,
+  ) {
+    return this.bookings.leaveWaitlist(token, user.id, slotId);
   }
 
   @Get('bookings/:id')

@@ -12,11 +12,38 @@ import 'slot_rows.dart';
 class SlotBrowserScreen extends ConsumerWidget {
   const SlotBrowserScreen({super.key});
 
+  Future<void> _join(BuildContext context, WidgetRef ref, String slotId) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await joinWaitlist(slotId);
+      ref.invalidate(myWaitlistProvider);
+      messenger.showSnackBar(const SnackBar(
+        content: Text('On the waitlist. A seat opens, you get a notice.'),
+      ));
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('$error')));
+    }
+  }
+
+  Future<void> _leave(BuildContext context, WidgetRef ref, String slotId) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await leaveWaitlist(slotId);
+      ref.invalidate(myWaitlistProvider);
+      messenger.showSnackBar(const SnackBar(content: Text('Left the waitlist.')));
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('$error')));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final slotsAsync = ref.watch(availableSlotsProvider(null));
     final bookedIds = activeBookedSlotIds(
       ref.watch(myBookingsProvider).valueOrNull ?? const [],
+    );
+    final waitlisted = waitlistedSlotIds(
+      ref.watch(myWaitlistProvider).valueOrNull ?? const [],
     );
 
     return AppScaffold(
@@ -35,7 +62,10 @@ class SlotBrowserScreen extends ConsumerWidget {
             SlotRows(
               slots: slots,
               bookedSlotIds: bookedIds,
+              waitlistedSlotIds: waitlisted,
               onBook: (slotId) => context.push('/book/$slotId'),
+              onWaitlist: (slotId) => _join(context, ref, slotId),
+              onLeaveWaitlist: (slotId) => _leave(context, ref, slotId),
             ),
           ],
         ),

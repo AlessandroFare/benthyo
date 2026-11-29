@@ -60,3 +60,45 @@ Set<String> activeBookedSlotIds(List<Map<String, dynamic>> bookings) => {
         if (b['status'] != 'cancelled' && b['slot_id'] != null)
           b['slot_id'] as String,
     };
+
+/// Departures this diver is waiting on. Read straight from Supabase, like the
+/// bookings list, so the row can say "On waitlist" without the API waking up.
+final myWaitlistProvider =
+    FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final client = ref.watch(supabaseClientProvider);
+  final me = client.auth.currentUser?.id;
+  if (me == null) return const [];
+
+  final data = await client
+      .from('booking_waitlist')
+      .select('id, slot_id, created_at')
+      .eq('user_id', me);
+  return (data as List).cast<Map<String, dynamic>>();
+});
+
+Set<String> waitlistedSlotIds(List<Map<String, dynamic>> rows) => {
+      for (final row in rows)
+        if (row['slot_id'] != null) row['slot_id'] as String,
+    };
+
+/// The waitlist is a plain row with a unique (slot, user): the RPC is still
+/// the guard, because a full list has to be re-checked server-side.
+Future<void> joinWaitlist(String slotId) async {
+  final client = supabase;
+  final me = client.auth.currentUser?.id;
+  if (me == null) throw StateError('Sign in to join a waitlist');
+  await client.rpc<dynamic>('join_waitlist', params: {
+    'p_slot_id': slotId,
+    'p_user_id': me,
+  });
+}
+
+Future<void> leaveWaitlist(String slotId) async {
+  final client = supabase;
+  final me = client.auth.currentUser?.id;
+  if (me == null) throw StateError('Sign in to leave a waitlist');
+  await client.rpc<dynamic>('leave_waitlist', params: {
+    'p_slot_id': slotId,
+    'p_user_id': me,
+  });
+}

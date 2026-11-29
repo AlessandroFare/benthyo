@@ -156,6 +156,119 @@ export class DiveSitesService {
     return this.enrichSite(site as DiveSite);
   }
 
+  // ─── Briefing: entry, exit, mooring ─────────────────────────────────────
+
+  private briefingClient(token?: string) {
+    return token ? this.supabase.createClient(token) : this.supabase.anonClient();
+  }
+
+  async getBriefing(token: string | undefined, siteId: string, language: string) {
+    const client = this.briefingClient(token);
+    const lang = language.toLowerCase().slice(0, 5);
+
+    const site = assertNoError(
+      await client
+        .from('dive_sites')
+        .select('id, entry_lat, entry_lng, exit_lat, exit_lng, mooring_lat, mooring_lng')
+        .eq('id', siteId)
+        .maybeSingle(),
+    ) as Record<string, unknown> | null;
+    if (!site) throw new NotFoundException('Dive site not found');
+
+    const rows = assertNoError(
+      await client
+        .from('dive_site_briefings')
+        .select('language, entry_notes, exit_notes, mooring_notes, hazards, updated_at')
+        .eq('dive_site_id', siteId),
+    ) as Array<Record<string, unknown>> | null;
+
+    const all = rows ?? [];
+    const chosen =
+      all.find((r) => r['language'] === lang) ??
+      all.find((r) => r['language'] === 'en') ??
+      all[0] ??
+      null;
+
+    return {
+      site_id: siteId,
+      language: (chosen?.['language'] as string) ?? lang,
+      available_languages: all.map((r) => r['language'] as string),
+      entry_lat: site['entry_lat'],
+      entry_lng: site['entry_lng'],
+      exit_lat: site['exit_lat'],
+      exit_lng: site['exit_lng'],
+      mooring_lat: site['mooring_lat'],
+      mooring_lng: site['mooring_lng'],
+      entry_notes: chosen?.['entry_notes'] ?? null,
+      exit_notes: chosen?.['exit_notes'] ?? null,
+      mooring_notes: chosen?.['mooring_notes'] ?? null,
+      hazards: chosen?.['hazards'] ?? null,
+      updated_at: chosen?.['updated_at'] ?? null,
+    };
+  }
+
+  async saveBriefing(
+    token: string,
+    siteId: string,
+    dto: { language?: string; entry_notes?: string; exit_notes?: string; mooring_notes?: string; hazards?: string },
+  ) {
+    const client = this.supabase.createClient(token);
+    const language = (dto.language ?? 'en').toLowerCase().slice(0, 5);
+
+    const row = assertNoError(
+      await client
+        .from('dive_site_briefings')
+        .upsert(
+          {
+            dive_site_id: siteId,
+            language,
+            entry_notes: dto.entry_notes ?? null,
+            exit_notes: dto.exit_notes ?? null,
+            mooring_notes: dto.mooring_notes ?? null,
+            hazards: dto.hazards ?? null,
+          },
+          { onConflict: 'dive_site_id,language' },
+        )
+        .select('*')
+        .single(),
+    );
+    return row;
+  }
+
+  async saveBriefingPoints(
+    token: string,
+    siteId: string,
+    dto: {
+      entry_lat?: number | null; entry_lng?: number | null;
+      exit_lat?: number | null; exit_lng?: number | null;
+      mooring_lat?: number | null; mooring_lng?: number | null;
+    },
+  ) {
+    const client = this.supabase.createClient(token);
+    const { data, error } = await client.rpc('set_site_briefing_points', {
+      p_site_id: siteId,
+      p_entry_lat: dto.entry_lat ?? null,
+      p_entry_lng: dto.entry_lng ?? null,
+      p_exit_lat: dto.exit_lat ?? null,
+      p_exit_lng: dto.exit_lng ?? null,
+      p_mooring_lat: dto.mooring_lat ?? null,
+      p_mooring_lng: dto.mooring_lng ?? null,
+    });
+    if (error) throw new NotFoundException(error.message);
+    const result = data as { error?: string };
+    if (result?.error) throw new NotFoundException(result.error);
+    return result;
+  }
+
+  async suggestEntryPoint(siteId: string) {
+    const client = this.supabase.anonClient();
+    const { data, error } = await client.rpc('suggest_site_entry_point', {
+      p_site_id: siteId,
+    });
+    if (error) return { ok: false, count: 0 };
+    return data;
+  }
+
   async create(token: string, userId: string, dto: CreateDiveSiteDto): Promise<DiveSiteWithCoords> {
     const client = this.supabase.createClient(token);
 

@@ -89,4 +89,10 @@ export class DiveLogsController {
   ) {
     return this.diveLogsService.remove(token, user.id, id);
   }
+
+  @Post(':id/verify')
+  @ApiOperation({ summary: 'Centre confirms a dive happened on its trip' })
+  verify(@AccessToken() token: string, @Param('id') id: string) {
+    return this.diveLogsService.verify(token, id);
+  }
 }

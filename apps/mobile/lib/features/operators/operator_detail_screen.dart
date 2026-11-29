@@ -11,6 +11,7 @@ import '../bookings/bookings_providers.dart';
 import '../bookings/slot_rows.dart';
 import '../social/feed_providers.dart';
 import 'operator_claim_providers.dart';
+import 'operator_follow_providers.dart';
 import 'operators_providers.dart';
 
 class OperatorDetailScreen extends ConsumerWidget {
@@ -59,6 +60,8 @@ class OperatorDetailScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
+              _FollowCentre(operatorId: operatorId, operatorName: op.name),
+              const SizedBox(height: AppSpacing.sm),
               _MessageCentre(operatorId: operatorId, operatorName: op.name),
               if (op.description != null) ...[
                 const SizedBox(height: AppSpacing.md),
@@ -109,6 +112,62 @@ class OperatorDetailScreen extends ConsumerWidget {
   }
 }
 
+/// Follow a centre: new trips land in your notifications, one tap to stop.
+class _FollowCentre extends ConsumerWidget {
+  const _FollowCentre({required this.operatorId, required this.operatorName});
+
+  final String operatorId;
+  final String operatorName;
+
+  Future<void> _toggle(
+    BuildContext context,
+    WidgetRef ref,
+    bool following,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final wasSignedIn = ref.read(currentUserProvider) != null;
+    if (!wasSignedIn) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Sign in to follow a dive centre')),
+      );
+      return;
+    }
+    try {
+      await setOperatorFollowing(operatorId, !following);
+      ref.invalidate(operatorFollowStateProvider(operatorId));
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('$error')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(operatorFollowStateProvider(operatorId));
+    final following = state.valueOrNull?.following ?? false;
+    final followers = state.valueOrNull?.followers ?? 0;
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Row(
+      children: [
+        Text(
+          '$followers ${followers == 1 ? 'follower' : 'followers'}',
+          style: textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        OutlinedButton.icon(
+          onPressed: () => _toggle(context, ref, following),
+          icon: Icon(
+            following ? Icons.notifications_active : Icons.notifications_none,
+            size: 18,
+          ),
+          label: Text(following ? 'Following' : 'Follow'),
+        ),
+      ],
+    );
+  }
+}
+
 /// Opens the diver <-> centre chat. A signed-out diver is asked to sign in.
 class _MessageCentre extends ConsumerWidget {
   const _MessageCentre({required this.operatorId, required this.operatorName});
@@ -150,6 +209,9 @@ class _Departures extends ConsumerWidget {
     final bookedIds = activeBookedSlotIds(
       ref.watch(myBookingsProvider).valueOrNull ?? const [],
     );
+    final waitlisted = waitlistedSlotIds(
+      ref.watch(myWaitlistProvider).valueOrNull ?? const [],
+    );
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final quiet =
@@ -188,7 +250,29 @@ class _Departures extends ConsumerWidget {
                   slots: slots,
                   showOperator: false,
                   bookedSlotIds: bookedIds,
+                  waitlistedSlotIds: waitlisted,
                   onBook: (slotId) => context.push('/book/$slotId'),
+                  onWaitlist: (slotId) async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    try {
+                      await joinWaitlist(slotId);
+                      ref.invalidate(myWaitlistProvider);
+                      messenger.showSnackBar(const SnackBar(
+                        content: Text('On the waitlist for this trip.'),
+                      ));
+                    } catch (error) {
+                      messenger.showSnackBar(SnackBar(content: Text('$error')));
+                    }
+                  },
+                  onLeaveWaitlist: (slotId) async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    try {
+                      await leaveWaitlist(slotId);
+                      ref.invalidate(myWaitlistProvider);
+                    } catch (error) {
+                      messenger.showSnackBar(SnackBar(content: Text('$error')));
+                    }
+                  },
                 ),
         ),
       ],

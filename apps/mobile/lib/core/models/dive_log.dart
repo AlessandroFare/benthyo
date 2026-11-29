@@ -47,6 +47,7 @@ class DiveLog {
     this.logKind = LogKind.recreational,
     this.trainingCourseId,
     this.syncedAt,
+    this.verifiedAt,
     this.mediaUrls = const [],
     this.mediaTimes = const [],
     this.profileSamples = const [],
@@ -100,6 +101,9 @@ class DiveLog {
   final LogKind logKind;
   final String? trainingCourseId;
   final DateTime? syncedAt;
+
+  /// Set when a dive centre confirmed this dive happened on its trip.
+  final DateTime? verifiedAt;
   final List<String> mediaUrls;
 
   /// Minutes from entry for each [mediaUrls] entry, index-aligned; null where
@@ -166,6 +170,9 @@ class DiveLog {
         syncedAt: json['synced_at'] != null
             ? DateTime.parse(json['synced_at'] as String)
             : null,
+        verifiedAt: json['verified_at'] != null
+            ? DateTime.parse(json['verified_at'] as String)
+            : null,
         mediaUrls: (json['media_urls'] as List<dynamic>? ?? [])
             .map((e) => e as String)
             .toList(),
@@ -214,6 +221,7 @@ class DiveLog {
         'log_kind': logKind.dbValue,
         'training_course_id': trainingCourseId,
         'synced_at': syncedAt?.toIso8601String(),
+        'verified_at': verifiedAt?.toIso8601String(),
         'media_urls': mediaUrls,
         'media_times': mediaTimes,
         'created_at': createdAt.toIso8601String(),

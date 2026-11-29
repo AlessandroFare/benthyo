@@ -34,6 +34,9 @@ class SlotRows extends StatelessWidget {
     required this.onBook,
     this.showOperator = true,
     this.bookedSlotIds = const {},
+    this.waitlistedSlotIds = const {},
+    this.onWaitlist,
+    this.onLeaveWaitlist,
   });
 
   final List<Map<String, dynamic>> slots;
@@ -45,6 +48,12 @@ class SlotRows extends StatelessWidget {
   /// The departures this diver already holds a seat on: their row reads
   /// "Booked" and cannot be joined twice (the RPC refuses too).
   final Set<String> bookedSlotIds;
+
+  /// The departures this diver is queued on. A full row offers the waitlist
+  /// instead of a dead button.
+  final Set<String> waitlistedSlotIds;
+  final void Function(String slotId)? onWaitlist;
+  final void Function(String slotId)? onLeaveWaitlist;
 
   @override
   Widget build(BuildContext context) {
@@ -67,9 +76,16 @@ class SlotRows extends StatelessWidget {
             capacityLabel: '${(slot['booked_count'] as num?)?.toInt() ?? 0}/'
                 '${(slot['max_capacity'] as num?)?.toInt() ?? 0} booked',
             booked: bookedSlotIds.contains(slot['id'] as String),
+            waitlisted: waitlistedSlotIds.contains(slot['id'] as String),
             full: ((slot['booked_count'] as num?)?.toInt() ?? 0) >=
                 ((slot['max_capacity'] as num?)?.toInt() ?? 0),
             onBook: () => onBook(slot['id'] as String),
+            onWaitlist: onWaitlist == null
+                ? null
+                : () => onWaitlist!(slot['id'] as String),
+            onLeaveWaitlist: onLeaveWaitlist == null
+                ? null
+                : () => onLeaveWaitlist!(slot['id'] as String),
           ),
       ],
     );
@@ -95,7 +111,10 @@ class _SlotRow extends StatelessWidget {
     required this.capacityLabel,
     required this.full,
     required this.booked,
+    required this.waitlisted,
     this.onBook,
+    this.onWaitlist,
+    this.onLeaveWaitlist,
   });
 
   final String siteName;
@@ -106,7 +125,10 @@ class _SlotRow extends StatelessWidget {
   final String capacityLabel;
   final bool full;
   final bool booked;
+  final bool waitlisted;
   final VoidCallback? onBook;
+  final VoidCallback? onWaitlist;
+  final VoidCallback? onLeaveWaitlist;
 
   @override
   Widget build(BuildContext context) {
@@ -205,9 +227,18 @@ class _SlotRow extends StatelessWidget {
                             borderRadius: BorderRadius.circular(AppRadius.sm),
                           ),
                         ),
-                        onPressed: (full || booked) ? null : onBook,
-                        child:
-                            Text(booked ? 'Booked' : (full ? 'Full' : 'Join')),
+                        onPressed: booked
+                            ? null
+                            : full
+                                ? (waitlisted ? onLeaveWaitlist : onWaitlist)
+                                : onBook,
+                        child: Text(
+                          booked
+                              ? 'Booked'
+                              : full
+                                  ? (waitlisted ? 'On waitlist' : 'Waitlist')
+                                  : 'Join',
+                        ),
                       ),
                     ),
                   ],

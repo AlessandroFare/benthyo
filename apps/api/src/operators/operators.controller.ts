@@ -163,6 +163,57 @@ export class OperatorsController {
     return this.operatorsService.getBySlug(optionalToken(req), slug);
   }
 
+  @Get('me/stats')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Followers, views and booking volume for my centre' })
+  async getMyStats(@CurrentUser() user: AuthUser, @AccessToken() token: string) {
+    const op = await this.operatorsService.getMyOperator(token, user.id);
+    return this.operatorsService.getOperatorStats(token, op.id);
+  }
+
+  @Public()
+  @Get(':operatorId/follow-state')
+  @ApiOperation({ summary: 'Follower count and whether I follow this centre' })
+  getFollowState(
+    @Param('operatorId', ParseUUIDPipe) operatorId: string,
+    @Req() req: Request,
+  ) {
+    const token = optionalToken(req);
+    return this.operatorsService.getFollowState(token ?? null, operatorId);
+  }
+
+  @Post(':operatorId/follow')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Follow a dive centre' })
+  follow(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Param('operatorId', ParseUUIDPipe) operatorId: string,
+  ) {
+    return this.operatorsService.setFollowing(token, operatorId, user.id, true);
+  }
+
+  @Delete(':operatorId/follow')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Unfollow a dive centre' })
+  unfollow(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Param('operatorId', ParseUUIDPipe) operatorId: string,
+  ) {
+    return this.operatorsService.setFollowing(token, operatorId, user.id, false);
+  }
+
+  @Public()
+  @Post(':operatorId/view')
+  @ApiOperation({ summary: 'Record that a diver opened a centre page (best effort)' })
+  recordView(
+    @Param('operatorId', ParseUUIDPipe) operatorId: string,
+    @Req() req: Request,
+  ) {
+    return this.operatorsService.recordView(optionalToken(req) ?? null, operatorId);
+  }
+
   @Post()
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Register a new operator' })

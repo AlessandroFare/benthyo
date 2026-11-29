@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Code2, MapPin, Plus, Trash2 } from "lucide-react";
+import { BookOpen, Code2, MapPin, Plus, Trash2 } from "lucide-react";
 import { useAddSite, useRemoveSite, useSites } from "@/hooks/useSites";
+import { SiteBriefingDialog } from "@/components/sites/SiteBriefingDialog";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { AnimatedPage, AnimatedItem } from "@/components/shared/AnimatedPage";
 import { DataTable, type DataTableColumn } from "@/components/shared/DataTable";
@@ -41,6 +42,7 @@ export function SitesPage() {
   const [siteId, setSiteId] = useState("");
   const [removeId, setRemoveId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [briefingSite, setBriefingSite] = useState<Site | null>(null);
 
   async function handleAdd() {
     if (!siteId.trim()) return;
@@ -134,6 +136,18 @@ export function SitesPage() {
       header: "",
       cell: (s) => (
         <div className="flex items-center justify-end gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={(e) => {
+              e.stopPropagation();
+              setBriefingSite(s);
+            }}
+            aria-label={`Edit briefing for ${s.name}`}
+            title="Briefing"
+          >
+            <BookOpen className="h-4 w-4" />
+          </Button>
           <Button
             variant="ghost"
             size="icon"
@@ -263,6 +277,14 @@ export function SitesPage() {
                             <Button
                               variant="ghost"
                               size="icon"
+                              onClick={() => setBriefingSite(s)}
+                              aria-label={`Edit briefing for ${s.name}`}
+                            >
+                              <BookOpen className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
                               onClick={() =>
                                 window.open(`/embed/site/${s.dive_site_id}/generate`, "_blank")
                               }
@@ -347,6 +369,12 @@ export function SitesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <SiteBriefingDialog
+        siteId={briefingSite?.dive_site_id ?? null}
+        siteName={briefingSite?.name ?? ""}
+        onClose={() => setBriefingSite(null)}
+      />
     </AnimatedPage>
   );
 }

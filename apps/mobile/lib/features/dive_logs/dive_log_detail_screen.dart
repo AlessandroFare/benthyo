@@ -205,6 +205,28 @@ class DiveLogDetailScreen extends ConsumerWidget {
                                 letterSpacing: 1.2,
                               ),
                             ),
+                          if (log.verifiedAt != null)
+                            Padding(
+                              padding:
+                                  const EdgeInsets.only(top: AppSpacing.xs),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.verified,
+                                    size: 14,
+                                    color: Theme.of(context).colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Verified by the centre',
+                                    style: textTheme.labelSmall?.copyWith(
+                                      color: AppColors.ink3,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                         ],
                       ),
                     ),

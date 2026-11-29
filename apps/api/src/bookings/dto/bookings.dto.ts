@@ -1,11 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsInt,
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -13,10 +16,19 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
+const TIME_OF_DAY = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
+
 export class CreateBookingSlotDto {
-  @ApiProperty()
+  @ApiPropertyOptional({ description: 'Required unless site_label is given' })
+  @IsOptional()
   @IsUUID()
-  dive_site_id!: string;
+  dive_site_id?: string;
+
+  @ApiPropertyOptional({ description: 'Free-text site name when the site is not in the catalog' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  site_label?: string;
 
   @ApiProperty({ example: '2026-07-15' })
   @IsDateString()
@@ -31,6 +43,35 @@ export class CreateBookingSlotDto {
   @IsOptional()
   @IsUUID()
   boat_id?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  guide_id?: string;
+
+  @ApiPropertyOptional({ example: 'Benthyo diving centre, Via Roma 1' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  meeting_point?: string;
+
+  @ApiPropertyOptional({ example: '08:00' })
+  @IsOptional()
+  @Matches(TIME_OF_DAY)
+  meeting_time?: string;
+
+  @ApiPropertyOptional({ example: '13:30' })
+  @IsOptional()
+  @Matches(TIME_OF_DAY)
+  return_time?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(120, { each: true })
+  checklist?: string[];
 
   @ApiProperty({ example: 5000 })
   @IsInt()
@@ -60,6 +101,17 @@ export class CreateBookingSlotDto {
 export class UpdateBookingSlotDto {
   @ApiPropertyOptional()
   @IsOptional()
+  @IsUUID()
+  dive_site_id?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  site_label?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsDateString()
   trip_date?: string;
 
@@ -67,6 +119,40 @@ export class UpdateBookingSlotDto {
   @IsOptional()
   @IsDateString()
   depart_at?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  boat_id?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  guide_id?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  meeting_point?: string;
+
+  @ApiPropertyOptional({ example: '08:00' })
+  @IsOptional()
+  @Matches(TIME_OF_DAY)
+  meeting_time?: string;
+
+  @ApiPropertyOptional({ example: '13:30' })
+  @IsOptional()
+  @Matches(TIME_OF_DAY)
+  return_time?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(120, { each: true })
+  checklist?: string[];
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -113,6 +199,19 @@ export class CreateBookingDto {
   @IsOptional()
   @IsString()
   diver_phone?: string;
+}
+
+export class CreateWaitlistDto {
+  @ApiProperty()
+  @IsUUID()
+  slot_id!: string;
+}
+
+export class DuplicateSlotDto {
+  @ApiPropertyOptional({ description: 'Defaults to the original date + 7 days' })
+  @IsOptional()
+  @IsDateString()
+  trip_date?: string;
 }
 
 export class SlotQueryDto {
