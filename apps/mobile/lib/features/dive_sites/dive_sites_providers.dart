@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -11,6 +13,7 @@ import '../../core/models/recent_diver.dart';
 import '../../core/models/seasonal_forecast.dart';
 import '../../core/models/site_conditions.dart';
 import '../../core/models/site_public_card.dart';
+import '../../core/offline/site_catalog_cache.dart';
 import '../../core/settings/saved_sites.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/utils/country_names.dart';
@@ -34,31 +37,42 @@ class DiveSitesRepository {
     return rows.map(DiveSite.fromJson).toList();
   }
 
+  /// The site, from the network, then from the offline copy when that fails so
+  /// a site the diver opened or saved still reads with no signal.
   Future<DiveSite?> fetchById(String id) async {
-    final data =
-        await _client.from('dive_sites').select().eq('id', id).maybeSingle();
-    if (data == null) return null;
-    return DiveSite.fromJson(data);
+    try {
+      final data =
+          await _client.from('dive_sites').select().eq('id', id).maybeSingle();
+      if (data == null) return null;
+      unawaited(SiteCatalogCache.saveSites([data]));
+      return DiveSite.fromJson(data);
+    } catch (_) {
+      final cached = await SiteCatalogCache.readSite(id);
+      return cached == null ? null : DiveSite.fromJson(cached);
+    }
   }
 
   /// The sites the diver saved, read by id so a saved site outside the first
-  /// page of the catalogue still loads.
+  /// page of the catalogue still loads. Falls back to the offline copies.
   Future<List<DiveSite>> fetchByIds(List<String> ids) async {
     if (ids.isEmpty) return const [];
-    final data = await _client.from('dive_sites').select().inFilter('id', ids);
-    return (data as List)
-        .cast<Map<String, dynamic>>()
-        .map(DiveSite.fromJson)
-        .toList();
+    try {
+      final data = await _client.from('dive_sites').select().inFilter('id', ids);
+      final rows = (data as List).cast<Map<String, dynamic>>();
+      unawaited(SiteCatalogCache.saveSites(rows));
+      return rows.map(DiveSite.fromJson).toList();
+    } catch (_) {
+      final rows = await SiteCatalogCache.readSites(ids);
+      return rows.map(DiveSite.fromJson).toList();
+    }
   }
 
   /// Every filtered point in one answer, clustered on the device from then on.
   /// The landing works the same way: one load, then zoom and pan are local.
   /// `dive_site_map_points_all` (migration 104) keeps the payload to one
   /// [lat, lng, id, site_type, depth_max] array per point (~1.5 MB gzipped).
-  Future<({int total, List<DiveSiteMapPoint> points})> fetchAllMapPoints(
-    DiveSiteFilters filters,
-  ) async {
+  Future<({int total, List<DiveSiteMapPoint> points, bool offline})>
+      fetchAllMapPoints(DiveSiteFilters filters) async {
     // The map can ask twice while the shell settles; both callers get the same
     // 1.5 MB answer instead of two of them.
     final inFlight = _allPointsInFlight;
@@ -76,34 +90,50 @@ class DiveSitesRepository {
     }
   }
 
-  Future<({int total, List<DiveSiteMapPoint> points})>? _allPointsInFlight;
+  Future<({int total, List<DiveSiteMapPoint> points, bool offline})>?
+      _allPointsInFlight;
   DiveSiteFilters? _allPointsFilters;
 
-  Future<({int total, List<DiveSiteMapPoint> points})> _fetchAllMapPoints(
-    DiveSiteFilters filters,
-  ) async {
-    final data = await _client.rpc<Map<String, dynamic>>(
-      'dive_site_map_points_all',
-      params: {
-        'p_country': filters.countryCode,
-        'p_region': filters.region,
-        'p_difficulty': filters.difficulty?.name,
-        'p_site_type': filters.siteType?.name,
-        'p_access_type': filters.accessType?.name,
-        'p_min_depth': filters.minDepth,
-        'p_max_depth': filters.maxDepth,
-        'p_verified_only': filters.verifiedOnly,
-        'p_query': filters.query.trim(),
-        'p_critter_group': filters.critterGroupId,
-      },
-    );
+  Future<({int total, List<DiveSiteMapPoint> points, bool offline})>
+      _fetchAllMapPoints(DiveSiteFilters filters) async {
+    try {
+      final data = await _client.rpc<Map<String, dynamic>>(
+        'dive_site_map_points_all',
+        params: {
+          'p_country': filters.countryCode,
+          'p_region': filters.region,
+          'p_difficulty': filters.difficulty?.name,
+          'p_site_type': filters.siteType?.name,
+          'p_access_type': filters.accessType?.name,
+          'p_min_depth': filters.minDepth,
+          'p_max_depth': filters.maxDepth,
+          'p_verified_only': filters.verifiedOnly,
+          'p_query': filters.query.trim(),
+          'p_critter_group': filters.critterGroupId,
+        },
+      );
+      unawaited(SiteCatalogCache.saveMapPoints(data));
+      return _pointsFrom(data, offline: false);
+    } catch (_) {
+      // No signal: the last chart answer opens instead of an empty map.
+      final cached = await SiteCatalogCache.readMapPoints();
+      if (cached == null) rethrow;
+      return _pointsFrom(cached, offline: true);
+    }
+  }
+
+  ({int total, List<DiveSiteMapPoint> points, bool offline}) _pointsFrom(
+    Map<String, dynamic> data, {
+    required bool offline,
+  }) {
     final points = (data['points'] as List? ?? const [])
         .cast<List<dynamic>>()
         .map(DiveSiteMapPoint.fromArray)
         .toList();
     return (
       total: (data['total'] as num?)?.toInt() ?? points.length,
-      points: points
+      points: points,
+      offline: offline,
     );
   }
 
@@ -502,40 +532,79 @@ class SiteBriefingData {
       (hazards?.isNotEmpty ?? false);
 
   bool get isEmpty => !hasText && entryLat == null && exitLat == null && mooringLat == null;
+
+  Map<String, dynamic> toJson() => {
+        'entry_notes': entryNotes,
+        'exit_notes': exitNotes,
+        'mooring_notes': mooringNotes,
+        'hazards': hazards,
+        'entry_lat': entryLat,
+        'entry_lng': entryLng,
+        'exit_lat': exitLat,
+        'exit_lng': exitLng,
+        'mooring_lat': mooringLat,
+        'mooring_lng': mooringLng,
+      };
+
+  factory SiteBriefingData.fromJson(Map<String, dynamic> json) {
+    double? d(Object? value) => (value as num?)?.toDouble();
+    return SiteBriefingData(
+      entryNotes: json['entry_notes'] as String?,
+      exitNotes: json['exit_notes'] as String?,
+      mooringNotes: json['mooring_notes'] as String?,
+      hazards: json['hazards'] as String?,
+      entryLat: d(json['entry_lat']),
+      entryLng: d(json['entry_lng']),
+      exitLat: d(json['exit_lat']),
+      exitLng: d(json['exit_lng']),
+      mooringLat: d(json['mooring_lat']),
+      mooringLng: d(json['mooring_lng']),
+    );
+  }
 }
 
 final siteBriefingProvider =
     FutureProvider.family<SiteBriefingData?, String>((ref, siteId) async {
   final client = ref.watch(supabaseClientProvider);
 
-  final site = await client
-      .from('dive_sites')
-      .select('entry_lat, entry_lng, exit_lat, exit_lng, mooring_lat, mooring_lng')
-      .eq('id', siteId)
-      .maybeSingle();
-  if (site == null) return null;
+  try {
+    final site = await client
+        .from('dive_sites')
+        .select(
+            'entry_lat, entry_lng, exit_lat, exit_lng, mooring_lat, mooring_lng')
+        .eq('id', siteId)
+        .maybeSingle();
+    if (site == null) return null;
 
-  final rows = await client
-      .from('dive_site_briefings')
-      .select('language, entry_notes, exit_notes, mooring_notes, hazards')
-      .eq('dive_site_id', siteId);
+    final rows = await client
+        .from('dive_site_briefings')
+        .select('language, entry_notes, exit_notes, mooring_notes, hazards')
+        .eq('dive_site_id', siteId);
 
-  final list = (rows as List).cast<Map<String, dynamic>>();
-  final chosen = list.where((r) => r['language'] == 'en').firstOrNull ??
-      list.firstOrNull;
+    final list = (rows as List).cast<Map<String, dynamic>>();
+    final chosen = list.where((r) => r['language'] == 'en').firstOrNull ??
+        list.firstOrNull;
 
-  double? d(Object? value) => (value as num?)?.toDouble();
+    double? d(Object? value) => (value as num?)?.toDouble();
 
-  return SiteBriefingData(
-    entryNotes: chosen?['entry_notes'] as String?,
-    exitNotes: chosen?['exit_notes'] as String?,
-    mooringNotes: chosen?['mooring_notes'] as String?,
-    hazards: chosen?['hazards'] as String?,
-    entryLat: d(site['entry_lat']),
-    entryLng: d(site['entry_lng']),
-    exitLat: d(site['exit_lat']),
-    exitLng: d(site['exit_lng']),
-    mooringLat: d(site['mooring_lat']),
-    mooringLng: d(site['mooring_lng']),
-  );
+    final data = SiteBriefingData(
+      entryNotes: chosen?['entry_notes'] as String?,
+      exitNotes: chosen?['exit_notes'] as String?,
+      mooringNotes: chosen?['mooring_notes'] as String?,
+      hazards: chosen?['hazards'] as String?,
+      entryLat: d(site['entry_lat']),
+      entryLng: d(site['entry_lng']),
+      exitLat: d(site['exit_lat']),
+      exitLng: d(site['exit_lng']),
+      mooringLat: d(site['mooring_lat']),
+      mooringLng: d(site['mooring_lng']),
+    );
+    unawaited(SiteCatalogCache.saveBriefing(siteId, data.toJson()));
+    return data;
+  } catch (_) {
+    // The briefing is read at the site, often the place with the worst signal:
+    // fall back to the copy saved the last time it loaded.
+    final cached = await SiteCatalogCache.readBriefing(siteId);
+    return cached == null ? null : SiteBriefingData.fromJson(cached);
+  }
 });

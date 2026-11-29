@@ -70,6 +70,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   int _total = 0;
   bool _pointsLoading = false;
   Object? _pointsError;
+  /// True when the points on screen came from the offline catalogue.
+  bool _pointsOffline = false;
 
   /// The filter set the current points answer. The catalogue is loaded once
   /// and clustered on the device, so only a filter change asks again.
@@ -295,6 +297,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             ),
         ];
         _total = result.total;
+        _pointsOffline = result.offline;
         _pointsLoading = false;
         _loadedFilters = filters;
       });
@@ -447,6 +450,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       if (previous != next) unawaited(_loadPoints());
     });
     final online = ref.watch(isOnlineStreamProvider).valueOrNull;
+    // The chart comes from the offline catalogue when there is no network or
+    // the last request failed and the saved answer was served instead.
+    final chartFromCache = online == false || _pointsOffline;
     final units = ref.watch(unitsProvider);
     final distanceKm = _userLocation != null && _selectedSite != null
         ? const Distance().as(
@@ -789,7 +795,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         ),
                       ),
                     ),
-                    if (online == false ||
+                    if (chartFromCache ||
                         filters.countryCode != null ||
                         (_showSpeciesHeatmap && _heatmapSpecies != null))
                       Padding(
@@ -798,7 +804,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                           spacing: AppSpacing.sm,
                           runSpacing: AppSpacing.xs,
                           children: [
-                            if (online == false)
+                            if (chartFromCache)
                               const _MapStatusChip(
                                 icon: Icons.cloud_off_outlined,
                                 label: 'Offline · cached chart',
