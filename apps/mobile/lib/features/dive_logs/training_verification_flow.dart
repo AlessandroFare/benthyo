@@ -295,21 +295,29 @@ class _SubmitForVerificationScreenState
   }
 }
 
-/// Reads the diver card's link (`/u/<username>`) into a username, and accepts a
-/// bare handle too: an instructor may print the handle on a card of their own.
+/// Reads the diver card's link into a username. The card encodes
+/// `.../#​/u/<handle>`, so the handle sits in the fragment, not the path; a bare
+/// handle is accepted too, since an instructor may print it on their own card.
 String? instructorUsernameFrom(String raw) {
   final value = raw.trim();
   if (value.isEmpty) return null;
+  final handlePattern = RegExp(r'^[a-z0-9_]{3,30}$');
   final uri = Uri.tryParse(value);
   if (uri != null) {
-    final segments = uri.pathSegments;
+    final fragment = uri.fragment.replaceFirst(RegExp(r'^/'), '');
+    final segments = <String>[
+      ...uri.pathSegments.where((s) => s.isNotEmpty),
+      if (fragment.isNotEmpty)
+        ...fragment.split('/').where((s) => s.isNotEmpty),
+    ];
     final u = segments.indexOf('u');
-    if (u >= 0 && u + 1 < segments.length && segments[u + 1].isNotEmpty) {
-      return segments[u + 1].toLowerCase();
+    if (u >= 0 && u + 1 < segments.length) {
+      final handle = segments[u + 1].toLowerCase();
+      if (handlePattern.hasMatch(handle)) return handle;
     }
   }
   final handle = value.toLowerCase();
-  return RegExp(r'^[a-z0-9_]{3,30}$').hasMatch(handle) ? handle : null;
+  return handlePattern.hasMatch(handle) ? handle : null;
 }
 
 /// Full-screen camera for the instructor's card. Pops with the raw payload.

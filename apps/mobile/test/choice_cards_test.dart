@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:benthyo/core/theme/app_theme.dart';
 import 'package:benthyo/core/widgets/choice_cards.dart';
+import 'package:benthyo/features/dive_logs/training_verification_flow.dart';
 
 Widget _host(Widget child) => MaterialApp(
       theme: AppTheme.light(),
@@ -52,5 +53,20 @@ void main() {
     expect(find.text('15 m'), findsOneWidget);
     await tester.tap(find.text('VISIBILITY'));
     expect(taps, 1);
+  });
+
+  test('instructor card links resolve to the handle', () {
+    // The card encodes the app link, so the handle is in the fragment.
+    expect(
+      instructorUsernameFrom('https://benthyo.pages.dev/#/u/marta_rossi'),
+      'marta_rossi',
+    );
+    expect(
+      instructorUsernameFrom('https://benthyo.pages.dev/u/marta_rossi'),
+      'marta_rossi',
+    );
+    expect(instructorUsernameFrom('Marta_Rossi'), 'marta_rossi');
+    expect(instructorUsernameFrom('https://example.com/no-handle'), isNull);
+    expect(instructorUsernameFrom(''), isNull);
   });
 }
