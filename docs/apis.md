@@ -590,6 +590,28 @@ public domain (no attribution required). dive.site's `robots.txt` sets
 Content-Signal reservations for AI training; we take facts for a dive-site
 index, not training data.
 
+**Dive centres (2026-11-29).** `etl/scubaspot-centers/index.ts`
+(`pnpm scubaspot:centers`) reads `GET /api/map/centers`, also allowed by
+`robots.txt`: one 1.4 MB request, `[path, name, lng, lat, type, locality,
+verified, country]` for **5,209 centres in 151 countries**. Type maps straight
+onto `operators.operator_type` (3,064 dive centers, 2,004 resorts, 141
+liveaboards). After name+2 km dedupe against the existing operator index,
+**4,888** were new and 321 were already there (OSM, Google Maps, Wikivoyage) —
+far less overlap than the dive sites, because OSM only tags a centre a mapper
+has actually walked past.
+
+Contact fields need one page per centre (`/pages/<slug>`, schema.org
+`LocalBusiness`): `sameAs[0]` → `website`, `telephone`, `address`. Only those
+facts are stored — the page's description is Scubaspot's own writing and its
+photos are their art, so neither is copied. **Rate limit: the whole IP gets
+`403` after roughly 2,300 page loads** (both the bot UA and a browser UA; no
+`retry-after`). The run therefore writes every row first, enriches what it can,
+and stops on the first 403; `SCUBASPOT_CENTERS_TOPUP=1` (or `--topup`) re-reads
+just the imported rows still without a website, so a second run after the block
+lifts finishes the job. Knobs: `SCUBASPOT_CENTERS_LIMIT`,
+`SCUBASPOT_CENTERS_ENRICH=0`, `SCUBASPOT_CENTERS_CONCURRENCY`,
+`SCUBASPOT_CENTERS_DRY_RUN`.
+
 ---
 
 ## divemap, scuba.guide, ScubaBoard, RapidAPI dive-site APIs

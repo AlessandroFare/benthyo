@@ -38,6 +38,7 @@
     "dedup:dive-sites": "tsx dedup-dive-sites/index.ts",
     "wikivoyage": "tsx wikivoyage/index.ts",
     "scubaspot": "tsx scubaspot/index.ts",
+    "scubaspot:centers": "tsx scubaspot-centers/index.ts",
     "dive-site": "tsx dive-site/index.ts",
     "divemap": "tsx divemap/index.ts",
     "scuba-guide": "tsx scuba-guide/index.ts",

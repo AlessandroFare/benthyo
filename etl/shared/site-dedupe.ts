@@ -122,13 +122,29 @@ export class NearbyNames {
  * which is why a few sites kept coming back as "new" on every run.
  */
 export async function loadExistingSiteIndex(): Promise<{ index: NearbyNames; slugs: Set<string> }> {
+  return loadNameIndex('dive_sites');
+}
+
+/**
+ * The same index over `operators`: an OSM dive centre and a Scubaspot one with
+ * the same name within 2 km are the same business, so the importer skips it
+ * instead of listing the same boat twice.
+ */
+export async function loadExistingOperatorIndex(): Promise<{
+  index: NearbyNames;
+  slugs: Set<string>;
+}> {
+  return loadNameIndex('operators');
+}
+
+async function loadNameIndex(table: string): Promise<{ index: NearbyNames; slugs: Set<string> }> {
   const index = new NearbyNames();
   const slugs = new Set<string>();
   const supabase = getSupabase();
   const PAGE = 1000;
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
-      .from('dive_sites')
+      .from(table)
       .select('name,slug,location,deleted_at')
       .range(from, from + PAGE - 1);
     if (error) throw error;
