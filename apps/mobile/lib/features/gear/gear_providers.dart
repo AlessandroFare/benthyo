@@ -34,6 +34,10 @@ class GearItem {
     this.brand,
     this.lastServiceDate,
     this.serviceIntervalMonths,
+    this.tankSizeL,
+    this.cylinderMaterial,
+    this.lastHydroDate,
+    this.lastVipDate,
   });
 
   final String id;
@@ -44,6 +48,12 @@ class GearItem {
   final DateTime? lastServiceDate;
   final int? serviceIntervalMonths;
 
+  /// Cylinder (tank) facts, null on every other kind of gear.
+  final double? tankSizeL;
+  final String? cylinderMaterial;
+  final DateTime? lastHydroDate;
+  final DateTime? lastVipDate;
+
   /// Next service date, when the item carries both a last service and an
   /// interval.
   DateTime? get dueDate {
@@ -53,13 +63,24 @@ class GearItem {
     return DateTime(last.year, last.month + months, last.day);
   }
 
+  /// A cylinder's hydrostatic test is due 5 years after the last one and its
+  /// visual inspection 12 months after; past either date it must not be filled.
+  DateTime? get hydroDueDate => _plusYears(lastHydroDate, 5);
+  DateTime? get vipDueDate => _plusYears(lastVipDate, 1);
+
   bool get isDue {
+    final today = DateTime.now();
+    final today0 = DateTime(today.year, today.month, today.day);
     final due = dueDate;
     if (due != null) {
-      final today = DateTime.now();
-      return !due.isAfter(DateTime(today.year, today.month, today.day));
+      if (!due.isAfter(today0)) return true;
+    } else if (divesSinceService >= 50) {
+      return true;
     }
-    return divesSinceService >= 50;
+    final hydro = hydroDueDate;
+    if (hydro != null && !hydro.isAfter(today0)) return true;
+    final vip = vipDueDate;
+    return vip != null && !vip.isAfter(today0);
   }
 
   factory GearItem.fromJson(Map<String, dynamic> json) => GearItem(
@@ -69,10 +90,18 @@ class GearItem {
         divesSinceService:
             (json['dives_since_service'] as num?)?.toInt() ?? 0,
         brand: json['brand'] as String?,
-        lastServiceDate: json['last_service_date'] != null
-            ? DateTime.tryParse(json['last_service_date'] as String)
-            : null,
+        lastServiceDate: _parseDate(json['last_service_date']),
         serviceIntervalMonths:
             (json['service_interval_months'] as num?)?.toInt(),
+        tankSizeL: (json['tank_size_l'] as num?)?.toDouble(),
+        cylinderMaterial: json['cylinder_material'] as String?,
+        lastHydroDate: _parseDate(json['last_hydro_date']),
+        lastVipDate: _parseDate(json['last_vip_date']),
       );
 }
+
+DateTime? _parseDate(Object? raw) =>
+    raw is String ? DateTime.tryParse(raw) : null;
+
+DateTime? _plusYears(DateTime? date, int years) =>
+    date == null ? null : DateTime(date.year + years, date.month, date.day);

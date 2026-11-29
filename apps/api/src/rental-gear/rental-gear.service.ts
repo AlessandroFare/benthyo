@@ -22,7 +22,15 @@ export class RentalGearService {
   async create(
     token: string,
     operatorId: string,
-    dto: { gear_type: string; label: string; serial_number?: string },
+    dto: {
+      gear_type: string;
+      label: string;
+      serial_number?: string;
+      tank_size_l?: number;
+      cylinder_material?: string;
+      last_hydro_date?: string;
+      last_vip_date?: string;
+    },
   ) {
     const client = this.supabase.createClient(token);
     const qr = `ogr_${randomBytes(8).toString('hex')}`;
@@ -34,6 +42,11 @@ export class RentalGearService {
           gear_type: dto.gear_type,
           label: dto.label,
           serial_number: dto.serial_number ?? null,
+          // Cylinder facts; null on every other kind of gear.
+          tank_size_l: dto.tank_size_l ?? null,
+          cylinder_material: dto.cylinder_material ?? null,
+          last_hydro_date: dto.last_hydro_date ?? null,
+          last_vip_date: dto.last_vip_date ?? null,
           qr_code: qr,
         })
         .select('*')

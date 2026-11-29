@@ -32,7 +32,16 @@ export class RentalGearController {
   async create(
     @CurrentUser() user: AuthUser,
     @AccessToken() token: string,
-    @Body() dto: { gear_type: string; label: string; serial_number?: string },
+    @Body()
+    dto: {
+      gear_type: string;
+      label: string;
+      serial_number?: string;
+      tank_size_l?: number;
+      cylinder_material?: string;
+      last_hydro_date?: string;
+      last_vip_date?: string;
+    },
   ) {
     const op = await this.operators.getMyOperator(token, user.id);
     return this.rentalGear.create(token, op.id, dto);

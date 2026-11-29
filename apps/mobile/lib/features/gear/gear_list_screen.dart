@@ -17,7 +17,14 @@ const _gearTypes = <String, String>{
   'computer': 'Dive computer',
   'fins': 'Fins',
   'mask': 'Mask',
-  'tank': 'Tank',
+  'tank': 'Cylinder',
+  'other': 'Other',
+};
+
+/// The `cylinder_material` enum, as a diver reads it.
+const _cylinderMaterials = <String, String>{
+  'steel': 'Steel',
+  'aluminum': 'Aluminium',
   'other': 'Other',
 };
 
@@ -181,7 +188,23 @@ class GearListScreen extends ConsumerWidget {
     } else if (item.lastServiceDate != null) {
       parts.add('serviced ${dateFormat.format(item.lastServiceDate!)}');
     }
+    final cylinder = _cylinderMeta(item);
+    if (cylinder != null) parts.add(cylinder);
     return parts.join(' · ');
+  }
+
+  /// "12 L · Steel · hydro May 2027 · VIP May 2026" for a cylinder, else null.
+  String? _cylinderMeta(GearItem item) {
+    if (item.gearType != 'tank') return null;
+    final month = DateFormat.yMMM();
+    final parts = <String>[
+      if (item.tankSizeL != null) '${_trimNumber(item.tankSizeL!)} L',
+      if (item.cylinderMaterial != null)
+        _cylinderMaterials[item.cylinderMaterial] ?? item.cylinderMaterial!,
+      if (item.hydroDueDate != null) 'hydro ${month.format(item.hydroDueDate!)}',
+      if (item.vipDueDate != null) 'VIP ${month.format(item.vipDueDate!)}',
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
   }
 
   Future<void> _markServiced(
@@ -212,8 +235,12 @@ class GearListScreen extends ConsumerWidget {
   Future<void> _showAddGear(BuildContext context, WidgetRef ref) async {
     final nameController = TextEditingController();
     final intervalController = TextEditingController();
+    final sizeController = TextEditingController();
     var type = 'regulator';
+    String? material;
     DateTime? lastService;
+    DateTime? hydro;
+    DateTime? vip;
 
     final saved = await showDialog<bool>(
       context: context,
@@ -252,28 +279,52 @@ class GearListScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.event_outlined, size: 18),
-                    label: Text(
-                      lastService == null
-                          ? 'Last service date'
-                          : DateFormat.yMMMd().format(lastService!),
-                    ),
-                    onPressed: () async {
-                      final picked = await showDatePicker(
-                        context: ctx,
-                        initialDate: DateTime.now(),
-                        firstDate: DateTime(2000),
-                        lastDate: DateTime.now(),
-                      );
-                      if (picked != null) {
-                        setLocal(() => lastService = picked);
-                      }
-                    },
-                  ),
+                _dateField(
+                  ctx,
+                  label: 'Last service date',
+                  value: lastService,
+                  onPicked: (d) => setLocal(() => lastService = d),
                 ),
+                if (type == 'tank') ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  TextField(
+                    controller: sizeController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Cylinder size (L)',
+                      hintText: 'e.g. 12',
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  DropdownButtonFormField<String>(
+                    initialValue: material,
+                    decoration: const InputDecoration(labelText: 'Material'),
+                    items: [
+                      for (final entry in _cylinderMaterials.entries)
+                        DropdownMenuItem(
+                          value: entry.key,
+                          child: Text(entry.value),
+                        ),
+                    ],
+                    onChanged: (v) => setLocal(() => material = v),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _dateField(
+                    ctx,
+                    label: 'Last hydro test',
+                    value: hydro,
+                    onPicked: (d) => setLocal(() => hydro = d),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _dateField(
+                    ctx,
+                    label: 'Last visual inspection',
+                    value: vip,
+                    onPicked: (d) => setLocal(() => vip = d),
+                  ),
+                ],
               ],
             ),
           ),
@@ -299,16 +350,19 @@ class GearListScreen extends ConsumerWidget {
     if (user == null) return;
 
     final interval = int.tryParse(intervalController.text.trim());
+    final tankSize = double.tryParse(sizeController.text.trim());
     try {
-      await client.from('gear_items').insert({
+      await client.from('gear_items').insert(<String, dynamic>{
         'user_id': user.id,
         'gear_type': type,
         'name': name,
         if (interval != null && interval > 0)
           'service_interval_months': interval,
-        if (lastService != null)
-          'last_service_date':
-              '${lastService!.year.toString().padLeft(4, '0')}-${lastService!.month.toString().padLeft(2, '0')}-${lastService!.day.toString().padLeft(2, '0')}',
+        if (lastService != null) 'last_service_date': _isoDate(lastService!),
+        if (tankSize != null) 'tank_size_l': tankSize,
+        if (material != null) 'cylinder_material': material,
+        if (hydro != null) 'last_hydro_date': _isoDate(hydro!),
+        if (vip != null) 'last_vip_date': _isoDate(vip!),
       });
       ref.invalidate(gearItemsProvider);
       ref.invalidate(gearServiceDueProvider);
@@ -320,4 +374,40 @@ class GearListScreen extends ConsumerWidget {
       }
     }
   }
+}
+
+/// 12.0 -> "12", 11.1 -> "11.1".
+String _trimNumber(double value) =>
+    value == value.roundToDouble() ? value.toInt().toString() : '$value';
+
+String _isoDate(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
+
+/// A "pick a date" button used for service, hydro and VIP dates.
+Widget _dateField(
+  BuildContext context, {
+  required String label,
+  required DateTime? value,
+  required ValueChanged<DateTime> onPicked,
+}) {
+  return Align(
+    alignment: Alignment.centerLeft,
+    child: OutlinedButton.icon(
+      icon: const Icon(Icons.event_outlined, size: 18),
+      label: Text(
+        value == null ? label : '$label: ${DateFormat.yMMMd().format(value)}',
+      ),
+      onPressed: () async {
+        final picked = await showDatePicker(
+          context: context,
+          initialDate: value ?? DateTime.now(),
+          firstDate: DateTime(1990),
+          lastDate: DateTime.now(),
+        );
+        if (picked != null) onPicked(picked);
+      },
+    ),
+  );
 }

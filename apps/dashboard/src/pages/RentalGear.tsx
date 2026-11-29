@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useCheckinRentalGear, useCreateRentalGear, useRentalGear } from "@/hooks/useRentalGear";
+import { useCheckinRentalGear, useCreateRentalGear, useRentalGear, type RentalGearRow } from "@/hooks/useRentalGear";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,12 +10,38 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { ApiClientError } from "@/lib/api-client";
 import { Lock, Package } from "lucide-react";
 
+// A cylinder's legal checks: hydrostatic test every 5 years, visual inspection
+// every 12 months. Past either date the tank must not be filled.
+const CYLINDER_CYCLES: [keyof RentalGearRow, string, number][] = [
+  ["last_hydro_date", "Hydro", 5],
+  ["last_vip_date", "VIP", 1],
+];
+
+function overdueCylinderFlags(item: RentalGearRow): string[] {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const flags: string[] = [];
+  for (const [field, label, years] of CYLINDER_CYCLES) {
+    const iso = item[field] as string | null;
+    if (!iso) continue;
+    const due = new Date(iso);
+    due.setFullYear(due.getFullYear() + years);
+    if (due <= today) flags.push(`${label} overdue`);
+  }
+  return flags;
+}
+
 export function RentalGearPage() {
   const { data, isLoading, isError, error, refetch } = useRentalGear();
   const createGear = useCreateRentalGear();
   const checkin = useCheckinRentalGear();
   const [label, setLabel] = useState("");
   const [gearType, setGearType] = useState("bcd");
+  const [size, setSize] = useState("");
+  const [material, setMaterial] = useState("");
+  const [hydro, setHydro] = useState("");
+  const [vip, setVip] = useState("");
+  const isCylinder = gearType.trim().toLowerCase() === "tank";
 
   if (isLoading) return <TableSkeleton rows={6} />;
 
@@ -59,13 +85,69 @@ export function RentalGearPage() {
             <Button
               disabled={!label.trim() || createGear.isPending}
               onClick={() => {
-                createGear.mutate({ gear_type: gearType, label: label.trim() });
+                createGear.mutate({
+                  gear_type: gearType.trim() || "bcd",
+                  label: label.trim(),
+                  ...(isCylinder
+                    ? {
+                        tank_size_l: size.trim() ? Number(size) : undefined,
+                        cylinder_material: material.trim() || undefined,
+                        last_hydro_date: hydro || undefined,
+                        last_vip_date: vip || undefined,
+                      }
+                    : {}),
+                });
                 setLabel("");
+                setSize("");
+                setMaterial("");
+                setHydro("");
+                setVip("");
               }}
             >
               Register
             </Button>
           </div>
+          {isCylinder && (
+            <>
+              <div>
+                <Label htmlFor="size">Cylinder size (L)</Label>
+                <Input
+                  id="size"
+                  inputMode="decimal"
+                  value={size}
+                  onChange={(e) => setSize(e.target.value)}
+                  placeholder="12"
+                />
+              </div>
+              <div>
+                <Label htmlFor="material">Material</Label>
+                <Input
+                  id="material"
+                  value={material}
+                  onChange={(e) => setMaterial(e.target.value)}
+                  placeholder="steel"
+                />
+              </div>
+              <div>
+                <Label htmlFor="hydro">Last hydro test</Label>
+                <Input
+                  id="hydro"
+                  type="date"
+                  value={hydro}
+                  onChange={(e) => setHydro(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="vip">Last visual inspection</Label>
+                <Input
+                  id="vip"
+                  type="date"
+                  value={vip}
+                  onChange={(e) => setVip(e.target.value)}
+                />
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
       </AnimatedItem>
@@ -93,9 +175,20 @@ export function RentalGearPage() {
                 <div>
                   <p className="font-medium">{item.label}</p>
                   <p className="text-[13px] text-muted-foreground">
-                    {item.gear_type} · QR {item.qr_code} · {item.dives_since_service}{" "}
+                    {item.gear_type}
+                    {item.tank_size_l ? ` · ${item.tank_size_l} L` : ""}
+                    {item.cylinder_material ? ` · ${item.cylinder_material}` : ""}
+                    {" · "}QR {item.qr_code} · {item.dives_since_service}{" "}
                     {item.dives_since_service === 1 ? "dive" : "dives"} since service
                   </p>
+                  {overdueCylinderFlags(item).map((flag) => (
+                    <p
+                      key={flag}
+                      className="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-signal"
+                    >
+                      {flag}
+                    </p>
+                  ))}
                   {item.checked_out_to && (
                     <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-signal">
                       Checked out
