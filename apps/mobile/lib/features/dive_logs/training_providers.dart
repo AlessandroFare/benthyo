@@ -105,6 +105,18 @@ class TrainingRepository {
     return DiveLogVerification.fromJson(row);
   }
 
+  /// Addresses a pending request to the instructor whose diver card was
+  /// scanned, so the dive lands with a named person instead of whoever scans
+  /// it first (migration 112). Returns that instructor's name.
+  Future<String> assignInstructor(String token, String username) async {
+    final data = await _client.rpc<dynamic>(
+      'set_verification_instructor',
+      params: {'p_token': token, 'p_instructor_username': username},
+    );
+    final map = Map<String, dynamic>.from(data as Map);
+    return map['verifier_name'] as String? ?? username;
+  }
+
   Future<VerificationPreview?> previewByToken(String token) async {
     final data = await _client.rpc<dynamic>(
       'dive_verification_by_token',

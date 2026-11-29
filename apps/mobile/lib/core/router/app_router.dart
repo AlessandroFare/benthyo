@@ -9,6 +9,7 @@ import '../../features/auth/profile_setup_screen.dart';
 import '../../features/auth/register_screen.dart';
 import '../../features/auth/splash_screen.dart';
 import '../../features/dive_logs/dive_log_create_screen.dart';
+import '../../features/dive_logs/training_verification_flow.dart';
 import '../../features/dive_logs/dive_log_detail_screen.dart';
 import '../../features/dive_logs/dive_log_import_screen.dart';
 import '../../features/dive_logs/dive_log_list_screen.dart';
@@ -242,6 +243,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/dive-logs/:id/edit',
         builder: (context, state) => DiveLogEditScreen(
+          logId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/dive-logs/:id/submit',
+        builder: (context, state) => SubmitForVerificationScreen(
           logId: state.pathParameters['id']!,
         ),
       ),

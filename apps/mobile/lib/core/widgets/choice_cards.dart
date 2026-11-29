@@ -1,0 +1,314 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_theme.dart';
+
+/// One card in a [ChoiceCards] grid.
+class ChoiceCardOption<T> {
+  const ChoiceCardOption({
+    required this.value,
+    required this.label,
+    required this.icon,
+  });
+
+  final T value;
+  final String label;
+  final IconData icon;
+}
+
+/// A grid of tappable icon cards, three to a row.
+///
+/// The log form asks a dozen questions that each have two to seven answers, and
+/// a dropdown hides all of them behind a tap: the diver has to remember what
+/// the choices were. The cards show every answer at once, with the icon doing
+/// the reading, which is how the paper PADI logbook and its app both work.
+///
+/// The selected card keeps a filled tint and a heavier border, so the current
+/// answer is visible at a glance while scrolling back up.
+class ChoiceCards<T> extends StatelessWidget {
+  const ChoiceCards({
+    super.key,
+    required this.title,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+    this.help,
+    this.noneLabel,
+    this.onNone,
+    this.columns = 3,
+  });
+
+  final String title;
+
+  /// The one line under the title that says what the question means
+  /// ("How did you get in the water?").
+  final String? help;
+
+  final List<ChoiceCardOption<T>> options;
+  final T? selected;
+  final ValueChanged<T> onSelected;
+
+  /// When both are set, a "not recorded" card leads the grid and clears the
+  /// answer.
+  final String? noneLabel;
+  final VoidCallback? onNone;
+
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final hasNone = noneLabel != null && onNone != null;
+    final entries = <_Entry<T>>[
+      if (hasNone)
+        _Entry<T>(label: noneLabel!, icon: Icons.block, value: null),
+      for (final o in options)
+        _Entry<T>(label: o.label, icon: o.icon, value: o.value),
+    ];
+    final noneSelected =
+        hasNone && !options.any((o) => o.value == selected);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: text.titleSmall),
+          if (help != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                help!,
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+          const SizedBox(height: AppSpacing.sm),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const gap = AppSpacing.sm;
+              final width =
+                  (constraints.maxWidth - gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final entry in entries)
+                    SizedBox(
+                      width: width,
+                      child: _Card(
+                        icon: entry.icon,
+                        label: entry.label,
+                        selected: entry.value == null
+                            ? noneSelected
+                            : entry.value == selected,
+                        onTap: () => entry.value == null
+                            ? onNone!()
+                            : onSelected(entry.value as T),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One measured answer (visibility, pressure, temperature, weight) shown as a
+/// card. Tapping opens the picker, so the grid reads as questions and the value
+/// stays visible without opening anything.
+class ValueCardOption {
+  const ValueCardOption({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final VoidCallback onTap;
+}
+
+/// A grid of [ValueCardOption] tiles, sized like [ChoiceCards].
+class ValueCards extends StatelessWidget {
+  const ValueCards({
+    super.key,
+    required this.options,
+    this.columns = 3,
+  });
+
+  final List<ValueCardOption> options;
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const gap = AppSpacing.sm;
+          final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final option in options)
+                SizedBox(
+                  width: width,
+                  child: _ValueTile(option: option),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ValueTile extends StatelessWidget {
+  const _ValueTile({required this.option});
+
+  final ValueCardOption option;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      label: '${option.label}: ${option.value}',
+      child: Material(
+        color: AppColors.water.withValues(alpha: 0.55),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          side: const BorderSide(color: AppColors.rule),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: option.onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xs,
+              vertical: AppSpacing.sm,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(option.icon, size: 22, color: scheme.onSurfaceVariant),
+                const SizedBox(height: 4),
+                Text(
+                  option.value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleSmall?.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  option.label.toUpperCase(),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Entry<T> {
+  const _Entry({required this.label, required this.icon, this.value});
+
+  final String label;
+  final IconData icon;
+  final T? value;
+}
+
+class _Card extends StatelessWidget {
+  const _Card({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final ink = selected ? AppColors.deep : scheme.onSurface;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        color: selected
+            ? AppColors.deep.withValues(alpha: 0.10)
+            : AppColors.water.withValues(alpha: 0.55),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          side: BorderSide(
+            color: selected ? AppColors.deep : AppColors.rule,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xs,
+              vertical: AppSpacing.sm,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 25, color: ink),
+                const SizedBox(height: 6),
+                Text(
+                  label.toUpperCase(),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.labelSmall?.copyWith(
+                    color: ink,
+                    letterSpacing: 0.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
