@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
-import { Calendar, Copy, UserCheck, Users } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
+import { Calendar, Copy, QrCode, Trash2, UserCheck, Users } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -27,11 +28,13 @@ import { useSites } from '../../hooks/useSites';
 import {
   type BookingSlot,
   useCreateSlot,
+  useDeleteAlbumPhoto,
   useDuplicateSlot,
   useOperatorSlots,
   useSlotReadiness,
   useSlotWaitlist,
   useToggleSlot,
+  useTripAlbum,
 } from '../../hooks/useSlots';
 import { formatDate, todayLocalISO } from '../../lib/utils';
 
@@ -71,9 +74,12 @@ export function SlotsPage() {
 
   const [waitlistSlot, setWaitlistSlot] = useState<BookingSlot | null>(null);
   const [readinessSlot, setReadinessSlot] = useState<BookingSlot | null>(null);
+  const [albumSlot, setAlbumSlot] = useState<BookingSlot | null>(null);
 
   const waitlist = useSlotWaitlist(waitlistSlot?.id ?? null);
   const readiness = useSlotReadiness(readinessSlot?.id ?? null);
+  const album = useTripAlbum(albumSlot?.id ?? null);
+  const deleteAlbumPhoto = useDeleteAlbumPhoto();
 
   const checklistItems = useMemo(
     () => checklist.split('\n').map((s) => s.trim()).filter(Boolean),
@@ -338,6 +344,10 @@ export function SlotsPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setAlbumSlot(slot)}>
+                      <QrCode className="mr-1 h-3.5 w-3.5" />
+                      Album
+                    </Button>
                     <Button variant="outline" size="sm" onClick={() => setWaitlistSlot(slot)}>
                       <Users className="mr-1 h-3.5 w-3.5" />
                       Waitlist{slot.waitlist_count > 0 ? ` (${slot.waitlist_count})` : ''}
@@ -462,6 +472,103 @@ export function SlotsPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <Dialog open={Boolean(albumSlot)} onOpenChange={(open) => !open && setAlbumSlot(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Trip album</DialogTitle>
+            <DialogDescription>
+              Leave this on screen at the centre, or print it: everyone on the boat scans it
+              and their photos land in one album.
+            </DialogDescription>
+          </DialogHeader>
+          {albumSlot && (
+            <div className="space-y-4">
+              <AlbumShare
+                slotId={albumSlot.id}
+                siteName={albumSlot.dive_site?.name ?? albumSlot.site_label ?? 'Departure'}
+              />
+              {album.isLoading ? (
+                <p className="text-[13px] text-muted-foreground">Loading photos…</p>
+              ) : !album.data?.photos?.length ? (
+                <p className="text-[13px] text-muted-foreground">
+                  No photos yet. They appear here as divers add them.
+                </p>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  {album.data.photos.map((photo) => (
+                    <div
+                      key={photo.id}
+                      className="group relative aspect-square overflow-hidden rounded border border-border"
+                    >
+                      <a href={photo.url} target="_blank" rel="noreferrer">
+                        <img
+                          src={photo.url}
+                          alt={photo.caption ?? 'Trip photo'}
+                          className="h-full w-full object-cover"
+                        />
+                      </a>
+                      <button
+                        type="button"
+                        aria-label="Remove photo"
+                        className="absolute right-1 top-1 rounded bg-black/60 p-1 text-white opacity-0 transition group-hover:opacity-100"
+                        onClick={() => deleteAlbumPhoto.mutate({ id: photo.id })}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </AnimatedPage>
+  );
+}
+
+/**
+ * Where the codes point when the host is not configured: the installable app,
+ * not the dashboard. `/album/:slotId` is a Flutter route behind the app's hash.
+ */
+const PUBLIC_WEB_URL =
+  (import.meta.env.VITE_PUBLIC_WEB_URL as string | undefined) ??
+  'https://benthyo-app.pages.dev';
+
+function AlbumShare({ slotId, siteName }: { slotId: string; siteName: string }) {
+  const url = `${PUBLIC_WEB_URL}/#/album/${slotId}`;
+  const [qr, setQr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    QRCode.toDataURL(url, {
+      margin: 1,
+      width: 480,
+      color: { dark: '#041820', light: '#F2F7F8' },
+    })
+      .then((data) => alive && setQr(data))
+      .catch(() => alive && setQr(null));
+    return () => {
+      alive = false;
+    };
+  }, [url]);
+
+  return (
+    <div className="mx-auto w-full max-w-xs border border-border bg-[#041820] p-5 text-center text-[#F2F7F8]">
+      <p className="font-display text-[10px] tracking-[0.3em] text-[#67E0D2]">TRIP ALBUM</p>
+      <p className="mt-1 text-sm text-[#9DC0C6]">{siteName}</p>
+      <div className="mx-auto mt-3 w-44 bg-[#F2F7F8] p-2">
+        {qr ? (
+          <img src={qr} alt={`Trip album QR code: ${url}`} className="w-full" />
+        ) : (
+          <div className="aspect-square w-full animate-pulse bg-[#E4EFF1]" />
+        )}
+      </div>
+      <p className="mt-3 text-[11px] leading-snug text-[#9DC0C6]">
+        Scan to open the album and add your photos.
+      </p>
+      <p className="mt-1 break-all text-[10px] text-[#FF7A55]">{url}</p>
+    </div>
   );
 }

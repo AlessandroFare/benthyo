@@ -1,0 +1,320 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../core/config/api_config.dart';
+import '../../core/supabase/supabase_client.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/photo_viewer.dart';
+import '../uploads/uploads_repository.dart';
+import 'trip_album.dart';
+
+/// The shared album of one departure. Reads through the `trip_album` RPC so a
+/// guest who scanned the centre's QR opens it without signing in; a signed-in
+/// diver on the trip (or the centre's staff) can add photos.
+class TripAlbumScreen extends ConsumerStatefulWidget {
+  const TripAlbumScreen({super.key, required this.slotId});
+
+  final String slotId;
+
+  @override
+  ConsumerState<TripAlbumScreen> createState() => _TripAlbumScreenState();
+}
+
+class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
+  bool _busy = false;
+
+  Future<void> _add() async {
+    final picked = await ImagePicker().pickMultiImage(
+      imageQuality: 82,
+      maxWidth: 2000,
+    );
+    if (picked.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      final repo = ref.read(uploadsRepositoryProvider);
+      for (final file in picked.take(6)) {
+        final url = await repo.uploadBytes(
+          bytes: await file.readAsBytes(),
+          contentType: contentTypeForPath(file.name),
+          folder: 'trip-album',
+        );
+        await addTripAlbumPhoto(widget.slotId, url);
+      }
+      ref.invalidate(tripAlbumProvider(widget.slotId));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not add photos: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _delete(TripAlbumPhoto photo) async {
+    setState(() => _busy = true);
+    try {
+      await deleteTripAlbumPhoto(photo.id);
+      ref.invalidate(tripAlbumProvider(widget.slotId));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not remove the photo: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final albumAsync = ref.watch(tripAlbumProvider(widget.slotId));
+    final signedIn = ref.watch(currentUserProvider) != null;
+
+    return AppScaffold(
+      title: 'Trip album',
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.qr_code_2),
+          tooltip: 'Share album',
+          onPressed: () => showTripAlbumQrSheet(
+            context,
+            slotId: widget.slotId,
+            title: albumAsync.valueOrNull?.siteName ?? 'Trip album',
+          ),
+        ),
+      ],
+      floatingActionButton: signedIn
+          ? FloatingActionButton.extended(
+              onPressed: _busy ? null : _add,
+              icon: _busy
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.add_photo_alternate_outlined),
+              label: const Text('Add photos'),
+            )
+          : null,
+      body: AsyncValueWidget(
+        value: albumAsync,
+        data: (album) {
+          if (album == null) {
+            return const EmptyState(
+              icon: Icons.photo_library_outlined,
+              title: 'Album not found',
+              subtitle: 'This departure has no shared album.',
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _AlbumHeader(album: album),
+              Expanded(
+                child: album.photos.isEmpty
+                    ? const EmptyState(
+                        icon: Icons.photo_library_outlined,
+                        title: 'No photos yet',
+                        subtitle: 'Be the first to add a photo from this '
+                            'departure.',
+                      )
+                    : GridView.builder(
+                        padding: const EdgeInsets.all(2),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          crossAxisSpacing: 2,
+                          mainAxisSpacing: 2,
+                        ),
+                        itemCount: album.photos.length,
+                        itemBuilder: (context, i) {
+                          final photo = album.photos[i];
+                          return GestureDetector(
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => PhotoViewer(
+                                  urls: [
+                                    for (final p in album.photos) p.url,
+                                  ],
+                                  initialIndex: i,
+                                ),
+                              ),
+                            ),
+                            onLongPress: signedIn
+                                ? () => _confirmDelete(photo)
+                                : null,
+                            child: Image.network(
+                              photo.url,
+                              fit: BoxFit.cover,
+                              webHtmlElementStrategy:
+                                  WebHtmlElementStrategy.fallback,
+                              errorBuilder: (_, __, ___) => Container(
+                                color: AppColors.water,
+                                child: const Icon(
+                                  Icons.broken_image_outlined,
+                                  color: AppColors.ink3,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(TripAlbumPhoto photo) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove photo?'),
+        content: const Text('It will be removed from the album for everyone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await _delete(photo);
+  }
+}
+
+class _AlbumHeader extends StatelessWidget {
+  const _AlbumHeader({required this.album});
+
+  final TripAlbum album;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final date = album.tripDate != null
+        ? DateFormat.yMMMMd().format(album.tripDate!)
+        : '';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(album.siteName, style: text.titleMedium),
+          if (date.isNotEmpty || album.operatorName != null)
+            Text(
+              [
+                if (date.isNotEmpty) date,
+                if (album.operatorName != null) album.operatorName!,
+              ].join(' · '),
+              style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          const SizedBox(height: 2),
+          Text(
+            '${album.photos.length} '
+            '${album.photos.length == 1 ? 'photo' : 'photos'}',
+            style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The centre's QR for a departure album: scan to open it, or share the link.
+Future<void> showTripAlbumQrSheet(
+  BuildContext context, {
+  required String slotId,
+  required String title,
+}) {
+  final url = ApiConfig.shareLink('/album/$slotId');
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) {
+      final text = Theme.of(context).textTheme;
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'TRIP ALBUM',
+                style: text.labelMedium?.copyWith(
+                  color: AppColors.ink3,
+                  letterSpacing: 1.2,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(title, style: text.titleMedium, textAlign: TextAlign.center),
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                color: Colors.white,
+                child: QrImageView(
+                  data: url,
+                  size: 220,
+                  backgroundColor: Colors.white,
+                  eyeStyle: const QrEyeStyle(
+                    eyeShape: QrEyeShape.square,
+                    color: Colors.black,
+                  ),
+                  dataModuleStyle: const QrDataModuleStyle(
+                    dataModuleShape: QrDataModuleShape.square,
+                    color: Colors.black,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                url,
+                style: text.labelSmall?.copyWith(color: AppColors.ink3),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: OutlinedButton.icon(
+                  onPressed: () => SharePlus.instance.share(
+                    ShareParams(
+                      text: 'Photos from our dive — add yours: $url',
+                    ),
+                  ),
+                  icon: const Icon(Icons.share_outlined, size: 18),
+                  label: const Text('Share album'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}

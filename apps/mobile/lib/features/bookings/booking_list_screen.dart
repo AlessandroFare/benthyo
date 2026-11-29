@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
@@ -38,6 +39,7 @@ class BookingListScreen extends ConsumerWidget {
             final status = b['status'] as String? ?? 'unknown';
             final tripDate = slot['trip_date'] as String? ?? '';
             final price = (b['price_cents'] as num?)?.toInt() ?? 0;
+            final slotId = b['slot_id'] as String?;
             final date =
                 tripDate.isNotEmpty ? DateTime.tryParse(tripDate) : null;
 
@@ -52,6 +54,11 @@ class BookingListScreen extends ConsumerWidget {
               // departure is confirmed the moment it is joined.
               onCancel: status == 'pending_payment' || status == 'confirmed'
                   ? () => _cancelBooking(context, ref, b['id'] as String)
+                  : null,
+              onAlbum: slotId != null &&
+                      status != 'cancelled' &&
+                      status != 'refunded'
+                  ? () => context.push('/album/$slotId')
                   : null,
             );
           },
@@ -90,6 +97,7 @@ class _BookingRow extends StatelessWidget {
     required this.status,
     required this.priceLabel,
     this.onCancel,
+    this.onAlbum,
   });
 
   final String siteName;
@@ -98,6 +106,7 @@ class _BookingRow extends StatelessWidget {
   final String status;
   final String priceLabel;
   final VoidCallback? onCancel;
+  final VoidCallback? onAlbum;
 
   @override
   Widget build(BuildContext context) {
@@ -206,6 +215,12 @@ class _BookingRow extends StatelessWidget {
               ],
             ),
           ),
+          if (onAlbum != null)
+            IconButton(
+              icon: const Icon(Icons.photo_library_outlined, size: 20),
+              tooltip: 'Trip album',
+              onPressed: onAlbum,
+            ),
           if (onCancel != null)
             TextButton(
               style: TextButton.styleFrom(foregroundColor: scheme.error),

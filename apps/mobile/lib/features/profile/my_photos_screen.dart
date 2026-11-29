@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/photo_viewer.dart';
 import '../../core/widgets/video_player_screen.dart';
 
 /// Every photo the signed-in diver has: dive logs, feed posts and sightings, in
@@ -149,7 +150,7 @@ class _MyPhotosScreenState extends ConsumerState<MyPhotosScreen> {
                             MaterialPageRoute<void>(
                               builder: (_) => isVideoUrl(shown[i])
                                   ? VideoPlayerScreen(url: shown[i])
-                                  : _PhotoViewer(
+                                  : PhotoViewer(
                                       urls: images,
                                       initialIndex: imageIndex(i),
                                     ),
@@ -183,54 +184,6 @@ class _MyPhotosScreenState extends ConsumerState<MyPhotosScreen> {
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-class _PhotoViewer extends StatefulWidget {
-  const _PhotoViewer({required this.urls, required this.initialIndex});
-
-  final List<String> urls;
-  final int initialIndex;
-
-  @override
-  State<_PhotoViewer> createState() => _PhotoViewerState();
-}
-
-class _PhotoViewerState extends State<_PhotoViewer> {
-  late final PageController _controller =
-      PageController(initialPage: widget.initialIndex);
-  late int _index = widget.initialIndex;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: Text('${_index + 1} / ${widget.urls.length}'),
-      ),
-      body: PageView.builder(
-        controller: _controller,
-        itemCount: widget.urls.length,
-        onPageChanged: (i) => setState(() => _index = i),
-        itemBuilder: (context, i) => InteractiveViewer(
-          child: Center(
-            child: Image.network(
-              widget.urls[i],
-              fit: BoxFit.contain,
-              webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-            ),
-          ),
-        ),
       ),
     );
   }

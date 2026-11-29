@@ -10,6 +10,7 @@ void main() {
       expect(isPublicRoute('/species/123'), isTrue);
       expect(isPublicRoute('/sightings'), isTrue);
       expect(isPublicRoute('/u/diver'), isTrue);
+      expect(isPublicRoute('/album/abc'), isTrue);
     });
 
     test('writes and personal screens stay behind sign-in', () {

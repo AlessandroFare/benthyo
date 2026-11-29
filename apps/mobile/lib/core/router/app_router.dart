@@ -52,6 +52,7 @@ import '../../features/onboarding/onboarding_providers.dart';
 import '../../features/bookings/slot_browser_screen.dart';
 import '../../features/bookings/booking_create_screen.dart';
 import '../../features/bookings/booking_list_screen.dart';
+import '../../features/bookings/trip_album_screen.dart';
 import '../../features/challenges/challenges_screen.dart';
 import '../supabase/supabase_client.dart';
 
@@ -359,6 +360,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const BookingListScreen(),
       ),
       GoRoute(
+        path: '/album/:slotId',
+        builder: (context, state) => TripAlbumScreen(
+          slotId: state.pathParameters['slotId']!,
+        ),
+      ),
+      GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
       ),
@@ -422,6 +429,9 @@ bool isPublicRoute(String location) {
     return true;
   }
   if (location.startsWith('/dive-sites/')) return true;
+  // A departure album opens from a QR the centre shows: a guest reads it
+  // without an account, and only the people on the trip can add photos.
+  if (location.startsWith('/album/')) return true;
   if (location.startsWith('/dive-logs/')) {
     // A shared dive (`/dive-logs/:id`) opens when its diver keeps a public
     // logbook, and a visitor may log a dive (`/dive-logs/create`) before

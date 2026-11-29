@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
+import { supabase } from '@/lib/auth';
 
 export interface BookingSlot {
   id: string;
@@ -118,5 +119,53 @@ export function useSlotReadiness(slotId: string | null) {
     queryFn: () =>
       api.get<SlotReadiness[]>(`/operators/me/slots/${slotId}/readiness`),
     enabled: Boolean(slotId),
+  });
+}
+
+export interface TripAlbumPhoto {
+  id: string;
+  url: string;
+  caption: string | null;
+  uploader: string | null;
+  created_at: string;
+}
+
+export interface TripAlbum {
+  slot_id: string;
+  site_name: string;
+  trip_date: string | null;
+  operator_name: string | null;
+  operator_slug: string | null;
+  photos: TripAlbumPhoto[];
+}
+
+/** The departure album the guide shares as a QR: same RPC the app reads. */
+export function useTripAlbum(slotId: string | null) {
+  return useQuery({
+    queryKey: ['trip-album', slotId],
+    enabled: Boolean(slotId),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('trip_album', {
+        p_slot_id: slotId,
+      });
+      if (error) throw error;
+      return (data ?? null) as TripAlbum | null;
+    },
+  });
+}
+
+export function useDeleteAlbumPhoto() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id }: { id: string }) => {
+      const { error } = await supabase
+        .from('trip_album_photos')
+        .delete()
+        .eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['trip-album'] });
+    },
   });
 }
