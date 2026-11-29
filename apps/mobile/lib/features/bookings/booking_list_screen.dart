@@ -50,6 +50,7 @@ class BookingListScreen extends ConsumerWidget {
               status: status,
               priceLabel:
                   slotPriceLabel(price, b['currency'] as String? ?? 'eur'),
+              seats: (b['seats'] as num?)?.toInt() ?? 1,
               // `cancel_booking` accepts a confirmed booking too: a free
               // departure is confirmed the moment it is joined.
               onCancel: status == 'pending_payment' || status == 'confirmed'
@@ -96,6 +97,7 @@ class _BookingRow extends StatelessWidget {
     required this.date,
     required this.status,
     required this.priceLabel,
+    this.seats = 1,
     this.onCancel,
     this.onAlbum,
   });
@@ -105,6 +107,7 @@ class _BookingRow extends StatelessWidget {
   final DateTime? date;
   final String status;
   final String priceLabel;
+  final int seats;
   final VoidCallback? onCancel;
   final VoidCallback? onAlbum;
 
@@ -210,6 +213,15 @@ class _BookingRow extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (seats > 1) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        '×$seats seats',
+                        style: textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ],

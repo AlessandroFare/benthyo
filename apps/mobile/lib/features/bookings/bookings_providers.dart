@@ -102,3 +102,75 @@ Future<void> leaveWaitlist(String slotId) async {
     'p_user_id': me,
   });
 }
+
+/// A dive package or voucher the diver can spend on a booking.
+class DiverCredit {
+  const DiverCredit({
+    required this.id,
+    required this.label,
+    required this.kind,
+    required this.divesTotal,
+    required this.divesUsed,
+    this.operatorId,
+    this.expiresAt,
+  });
+
+  final String id;
+  final String label;
+  final String kind;
+  final int divesTotal;
+  final int divesUsed;
+  final String? operatorId;
+  final DateTime? expiresAt;
+
+  int get divesLeft => (divesTotal - divesUsed).clamp(0, divesTotal);
+
+  bool get usable {
+    if (divesLeft < 1) return false;
+    final expires = expiresAt;
+    if (expires == null) return true;
+    // `expires_at` is a date: still usable through that day.
+    return !expires.isBefore(DateTime.now());
+  }
+
+  factory DiverCredit.fromJson(Map<String, dynamic> json) => DiverCredit(
+        id: json['id'] as String,
+        label: json['label'] as String? ?? 'Package',
+        kind: json['kind'] as String? ?? 'package',
+        divesTotal: (json['dives_total'] as num?)?.toInt() ?? 0,
+        divesUsed: (json['dives_used'] as num?)?.toInt() ?? 0,
+        operatorId: json['operator_id'] as String?,
+        expiresAt: DateTime.tryParse(json['expires_at'] as String? ?? ''),
+      );
+}
+
+/// The diver's spendable packages and vouchers.
+final myCreditsProvider = FutureProvider<List<DiverCredit>>((ref) async {
+  final client = ref.watch(supabaseClientProvider);
+  final me = client.auth.currentUser?.id;
+  if (me == null) return const [];
+  final data = await client
+      .from('diver_credits')
+      .select()
+      .eq('user_id', me)
+      .order('created_at', ascending: false);
+  return (data as List)
+      .cast<Map<String, dynamic>>()
+      .map(DiverCredit.fromJson)
+      .toList();
+});
+
+/// Claim a centre's code. Throws the RPC's message when it is used or expired.
+Future<String> redeemCreditCode(String code) async {
+  final client = supabase;
+  final me = client.auth.currentUser?.id;
+  if (me == null) throw StateError('Sign in to redeem a code');
+  final data = await client.rpc<dynamic>(
+    'redeem_credit_code',
+    params: {'p_code': code.trim()},
+  );
+  final map = (data as Map).cast<String, dynamic>();
+  final error = map['error'] as String?;
+  if (error != null) throw StateError(error);
+  return map['label'] as String? ?? 'Package';
+}

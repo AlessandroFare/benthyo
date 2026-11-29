@@ -14,6 +14,7 @@ import {
   Settings,
   ShieldCheck,
   Store,
+  Ticket,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -42,6 +43,7 @@ const navGroups: {
       { to: "/customers", label: "Customers", icon: Users },
       { to: "/messages", label: "Messages", icon: MessageSquare },
       { to: "/slots", label: "Trip slots", icon: CalendarRange },
+      { to: "/packages", label: "Packages", icon: Ticket },
       { to: "/rental-gear", label: "Rental gear", icon: Package },
       { to: "/analytics", label: "Analytics", icon: BarChart3 },
     ],

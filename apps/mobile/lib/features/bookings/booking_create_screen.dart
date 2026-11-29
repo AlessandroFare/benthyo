@@ -25,6 +25,8 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
   bool _loading = false;
   String? _error;
   bool _joined = false;
+  int _seats = 1;
+  String? _creditId;
 
   /// A paid seat is held, not paid: the API returns a Stripe client secret and
   /// the webhook confirms it, but the app has no card entry yet.
@@ -50,7 +52,11 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
           'Authorization': 'Bearer $token',
           'Content-Type': 'application/json',
         },
-        body: jsonEncode({'slot_id': widget.slotId}),
+        body: jsonEncode({
+          'slot_id': widget.slotId,
+          'seats': _seats,
+          if (_creditId != null) 'credit_id': _creditId,
+        }),
       );
 
       if (res.statusCode >= 400) {
@@ -76,6 +82,52 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
     }
   }
 
+  Future<void> _redeemCode() async {
+    final controller = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Redeem a code'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(
+            labelText: 'Package or voucher code',
+          ),
+          onSubmitted: (value) => Navigator.pop(context, value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Redeem'),
+          ),
+        ],
+      ),
+    );
+    final trimmed = code?.trim() ?? '';
+    if (trimmed.isEmpty) return;
+    try {
+      final label = await redeemCreditCode(trimmed);
+      ref.invalidate(myCreditsProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$label added to your packages')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$error'.replaceFirst('Bad state: ', ''))),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -87,6 +139,21 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
       ref.watch(myBookingsProvider).valueOrNull ?? const [],
     ).contains(widget.slotId);
     final joined = _joined || alreadyBooked;
+
+    // Usable packages and vouchers; a credit caps the seats at its own dives.
+    final credits = [
+      for (final c in ref.watch(myCreditsProvider).valueOrNull ??
+          const <DiverCredit>[])
+        if (c.usable) c,
+    ];
+    DiverCredit? selectedCredit;
+    for (final c in credits) {
+      if (c.id == _creditId) selectedCredit = c;
+    }
+    final maxSeats = selectedCredit == null
+        ? 8
+        : selectedCredit.divesLeft.clamp(1, 8);
+    final seats = _seats.clamp(1, maxSeats);
 
     return AppScaffold(
       title: 'Join this dive',
@@ -156,6 +223,87 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                   child: const Text('View my bookings'),
                 )
               else ...[
+                // Seats: book the buddy pair or the family on one departure.
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: scheme.outline),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.groups_outlined, size: 20),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text('Seats', style: textTheme.titleSmall),
+                      ),
+                      IconButton(
+                        onPressed: seats > 1
+                            ? () => setState(() => _seats = seats - 1)
+                            : null,
+                        icon: const Icon(Icons.remove_circle_outline),
+                        tooltip: 'One fewer seat',
+                      ),
+                      Text('$seats', style: textTheme.titleMedium),
+                      IconButton(
+                        onPressed: seats < maxSeats
+                            ? () => setState(() => _seats = seats + 1)
+                            : null,
+                        icon: const Icon(Icons.add_circle_outline),
+                        tooltip: 'One more seat',
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                if (credits.isNotEmpty) ...[
+                  DropdownButtonFormField<String?>(
+                    initialValue: selectedCredit?.id,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Pay with a package or voucher',
+                    ),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('No — settle with the centre'),
+                      ),
+                      for (final c in credits)
+                        DropdownMenuItem<String?>(
+                          value: c.id,
+                          child: Text(
+                            '${c.label} · ${c.divesLeft} left',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      _creditId = value;
+                      var cap = 8;
+                      for (final c in credits) {
+                        if (c.id == value) cap = c.divesLeft.clamp(1, 8);
+                      }
+                      if (_seats > cap) _seats = cap;
+                    }),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _redeemCode,
+                    icon: const Icon(
+                      Icons.confirmation_number_outlined,
+                      size: 18,
+                    ),
+                    label: const Text('Redeem a package or voucher code'),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
                 if (_error != null) ...[
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.sm + 2),

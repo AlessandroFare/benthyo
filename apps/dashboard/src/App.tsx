@@ -58,6 +58,9 @@ const MarketplacePage = lazy(() =>
 const SlotsPage = lazy(() =>
   import("@/pages/bookings/SlotsPage").then((m) => ({ default: m.SlotsPage })),
 );
+const PackagesPage = lazy(() =>
+  import("@/pages/Packages").then((m) => ({ default: m.PackagesPage })),
+);
 const EmbedBookingPage = lazy(() =>
   import("@/pages/EmbedBooking").then((m) => ({ default: m.EmbedBookingPage })),
 );
@@ -282,6 +285,14 @@ export default function App() {
           element={
             <PageLoader>
               <SlotsPage />
+            </PageLoader>
+          }
+        />
+        <Route
+          path="packages"
+          element={
+            <PageLoader>
+              <PackagesPage />
             </PageLoader>
           }
         />

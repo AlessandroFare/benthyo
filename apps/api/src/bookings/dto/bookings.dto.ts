@@ -199,6 +199,18 @@ export class CreateBookingDto {
   @IsOptional()
   @IsString()
   diver_phone?: string;
+
+  @ApiPropertyOptional({ description: 'Seats to book on the departure (1-12)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  seats?: number;
+
+  @ApiPropertyOptional({ description: 'A package or voucher credit to pay the seats with' })
+  @IsOptional()
+  @IsUUID()
+  credit_id?: string;
 }
 
 export class CreateWaitlistDto {

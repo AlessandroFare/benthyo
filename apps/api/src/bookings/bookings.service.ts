@@ -261,6 +261,8 @@ export class BookingsService {
       p_diver_name: dto.diver_name ?? null,
       p_diver_email: dto.diver_email ?? null,
       p_diver_phone: dto.diver_phone ?? null,
+      p_seats: dto.seats ?? 1,
+      p_credit_id: dto.credit_id ?? null,
     });
 
     if (error) throw new BadRequestException(error.message);
