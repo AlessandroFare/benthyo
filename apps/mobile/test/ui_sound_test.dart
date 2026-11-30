@@ -1,0 +1,83 @@
+import 'package:benthyo/core/sound/app_sound.dart';
+import 'package:benthyo/core/sound/sheet_sound_observer.dart';
+import 'package:benthyo/core/sound/tap_sound_region.dart';
+import 'package:benthyo/core/widgets/ocean_card.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Audio and haptics cannot be heard in a widget test, so these assert the
+/// calls the app would make ([AppSound.debugOnPlay]).
+void main() {
+  late List<SoundMoment> played;
+
+  setUp(() {
+    played = <SoundMoment>[];
+    AppSound.debugOnPlay = played.add;
+  });
+  tearDown(() => AppSound.debugOnPlay = null);
+
+  testWidgets('a tapped OceanCard plays the tap moment', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OceanCard(onTap: () {}, child: const Text('card')),
+      ),
+    );
+
+    await tester.tap(find.text('card'));
+    await tester.pump();
+
+    expect(played, contains(SoundMoment.tap));
+  });
+
+  testWidgets('a modal sheet plays the open moment', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorObservers: [SheetSoundObserver()],
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              builder: (_) => const SizedBox(height: 100),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(played, contains(SoundMoment.open));
+  });
+
+  testWidgets('a marked toggle plays the toggle moment and not the tap',
+      (tester) async {
+    var value = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => TapSoundRegion(child: child!),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => MetaData(
+              metaData: const SoundToggleMarker(),
+              child: SwitchListTile(
+                title: const Text('question'),
+                value: value,
+                onChanged: (v) {
+                  AppSound.play(SoundMoment.toggle);
+                  setState(() => value = v);
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('question'));
+    await tester.pump();
+
+    expect(played, [SoundMoment.toggle]);
+  });
+}

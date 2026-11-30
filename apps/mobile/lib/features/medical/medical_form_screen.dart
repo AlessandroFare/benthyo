@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/config/api_config.dart';
+import '../../core/sound/app_sound.dart';
+import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -122,10 +124,16 @@ class _MedicalFormScreenState extends ConsumerState<MedicalFormScreen> {
               ...questions.map((q) {
                 final map = q as Map<String, dynamic>;
                 final id = map['id'] as String;
-                return SwitchListTile(
-                  title: Text(map['text'] as String? ?? id),
-                  value: _answers[id] ?? false,
-                  onChanged: (v) => setState(() => _answers[id] = v),
+                return MetaData(
+                  metaData: const SoundToggleMarker(),
+                  child: SwitchListTile(
+                    title: Text(map['text'] as String? ?? id),
+                    value: _answers[id] ?? false,
+                    onChanged: (v) {
+                      AppSound.play(SoundMoment.toggle);
+                      setState(() => _answers[id] = v);
+                    },
+                  ),
                 );
               }),
               if (hasYes)

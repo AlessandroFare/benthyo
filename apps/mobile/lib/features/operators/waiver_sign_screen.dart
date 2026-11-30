@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/config/api_config.dart';
+import '../../core/sound/app_sound.dart';
+import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -130,11 +132,17 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
                         labelText: 'Full legal name',
                       ),
                     ),
-                    CheckboxListTile(
-                      value: _agreed,
-                      onChanged: (v) => setState(() => _agreed = v ?? false),
-                      title: const Text('I have read and agree to this waiver'),
-                      contentPadding: EdgeInsets.zero,
+                    MetaData(
+                      metaData: const SoundToggleMarker(),
+                      child: CheckboxListTile(
+                        value: _agreed,
+                        onChanged: (v) {
+                          AppSound.play(SoundMoment.toggle);
+                          setState(() => _agreed = v ?? false);
+                        },
+                        title: const Text('I have read and agree to this waiver'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     FilledButton(

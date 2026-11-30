@@ -511,11 +511,11 @@ class _ResultPage extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Text(
             footnote,
-            style: text.bodySmall?.copyWith(color: AppColors.ink3),
+            style: text.bodySmall?.copyWith(color: AppColors.ink2),
           ),
           Text(
             'Sound effects are on. Turn them off any time in Settings → Sounds.',
-            style: text.bodySmall?.copyWith(color: AppColors.ink3),
+            style: text.bodySmall?.copyWith(color: AppColors.ink2),
           ),
           TextButton(
             onPressed: onSecondary,

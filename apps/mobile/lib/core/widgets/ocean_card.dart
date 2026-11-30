@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../sound/app_sound.dart';
 import '../theme/app_theme.dart';
 
 /// Pressable card with a subtle scale-down micro-interaction on tap,
@@ -42,7 +43,9 @@ class _OceanCardState extends State<OceanCard> {
 
   void _activate() {
     if (widget.onTap == null) return;
-    HapticFeedback.selectionClick();
+    // The root tap region skips a GestureDetector (no Semantics onTap), so the
+    // card plays the tap moment itself, haptic included.
+    AppSound.play(SoundMoment.tap);
     widget.onTap!.call();
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../sound/sheet_sound_observer.dart';
 import 'page_transitions.dart';
 
 import '../../features/auth/auth_providers.dart';
@@ -59,6 +60,7 @@ import '../../features/challenges/challenges_screen.dart';
 import '../supabase/supabase_client.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
+final _sheetSoundObserver = SheetSoundObserver();
 
 /// Target of a shared link, held in memory while auth settles: the router
 /// re-resolves the original route after the auth check and drops the query
@@ -76,6 +78,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
+    // Every modal sheet sounds its own "open" moment, wherever it is shown.
+    observers: [_sheetSoundObserver],
     initialLocation: '/',
     refreshListenable: _RouterRefresh(ref),
     redirect: (context, state) async {

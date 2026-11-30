@@ -10,6 +10,7 @@ import '../../core/models/operator.dart';
 import '../../core/models/training.dart';
 import '../../core/offline/guest_dive_drafts.dart';
 import '../../core/settings/units.dart';
+import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -817,6 +818,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
         ref.invalidate(diveLogProvider(editing.id));
         ref.invalidate(diveLogSkillsProvider(editing.id));
         ref.invalidate(diveLogVerificationProvider(editing.id));
+        AppSound.play(SoundMoment.success);
         if (!mounted) return;
         if (context.canPop()) {
           context.pop();
@@ -841,6 +843,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
       }
       ref.invalidate(diveLogsProvider);
       if (!mounted) return;
+      AppSound.play(SoundMoment.success);
       await showSounding(
         context,
         depthM: _maxDepthM.round(),
@@ -856,6 +859,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
         readyToSubmit ? '/dive-logs/${created.id}/submit' : '/dive-logs',
       );
     } catch (e) {
+      AppSound.play(SoundMoment.error);
       setState(() => _errors = {'general': e.toString()});
     } finally {
       if (mounted) setState(() => _loading = false);

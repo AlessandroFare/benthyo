@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/dive_site_filters.dart';
 import '../../../core/models/enums.dart';
 import '../../../core/settings/units.dart';
+import '../../../core/sound/app_sound.dart';
+import '../../../core/sound/tap_sound_region.dart';
 import '../../../core/theme/app_theme.dart';
 import '../dive_sites_providers.dart';
 
@@ -247,21 +249,27 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                         ],
                       ),
                     ),
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'Verified sites only',
-                        style: TextStyle(color: AppColors.chartInk),
+                    MetaData(
+                      metaData: const SoundToggleMarker(),
+                      child: SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                          'Verified sites only',
+                          style: TextStyle(color: AppColors.chartInk),
+                        ),
+                        subtitle: const Text(
+                          'Hide sites that have not been verified by an editor',
+                          style: TextStyle(color: AppColors.chartInk3),
+                        ),
+                        activeThumbColor: AppColors.data,
+                        value: _draft.verifiedOnly,
+                        onChanged: (v) {
+                          AppSound.play(SoundMoment.toggle);
+                          setState(() {
+                            _draft = _draft.copyWith(verifiedOnly: v);
+                          });
+                        },
                       ),
-                      subtitle: const Text(
-                        'Hide sites that have not been verified by an editor',
-                        style: TextStyle(color: AppColors.chartInk3),
-                      ),
-                      activeThumbColor: AppColors.data,
-                      value: _draft.verifiedOnly,
-                      onChanged: (v) => setState(() {
-                        _draft = _draft.copyWith(verifiedOnly: v);
-                      }),
                     ),
                     const SizedBox(height: 96),
                   ],

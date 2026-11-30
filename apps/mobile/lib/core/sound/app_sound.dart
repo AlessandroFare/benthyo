@@ -55,9 +55,17 @@ class AppSound {
     }
   }
 
+  /// Test-only hook: records the moment a call would play. Audio and haptics
+  /// cannot be observed in a widget test, so tests assert this instead.
+  @visibleForTesting
+  static void Function(SoundMoment moment)? debugOnPlay;
+
   /// Plays the sound for [moment] and its matching haptic. Safe to call before
   /// [init] (it just does nothing) and synchronous, so taps stay on time.
-  static void play(SoundMoment moment) => instance._play(moment);
+  static void play(SoundMoment moment) {
+    debugOnPlay?.call(moment);
+    instance._play(moment);
+  }
 
   static Future<void> setEnabled(bool value) => instance._setEnabled(value);
 
