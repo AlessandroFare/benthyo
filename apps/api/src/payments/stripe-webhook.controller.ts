@@ -1,9 +1,9 @@
 import {
-  Body,
   Controller,
   Headers,
   HttpCode,
   Post,
+  RawBodyRequest,
   Req,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -35,10 +35,9 @@ export class StripeWebhookController {
   @HttpCode(200)
   @ApiOperation({ summary: 'Stripe webhook receiver' })
   async webhook(
-    @Req() req: Request,
+    @Req() req: RawBodyRequest<Request>,
     @Headers('stripe-signature') signature: string,
-    @Body() rawBody: Buffer,
   ) {
-    return this.stripe.handleWebhook(req, signature, rawBody);
+    return this.stripe.handleWebhook(req.rawBody, signature);
   }
 }

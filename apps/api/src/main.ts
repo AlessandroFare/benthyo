@@ -4,6 +4,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import * as Sentry from '@sentry/nestjs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AppModule } from './app.module';
+import { APP_OPTIONS } from './app-options';
 
 async function bootstrap(): Promise<void> {
   const nodeEnv = process.env['NODE_ENV'] ?? 'development';
@@ -32,7 +33,7 @@ async function bootstrap(): Promise<void> {
     });
   }
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, APP_OPTIONS);
 
   // Break-In: the API answered with no security headers and advertised its
   // stack. frame-ancestors only (not a full CSP) so Swagger at /api/docs keeps

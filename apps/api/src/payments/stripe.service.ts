@@ -35,9 +35,8 @@ export class StripeService {
    * handler. Returns 200 on success, 4xx on signature failure.
    */
   async handleWebhook(
-    _req: unknown,
+    rawBody: Buffer | undefined,
     signature: string | undefined,
-    rawBody: Buffer,
   ): Promise<{ received: true; event_type: string }> {
     if (!this.stripe) {
       throw new BadRequestException('Stripe is not configured');
@@ -47,6 +46,9 @@ export class StripeService {
     }
     if (!this.webhookSecret) {
       throw new BadRequestException('Webhook secret not configured');
+    }
+    if (!rawBody || rawBody.length === 0) {
+      throw new BadRequestException('Missing raw request body');
     }
     let event: Stripe.Event;
     try {
