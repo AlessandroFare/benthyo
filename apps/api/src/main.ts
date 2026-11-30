@@ -54,10 +54,10 @@ async function bootstrap(): Promise<void> {
     next();
   });
 
-  // DD-2.23: CORS hard-fail in production. The previous version fell
-  // back to `origin: true` (credentialed CORS reflection) when neither
-  // CORS_ORIGIN nor API_CORS_ORIGIN was set, which is a well-known
-  // footgun. Production must explicitly opt in to a list of origins.
+  // DD-2.23: CORS hard-fail in production. The previous version reflected
+  // any caller's origin with credentials allowed when neither CORS_ORIGIN
+  // nor API_CORS_ORIGIN was set, which is a well-known footgun. Production
+  // must explicitly opt in to a list of origins.
   const corsOrigin =
     (process.env['CORS_ORIGIN']?.trim() || process.env['API_CORS_ORIGIN'])?.split(',');
   if (nodeEnv === 'production' && (!corsOrigin || corsOrigin.length === 0)) {
