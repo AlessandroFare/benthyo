@@ -479,6 +479,8 @@ and applied to the live database, or dismissed with a reason.
 | B-6 | High | `critter_group_site_counts` was a view without `security_invoker`; it read its base tables as the owner. All source tables are public-read so nothing leaked, but the flag was missing. | Migration 120: `ALTER VIEW ... SET (security_invoker = true)`. |
 | B-7 | Low | The API answered with no security headers and advertised `X-Powered-By: Express`. | `apps/api/src/main.ts`: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Strict-Transport-Security`, and `Content-Security-Policy: frame-ancestors 'none'` (no full CSP so Swagger at `/api/docs` keeps working); `x-powered-by` disabled. |
 | B-8 | Low | `flutter.js.map` was published at `https://benthyo-app.pages.dev/flutter.js.map` (engine source). | Removed `*.map` from the bundle before deploy and documented the step in `apps/mobile/README.md`. The file is gone from the deployment; the edge cache still holds the old copy until its 7-day TTL expires. |
+| B-9 | High | `operators_insert_auth` lets any authenticated user register an operator, and `prevent_subscription_self_upgrade` guarded `UPDATE` only. A caller could `INSERT` an operator with `subscription_tier = 'pro'` / `subscription_status = 'active'` and start on a paid plan for free. | `supabase/migrations/122_operator_insert_subscription_defaults.sql`: a `BEFORE INSERT` trigger forces `free` / `trialing` for everyone but the service role and `subscription_admin`. |
+| B-10 | Medium | The v1 medical RPCs (`medical_form_submissions_decrypted`, `my_medical_submissions_decrypted`, `submit_medical_form`) derive their key from the GUC / the public dev fallback and were callable by `anon`. They fail today with a return-type mismatch, but a later fix would hand out ciphertext decryptable with the public key. | `supabase/migrations/123_medical_v1_rpc_lockdown.sql`: service role only. The v2 wrappers the API uses are untouched. |
 
 Also revoked in migration 120: the maintenance RPCs `run_pgvector_reindex`,
 `refresh_site_verification`, `refresh_species_dive_site_stats`,
@@ -529,6 +531,12 @@ until the statement timeout).
 - **`set_operator_subscription` has never worked.** It assigns a `text`
   parameter to the `subscription_tier` enum column without a cast, so every
   call fails with `42804` — including the Stripe webhook path.
+- **The decrypted medical read is broken.** `my_medical_submissions_decrypted_v2`
+  returns `bytea` where the declared column is `jsonb`
+  (`42P13: Final statement returns bytea instead of jsonb at column 10`), so
+  `/medical/submissions` cannot return answers. No submissions exist yet, so
+  nothing is lost; fix the `RETURNS TABLE` declaration or cast the answer
+  column in a follow-up migration.
 - **The demo account is a moderator.** `demo@benthyo.com` has
   `taxonomy_expert = true`, and its password is public in the app, so anyone
   using the demo can approve corrections/site suggestions/listing claims and
