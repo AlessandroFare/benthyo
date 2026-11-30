@@ -145,25 +145,29 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer> {
 
   Marker _markerFor(List<ClusterMarker> items, LatLng point) {
     final count = items.length;
-    final isCluster = count > 1;
-    final selected = !isCluster && items.first.id == widget.selectedId;
-    // A cluster box is its bubble, with a thumb-sized floor; the single dot
-    // keeps a 44 px target even though it draws at 15 px.
-    final size = selected ? 64.0 : (isCluster && count >= 200 ? 48.0 : 44.0);
+    if (count > 1) {
+      final size = count >= 200 ? 48.0 : 44.0;
+      return Marker(
+        width: size,
+        height: size,
+        point: point,
+        child: _ClusterBubble(
+          cluster: _Cluster(items),
+          onTap: () => widget.onClusterTap(items),
+        ),
+      );
+    }
+    final item = items.first;
     return Marker(
-      width: size,
-      height: size,
+      // Wider than the dot so the name has room above it; the dot stays on the
+      // coordinate because the marker box is centre-aligned.
+      width: 160,
+      height: 72,
       point: point,
-      child: _ClusterBubble(
-        cluster: _Cluster(items),
-        selected: selected,
-        onTap: () {
-          if (isCluster) {
-            widget.onClusterTap(items);
-          } else {
-            widget.onMarkerTap(items.first);
-          }
-        },
+      child: _SingleMarkerCell(
+        marker: item,
+        selected: item.id == widget.selectedId,
+        onTap: () => widget.onMarkerTap(item),
       ),
     );
   }
@@ -242,12 +246,17 @@ class ClusterMarker {
     this.label,
     this.siteType,
     this.depthM,
+    this.isCentre = false,
   });
   final String id;
   final LatLng point;
   final String? label;
   final SiteType? siteType;
   final double? depthM;
+
+  /// A dive centre pin: it has no site type or depth, and tapping it opens the
+  /// centre page instead of the site preview sheet.
+  final bool isCentre;
 }
 
 class _Cluster {
@@ -260,14 +269,9 @@ class _Cluster {
 }
 
 class _ClusterBubble extends StatefulWidget {
-  const _ClusterBubble({
-    required this.cluster,
-    required this.onTap,
-    this.selected = false,
-  });
+  const _ClusterBubble({required this.cluster, required this.onTap});
   final _Cluster cluster;
   final VoidCallback onTap;
-  final bool selected;
 
   @override
   State<_ClusterBubble> createState() => _ClusterBubbleState();
@@ -309,9 +313,8 @@ class _ClusterBubbleState extends State<_ClusterBubble>
   Widget build(BuildContext context) {
     final c = widget.cluster;
     final first = c.items.first;
-    final label = c.isCluster
-        ? '${c.count} dive sites. Tap to zoom in.'
-        : '${first.label ?? 'Dive site'}. ${first.siteType?.label ?? ''}';
+    final kindPlural = first.isCentre ? 'dive centres' : 'dive sites';
+    final label = '${c.count} $kindPlural. Tap to zoom in.';
 
     return Semantics(
       button: true,
@@ -327,13 +330,99 @@ class _ClusterBubbleState extends State<_ClusterBubble>
             scale: _scale.value,
             child: child,
           ),
-          child: c.isCluster
-              ? _ClusterStamp(count: c.count)
-              : _SingleMarker(
-                  siteType: first.siteType,
-                  depthM: first.depthM,
-                  selected: widget.selected,
+          child: _ClusterStamp(count: c.count),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Single-site marker cell (dot plus its name) ───────────────────────────────
+
+/// One sounding with its name above it. The label is what turns a lone blue
+/// speck into a place; it only appears at the zoom where markers stop being
+/// clustered.
+class _SingleMarkerCell extends StatelessWidget {
+  const _SingleMarkerCell({
+    required this.marker,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ClusterMarker marker;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = marker.label;
+    return Semantics(
+      button: true,
+      label: marker.siteType != null
+          ? '${label ?? 'Dive site'}. ${marker.siteType!.label}'
+          : label ?? 'Dive site',
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (label != null && label.isNotEmpty)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              // The name is decoration: taps belong to the dot, so neighbouring
+              // labels never swallow a pin's tap.
+              child: IgnorePointer(
+                child: Center(child: _MarkerLabel(text: label)),
+              ),
+            ),
+          GestureDetector(
+            // The visible fix is 15px; the tap target is 44px and sits only on
+            // the dot, so two pins one cell apart never share a hit box.
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(
+                child: _SingleMarker(
+                  siteType: marker.siteType,
+                  depthM: marker.depthM,
+                  selected: selected,
                 ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MarkerLabel extends StatelessWidget {
+  const _MarkerLabel({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 150),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: const Color(0xFF041820).withValues(alpha: 0.84),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.data.withValues(alpha: 0.28)),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 10.5,
+          height: 1.2,
+          fontWeight: FontWeight.w600,
+          color: AppColors.chartInk,
         ),
       ),
     );

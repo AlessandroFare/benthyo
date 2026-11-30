@@ -190,6 +190,32 @@
   function siteSource(row) { return sourceLabel(row[11]); }
   function opSource(row) { return sourceLabel(row[6]); }
 
+  /// A claimed centre can publish a way to reach it. Each one becomes a real
+  /// link: mail, dial, the site, and a map search for the address. The landing
+  /// snapshot appends these at [9..12] so every existing row index holds.
+  function centreContact(row) {
+    var items = [];
+    if (row[9]) {
+      items.push('<dt>Email</dt><dd><a href="mailto:' + esc(row[9]) + '">' + esc(row[9]) + '</a></dd>');
+    }
+    if (row[10]) {
+      var tel = String(row[10]).replace(/[^+0-9]/g, '');
+      items.push('<dt>Phone</dt><dd><a href="tel:' + esc(tel) + '">' + esc(row[10]) + '</a></dd>');
+    }
+    if (row[11]) {
+      var site = String(row[11]);
+      var href = /^https?:\/\//i.test(site) ? site : 'https://' + site;
+      items.push('<dt>Website</dt><dd><a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(site) + '</a></dd>');
+    }
+    if (row[12]) {
+      var maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(row[12]);
+      items.push('<dt>Address</dt><dd><a href="' + esc(maps) + '" target="_blank" rel="noopener">' + esc(row[12]) + '</a></dd>');
+    }
+    return items.length
+      ? '<h2 class="hub-sub">Contact</h2><dl class="facts">' + items.join('') + '</dl>'
+      : '';
+  }
+
   // --------------------------------------------------------------------- map
 
   function tile(map, kind) {
@@ -274,9 +300,12 @@
       fillOpacity: 1,
       renderer: renderer,
     });
-    m.on('mouseover', function () {
-      if (!m.getTooltip()) m.bindTooltip(row[2], { direction: 'top', offset: [0, -8], className: 'pin-tip' });
-      m.openTooltip();
+    m.bindTooltip(row[2], {
+      permanent: true,
+      direction: 'top',
+      offset: [0, -6],
+      className: 'pin-label',
+      opacity: 0.92,
     });
     m.on('popupopen', function () { m.setStyle({ color: '#7ad6d0', weight: 3 }); });
     m.on('popupclose', function () { m.setStyle({ color: '#eef4f3', weight: 2 }); });
@@ -679,6 +708,7 @@
       '<dt>Country</dt><dd>' + esc(countryName(row[4])) + '</dd>' +
       '<dt>Coordinates</dt><dd>' + row[0].toFixed(3) + ', ' + row[1].toFixed(3) + '</dd>' +
       '<dt>Source</dt><dd>' + esc(opSource(row)) + '</dd></dl>' +
+      centreContact(row) +
       '<p class="prov">This listing comes from ' + esc(opSource(row)) + ' and is shown with its source. ' +
       'Benthyo does not claim it as its own' + (row[7] ? '. It has not been claimed by the business yet' : '') + '. ' +
       'Run this centre? <a href="/support">Tell us</a>.</p></section>' +

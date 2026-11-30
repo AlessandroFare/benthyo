@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/models/enums.dart';
 import '../../core/supabase/supabase_client.dart';
@@ -57,11 +58,11 @@ class OperatorDetailScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  const Spacer(),
+                  _FollowCentre(operatorId: operatorId),
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
-              _FollowCentre(operatorId: operatorId, operatorName: op.name),
-              const SizedBox(height: AppSpacing.sm),
               _MessageCentre(operatorId: operatorId, operatorName: op.name),
               if (op.description != null) ...[
                 const SizedBox(height: AppSpacing.md),
@@ -89,16 +90,33 @@ class OperatorDetailScreen extends ConsumerWidget {
               ],
               if (op.address != null)
                 _ContactRow(
-                    icon: Icons.location_on_outlined, text: op.address!),
+                  icon: Icons.location_on_outlined,
+                  text: op.address!,
+                  uri: Uri.https('www.google.com', '/maps/search/', {
+                    'api': '1',
+                    'query': op.address!,
+                  }),
+                ),
               if (op.email != null)
-                _ContactRow(icon: Icons.email_outlined, text: op.email!),
+                _ContactRow(
+                  icon: Icons.email_outlined,
+                  text: op.email!,
+                  uri: Uri(scheme: 'mailto', path: op.email!),
+                ),
               if (op.phone != null)
-                _ContactRow(icon: Icons.phone_outlined, text: op.phone!),
+                _ContactRow(
+                  icon: Icons.phone_outlined,
+                  text: op.phone!,
+                  uri: Uri(
+                    scheme: 'tel',
+                    path: op.phone!.replaceAll(RegExp(r'[^+0-9]'), ''),
+                  ),
+                ),
               if (op.website != null)
                 _ContactRow(
                   icon: Icons.language_outlined,
                   text: op.website!,
-                  selectable: true,
+                  uri: _websiteUri(op.website!),
                 ),
               const SizedBox(height: AppSpacing.lg),
               _Updates(operatorId: operatorId),
@@ -114,10 +132,9 @@ class OperatorDetailScreen extends ConsumerWidget {
 
 /// Follow a centre: new trips land in your notifications, one tap to stop.
 class _FollowCentre extends ConsumerWidget {
-  const _FollowCentre({required this.operatorId, required this.operatorName});
+  const _FollowCentre({required this.operatorId});
 
   final String operatorId;
-  final String operatorName;
 
   Future<void> _toggle(
     BuildContext context,
@@ -149,19 +166,31 @@ class _FollowCentre extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          '$followers ${followers == 1 ? 'follower' : 'followers'}',
-          style: textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        const SizedBox(width: AppSpacing.sm),
+        if (followers > 0) ...[
+          Text(
+            '$followers ${followers == 1 ? 'follower' : 'followers'}',
+            style: textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+        ],
         OutlinedButton.icon(
           onPressed: () => _toggle(context, ref, following),
           icon: Icon(
             following ? Icons.notifications_active : Icons.notifications_none,
-            size: 18,
+            size: 15,
           ),
           label: Text(following ? 'Following' : 'Follow'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 34),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.compact,
+            textStyle: textTheme.labelMedium,
+          ),
         ),
       ],
     );
@@ -523,21 +552,52 @@ class _ClaimNote extends StatelessWidget {
   }
 }
 
+/// Normalise a centre's website into something `launchUrl` can open. The
+/// listing may store "example.com" without a scheme.
+Uri _websiteUri(String value) {
+  final trimmed = value.trim();
+  final hasScheme = RegExp(r'^https?://', caseSensitive: false).hasMatch(trimmed);
+  final parsed = Uri.tryParse(hasScheme ? trimmed : 'https://$trimmed');
+  return parsed ?? Uri.https('www.google.com', '/search/', {'q': value});
+}
+
 class _ContactRow extends StatelessWidget {
   const _ContactRow({
     required this.icon,
     required this.text,
-    this.selectable = false,
+    this.uri,
   });
 
   final IconData icon;
   final String text;
-  final bool selectable;
+
+  /// Tapping the row opens this: mail, dial, the site, or a map search.
+  final Uri? uri;
+
+  Future<void> _open(BuildContext context) async {
+    final target = uri;
+    if (target == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final opened =
+          await launchUrl(target, mode: LaunchMode.externalApplication);
+      if (!opened) {
+        messenger.showSnackBar(SnackBar(content: Text('No app can open $text')));
+      }
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not open $text')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final linkStyle = textTheme.bodyMedium?.copyWith(
+      color: scheme.primary,
+      decoration: TextDecoration.underline,
+      decorationColor: scheme.primary.withValues(alpha: 0.45),
+    );
     return Container(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
       decoration: BoxDecoration(
@@ -549,13 +609,22 @@ class _ContactRow extends StatelessWidget {
           Icon(icon, size: 18, color: scheme.onSurfaceVariant),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
-            child: selectable
-                ? SelectableText(
-                    text,
-                    style: textTheme.bodyMedium,
-                  )
-                : Text(text, style: textTheme.bodyMedium),
+            child: uri == null
+                ? Text(text, style: textTheme.bodyMedium)
+                : InkWell(
+                    onTap: () => _open(context),
+                    child: Text(text, style: linkStyle),
+                  ),
           ),
+          if (uri != null)
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.xs),
+              child: Icon(
+                Icons.open_in_new,
+                size: 14,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
         ],
       ),
     );

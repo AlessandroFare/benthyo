@@ -7,7 +7,8 @@
  *
  * Row shapes (arrays, kept small on purpose):
  *   site     [lat, lng, name, slug, country, region, type, depthMin, depthMax, status, verified, source]
- *   operator [lat, lng, name, slug, country, type, source, unclaimed]
+ *   operator [lat, lng, name, slug, country, type, source, unclaimed, uid,
+ *             email, phone, website, address]
  *   species  [id, scientific, common, commonIt, commonEs, image, conservation, family,
  *             depthMin, depthMax, lengthCm, imageSource, imageAttribution, imageLicense]
  */
@@ -252,11 +253,16 @@
     });
     marker._row = row;
     marker._kind = kind;
-    // The tooltip is built on first hover: 50k bound tooltips is a lot of
-    // objects for a phone to hold before anyone points at one.
-    marker.on('mouseover', function () {
-      if (!marker.getTooltip()) marker.bindTooltip(row[2], { direction: 'top', offset: [0, -8], className: 'pin-tip' });
-      marker.openTooltip();
+    // The name rides above every point that is drawn on its own. Markers that
+    // are folded into a cluster are removed from the map, so Leaflet closes
+    // their permanent tooltip too: the label appears exactly at the zoom where
+    // a single dot stops being self-explanatory.
+    marker.bindTooltip(row[2], {
+      permanent: true,
+      direction: 'top',
+      offset: [0, -6],
+      className: 'pin-label',
+      opacity: 0.92,
     });
     marker.on('popupopen', function () { marker.setStyle({ color: '#7ad6d0', weight: 3 }); });
     marker.on('popupclose', function () { marker.setStyle({ color: '#eef4f3', weight: 2 }); });
@@ -403,6 +409,39 @@
     var rows = state.kinds[kind].rows;
     if (kind === 'operators' || state.depth === 'all') return rows;
     return rows.filter(depthOk);
+  }
+
+  // The rows the side panel is actually showing: depth band plus the search
+  // term. The map is fitted to these, so a filter moves the chart to the
+  // answer instead of leaving the diver to hunt for it.
+  function matchedRows(kind, q) {
+    var rows = state.kinds[kind].rows;
+    var matcher = kind === 'operators' ? matchesOperator : matchesSite;
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      if (!depthOk(rows[i])) continue;
+      if (q && !matcher(rows[i], q)) continue;
+      out.push(rows[i]);
+    }
+    return out;
+  }
+
+  // Fit the chart to the filtered points. One point opens at street level, a
+  // handful at regional level, and a worldwide search zooms out until all of
+  // them fit. Nothing filtered (no query, no depth band) leaves the camera
+  // where the diver put it.
+  function fitToMatches(kind) {
+    if (kind === 'species') return;
+    if (!state.query && state.depth === 'all') return;
+    var rows = matchedRows(kind, state.query);
+    if (!rows.length) return;
+    var bounds = L.latLngBounds(rows.map(function (r) { return [r[0], r[1]]; }));
+    if (!bounds.isValid()) return;
+    state.map.fitBounds(bounds, {
+      padding: [46, 46],
+      maxZoom: rows.length === 1 ? 11 : 9,
+      animate: true,
+    });
   }
 
   function renderGroups(kind) {
@@ -700,6 +739,7 @@
       state.limit = 80;
       state.allGroups = false;
       renderPanel();
+      fitToMatches(state.tab);
     });
 
     var debounce;
@@ -711,6 +751,7 @@
         state.limit = 80;
         state.allGroups = false;
         renderPanel();
+        fitToMatches(state.tab);
       }, 180);
     });
 
@@ -724,6 +765,7 @@
         });
         applyDepthFilter();
         renderPanel();
+        fitToMatches(state.tab);
       });
     });
 

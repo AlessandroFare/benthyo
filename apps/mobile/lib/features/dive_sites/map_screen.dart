@@ -23,6 +23,7 @@ import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/main_navigation.dart';
+import '../operators/operators_providers.dart';
 import 'dive_sites_providers.dart';
 import 'map_explore_providers.dart';
 import '../species/species_providers.dart';
@@ -72,6 +73,14 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   Object? _pointsError;
   /// True when the points on screen came from the offline catalogue.
   bool _pointsOffline = false;
+
+  /// Explore charts either the dive sites or the dive centres. Only one
+  /// dataset is on the map at a time, so the two never read as one layer.
+  bool _showCentres = false;
+  bool _centresLoading = false;
+  Object? _centresError;
+  List<ClusterMarker> _centreMarkers = const [];
+  List<ClusterMarker> _centreVisible = const [];
 
   /// The filter set the current points answer. The catalogue is loaded once
   /// and clustered on the device, so only a filter change asks again.
@@ -157,10 +166,17 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   void _onSearchChanged() {
     final q = _searchController.text.trim();
     if (q == _query) return;
-    setState(() => _query = q);
+    setState(() {
+      _query = q;
+      if (_showCentres) _filterCentres();
+    });
+    if (_showCentres) {
+      if (q.isNotEmpty) _fitToMarkers(_centreVisible);
+      return;
+    }
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 300), () {
-      if (!mounted) return;
+      if (!mounted || _showCentres) return;
       final filters = ref.read(diveSiteFiltersProvider);
       ref.read(diveSiteFiltersProvider.notifier).state = q.isEmpty
           ? filters.copyWith(clearQuery: true)
@@ -282,20 +298,21 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       final result =
           await ref.read(diveSitesRepositoryProvider).fetchAllMapPoints(filters);
       if (!mounted || seq != _loadSeq) return;
+      final markers = [
+        for (final point in result.points)
+          ClusterMarker(
+            id: point.id ?? '',
+            point: point.location,
+            label: point.name,
+            siteType: point.siteType,
+            depthM: point.depthMax?.toDouble(),
+          ),
+      ];
       setState(() {
         _points = result.points;
         // Built once per load: the layer indexes it and must not see a new
         // list on every frame, or it would re-project 50k points each build.
-        _markers = [
-          for (final point in result.points)
-            ClusterMarker(
-              id: point.id ?? '',
-              point: point.location,
-              label: point.name,
-              siteType: point.siteType,
-              depthM: point.depthMax?.toDouble(),
-            ),
-        ];
+        _markers = markers;
         _total = result.total;
         _pointsOffline = result.offline;
         _pointsLoading = false;
@@ -311,6 +328,94 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       // A failed or superseded load must not block the next attempt.
       if (seq == _loadSeq) _loadingFilters = null;
     }
+  }
+
+  /// A filter is a place the diver asked to see: once its points land, move the
+  /// chart onto them. Clearing every filter leaves the camera where the diver
+  /// put it.
+  Future<void> _reloadAndFit(DiveSiteFilters next) async {
+    await _loadPoints();
+    if (!mounted || _showCentres || next.isEmpty) return;
+    _fitToMarkers(_markers);
+  }
+
+  /// Moves the camera so every given pin is on screen: one point opens at street
+  /// level, a country at regional level, a worldwide result at the globe.
+  void _fitToMarkers(List<ClusterMarker> markers) {
+    if (!_mapReady || markers.isEmpty) return;
+    _mapController.fitCamera(
+      CameraFit.bounds(
+        bounds: LatLngBounds.fromPoints(
+          [for (final marker in markers) marker.point],
+        ),
+        padding: const EdgeInsets.all(64),
+        maxZoom: markers.length == 1 ? 11 : 9,
+      ),
+    );
+  }
+
+  /// Centre pins load lazily, the first time the diver flips the chart over.
+  Future<void> _loadCentres() async {
+    if (_centreMarkers.isNotEmpty || _centresLoading) return;
+    setState(() {
+      _centresLoading = true;
+      _centresError = null;
+    });
+    try {
+      final points = await ref.read(operatorMapPointsProvider.future);
+      if (!mounted) return;
+      setState(() {
+        _centreMarkers = [
+          for (final point in points)
+            ClusterMarker(
+              id: point.id,
+              point: point.location,
+              label: point.name,
+              isCentre: true,
+            ),
+        ];
+        _centresLoading = false;
+        _filterCentres();
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _centresLoading = false;
+        _centresError = error;
+      });
+    }
+  }
+
+  /// The search field filters the centre pins by name, in place.
+  void _filterCentres() {
+    final q = _query.trim().toLowerCase();
+    _centreVisible = q.isEmpty
+        ? _centreMarkers
+        : [
+            for (final marker in _centreMarkers)
+              if ((marker.label ?? '').toLowerCase().contains(q)) marker,
+          ];
+  }
+
+  void _toggleDataset(bool centres) {
+    if (centres == _showCentres) return;
+    _searchDebounce?.cancel();
+    _searchFocus.unfocus();
+    setState(() {
+      _showCentres = centres;
+      _selectedSite = null;
+      _query = '';
+      _filterCentres();
+    });
+    _searchController.clear();
+    // The field is now empty, so the site query it drove must be too, or the
+    // chart would come back filtered by a search the diver can no longer see.
+    final filters = ref.read(diveSiteFiltersProvider);
+    if (filters.query.isNotEmpty) {
+      ref.read(diveSiteFiltersProvider.notifier).state =
+          filters.copyWith(clearQuery: true);
+    }
+    if (centres) unawaited(_loadCentres());
   }
 
   void _selectSite(DiveSite site) {
@@ -447,7 +552,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     // New filters mean new points, even though the camera has not moved. The
     // chart stays as it is until they arrive; it is never gated on a request.
     ref.listen(diveSiteFiltersProvider, (previous, next) {
-      if (previous != next) unawaited(_loadPoints());
+      if (previous != next) unawaited(_reloadAndFit(next));
     });
     final online = ref.watch(isOnlineStreamProvider).valueOrNull;
     // The chart comes from the offline catalogue when there is no network or
@@ -481,7 +586,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
     // The suggestion panel owns the search until the diver picks a term,
     // so the chip row steps aside while it is open.
-    final showSuggestions = _searchFocus.hasFocus && _query.isEmpty;
+    final showSuggestions =
+        !_showCentres && _searchFocus.hasFocus && _query.isEmpty;
+    final markers = _showCentres ? _centreVisible : _markers;
 
     return Scaffold(
       backgroundColor: AppColors.backgroundDark,
@@ -560,7 +667,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     error: (_, __) => const SizedBox.shrink(),
                   ),
                   MarkerClusterLayer(
-                    markers: _markers,
+                    markers: markers,
                     selectedId: _selectedSite?.id,
                     onClusterTap: (items) {
                       // Fit the group rather than jumping to a fixed zoom: a
@@ -576,6 +683,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       );
                     },
                     onMarkerTap: (marker) {
+                      if (_showCentres) {
+                        context.push('/operators/${marker.id}');
+                        return;
+                      }
                       final point =
                           _points.where((p) => p.id == marker.id).firstOrNull;
                       if (point != null) _selectPoint(point);
@@ -613,14 +724,14 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           ),
 
           // ── Loading, empty and error states ──────────────────────────────
-          if (_pointsLoading && _total == 0)
+          if (!_showCentres && _pointsLoading && _total == 0)
             const Positioned(
               top: 0,
               left: 0,
               right: 0,
               child: LinearProgressIndicator(minHeight: 2),
             ),
-          if (_pointsError != null && _points.isEmpty)
+          if (!_showCentres && _pointsError != null && _points.isEmpty)
             Center(
               child: _MapMessage(
                 icon: Icons.cloud_off_outlined,
@@ -630,7 +741,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 onAction: _loadPoints,
               ),
             ),
-          if (_pointsError == null &&
+          if (!_showCentres &&
+              _pointsError == null &&
               !_pointsLoading &&
               _loadedFilters != null &&
               _total == 0)
@@ -641,6 +753,43 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 subtitle: 'Clear a filter or try a wider search.',
                 actionLabel: 'Reset filters',
                 onAction: _resetFilters,
+              ),
+            ),
+          if (_showCentres && _centresLoading)
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: LinearProgressIndicator(minHeight: 2),
+            ),
+          if (_showCentres && _centresError != null && _centreMarkers.isEmpty)
+            Center(
+              child: _MapMessage(
+                icon: Icons.cloud_off_outlined,
+                title: 'The centres could not load',
+                subtitle: _centresError.toString(),
+                actionLabel: 'Retry',
+                onAction: _loadCentres,
+              ),
+            ),
+          if (_showCentres &&
+              !_centresLoading &&
+              _centresError == null &&
+              _centreMarkers.isNotEmpty &&
+              _centreVisible.isEmpty)
+            Center(
+              child: _MapMessage(
+                icon: Icons.search_off,
+                title: 'No centres match',
+                subtitle: 'Clear the search to see every centre.',
+                actionLabel: 'Clear search',
+                onAction: () {
+                  _searchController.clear();
+                  setState(() {
+                    _query = '';
+                    _filterCentres();
+                  });
+                },
               ),
             ),
 
@@ -703,6 +852,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                 GestureDetector(
                                   onTap: () {
                                     _searchController.clear();
+                                    if (_showCentres) return;
                                     final f = ref.read(diveSiteFiltersProvider);
                                     ref
                                         .read(diveSiteFiltersProvider.notifier)
@@ -724,10 +874,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
-                      _FilterButton(
-                        count: filters.activeCount,
-                        onTap: () => MapFilterSheet.show(context, ref),
-                      ),
+                      if (!_showCentres)
+                        _FilterButton(
+                          count: filters.activeCount,
+                          onTap: () => MapFilterSheet.show(context, ref),
+                        ),
                     ],
                   ),
                   if (showSuggestions)
@@ -743,7 +894,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         onClearRecents: _clearRecentSearches,
                       ),
                     ),
-                  if (!showSuggestions) ...[
+                  if (!_showCentres && !showSuggestions) ...[
                     const SizedBox(height: AppSpacing.sm),
                     SizedBox(
                       height: 44,
@@ -860,12 +1011,24 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     tooltip: 'Centre on my location',
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  _MapFab(
-                    icon: Icons.add_location_alt_outlined,
-                    onTap: _suggestSite,
-                    tooltip: 'Suggest a missing site',
-                  ),
+                  if (!_showCentres)
+                    _MapFab(
+                      icon: Icons.add_location_alt_outlined,
+                      onTap: _suggestSite,
+                      tooltip: 'Suggest a missing site',
+                    ),
                 ],
+              ),
+            ),
+
+          // ── Chart dataset switch (dive sites / dive centres) ─────────────
+          if (_selectedSite == null && !showSuggestions)
+            Positioned(
+              left: AppSpacing.md,
+              bottom: 70,
+              child: _DatasetToggle(
+                centres: _showCentres,
+                onChanged: _toggleDataset,
               ),
             ),
 
@@ -1232,6 +1395,94 @@ class _MapFab extends StatelessWidget {
               color: tinted ? AppColors.data : AppColors.chartInk,
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Dataset switch (dive sites / dive centres) ───────────────────────────────
+
+/// Two chart layers in one control, low on the left where it cannot cover the
+/// filters or the preview sheet: the diver flips between dive sites and dive
+/// centres without adding a second crowded layer.
+class _DatasetToggle extends StatelessWidget {
+  const _DatasetToggle({required this.centres, required this.onChanged});
+
+  final bool centres;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return _GlassPanel(
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _DatasetSegment(
+              label: 'Dive sites',
+              icon: Icons.scuba_diving,
+              selected: !centres,
+              onTap: () => onChanged(false),
+            ),
+            const SizedBox(width: 2),
+            _DatasetSegment(
+              label: 'Centres',
+              icon: Icons.storefront_outlined,
+              selected: centres,
+              onTap: () => onChanged(true),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DatasetSegment extends StatelessWidget {
+  const _DatasetSegment({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.signal : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.full),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 15,
+              color: selected ? AppColors.onCoral : AppColors.chartInk3,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: selected ? AppColors.onCoral : AppColors.chartInk,
+              ),
+            ),
+          ],
         ),
       ),
     );

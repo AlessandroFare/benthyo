@@ -114,7 +114,7 @@ async function main() {
     .filter(Boolean);
 
   const operators = await fetchAll(
-    'id,name,slug,country_code,operator_type,location,src:metadata->>source,unclaimed:metadata->>unclaimed',
+    'id,name,slug,country_code,operator_type,location,email,phone,website,address,src:metadata->>source,unclaimed:metadata->>unclaimed',
     'operators',
   );
   const opRows = operators
@@ -131,6 +131,10 @@ async function main() {
         o.src ?? '',
         o.unclaimed === 'true' ? 1 : 0,
         (o.id || '').replace(/-/g, '').slice(0, 12),
+        o.email ?? '',
+        o.phone ?? '',
+        o.website ?? '',
+        o.address ?? '',
       ];
     })
     .filter(Boolean);
