@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 /// Fade + slight vertical lift. Used for tab root pages.
 /// Feels like the content surfaces from beneath the previous screen.
@@ -45,35 +46,70 @@ class SharedAxisHorizontalTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    // Incoming page slides in from right + fades
-    final enterCurve = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
-    // Source page slides slightly to the left while fading
-    final exitCurve = CurvedAnimation(
-      parent: secondaryAnimation,
-      curve: Curves.easeOutCubic,
-    );
-
-    return SlideTransition(
-      position: Tween<Offset>(
-        begin: const Offset(1.0, 0),
-        end: Offset.zero,
-      ).animate(enterCurve),
-      child: FadeTransition(
-        opacity: Tween<double>(begin: 0.0, end: 1.0).animate(enterCurve),
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: Offset.zero,
-            end: const Offset(-0.12, 0),
-          ).animate(exitCurve),
-          child: child,
-        ),
-      ),
+    return _sharedAxisHorizontal(
+      animation: animation,
+      secondaryAnimation: secondaryAnimation,
+      child: child,
     );
   }
+}
+
+Widget _sharedAxisHorizontal({
+  required Animation<double> animation,
+  required Animation<double> secondaryAnimation,
+  required Widget child,
+}) {
+  // Incoming page slides in from right + fades
+  final enterCurve = CurvedAnimation(
+    parent: animation,
+    curve: Curves.easeOutCubic,
+    reverseCurve: Curves.easeInCubic,
+  );
+  // Source page slides slightly to the left while fading
+  final exitCurve = CurvedAnimation(
+    parent: secondaryAnimation,
+    curve: Curves.easeOutCubic,
+  );
+
+  return SlideTransition(
+    position: Tween<Offset>(
+      begin: const Offset(1.0, 0),
+      end: Offset.zero,
+    ).animate(enterCurve),
+    child: FadeTransition(
+      opacity: Tween<double>(begin: 0.0, end: 1.0).animate(enterCurve),
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: Offset.zero,
+          end: const Offset(-0.12, 0),
+        ).animate(exitCurve),
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// A drill-down route for a catalogue item. Browsing into a site, species or
+/// centre slides forward; back slides the other way, so the move has a
+/// direction instead of a fade with no origin.
+CustomTransitionPage<T> drillDownPage<T>({
+  required LocalKey key,
+  required Widget child,
+  String? name,
+}) {
+  return CustomTransitionPage<T>(
+    key: key,
+    name: name,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 300),
+    reverseTransitionDuration: const Duration(milliseconds: 240),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+        _sharedAxisHorizontal(
+          animation: animation,
+          secondaryAnimation: secondaryAnimation,
+          child: child,
+        ),
+  );
 }
 
 /// Scale + fade. Used for modal-like screens (bottom-up feel, e.g. quick

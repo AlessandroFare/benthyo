@@ -32,10 +32,18 @@ class OceanCard extends StatefulWidget {
 
 class _OceanCardState extends State<OceanCard> {
   bool _pressed = false;
+  // Only set while a keyboard is driving; a finger never sees a focus ring.
+  bool _focused = false;
 
   void _setPressed(bool value) {
     if (widget.onTap == null && widget.onLongPress == null) return;
     setState(() => _pressed = value);
+  }
+
+  void _activate() {
+    if (widget.onTap == null) return;
+    HapticFeedback.selectionClick();
+    widget.onTap!.call();
   }
 
   @override
@@ -59,6 +67,13 @@ class _OceanCardState extends State<OceanCard> {
             color: widget.borderColor ?? theme.colorScheme.outline,
           ),
         ),
+        // Drawn over the edge, so keyboard focus costs no layout shift.
+        foregroundDecoration: _focused
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(color: theme.colorScheme.primary, width: 2),
+              )
+            : null,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.lg),
           child: Padding(padding: widget.padding, child: widget.child),
@@ -68,22 +83,31 @@ class _OceanCardState extends State<OceanCard> {
 
     if (widget.onTap == null && widget.onLongPress == null) return card;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _setPressed(true),
-      onTapUp: (_) => _setPressed(false),
-      onTapCancel: () => _setPressed(false),
-      onTap: () {
-        HapticFeedback.selectionClick();
-        widget.onTap?.call();
+    return FocusableActionDetector(
+      onShowFocusHighlight: (value) => setState(() => _focused = value),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            _setPressed(false);
+            _activate();
+            return null;
+          },
+        ),
       },
-      onLongPress: widget.onLongPress == null
-          ? null
-          : () {
-              HapticFeedback.mediumImpact();
-              widget.onLongPress!.call();
-            },
-      child: card,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => _setPressed(true),
+        onTapUp: (_) => _setPressed(false),
+        onTapCancel: () => _setPressed(false),
+        onTap: _activate,
+        onLongPress: widget.onLongPress == null
+            ? null
+            : () {
+                HapticFeedback.mediumImpact();
+                widget.onLongPress!.call();
+              },
+        child: card,
+      ),
     );
   }
 }

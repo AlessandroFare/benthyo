@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'page_transitions.dart';
+
 import '../../features/auth/auth_providers.dart';
 import '../../features/auth/check_email_screen.dart';
 import '../../features/auth/login_screen.dart';
@@ -158,7 +160,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/map',
-        builder: (context, state) => const MapScreen(),
+        builder: (context, state) => MapScreen(
+          locateOnOpen: state.uri.queryParameters['locate'] == '1',
+        ),
       ),
       GoRoute(
         path: '/suggest-site',
@@ -173,8 +177,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/dive-sites/:id',
-        builder: (context, state) => DiveSiteDetailScreen(
-          siteId: state.pathParameters['id']!,
+        pageBuilder: (context, state) => drillDownPage<Object?>(
+          key: state.pageKey,
+          child: DiveSiteDetailScreen(
+            siteId: state.pathParameters['id']!,
+          ),
         ),
       ),
       GoRoute(
@@ -198,8 +205,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/species/:id',
-        builder: (context, state) => SpeciesDetailScreen(
-          speciesId: state.pathParameters['id']!,
+        pageBuilder: (context, state) => drillDownPage<Object?>(
+          key: state.pageKey,
+          child: SpeciesDetailScreen(
+            speciesId: state.pathParameters['id']!,
+          ),
         ),
       ),
       GoRoute(
@@ -273,8 +283,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/operators/:id',
-        builder: (context, state) => OperatorDetailScreen(
-          operatorId: state.pathParameters['id']!,
+        pageBuilder: (context, state) => drillDownPage<Object?>(
+          key: state.pageKey,
+          child: OperatorDetailScreen(
+            operatorId: state.pathParameters['id']!,
+          ),
         ),
         routes: [
           GoRoute(

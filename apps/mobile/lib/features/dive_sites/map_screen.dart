@@ -54,7 +54,11 @@ const _minZoom = 2.0;
 const _maxZoom = 18.0;
 
 class MapScreen extends ConsumerStatefulWidget {
-  const MapScreen({super.key});
+  const MapScreen({super.key, this.locateOnOpen = false});
+
+  /// Centre the chart on the diver as soon as it opens. Used by the onboarding,
+  /// where "the chart near you" is the first thing they came to see.
+  final bool locateOnOpen;
 
   @override
   ConsumerState<MapScreen> createState() => _MapScreenState();
@@ -285,7 +289,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final filters = ref.read(diveSiteFiltersProvider);
     // The map can announce itself more than once while the shell settles, and
     // a rebuilt filter instance can carry the same values: one answer per
-    // filter set is enough, and this is a 1.5 MB answer.
+    // filter set is enough, and this is a multi-megabyte answer.
     if (_loadedFilters == filters && _pointsError == null) return;
     if (_loadingFilters == filters) return;
     _loadingFilters = filters;
@@ -295,8 +299,18 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       _pointsError = null;
     });
     try {
-      final result =
-          await ref.read(diveSitesRepositoryProvider).fetchAllMapPoints(filters);
+      final repository = ref.read(diveSitesRepositoryProvider);
+      late final ({int total, List<DiveSiteMapPoint> points, bool offline})
+          result;
+      try {
+        result = await repository.fetchAllMapPoints(filters);
+      } catch (_) {
+        // A cold catalogue can hit the database's statement timeout; one quiet
+        // retry makes the first open of the chart a wait, not an error screen.
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        if (!mounted || seq != _loadSeq) return;
+        result = await repository.fetchAllMapPoints(filters);
+      }
       if (!mounted || seq != _loadSeq) return;
       final markers = [
         for (final point in result.points)
@@ -636,7 +650,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   onMapReady: () {
                     _mapReady = true;
                     _updateMarineBounds(immediate: true);
-                    unawaited(_loadPoints());
+                    unawaited(
+                      _loadPoints().then((_) {
+                        if (widget.locateOnOpen && mounted) {
+                          unawaited(_locateMe());
+                        }
+                      }),
+                    );
                   },
                   onMapEvent: (event) {
                     if (event is MapEventMoveEnd) _updateMarineBounds();

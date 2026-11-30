@@ -101,6 +101,8 @@ class _StaggeredItemState extends State<_StaggeredItem>
 
   @override
   Widget build(BuildContext context) {
+    // Reduced motion: content appears at rest instead of sliding in.
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
     return FadeTransition(
       opacity: _opacity,
       child: SlideTransition(position: _offset, child: widget.child),

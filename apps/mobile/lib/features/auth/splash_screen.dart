@@ -75,8 +75,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     final authenticated = ref.read(isAuthenticatedProvider);
     if (!authenticated) {
       final next = widget.next;
+      // A visitor who has finished onboarding belongs on the chart, not in a
+      // login form. The chart is public and is where the onboarding sent them.
       context.go(
-        next == null ? '/login' : '/login?next=${Uri.encodeComponent(next)}',
+        next == null ? '/map' : '/login?next=${Uri.encodeComponent(next)}',
       );
       return;
     }

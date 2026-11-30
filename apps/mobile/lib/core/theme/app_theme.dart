@@ -465,6 +465,12 @@ class AppTheme {
         contentTextStyle: textTheme.bodyMedium?.copyWith(color: ground),
         actionTextColor: snackAction,
         elevation: 0,
+        insetPadding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.md,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
@@ -477,6 +483,9 @@ class AppTheme {
         showDragHandle: true,
         dragHandleColor: rule,
         dragHandleSize: const Size(38, 4),
+        // A scrim tinted with the app's ink instead of pure black: the sheet
+        // sits on the same water, it is not a hole cut in it.
+        modalBarrierColor: ink.withValues(alpha: 0.32),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(AppRadius.xl),
