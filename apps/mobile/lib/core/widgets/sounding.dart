@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../mascot/benthyo_mascot.dart';
 import '../settings/units.dart';
 import '../theme/app_theme.dart';
 
@@ -108,6 +109,15 @@ class _SoundingScreenState extends State<_SoundingScreen>
                     ),
                   ),
                   const Spacer(),
+                  // Nudi saved it too: the one moment in the app that deserves
+                  // a little celebration.
+                  const Center(
+                    child: BenthyoMascot(
+                      mood: MascotMood.celebrate,
+                      width: 148,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
                   Center(
                     child: SizedBox(
                       width: 170,

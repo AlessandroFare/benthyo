@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'press_scale.dart';
 
 /// One card in a [ChoiceCards] grid.
 class ChoiceCardOption<T> {
@@ -191,46 +192,48 @@ class _ValueTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: '${option.label}: ${option.value}',
-      child: Material(
-        color: AppColors.water.withValues(alpha: 0.55),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          side: const BorderSide(color: AppColors.rule),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          onTap: option.onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.xs,
-              vertical: AppSpacing.sm,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(option.icon, size: 22, color: scheme.onSurfaceVariant),
-                const SizedBox(height: 4),
-                Text(
-                  option.value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.titleSmall?.copyWith(
-                    color: scheme.onSurface,
-                    fontWeight: FontWeight.w700,
+      child: PressScale(
+        child: Material(
+          color: AppColors.water.withValues(alpha: 0.55),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            side: const BorderSide(color: AppColors.rule),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            onTap: option.onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: AppSpacing.sm,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(option.icon, size: 22, color: scheme.onSurfaceVariant),
+                  const SizedBox(height: 4),
+                  Text(
+                    option.value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleSmall?.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  option.label.toUpperCase(),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    letterSpacing: 0.5,
+                  const SizedBox(height: 2),
+                  Text(
+                    option.label.toUpperCase(),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      letterSpacing: 0.5,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -265,10 +268,7 @@ class _Card extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final ink = selected ? AppColors.deep : scheme.onSurface;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
+    final tile = PressScale(
       child: Material(
         color: selected
             ? AppColors.deep.withValues(alpha: 0.10)
@@ -309,6 +309,25 @@ class _Card extends StatelessWidget {
           ),
         ),
       ),
+    );
+    // Answering pops a little, the way a toggle does: it is the reward for
+    // choosing. Reduce motion keeps it flat.
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: reduce
+          ? tile
+          : TweenAnimationBuilder<double>(
+              key: ValueKey(selected),
+              tween: Tween(begin: selected ? 0.94 : 1.0, end: 1.0),
+              duration: AppDurations.base,
+              curve: AppCurves.spring,
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: tile,
+            ),
     );
   }
 }

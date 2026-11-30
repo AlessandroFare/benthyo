@@ -1,22 +1,29 @@
 import 'package:flutter/material.dart';
 
+import '../mascot/benthyo_mascot.dart';
 import '../theme/app_theme.dart';
 
 /// Ruled plate empty state with a short fade + scale entrance.
 ///
 /// The icon sits in a square chart plate so empty screens still feel
-/// designed rather than broken.
+/// designed rather than broken. Screens that want a warmer hand-off pass a
+/// [mascot] mood instead: Nudi takes the plate's place and does the talking.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
-    required this.icon,
+    this.icon,
+    this.mascot,
     required this.title,
     this.subtitle,
     this.actionLabel,
     this.onAction,
-  });
+  }) : assert(icon != null || mascot != null);
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// Nudi's mood when he appears here. Null keeps the chart plate.
+  final MascotMood? mascot;
+
   final String title;
   final String? subtitle;
   final String? actionLabel;
@@ -25,11 +32,12 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return Center(
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
-        duration: AppDurations.slow,
+        duration: reduce ? Duration.zero : AppDurations.slow,
         curve: AppCurves.emphasized,
         builder: (context, value, child) {
           return Opacity(
@@ -45,20 +53,23 @@ class EmptyState extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(color: theme.colorScheme.outline),
+              if (mascot != null)
+                BenthyoMascot(mood: mascot!, width: 136, showShadow: true)
+              else
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: theme.colorScheme.outline),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 30,
+                    color: theme.colorScheme.onSurface,
+                  ),
                 ),
-                child: Icon(
-                  icon,
-                  size: 30,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
               const SizedBox(height: AppSpacing.lg),
               Text(
                 title,
@@ -82,10 +93,9 @@ class EmptyState extends StatelessWidget {
               ],
               if (actionLabel != null && onAction != null) ...[
                 const SizedBox(height: AppSpacing.lg),
-                FilledButton.icon(
+                FilledButton(
                   onPressed: onAction,
-                  icon: const Icon(Icons.add),
-                  label: Text(actionLabel!),
+                  child: Text(actionLabel!),
                 ),
               ],
             ],

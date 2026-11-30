@@ -355,7 +355,7 @@ const compare = {
         <div class="cards">
           <article class="card"><h3>The chart</h3><p>{{sites}} dive sites and {{wrecks}} registry wrecks, each with its source.</p><a class="go" href="/explore">Explore the chart →</a></article>
           <article class="card"><h3>Bring your logbook</h3><p>Import the log you already keep instead of starting again.</p><a class="go" href="/dive-log-converter">Open the converter →</a></article>
-          <article class="card"><h3>Get the app</h3><p>iPhone in review; Android in closed testing.</p><a class="go" href="/#get-the-app">Get the app →</a></article>
+          <article class="card"><h3>Get the app</h3><p>iPhone in review; Android in closed testing.</p><a class="go" href="/#get-the-app">Open the app →</a></article>
         </div>
       </section>`,
 };
@@ -512,7 +512,7 @@ const writeWithUs = {
     `
       <section class="wrap">
         <div class="cards">
-          <article class="card"><p class="num">01</p><h3>Log the dive</h3><p>Every dive adds to what is known about a site: how deep it really is, what the entry was like, what the conditions were that day.</p><a class="go" href="/#get-the-app">Get the app →</a></article>
+          <article class="card"><p class="num">01</p><h3>Log the dive</h3><p>Every dive adds to what is known about a site: how deep it really is, what the entry was like, what the conditions were that day.</p><a class="go" href="/#get-the-app">Open the app →</a></article>
           <article class="card"><p class="num">02</p><h3>Correct a record</h3><p>Wrong name, wrong country, a depth that cannot be right — tell us and we will check it against the source that supplied it.</p><a class="go" href="/support">Send a correction →</a></article>
           <article class="card"><p class="num">03</p><h3>Write a piece</h3><p>A dive site worth explaining, a seabed worth reading, a species people get wrong. Pitches by email, and you keep the byline.</p><a class="go" href="mailto:hello@benthyo.com?subject=Pitch">Pitch a piece →</a></article>
         </div>

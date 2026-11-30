@@ -220,9 +220,9 @@ section[id] { scroll-margin-top: 80px; }
 }
 
 .hero h1 {
-  font-size: clamp(44px, 7vw, 76px);
+  font-size: clamp(38px, 5.6vw, 64px);
   margin: 18px 0 0;
-  max-width: 11ch;
+  max-width: 15ch;
 }
 .hero .lede {
   margin-top: 22px;
@@ -245,6 +245,43 @@ section[id] { scroll-margin-top: 80px; }
   border-bottom: 1px solid transparent;
 }
 .hero-explore a:hover { border-bottom-color: var(--link); }
+
+/* A quiet in-text link after a paragraph, where the section has no button of its own. */
+.quiet-link { margin-top: 26px; font-size: 15px; color: var(--ink2); }
+.quiet-link a {
+  color: var(--link);
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+.quiet-link a:hover { border-bottom-color: var(--link); }
+
+/* The proof band: the size of the real chart, between the hero and the reasons. */
+.proof-band {
+  background: var(--raised);
+  border-top: 1px solid var(--rule-dark);
+  border-bottom: 1px solid var(--rule-dark);
+}
+.proof-band .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+.proof-band p { font-size: 14px; color: var(--ink2); }
+.proof-band b { color: var(--ink); font-weight: 600; }
+.proof-band a {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--link);
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 1px solid transparent;
+}
+.proof-band a:hover { border-bottom-color: var(--link); }
 
 /* the sounding: a depth ruler, 0 -> 60 m, turquoise marker at the dive depth */
 .sounding { margin-top: 58px; max-width: 380px; }
@@ -480,6 +517,10 @@ section[id] { scroll-margin-top: 80px; }
   color: #0a2229;
 }
 .section-surface .eyebrow { color: #1e6a68; }
+/* The quiet link sits on the light band here, so it takes that band's ink. */
+.section-surface .quiet-link { color: #2c4a4f; }
+.section-surface .quiet-link a { color: #1e6a68; }
+.section-surface .quiet-link a:hover { border-bottom-color: #1e6a68; }
 .operator {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

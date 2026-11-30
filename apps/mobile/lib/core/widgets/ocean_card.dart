@@ -49,34 +49,42 @@ class _OceanCardState extends State<OceanCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     final card = AnimatedScale(
-      scale: _pressed ? 0.98 : 1.0,
-      duration: AppDurations.fast,
-      curve: AppCurves.standard,
-      child: AnimatedContainer(
+      // Reduce motion: the card stays put and dims instead, so the press still
+      // answers. Down is quick and lands; back up keeps a little spring.
+      scale: _pressed && !reduce ? 0.98 : 1.0,
+      duration: _pressed ? AppDurations.fast : AppDurations.base,
+      curve: _pressed ? AppCurves.standard : AppCurves.spring,
+      child: AnimatedOpacity(
+        opacity: _pressed && reduce ? 0.72 : 1,
         duration: AppDurations.fast,
-        margin: widget.margin,
-        decoration: BoxDecoration(
-          color: widget.gradient == null
-              ? theme.colorScheme.surfaceContainerHighest
-              : null,
-          gradient: widget.gradient,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(
-            color: widget.borderColor ?? theme.colorScheme.outline,
+        child: AnimatedContainer(
+          duration: AppDurations.fast,
+          margin: widget.margin,
+          decoration: BoxDecoration(
+            color: widget.gradient == null
+                ? theme.colorScheme.surfaceContainerHighest
+                : null,
+            gradient: widget.gradient,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(
+              color: widget.borderColor ?? theme.colorScheme.outline,
+            ),
           ),
-        ),
-        // Drawn over the edge, so keyboard focus costs no layout shift.
-        foregroundDecoration: _focused
-            ? BoxDecoration(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                border: Border.all(color: theme.colorScheme.primary, width: 2),
-              )
-            : null,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          child: Padding(padding: widget.padding, child: widget.child),
+          // Drawn over the edge, so keyboard focus costs no layout shift.
+          foregroundDecoration: _focused
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border:
+                      Border.all(color: theme.colorScheme.primary, width: 2),
+                )
+              : null,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            child: Padding(padding: widget.padding, child: widget.child),
+          ),
         ),
       ),
     );

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/models/enums.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -42,7 +43,7 @@ class SightingsFeedScreen extends ConsumerWidget {
               value: feedAsync,
               isEmpty: (items) => items.isEmpty,
               empty: EmptyState(
-                icon: Icons.visibility_off_outlined,
+                mascot: MascotMood.hello,
                 title: 'No sightings yet',
                 subtitle:
                     'Log your first underwater observation\nto start your life list.',
@@ -229,6 +230,11 @@ class _AnimatedSightingCardState extends State<_AnimatedSightingCard>
 
   @override
   Widget build(BuildContext context) {
+    // A list that staggers in on every visit is motion nobody asked for; with
+    // reduced motion the card is simply there.
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      return widget.child;
+    }
     return FadeTransition(
       opacity: _opacity,
       child: SlideTransition(

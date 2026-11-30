@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/settings/saved_sites.dart';
 import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
@@ -26,7 +27,7 @@ class SavedSitesScreen extends ConsumerWidget {
         data: (list) {
           if (list.isEmpty) {
             return EmptyState(
-              icon: Icons.bookmark_border,
+              mascot: MascotMood.idle,
               title: 'No saved sites',
               subtitle:
                   'Open a dive site and tap the bookmark\nto keep it here for later.',

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/models/enums.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -105,7 +106,7 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
               value: lifeListAsync,
               isEmpty: (entries) => entries.isEmpty,
               empty: EmptyState(
-                icon: Icons.list_alt_outlined,
+                mascot: MascotMood.idle,
                 title: 'Your life list is empty',
                 subtitle: 'Report sightings to build your collection.',
                 actionLabel: 'Identify species',

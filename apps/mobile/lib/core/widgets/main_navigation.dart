@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../supabase/supabase_client.dart';
 import '../theme/app_theme.dart';
+import 'press_scale.dart';
 
 class MainNavigationBar extends ConsumerWidget {
   const MainNavigationBar({super.key, required this.currentRoute});
@@ -179,37 +180,40 @@ class _NavItem extends StatelessWidget {
       label: tab.tooltip,
       child: Tooltip(
         message: tab.tooltip,
-        child: InkResponse(
-          onTap: onTap,
-          containedInkWell: true,
-          highlightShape: BoxShape.rectangle,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 6, bottom: 6),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  selected ? tab.selectedIcon ?? tab.icon : tab.icon,
-                  size: 21,
-                  color: color,
-                ),
-                const SizedBox(height: 4),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      tab.label,
-                      maxLines: 1,
-                      style: labelStyle?.copyWith(
-                        color: color,
-                        fontWeight:
-                            selected ? FontWeight.w600 : FontWeight.w500,
+        child: PressScale(
+          scale: 0.94,
+          child: InkResponse(
+            onTap: onTap,
+            containedInkWell: true,
+            highlightShape: BoxShape.rectangle,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 6),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    selected ? tab.selectedIcon ?? tab.icon : tab.icon,
+                    size: 21,
+                    color: color,
+                  ),
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        tab.label,
+                        maxLines: 1,
+                        style: labelStyle?.copyWith(
+                          color: color,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w500,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

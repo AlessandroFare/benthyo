@@ -65,19 +65,17 @@
           <div class="hero-grid">
             <div class="hero-copy">
               <p class="eyebrow">Benthyo · dive map, booking and logbook</p>
-              <h1 id="hero-title">The dive map. With the boat on it.</h1>
+              <h1 id="hero-title">Find the dive site, book the boat, keep the logbook.</h1>
               <p class="lede">
-                Find a site, read its depth and conditions, then book a seat on a
-                departure from the centre's page. Your certification is already on
-                file, so there is no form at the desk and no WhatsApp thread to
-                scroll back through. The logbook comes home with you and works
-                offshore.
+                One map of {{sites}} dive sites and {{wrecks}} wrecks, the seat on the
+                boat and the logbook in the same app — and the logbook keeps working
+                offshore. Your certification is already on file, so there is no form at
+                the desk and no group chat to scroll back through.
               </p>
               <div class="hero-cta">
-                <a class="btn btn-signal" href="#get-the-app">Get the app</a>
-                <a class="btn btn-quiet" href="#closer">See the product</a>
+                <a class="btn btn-signal" href="https://benthyo-app.pages.dev">Open the app</a>
               </div>
-              <p class="hero-note">Free for divers. No ads, no subscription. iPhone in review, Android in closed testing.</p>
+              <p class="hero-note">Free for divers, no ads, no subscription. iPhone in review, Android in closed testing.</p>
               <p class="hero-explore">
                 <a href="/explore">Explore {{sites}} dive sites, {{wrecks}} registry wrecks and {{centres}} dive centres on the chart &rarr;</a>
               </p>
@@ -100,6 +98,14 @@
               <p class="hero-demo-note">The app, running here. All {{records}} records: tap a cluster, or search one and open the record.</p>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- ------------------------------------------------------------- proof -->
+      <section class="proof-band" aria-label="What is already on the chart">
+        <div class="wrap">
+          <p><b>{{records}} records on the chart</b> — {{sites}} dive sites, {{wrecks}} registry wrecks and {{centres}} dive centres, each with the source it came from.</p>
+          <a href="/updates">See what shipped &rarr;</a>
         </div>
       </section>
 
@@ -258,33 +264,6 @@
         </div>
       </section>
 
-      <!-- --------------------------------------------------------- dive centre -->
-      <section class="section section-surface" id="for-centres" aria-labelledby="centres-title">
-        <div class="wrap">
-          <div class="operator">
-            <div class="operator-copy">
-              <p class="eyebrow">For dive centres and clubs</p>
-              <h2 id="centres-title">Run the boats, not the inbox.</h2>
-              <p class="lede">
-                Publish a departure, take bookings and waitlists, post the briefing and
-                see who is certified for the site before the boat leaves. Your
-                followers hear about a new trip the moment it goes up.
-              </p>
-              <ul class="operator-list">
-                <li><b>Departures and waitlists</b><span>Publish a trip, copy last week's, and give a cancelled seat to the first diver in line.</span></li>
-                <li><b>A roster you can trust</b><span>Certification against the site's level and the last logged dive, before anyone steps aboard.</span></li>
-                <li><b>Your page, your briefing</b><span>Claim the centre record, write the entry and mooring, and your trips reach the divers who follow you.</span></li>
-              </ul>
-              <a class="btn btn-signal" href="https://benthyo-dashboard.pages.dev" target="_blank" rel="noopener">Open the operator dashboard</a>
-            </div>
-            <figure class="operator-shot">
-              <img loading="lazy" src="assets/dashboard.jpg" width="1200" height="750" alt="The Benthyo operator dashboard: sightings, dive sites, species and customers at a glance." />
-              <figcaption>Demo data. The dashboard runs beside the app, under the same account.</figcaption>
-            </figure>
-          </div>
-        </div>
-      </section>
-
       <!-- --------------------------------------------------------------- not -->
       <section class="section section-salt">
         <div class="wrap">
@@ -369,6 +348,33 @@
         </div>
       </section>
 
+      <!-- --------------------------------------------------------- dive centre -->
+      <section class="section section-surface" id="for-centres" aria-labelledby="centres-title">
+        <div class="wrap">
+          <div class="operator">
+            <div class="operator-copy">
+              <p class="eyebrow">For dive centres and clubs</p>
+              <h2 id="centres-title">Run the boats, not the inbox.</h2>
+              <p class="lede">
+                Publish a departure, take bookings and waitlists, post the briefing and
+                see who is certified for the site before the boat leaves. Your
+                followers hear about a new trip the moment it goes up.
+              </p>
+              <ul class="operator-list">
+                <li><b>Departures and waitlists</b><span>Publish a trip, copy last week's, and give a cancelled seat to the first diver in line.</span></li>
+                <li><b>A roster you can trust</b><span>Certification against the site's level and the last logged dive, before anyone steps aboard.</span></li>
+                <li><b>Your page, your briefing</b><span>Claim the centre record, write the entry and mooring, and your trips reach the divers who follow you.</span></li>
+              </ul>
+              <p class="quiet-link">Run a dive centre or club? <a href="https://benthyo-dashboard.pages.dev" target="_blank" rel="noopener">Open the operator dashboard &rarr;</a></p>
+            </div>
+            <figure class="operator-shot">
+              <img loading="lazy" src="assets/dashboard.jpg" width="1200" height="750" alt="The Benthyo operator dashboard: sightings, dive sites, species and customers at a glance." />
+              <figcaption>Demo data. The dashboard runs beside the app, under the same account.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
       <!-- ---------------------------------------------------------- download -->
       <section class="band band-dark download" id="get-the-app" aria-labelledby="dl-title">
         <svg class="field" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -385,9 +391,9 @@
           <p class="eyebrow">Use it now in your browser · iPhone in review · Android in closed testing</p>
           <h2 id="dl-title">Take the chart with you.</h2>
           <p class="lede">
-            Open Benthyo in your browser and start logging straight away — the logbook keeps
-            working with no signal. Install it to your home screen and it behaves like an app,
-            no store needed.
+            Open Benthyo in your browser and start logging straight away — free for divers,
+            no ads, and the logbook keeps working with no signal. Install it to your home
+            screen and it behaves like an app, no store needed.
           </p>
 
           <p class="store-note">

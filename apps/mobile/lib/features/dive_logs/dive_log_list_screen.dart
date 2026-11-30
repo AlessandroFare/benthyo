@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/models/dive_log.dart';
 import '../../core/models/enums.dart';
 import '../../core/settings/units.dart';
@@ -167,7 +168,7 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
               ),
               isEmpty: (logs) => logs.isEmpty,
               empty: EmptyState(
-                icon: Icons.menu_book_outlined,
+                mascot: MascotMood.hello,
                 title: 'No dives logged yet',
                 subtitle:
                     'Start tracking your underwater adventures.\nEvery dive tells a story.',

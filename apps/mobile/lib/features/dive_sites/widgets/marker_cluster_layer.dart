@@ -324,14 +324,16 @@ class _ClusterBubbleState extends State<_ClusterBubble>
         // marker cell, so a finger does not have to land on the dot itself.
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
-        child: AnimatedBuilder(
-          animation: _scale,
-          builder: (ctx, child) => Transform.scale(
-            scale: _scale.value,
-            child: child,
-          ),
-          child: _ClusterStamp(count: c.count),
-        ),
+        child: (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
+            ? _ClusterStamp(count: c.count)
+            : AnimatedBuilder(
+                animation: _scale,
+                builder: (ctx, child) => Transform.scale(
+                  scale: _scale.value,
+                  child: child,
+                ),
+                child: _ClusterStamp(count: c.count),
+              ),
       ),
     );
   }
