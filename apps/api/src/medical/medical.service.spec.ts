@@ -12,7 +12,7 @@ describe('MedicalService key threading', () => {
     ({ get: (k: string) => vals[k] }) as unknown as ConfigService;
 
   // The boot checks below only read config; Supabase is never used on that path.
-  const unusedSupabase = {} as unknown as SupabaseService;
+  const supabaseOnBootPath = {} as unknown as SupabaseService;
 
   it('submit() calls submit_medical_form_v2 with the env key + salt', async () => {
     const rpc = jest.fn().mockResolvedValue({ data: { id: 's-1' }, error: null });
@@ -79,7 +79,7 @@ describe('MedicalService key threading', () => {
 
   it('fail-fasts at boot in production when the master key is unset', async () => {
     const service = new MedicalService(
-      unusedSupabase,
+      supabaseOnBootPath,
       makeConfig({ NODE_ENV: 'production' }),
     );
     await expect(service.onModuleInit()).rejects.toThrow(
@@ -89,7 +89,7 @@ describe('MedicalService key threading', () => {
 
   it('fail-fasts outside development/test, e.g. staging', async () => {
     const service = new MedicalService(
-      unusedSupabase,
+      supabaseOnBootPath,
       makeConfig({ NODE_ENV: 'staging' }),
     );
     await expect(service.onModuleInit()).rejects.toThrow(
@@ -98,7 +98,7 @@ describe('MedicalService key threading', () => {
   });
 
   it('fail-fasts when NODE_ENV is unset and no key is given', async () => {
-    const service = new MedicalService(unusedSupabase, makeConfig({}));
+    const service = new MedicalService(supabaseOnBootPath, makeConfig({}));
     await expect(service.onModuleInit()).rejects.toThrow(
       /MEDICAL_ENCRYPTION_MASTER_KEY/,
     );
@@ -106,7 +106,7 @@ describe('MedicalService key threading', () => {
 
   it('allows the development fallback only in development', async () => {
     const service = new MedicalService(
-      unusedSupabase,
+      supabaseOnBootPath,
       makeConfig({ NODE_ENV: 'development' }),
     );
     await expect(service.onModuleInit()).resolves.toBeUndefined();
