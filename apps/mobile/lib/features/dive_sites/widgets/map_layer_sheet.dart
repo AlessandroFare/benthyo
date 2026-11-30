@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/config/map_config.dart';
 import '../../../core/models/species.dart';
+import '../../../core/sound/app_sound.dart';
+import '../../../core/sound/tap_sound_region.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/sound_toggles.dart';
 
@@ -400,42 +402,47 @@ class _OverlayTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => onChanged(!value),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: scheme.outline)),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    Text(
-                      subtitle,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+    return SoundToggleRegion(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            AppSound.play(SoundMoment.toggle);
+            onChanged(!value);
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: scheme.outline)),
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      Text(
+                        subtitle,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              SoundSwitch(
-                value: value,
-                onChanged: onChanged,
-              ),
-            ],
+                SoundSwitch(
+                  value: value,
+                  onChanged: onChanged,
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -1792,28 +1792,33 @@ class _SkillCheckbox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: () => onChanged(!completed),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: 2,
-        ),
-        child: Row(
-          children: [
-            SoundCheckbox(
-              value: completed,
-              onChanged: onChanged,
-              side: BorderSide(color: scheme.outline),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                name,
-                style: Theme.of(context).textTheme.bodyMedium,
+    return SoundToggleRegion(
+      child: InkWell(
+        onTap: () {
+          AppSound.play(SoundMoment.toggle);
+          onChanged(!completed);
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 2,
+          ),
+          child: Row(
+            children: [
+              SoundCheckbox(
+                value: completed,
+                onChanged: onChanged,
+                side: BorderSide(color: scheme.outline),
               ),
-            ),
-          ],
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  name,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

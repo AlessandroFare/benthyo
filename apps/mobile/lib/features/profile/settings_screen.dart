@@ -194,19 +194,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Column(
               children: AppThemeMode.values
                   .map(
-                    (mode) => SoundToggleRegion(
-                      child: _ChartRow(
-                        key: ValueKey('theme_${mode.name}'),
-                        title: mode.name[0].toUpperCase() +
-                            mode.name.substring(1),
-                        onTap: () {
-                          AppSound.play(SoundMoment.toggle);
-                          ref
-                              .read(settingsProvider.notifier)
-                              .setThemeMode(mode);
-                        },
-                        trailing: Radio<AppThemeMode>(value: mode),
-                      ),
+                    (mode) => _ChartRow(
+                      key: ValueKey('theme_${mode.name}'),
+                      title: mode.name[0].toUpperCase() +
+                          mode.name.substring(1),
+                      onTap: () => ref
+                          .read(settingsProvider.notifier)
+                          .setThemeMode(mode),
+                      trailing: Radio<AppThemeMode>(value: mode),
                     ),
                   )
                   .toList(growable: false),
@@ -719,11 +714,21 @@ class _ChartRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    // A row whose trailing control is a switch, checkbox or radio chooses a
+    // value: its body plays the toggle moment, and the control plays its own.
+    final choosesValue = trailing is SoundSwitch ||
+        trailing is SoundCheckbox ||
+        trailing is Radio;
 
-    return Material(
+    final row = Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: onTap,
+        onTap: choosesValue && onTap != null
+            ? () {
+                AppSound.play(SoundMoment.toggle);
+                onTap!();
+              }
+            : onTap,
         child: Container(
           padding: EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
@@ -782,6 +787,7 @@ class _ChartRow extends StatelessWidget {
         ),
       ),
     );
+    return choosesValue ? SoundToggleRegion(child: row) : row;
   }
 }
 
