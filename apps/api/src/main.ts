@@ -2,6 +2,7 @@ import { ValidationPipe, RequestMethod } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import * as Sentry from '@sentry/nestjs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AppModule } from './app.module';
 
 async function bootstrap(): Promise<void> {
@@ -32,6 +33,25 @@ async function bootstrap(): Promise<void> {
   }
 
   const app = await NestFactory.create(AppModule);
+
+  // Break-In: the API answered with no security headers and advertised its
+  // stack. frame-ancestors only (not a full CSP) so Swagger at /api/docs keeps
+  // its own inline scripts.
+  const expressApp = app.getHttpAdapter().getInstance() as {
+    disable(setting: string): void;
+  };
+  expressApp.disable('x-powered-by');
+  app.use((_req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader(
+      'Strict-Transport-Security',
+      'max-age=31536000; includeSubDomains',
+    );
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+    next();
+  });
 
   // DD-2.23: CORS hard-fail in production. The previous version fell
   // back to `origin: true` (credentialed CORS reflection) when neither

@@ -52,3 +52,16 @@ flutter analyze           # strict lints — must pass
 flutter test              # unit tests
 flutter build web         # production web bundle
 ```
+
+## Deploying the web bundle
+
+`flutter build web` copies the engine's `flutter.js.map` into `build/web`.
+Delete it before uploading, or Cloudflare Pages serves the engine source to
+anyone who asks for `/flutter.js.map`:
+
+```bash
+flutter build web --release --no-wasm-dry-run \
+  --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...
+Remove-Item build/web/*.map
+npx wrangler pages deploy build/web --project-name=benthyo-app --branch=main
+```

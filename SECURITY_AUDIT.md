@@ -16,6 +16,10 @@ and the date of remediation.
 | Medium   | 0    | 22         | 22    |
 | Low      | 0    | 7          | 7     |
 
+> The 2026-11-30 Break-In pass adds nine more findings (1 critical, 5 high,
+> 2 low, all fixed) plus the dismissed leads and the open follow-ups. See
+> **Break-In pass** at the end of this file.
+
 ## Critical (8 / 8 fixed)
 
 ### C-1 — Operator staff could mutate another user's medical submission
@@ -452,3 +456,81 @@ have been brought up to a professional standard.
   `ListView` was replaced with a `CustomScrollView` so the hero
   collapses smoothly on scroll).
 
+
+---
+
+## Break-In pass (2026-11-30)
+
+A second, adversarial pass run from outside the app: the whole repository mapped
+(68 tables, 112 functions, 2 storage buckets, 3 edge functions, 186 doors), the
+NestJS API and the live Supabase project attacked with the anonymous
+(publishable) key and a demo login, and every finding either fixed in the repo
+and applied to the live database, or dismissed with a reason.
+
+### Fixed
+
+| ID | Sev | Finding | Fix |
+|----|-----|---------|-----|
+| B-1 | Critical | `medical_master_key_v2()`, `medical_key_salt()`, `medical_operator_key*()`, `medical_user_key*()` and the encrypt/decrypt helpers were executable by `anon`. The public key returned the dev master key, so any medical submission was decryptable without a login. | `supabase/migrations/120_security_hardening.sql`: revoked from `PUBLIC, anon, authenticated`, granted to `service_role`. Key derivation stays available to the `SECURITY DEFINER` wrappers that need it. |
+| B-2 | High | Supabase's default privileges grant `EXECUTE` on every new `public` function to `anon` and `authenticated`; a `REVOKE ... FROM PUBLIC` does not remove those two. `push_notification` / `notify_mentions` were therefore callable without a login: an anonymous caller could insert a notification for any user, attributed to any actor (a forged row was created and then deleted during the test). `set_operator_subscription`, `confirm_booking`, `wants_notification` and `apply_medical_session_keys` were also exposed. | `supabase/migrations/121_secdef_default_grants.sql`: revoked from `PUBLIC, anon, authenticated` and granted to `service_role`. Triggers that write notifications run as the table owner and are unaffected. |
+| B-3 | High | `is_app_admin()` treated the usernames `admin`, `benthyo_admin` and `root` as administrators. A user can rename themselves (`users_update_own`), so the name was a self-service admin password. | Migration 120: admin now comes only from the `app_metadata.is_admin` JWT claim or the service roles. No account currently relies on the name list. |
+| B-4 | High | `users_update_own` let a user write `taxonomy_expert` (the moderator role that verifies sightings, reviews corrections, site suggestions and listing claims, and can set species embeddings), `total_dives`, and the soft-delete columns on their own row. Verified: the demo user could flip `taxonomy_expert` to `true`. | Migration 120: `BEFORE UPDATE` trigger `protect_privileged_user_columns` rejects those columns for anyone but an app admin / the service role. `total_dives` stays correct because the dive-log counter trigger runs as its owner. |
+| B-5 | High | `dive_sites_insert_auth` checked only `auth.role()`, so a member could insert a site with someone else's `created_by`. | Migration 120: the `INSERT` policy now requires `created_by = auth.uid()`. |
+| B-6 | High | `critter_group_site_counts` was a view without `security_invoker`; it read its base tables as the owner. All source tables are public-read so nothing leaked, but the flag was missing. | Migration 120: `ALTER VIEW ... SET (security_invoker = true)`. |
+| B-7 | Low | The API answered with no security headers and advertised `X-Powered-By: Express`. | `apps/api/src/main.ts`: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Strict-Transport-Security`, and `Content-Security-Policy: frame-ancestors 'none'` (no full CSP so Swagger at `/api/docs` keeps working); `x-powered-by` disabled. |
+| B-8 | Low | `flutter.js.map` was published at `https://benthyo-app.pages.dev/flutter.js.map` (engine source). | Removed `*.map` from the bundle before deploy and documented the step in `apps/mobile/README.md`. The file is gone from the deployment; the edge cache still holds the old copy until its 7-day TTL expires. |
+
+Also revoked in migration 120: the maintenance RPCs `run_pgvector_reindex`,
+`refresh_site_verification`, `refresh_species_dive_site_stats`,
+`dive_site_merge_candidates`, `prune_inat_identify_cache`,
+`reconcile_unmatched_occurrences`, `match_sightings_to_nearby_sites`,
+`hnsw_reindex_sql`, `set_species_embedding` and `bulk_set_species_embeddings`.
+`dive_site_merge_candidates` was an unauthenticated denial-of-service (it ran
+until the statement timeout).
+
+### Dismissed, with the reason
+
+- **"Secret in the repo"** (`taxonomy-expert.decorator.ts`,
+  `taxonomy-expert.guard.ts`): the matches are the metadata keys
+  `requiresTaxonomyExpert` / `requiresOperatorAdmin`, not secrets.
+- **`etl/.env.no-limits`**: every value is a `your-...` placeholder.
+- **CORS reflects the origin**: the scanner matched the comment that explains
+  the fix. Production hard-fails when `CORS_ORIGIN` is unset and never reflects
+  an arbitrary origin.
+- **SSRF in `species.service.ts`**: `image_url` must start with one of the
+  Benthyo storage prefixes before it is fetched, so it cannot be pointed at
+  internal addresses. The other SSRF hits are in local `probe_*.mjs` debug
+  scripts that are not deployed.
+- **"Policy lets everyone through"** (`dive_sites`, `operators`,
+  `sighting_photos`, and the public-read catalogue tables): these are
+  `SELECT ... USING (true)` on data that is public by design, or `INSERT`
+  policies already narrowed above. Probed as `anon`: every sensitive table
+  returns `0` rows (RLS is filtering) and `operator_payment_settings` returns
+  `403`. `live` RPCs that take a user or operator id
+  (`operator_customers`, `operator_today_roster`, `operator_species_ranked`,
+  `operator_stats`, `export_user_data`, `citizen_science_impact`,
+  `book_slot`, `cancel_booking`, `join_waitlist`, `leave_waitlist`,
+  `prune_soft_deleted`, `list/restore_soft_deleted`, `soft_delete_row`)
+  check `auth.uid()` / operator membership / the service role and were verified
+  to refuse an anonymous caller.
+- **Public storage buckets** (`sighting-photos`, `dive-media`): public photo
+  delivery is the product requirement; uploads are restricted to the caller's
+  own folder.
+
+### Open follow-ups (not security holes)
+
+- **The live database is 20 migrations behind the repo.** `supabase migration
+  list` shows `001`-`099` applied and `100`-`119` missing; `cylinders`,
+  `trip_albums`, `voucher_codes` and `map_points` do not exist in production,
+  and `remind_slot`, `settle_at_centre`, `duplicate_booking_slot`,
+  `redeem_credit_code` return `404`. Migrations `120` and `121` were applied on
+  their own (they depend only on objects that exist) and recorded in
+  `supabase_migrations.schema_migrations`.
+- **`set_operator_subscription` has never worked.** It assigns a `text`
+  parameter to the `subscription_tier` enum column without a cast, so every
+  call fails with `42804` — including the Stripe webhook path.
+- **The demo account is a moderator.** `demo@benthyo.com` has
+  `taxonomy_expert = true`, and its password is public in the app, so anyone
+  using the demo can approve corrections/site suggestions/listing claims and
+  verify sightings. Left as-is (it showcases the moderation dashboard); demote
+  it before real data goes in.
