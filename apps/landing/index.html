@@ -6,7 +6,7 @@
     <title>Benthyo: the dive map, the boat booking and the logbook in one app</title>
     <meta
       name="description"
-      content="Find the dive site on the map, book a seat on the boat and message the centre without a group chat. Your certification is already on file, the briefing is on the page, and the logbook works offshore."
+      content="Find the dive site, read how to get in and book your seat on the boat. No group chat, no guessing. Free for divers."
     />
     <meta name="theme-color" content="#041820" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
@@ -16,7 +16,7 @@
     <meta property="og:title" content="Benthyo: the dive map, the boat booking and the logbook" />
     <meta
       property="og:description"
-      content="Find the site, book the seat, skip the group chat. The briefing and the logbook live in the same app."
+      content="Find the site, read how to get in, book your seat. No group chat, no guessing. Free for divers."
     />
     <meta property="og:image" content="https://benthyo.pages.dev/assets/og.jpg" />
     <meta property="og:image:width" content="1200" />
@@ -24,7 +24,7 @@
     <meta property="og:image:alt" content="The Benthyo dive chart open on a phone." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Benthyo: the dive map, the boat booking and the logbook" />
-    <meta name="twitter:description" content="Find the site, book the seat, skip the group chat." />
+    <meta name="twitter:description" content="Find the site, read how to get in, book your seat. No group chat, no guessing." />
     <meta name="twitter:image" content="https://benthyo.pages.dev/assets/og.jpg" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -65,17 +65,20 @@
           <div class="hero-grid">
             <div class="hero-copy">
               <p class="eyebrow">Benthyo · dive map, booking and logbook</p>
-              <h1 id="hero-title">Find the dive site, book the boat, keep the logbook.</h1>
+              <h1 id="hero-title">Know the dive before the boat leaves.</h1>
               <p class="lede">
-                One map of {{sites}} dive sites and {{wrecks}} wrecks, the seat on the
-                boat and the logbook in the same app — and the logbook keeps working
-                offshore. Your certification is already on file, so there is no form at
-                the desk and no group chat to scroll back through.
+                Find the site, read how to get in, and book your seat on the boat, all in
+                one app. No group chat, no guessing. Your logbook comes along, even
+                offshore.
               </p>
               <div class="hero-cta">
                 <a class="btn btn-signal" href="https://benthyo-app.pages.dev">Open the app</a>
+                <a class="btn btn-quiet" href="#reasons">See how it works</a>
               </div>
-              <p class="hero-note">Free for divers, no ads, no subscription. iPhone in review, Android in closed testing.</p>
+              <p class="hero-note">
+                <span>Free for divers. No ads. No account to look around.</span>
+                <span>Opens in your browser: nothing to install.</span>
+              </p>
               <p class="hero-explore">
                 <a href="/explore">Explore {{sites}} dive sites, {{wrecks}} registry wrecks and {{centres}} dive centres on the chart &rarr;</a>
               </p>
@@ -109,17 +112,35 @@
         </div>
       </section>
 
+      <!-- --------------------------------------------------------- why benthyo -->
+      <section class="section section-surface" id="why" aria-labelledby="why-title">
+        <div class="wrap">
+          <div class="prose">
+            <p class="eyebrow">Why Benthyo</p>
+            <h2 id="why-title">Made for the part before the dive.</h2>
+            <p>
+              I kept running into the same two problems. The best dive sites weren't on any
+              map I could find, only in a photo of a hand-drawn chart. And a seat booked over
+              WhatsApp could be gone by the time I reached the dock.
+            </p>
+            <p>
+              Benthyo is the fix: one place that knows where the site is, how you get in, and
+              that you have a seat on the boat.
+            </p>
+            <p>
+              The name comes from <em>benthos</em>, the seabed and the life on it. Nobody
+              should be guessing at the back of the boat.
+            </p>
+          </div>
+        </div>
+      </section>
+
       <!-- ------------------------------------------------------------ reasons -->
       <section class="section section-salt section-reasons" id="reasons" aria-labelledby="reasons-title">
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">What you get</p>
-            <h2 id="reasons-title">Find it, book it, log it.</h2>
-            <p>
-              Most dive trips still start with a message to a centre and a paper
-              form at the desk. Benthyo puts the site, the seat and the logbook in
-              the same place.
-            </p>
+            <h2 id="reasons-title">One app between the idea and the water.</h2>
           </div>
         </div>
 
@@ -128,15 +149,15 @@
             <div class="wrap reason-inner">
               <div class="reason-copy">
                 <p class="num">01</p>
-                <h3>Find the site on the map</h3>
+                <h3>Find the site you only heard about</h3>
                 <p>
-                  Every dive site and wreck on a chart you can read: depth range,
-                  level, entry and mooring, and the conditions other divers logged
-                  there. Search by name or open what is near you.
+                  Wrecks, reefs and walls on a chart you can read: depth, level, and
+                  what other divers logged there. Entry and mooring too, wherever a
+                  centre has written them down.
                 </p>
               </div>
               <div class="phone">
-                <div class="win"><img loading="lazy" src="assets/shot-map.jpg" width="660" height="1434" alt="The Benthyo chart over the Tyrrhenian Sea, with dive sites grouped by area." /></div>
+                <div class="win"><img loading="lazy" src="assets/shot-map.jpg" width="660" height="1434" alt="The Benthyo chart over the Bay of Naples at dive-site zoom, each site labelled with its name, with the entry and depth on the record behind it." /></div>
               </div>
             </div>
           </article>
@@ -145,16 +166,17 @@
             <div class="wrap reason-inner">
               <div class="reason-copy">
                 <p class="num">02</p>
-                <h3>Book the seat, skip the group chat</h3>
+                <h3>Book the seat, not a chat thread</h3>
                 <p>
-                  Pick a departure and hold your place. The meeting point, the time
-                  and the checklist come with it. Boats fill up, so a full departure
-                  takes a waitlist and gives the seat to the first diver in line when
-                  someone cancels.
+                  Pick a departure and hold your place. See the sea forecast for the
+                  day, and anything the centre will ask for, before you confirm. The
+                  meeting point, the time and the checklist are on your booking, and a
+                  reminder lands before the boat leaves. Boat full? Join the waitlist:
+                  when someone cancels, the first diver in line gets the seat.
                 </p>
               </div>
               <div class="phone">
-                <div class="win"><img loading="lazy" src="assets/shot-offline.jpg" width="660" height="1434" alt="The Benthyo logbook offline, showing 16 saved dives." /></div>
+                <div class="win"><img loading="lazy" src="assets/shot-booking.jpg" width="660" height="1434" alt="Booking a departure in Benthyo: the meeting point, the time and what to bring, before you confirm." /></div>
               </div>
             </div>
           </article>
@@ -163,11 +185,11 @@
             <div class="wrap reason-inner">
               <div class="reason-copy">
                 <p class="num">03</p>
-                <h3>Log it, and keep what you saw</h3>
+                <h3>Log it. Keep what you saw</h3>
                 <p>
-                  One slider and one tap for the common dive. The logbook is cached
-                  on the phone, names the fish you photographed, and imports an old
-                  app's file without doubling the dives you already have.
+                  One slider, one tap. The profile, the photos and every species you
+                  spotted stay with the dive. Coming from another app? Import your
+                  file and the dives you already have aren't doubled.
                 </p>
               </div>
               <div class="phone">
@@ -183,19 +205,19 @@
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">Before you get in</p>
-            <h2 id="briefing-title">The briefing, written down.</h2>
+            <h2 id="briefing-title">The briefing, in writing.</h2>
             <p>
-              The centre writes how to enter, where to exit, where to moor and what
-              to watch for. It sits on the site page and on the departure, so nobody
-              repeats it from memory at the back of the boat.
+              The skipper tells you where to enter, where to come up and what to watch
+              for: once, at the back of the boat, over the engine. A centre can write it
+              down instead, so it's waiting on the site page when you need it.
             </p>
           </div>
-          <ul class="operator-list">
-            <li><b>Entry</b><span>Stride, back roll or shore, and where the descent line is.</span></li>
-            <li><b>Exit</b><span>The buoy, the safety stop and the ladder to aim for.</span></li>
-            <li><b>Mooring</b><span>Where to tie off, and where not to drop an anchor.</span></li>
-            <li><b>Watch for</b><span>Current, nets and boat traffic, in the centre's own words.</span></li>
-          </ul>
+          <div class="brief-grid">
+            <div class="brief-card"><b>Entry</b><span>Stride, back roll or shore, and where the descent line is.</span></div>
+            <div class="brief-card"><b>Exit</b><span>The buoy, the safety stop and the ladder to aim for.</span></div>
+            <div class="brief-card"><b>Mooring</b><span>Where to tie off, and where not to drop an anchor.</span></div>
+            <div class="brief-card"><b>Watch for</b><span>Current, nets and boat traffic, in the centre's own words.</span></div>
+          </div>
         </div>
       </section>
 
@@ -204,7 +226,7 @@
         <img src="assets/reef.jpg" width="1920" height="1440" alt="" loading="lazy" />
         <div class="wrap depth-band-inner">
           <p class="eyebrow">The water, not the feed</p>
-          <p class="depth-quote">A chart is only as good as the seabed under it.</p>
+          <p class="depth-quote">Read the seabed before you book the boat.</p>
           <p class="depth-credit">Photo: Amanda Meyer, U.S. Fish and Wildlife Service · public domain</p>
         </div>
       </section>
@@ -217,9 +239,8 @@
             <p class="eyebrow">A closer look</p>
             <h2 id="closer-title">From the dive to the logbook.</h2>
             <p>
-              Log it in under a minute or import it from your old app, read the depth
-              profile, keep the marine life, then share the dive with the people you dived
-              with.
+              Log a dive in under a minute, or bring your old logbook with you. Read the
+              profile, keep the marine life, share the dive with the people who were there.
             </p>
           </div>
         </div>
@@ -229,8 +250,8 @@
             <div class="wrap look-inner">
               <figcaption>
                 <span class="num">01</span>
-                <h3>Depth profile, gas, marine life</h3>
-                <p>One dive, one page: the profile, the gas, the photos and every species you spotted.</p>
+                <h3>Everything you saw, in one page</h3>
+                <p>Depth profile, gas, photos and every species.</p>
               </figcaption>
               <div class="phone">
                 <div class="win"><img loading="lazy" src="assets/shot-dive.jpg" width="660" height="1434" alt="A dive in Benthyo with its depth profile, gas, marine life and photos." /></div>
@@ -242,7 +263,7 @@
               <figcaption>
                 <span class="num">02</span>
                 <h3>The trip, day by day</h3>
-                <p>Route, stops and dives on one timeline, so the trip survives the return flight.</p>
+                <p>Route, sites and dives on one timeline, so the trip is still there after the flight home.</p>
               </figcaption>
               <div class="phone">
                 <div class="win"><img loading="lazy" src="assets/shot-trip.jpg" width="660" height="1434" alt="A dive trip in Benthyo: the route and the dives on it, day by day." /></div>
@@ -254,7 +275,7 @@
               <figcaption>
                 <span class="num">03</span>
                 <h3>Dive with your people</h3>
-                <p>Dives and photos from the divers you follow, without a feed that keeps score.</p>
+                <p>Dives and photos from the divers you follow. No ads, no suggested content.</p>
               </figcaption>
               <div class="phone">
                 <div class="win"><img loading="lazy" src="assets/shot-feed.jpg" width="660" height="1434" alt="The Benthyo feed: dives and photos from the divers you follow." /></div>
@@ -270,9 +291,9 @@
           <div class="not">
             <h2>What Benthyo is not</h2>
             <p>
-              Benthyo is a companion, not a dive computer. It does not plan decompression,
-              mix gas or replace your training. It reads the water, books the boat,
-              keeps your logbook and remembers what you saw.
+              Benthyo is a companion, not a dive computer. It doesn't plan decompression,
+              mix gas or replace your training. It books the boat, reads the water and
+              keeps your logbook.
             </p>
           </div>
         </div>
@@ -289,31 +310,36 @@
           <div class="faq">
             <details open>
               <summary>Is it free?</summary>
-              <p class="a">Yes. No ads, and no subscription inside the app.</p>
+              <p class="a">Yes. Free for divers, with no ads and no subscription.</p>
             </details>
             <details>
-              <summary>Do I book through the app or message the centre?</summary>
+              <summary>Do I book through the app?</summary>
               <p class="a">
-                Book through the app. Choose a departure, join it or take a place on
-                the waitlist, and the meeting point and time come with the booking.
-                If you need to ask something, the chat is there, but the booking
-                itself does not depend on it.
+                Yes. Choose a departure, take a seat or join the waitlist. Need to ask
+                something? The chat is right there.
+              </p>
+            </details>
+            <details>
+              <summary>How do I pay?</summary>
+              <p class="a">
+                Each centre sets that up. Some take payment online when you book, others
+                at the centre, as you always did. The booking screen tells you which.
               </p>
             </details>
             <details>
               <summary>What about the paperwork?</summary>
               <p class="a">
-                Your certification and logged dives live on your profile, so a centre
-                can check them against the site before the trip. There is no form to
-                fill in at the desk and no card to hand over.
+                Your certification and logged dives live on your profile, so the centre
+                can check them against the site before the trip. The waiver is signed in
+                the app too.
               </p>
             </details>
             <details>
               <summary>Does it work offline?</summary>
               <p class="a">
-                The logbook does: the dives you already have stay open, and changes sync
-                when the signal returns. Map tiles you have already opened stay cached. A
-                full offline map download is not in the first release.
+                The logbook does: your dives stay open and changes sync when the signal
+                returns. The dive-site catalogue and the sites you've opened stay on your
+                phone as well. Downloading a whole map region isn't in the first release.
               </p>
             </details>
             <details>
@@ -356,16 +382,19 @@
               <p class="eyebrow">For dive centres and clubs</p>
               <h2 id="centres-title">Run the boats, not the inbox.</h2>
               <p class="lede">
-                Publish a departure, take bookings and waitlists, post the briefing and
-                see who is certified for the site before the boat leaves. Your
-                followers hear about a new trip the moment it goes up.
+                Publish a departure, take bookings, keep a waitlist and see who's ready
+                for the site before anyone steps aboard. Divers who follow your centre
+                hear about the next trip the moment it goes up.
               </p>
               <ul class="operator-list">
-                <li><b>Departures and waitlists</b><span>Publish a trip, copy last week's, and give a cancelled seat to the first diver in line.</span></li>
-                <li><b>A roster you can trust</b><span>Certification against the site's level and the last logged dive, before anyone steps aboard.</span></li>
-                <li><b>Your page, your briefing</b><span>Claim the centre record, write the entry and mooring, and your trips reach the divers who follow you.</span></li>
+                <li><b>Departures and waitlists</b><span>Publish a trip, copy last week's, hand a cancelled seat to the first diver in line.</span></li>
+                <li><b>A roster you can trust</b><span>Each diver's certification checked against the site's level, plus the date of their last logged dive and any nitrox, insurance or medical document that's missing.</span></li>
+                <li><b>Paid the way you work</b><span>Take payment online, or keep it at the dock. You set it up, the diver sees it when they book.</span></li>
+                <li><b>Your page, your briefing</b><span>Claim your listing, write the entry and mooring once, and reach the divers who follow you.</span></li>
               </ul>
-              <p class="quiet-link">Run a dive centre or club? <a href="https://benthyo-dashboard.pages.dev" target="_blank" rel="noopener">Open the operator dashboard &rarr;</a></p>
+              <p class="operator-note">Plus group bookings, dive packages, vouchers and a photo album for every departure.</p>
+              <p class="quiet-link">Running the first boats with a small group of centres. Want to try it with yours? <a href="mailto:hello@benthyo.com?subject=Pilot%20centre">Write to us</a></p>
+              <p class="quiet-link">Or <a href="https://benthyo-dashboard.pages.dev" target="_blank" rel="noopener">open the operator dashboard &rarr;</a></p>
             </div>
             <figure class="operator-shot">
               <img loading="lazy" src="assets/dashboard.jpg" width="1200" height="750" alt="The Benthyo operator dashboard: sightings, dive sites, species and customers at a glance." />
@@ -389,11 +418,10 @@
         </svg>
         <div class="wrap" style="position: relative">
           <p class="eyebrow">Use it now in your browser · iPhone in review · Android in closed testing</p>
-          <h2 id="dl-title">Take the chart with you.</h2>
+          <h2 id="dl-title">Your next dive starts here.</h2>
           <p class="lede">
-            Open Benthyo in your browser and start logging straight away — free for divers,
-            no ads, and the logbook keeps working with no signal. Install it to your home
-            screen and it behaves like an app, no store needed.
+            Open Benthyo in your browser and start logging straight away. Add it to your
+            home screen and it behaves like an app, no store needed.
           </p>
 
           <p class="store-note">
@@ -404,10 +432,6 @@
             Android — menu, then <b>Install app</b>. The App Store and Play listings are still in review.
           </p>
 
-          <div class="stores">
-            <img class="store-badge" src="assets/appstore.svg" width="120" height="40" alt="Download on the App Store — in review" />
-            <img class="store-badge" src="assets/googleplay.png" width="104" height="40" alt="Get it on Google Play — closed testing" />
-          </div>
           <p class="store-note">
             <a class="btn btn-quiet" href="mailto:hello@benthyo.com?subject=Join%20the%20Benthyo%20beta">Join the beta for the native app</a>
           </p>

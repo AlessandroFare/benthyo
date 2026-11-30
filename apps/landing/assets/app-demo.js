@@ -790,5 +790,26 @@
     }, function () { toast('No location shared'); }, { timeout: 8000 });
   }
 
-  render();
+  // The chart is a 6 MB catalogue. It is worth it once the phone is in view,
+  // not while it sits a screen below the fold on a phone: start on sight.
+  var started = false;
+  function start() {
+    if (started) return;
+    started = true;
+    render();
+  }
+
+  if ('IntersectionObserver' in window) {
+    var boot = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        boot.disconnect();
+        start();
+      });
+    }, { rootMargin: '200px' });
+    boot.observe(win);
+    win.addEventListener('pointerdown', start, { once: true });
+  } else {
+    start();
+  }
 })();

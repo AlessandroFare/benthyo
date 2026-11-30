@@ -79,10 +79,11 @@ const head1 = (eyebrow, h1, lede) => `
 // --------------------------------------------------------------------- pages
 
 const FEATURES = [
-  ['dive-sites', 'Dive sites', "{{sites}} dive sites and {{wrecks}} wrecks on one chart, each with its depth range, its type and the source it came from."],
+  ['dive-sites', 'Dive sites', "{{sites}} dive sites and {{wrecks}} wrecks on one chart: depth, level, entry and mooring where a centre has written them down, and the source of every record."],
+  ['dive-bookings', 'Dive bookings', "Pick a departure, hold your seat or join the waitlist, and skip the group chat. The centre sees who's coming before the boat leaves."],
   ['dive-trips', 'Dive trips', "Plan the trip, collect the dives on it, and see the whole thing on a map and a day-by-day line."],
-  ['dive-buddies', 'Dive buddies', "Dive with your people: their dives in your feed, the same site already filled in on your log."],
-  ['dive-centers', 'Dive centres', "Find a centre, club or liveaboard near the site you want, and keep the trip you booked with them."],
+  ['dive-buddies', 'Dive buddies', "Dive with your people: their dives and photos, the same site already filled in on your log."],
+  ['dive-centers', 'Dive centres', "Find a centre, club or liveaboard near the site you want, follow it, and book its next departure."],
   ['dive-computers', 'Dive computers', "Download the dive from your computer, or bring a whole logbook in from the app your dives are in now."],
 ];
 
@@ -91,14 +92,14 @@ const features = [];
 features.push({
   path: '/features',
   title: 'Features — Benthyo',
-  description: 'Everything the logbook should have done all along: a chart that works without a signal, a dive logged in under a minute, and the marine life you saw.',
+  description: 'The dive map, the boat booking and the logbook in one app: find the site, book the seat, log the dive.',
   body:
-    head1('Features', 'Everything your logbook should have done all along.',
-      "Dives logged in under a minute, trips that collect their own dives, buddies who get the dive already filled in, and a chart of dive sites that keeps working without a signal. All of it free.") +
+    head1('Features', 'Everything between the idea and the water.',
+      "Find the site, book your seat on the boat, and keep the dive. A chart that works without a signal, a booking that doesn't live in a chat thread, and a logbook that remembers what you saw. Free for divers.") +
     `
       <section class="wrap">
         <h2 class="hub-sub">A closer look</h2>
-        <p class="hub-lede">The five parts of Benthyo, each with a page of its own.</p>
+        <p class="hub-lede">The six parts of Benthyo, each with a page of its own.</p>
         <div class="cards">
           ${FEATURES.map(([slug, name, blurb], i) => `
           <article class="card">
@@ -115,13 +116,13 @@ features.push({
           <div class="prose">
             <h2>What Benthyo is not</h2>
             <p>Benthyo is a companion, not a dive computer. It does not plan decompression,
-            mix gas or replace your training. It reads the water, keeps your logbook and
-            remembers what you saw.</p>
+            mix gas or replace your training. It books the boat, reads the water, keeps your
+            logbook and remembers what you saw.</p>
             <h2>Where the data comes from</h2>
             <p>Bathymetry, seamarks and currents come from public hydrographic and weather
-            services. Dive sites, wrecks and centres are compiled from open datasets and from
-            what divers contribute, and <strong>every record keeps the source it came from</strong>.
-            Nothing third-party is presented as ours.</p>
+            services. Dive sites, wrecks and centres are compiled from public datasets,
+            directories and maps, and from what divers contribute, and <strong>every record
+            keeps the source it came from</strong>. Nothing third-party is presented as ours.</p>
           </div>
           <aside>
             ${QR}
@@ -136,8 +137,16 @@ const FEATURE_BODIES = {
     description: 'A chart of {{sites}} dive sites and {{wrecks}} registry wrecks, searchable by country and region, working with no signal.',
     eyebrow: 'Features › Dive sites',
     h1: '{{sites}} dive sites, on your phone.',
-    lede: 'Dive sites, wrecks and centres from open datasets and from divers, on a chart that keeps working on a boat, on a remote beach or in a hotel with no wifi.',
+    lede: 'Dive sites, wrecks and centres on a chart that keeps working on a boat, on a remote beach or in a hotel with no wifi. Read the seabed, the entry and the sea before you book.',
     show: 'dive-sites',
+  },
+  'dive-bookings': {
+    title: 'Dive bookings — Benthyo',
+    description: "Book a seat on the boat from the centre's page. Waitlist, reminders and no group chat.",
+    eyebrow: 'Features › Dive bookings',
+    h1: 'Book the seat. Skip the group chat.',
+    lede: "Pick a departure from the centre's page and hold your place. The centre sees you the moment you book, so nobody finds out at the dock that the list got lost.",
+    show: 'dive-bookings',
   },
   'dive-trips': {
     title: 'Dive trips — Benthyo',
@@ -157,10 +166,10 @@ const FEATURE_BODIES = {
   },
   'dive-centers': {
     title: 'Dive centres - Benthyo',
-    description: 'Find a centre, club, resort or liveaboard near a site, keep the trip you booked, and claim your own listing.',
+    description: 'Find a centre, club, resort or liveaboard near a site, follow it, book its next departure, and claim your own listing.',
     eyebrow: 'Features › Dive centres',
-    h1: 'Find the centre, keep the trip.',
-    lede: "{{centres}} dive centres, clubs, resorts and liveaboards, listed with the source they came from, beside the sites you actually want to dive.",
+    h1: 'Find the centre. Book the boat.',
+    lede: "{{centres}} dive centres, clubs, resorts and liveaboards beside the sites you actually want to dive. Follow the ones you like and book their next departure.",
     show: 'dive-centers',
   },
   'dive-computers': {
@@ -178,15 +187,20 @@ const FEATURE_SECTIONS = {
       <h2>A chart that works without a signal</h2>
       <p>Every site is a point on a chart, gathered into clusters as you zoom out. Bathymetric
       contours and two basemaps (a dark sea chart and a street map) sit over the same map, so
-      you can read the seabed before you book the boat. Tiles you have already opened stay cached, so
-      the chart keeps drawing after the signal goes.</p>
+      you can read the seabed before you book the boat. The site catalogue and every site you've
+      opened stay on your phone, along with the tiles you've already viewed, so the chart keeps
+      drawing after the signal goes. Downloading a whole region isn't in the first release.</p>
       <h2>What each record carries</h2>
       <p>Depth range, or a flag that the depth is only estimated: the site type, the region,
       the country, and whether anyone has confirmed the site against a dive log or a second
       source. Verified is earned, never bought: it comes from a dive being logged here or from
       a second independent source, and an account alone never counts.</p>
+      <h2>Entry, exit and mooring</h2>
+      <p>Where a centre has written the briefing, it's on the site page: how to enter, where to
+      come up, where to tie off and what to watch for. Where nobody has written one yet, there's
+      no guess in its place.</p>
       <h2>Provenance you can check</h2>
-      <p>Sites come from open datasets and from divers. Each one shows its source in the
+      <p>Sites come from public datasets, directories and divers. Each one shows its source in the
       record, and the ones that came from a wreck registry rather than a diver are marked as
       exactly that: recorded, not confirmed as a dive site. Wrecks stay in the chart but out
       of the default browse view.</p>
@@ -194,6 +208,28 @@ const FEATURE_SECTIONS = {
         <article class="card"><h3>Browse by country</h3><p>Country, then region, then the record. Every hub page is a real page.</p><a class="go" href="/dive-sites">Browse dive sites →</a></article>
         <article class="card"><h3>Or open the chart</h3><p>Search by name, country or type and jump straight to the point on the map.</p><a class="go" href="/explore">Explore the chart →</a></article>
         <article class="card"><h3>And the wrecks</h3><p>{{wrecks}} registry wrecks, one toggle away, each marked with where it came from.</p><a class="go" href="/explore">See the wrecks →</a></article>
+      </div>`,
+  'dive-bookings': `
+      <h2>From the site to the seat</h2>
+      <p>Start from the dive site you want, open a centre near it and choose a departure.
+      Before you confirm you see the sea forecast for the day when it's close, and anything the
+      centre will ask for, like a nitrox or insurance document. Group seats, dive packages and
+      vouchers work the same way.</p>
+      <h2>Full boat? Join the line</h2>
+      <p>A full departure takes a waitlist. When someone cancels, the first diver in line gets
+      the seat, and the centre doesn't have to send a single message.</p>
+      <h2>Everything for the day, in one place</h2>
+      <p>The meeting point, the time and the checklist are on your booking, and a reminder lands
+      before the boat leaves. If the trip changes, you hear about it.</p>
+      <h2>Paid the way the centre works</h2>
+      <p>Each centre decides: pay at the centre as always, or online when you book. The booking
+      screen shows which.</p>
+      <h2>Ask without leaving the app</h2>
+      <p>The chat with the centre sits next to the booking, so questions and answers stay with
+      the trip.</p>
+      <div class="cards">
+        <article class="card"><h3>Browse centres</h3><p>Find the centre, then the departure that fits your day.</p><a class="go" href="/centres">Browse centres →</a></article>
+        <article class="card"><h3>Run a centre?</h3><p>Departures, waitlists and who's ready, on the operator dashboard.</p><a class="go" href="https://benthyo-dashboard.pages.dev">See the operator dashboard →</a></article>
       </div>`,
   'dive-trips': `
       <h2>Plan it in three steps</h2>
@@ -224,16 +260,20 @@ const FEATURE_SECTIONS = {
       <p>Start from the dive site you want and see the centres, clubs, resorts and liveaboards
       around it, not the other way round. Each listing shows the country, the type and the
       source it was compiled from.</p>
+      <h2>Follow it, and hear first</h2>
+      <p>Follow a centre and you hear the moment it publishes a new trip, or when one you've
+      booked changes.</p>
+      <h2>Book the departure</h2>
+      <p>Hold a seat, join the waitlist, pay the way the centre works, and keep the dives you
+      do together on the same page as the trip.</p>
       <h2>Unclaimed, and said so</h2>
-      <p>Most listings come from open maps and directories and nobody has claimed them yet.
-      Those records say <em>unclaimed listing</em> plainly rather than pretending to be
-      verified. A centre can claim its listing and correct the details.</p>
-      <h2>Keep the trip you booked</h2>
-      <p>Attach the trip to the centre you booked it with, and the dives you do with them
-      collect on the same page as the plan.</p>
+      <p>Many listings were compiled from public maps and directories and nobody has claimed
+      them yet. Those records say <em>unclaimed listing</em> plainly rather than pretending to
+      be verified. Claim yours and it's yours: you write the briefing, publish departures and
+      take bookings.</p>
       <div class="cards">
         <article class="card"><h3>Browse centres</h3><p>{{centres}} centres and clubs, country by country, with the source on every record.</p><a class="go" href="/centres">Browse dive centres →</a></article>
-        <article class="card"><h3>Run a centre?</h3><p>Claim the listing and fix what is wrong with it.</p><a class="go" href="/contact">Claim a listing →</a></article>
+        <article class="card"><h3>Run a centre?</h3><p>Claim your listing and take your first bookings.</p><a class="go" href="/contact">Claim a listing →</a></article>
       </div>`,
   'dive-computers': `
       <h2>Download the dive</h2>
@@ -244,7 +284,8 @@ const FEATURE_SECTIONS = {
       We would rather say "not yet" than have you find out on the boat.</p>
       <h2>Bring the logbook you already have</h2>
       <p>Coming from another app or from a paper log? Import your log as a file and keep it:
-      the dives, the sites and the numbers come across, and nothing is thrown away.</p>
+      the dives, the sites and the numbers come across, and nothing is thrown away. Import the
+      same file twice and the dives you already have are skipped, not doubled.</p>
       <div class="cards">
         <article class="card"><h3>Convert a logbook</h3><p>What Benthyo reads, and how to get your dives out of where they are now.</p><a class="go" href="/dive-log-converter">Open the converter →</a></article>
         <article class="card"><h3>Supported computers</h3><p>The list is being filled in as each model is tested.</p><a class="go" href="/support">Ask about your model →</a></article>
@@ -279,7 +320,16 @@ for (const [slug, f] of Object.entries(FEATURE_BODIES)) {
 // ------------------------------------------------------------------- updates
 
 const UPDATES = [
-  ['November 2026', '0.9', [
+  ['November 2026', '1.0', [
+    ['Booking', "Book the seat from the centre's page", 'Pick a departure, hold your seat or join the waitlist. A cancelled seat goes to the first diver in line.'],
+    ['Booking', 'Pay the way the centre works', 'Each centre chooses: at the centre, or online when you book.'],
+    ['Booking', 'Groups, packages and vouchers', 'Book several seats at once, or buy a pack of dives.'],
+    ['Centres', 'Follow a centre', 'Hear the moment it publishes a trip, or when one you\'ve booked changes.'],
+    ['Briefing', 'The briefing, in writing', "Centres write how to enter, where to exit and where to moor, and it's on the site page."],
+    ['Roster', "Know who's ready", "Centres see each diver's certification against the site's level and their last logged dive."],
+    ['Photos', 'An album for every departure', 'Centres share the day\'s photos with a QR code.'],
+    ['Offline', 'The site catalogue stays on the phone', "The sites you've opened stay on your phone, so the chart keeps drawing after the signal goes."],
+    ['Import', 'No doubled dives', 'Import the same file twice and nothing is duplicated.'],
     ['Chart', 'Bathymetric contours', 'The chart now draws the seabed as contours, over a dark sea chart or a street map.'],
     ['Logbook', 'Quick log: one slider, one tap', 'The common dive is logged with a slider for depth and one tap to save. Everything else is optional and stays optional.'],
     ['Offline', 'A visible outbox', 'Edits and deletes queue on the phone and the queue is a list you can read, not a spinner.'],
@@ -331,7 +381,7 @@ const compare = {
   description: 'How Benthyo compares with a typical dive log app and with paper: the chart, the offline logbook, the marine life and the price.',
   body:
     head1('Compare', 'What you get, and what it costs.',
-      'Benthyo is free, with no ads and no subscription inside the app. Here is how it sits against a typical dive log app and against the paper logbook it replaces.') +
+      'Benthyo is free for divers, with no ads and no subscription inside the app. Here is how it sits against a typical dive log app and against the paper logbook and the group chat it replaces.') +
     `
       <section class="wrap">
         <div class="prose" style="max-width:none">
@@ -340,7 +390,10 @@ const compare = {
               <tr><th>&nbsp;</th><th>Benthyo</th><th>A typical dive log app</th><th>Paper logbook</th></tr>
             </thead>
             <tbody>
-              <tr><th>Price</th><td class="yes">Free</td><td>Free, or a subscription</td><td>The cost of the book</td></tr>
+              <tr><th>Price</th><td class="yes">Free for divers</td><td>Free, or a subscription</td><td>The cost of the book</td></tr>
+              <tr><th>Book a seat on the boat</th><td class="yes">From the centre's page, with a waitlist</td><td>Rarely</td><td>A message, and hope</td></tr>
+              <tr><th>The site briefing</th><td class="yes">Written down on the site page</td><td>Usually not</td><td>From memory, at the back of the boat</td></tr>
+              <tr><th>Changes and reminders</th><td class="yes">Sent before the boat leaves</td><td>Rarely</td><td>A phone call</td></tr>
               <tr><th>Ads</th><td class="yes">None</td><td>Often</td><td class="yes">None</td></tr>
               <tr><th>A chart of dive sites</th><td class="yes">{{sites}} dive sites, {{wrecks}} wrecks</td><td>Some, or none</td><td class="no">None</td></tr>
               <tr><th>Works with no signal</th><td class="yes">Log, edit and delete offline</td><td>Sometimes read-only</td><td class="yes">Always</td></tr>
@@ -443,14 +496,15 @@ const POSTS = [
     kind: 'Catalogue',
     date: '2026-11-05',
     title: 'Where the {{records}} catalogue records actually come from',
-    lede: 'Nine datasets, one wreck registry and a pile of diver contributions, and why every record shows its source.',
+    lede: 'A dozen public sources, one wreck registry and a pile of diver contributions, and why every record shows its source.',
     body: `
       <p>Nobody dives every record in a catalogue. So the catalogue is a compilation, and a
       compilation is only as honest as its provenance.</p>
-      <h2>Open datasets</h2>
-      <p>The bulk comes from open datasets: Wikidata, OpenStreetMap and its dive-site
-      subsets, Wikivoyage, OpenDiveMap, OpenDiving Commons and the EMODnet shipwreck
-      registry. Each has its own licence and its own idea of what a dive site is.</p>
+      <h2>Public datasets and directories</h2>
+      <p>The bulk comes from public datasets and directories: Wikidata, OpenStreetMap and
+      its dive-site subsets, Wikivoyage, OpenDiveMap, OpenDiving Commons, the EMODnet
+      shipwreck registry and community and business directories. Each has its own licence
+      and its own idea of what a dive site is.</p>
       <h2>Registry wrecks are not dive sites</h2>
       <p>The shipwreck registry is a record of where a wreck is, not a statement that it is
       divable or reachable. Those records stay in the chart but out of the default browse
