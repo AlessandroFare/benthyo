@@ -96,8 +96,11 @@ class _TapSoundRegionState extends State<TapSoundRegion> {
           target.metaData is SoundToggleMarker) {
         return false;
       }
-      if (target is RenderSemanticsAnnotations &&
-          target.properties.onTap != null) {
+      // Material buttons and InkWell set onTap on RenderSemanticsAnnotations;
+      // a bare GestureDetector sets it on RenderSemanticsGestureHandler.
+      if ((target is RenderSemanticsAnnotations &&
+              target.properties.onTap != null) ||
+          (target is RenderSemanticsGestureHandler && target.onTap != null)) {
         tapped = true;
       }
     }

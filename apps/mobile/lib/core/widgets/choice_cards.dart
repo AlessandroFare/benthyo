@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../sound/app_sound.dart';
+import '../sound/tap_sound_region.dart';
 import '../theme/app_theme.dart';
 import 'press_scale.dart';
 
@@ -282,7 +284,10 @@ class _Card extends StatelessWidget {
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          onTap: onTap,
+          onTap: () {
+            AppSound.play(SoundMoment.toggle);
+            onTap();
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.xs,
@@ -313,21 +318,23 @@ class _Card extends StatelessWidget {
     // Answering pops a little, the way a toggle does: it is the reward for
     // choosing. Reduce motion keeps it flat.
     final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: reduce
-          ? tile
-          : TweenAnimationBuilder<double>(
-              key: ValueKey(selected),
-              tween: Tween(begin: selected ? 0.94 : 1.0, end: 1.0),
-              duration: AppDurations.base,
-              curve: AppCurves.spring,
-              builder: (context, scale, child) =>
-                  Transform.scale(scale: scale, child: child),
-              child: tile,
-            ),
+    return SoundToggleRegion(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: reduce
+            ? tile
+            : TweenAnimationBuilder<double>(
+                key: ValueKey(selected),
+                tween: Tween(begin: selected ? 0.94 : 1.0, end: 1.0),
+                duration: AppDurations.base,
+                curve: AppCurves.spring,
+                builder: (context, scale, child) =>
+                    Transform.scale(scale: scale, child: child),
+                child: tile,
+              ),
+      ),
     );
   }
 }

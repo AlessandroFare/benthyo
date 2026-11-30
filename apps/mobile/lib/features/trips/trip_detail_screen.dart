@@ -10,6 +10,8 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/config/api_config.dart';
 import '../../core/models/dive_log.dart';
 import '../../core/settings/units.dart';
+import '../../core/sound/app_sound.dart';
+import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -331,22 +333,29 @@ class _SegmentedSwitch extends StatelessWidget {
           children: [
             for (var i = 0; i < labels.length; i++)
               Expanded(
-                child: GestureDetector(
-                  onTap: () => onSelected(i),
-                  child: Container(
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: i == selected ? scheme.primary : Colors.transparent,
-                      borderRadius: BorderRadius.circular(AppRadius.sm - 2),
-                    ),
-                    child: Text(
-                      labels[i],
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: i == selected
-                                ? scheme.onPrimary
-                                : scheme.onSurface,
-                          ),
+                child: SoundToggleRegion(
+                  child: GestureDetector(
+                    onTap: () {
+                      AppSound.play(SoundMoment.toggle);
+                      onSelected(i);
+                    },
+                    child: Container(
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color:
+                            i == selected ? scheme.primary : Colors.transparent,
+                        borderRadius: BorderRadius.circular(AppRadius.sm - 2),
+                      ),
+                      child: Text(
+                        labels[i],
+                        style:
+                            Theme.of(context).textTheme.labelMedium?.copyWith(
+                                  color: i == selected
+                                      ? scheme.onPrimary
+                                      : scheme.onSurface,
+                                ),
+                      ),
                     ),
                   ),
                 ),

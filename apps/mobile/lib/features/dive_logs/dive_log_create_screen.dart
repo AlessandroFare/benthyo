@@ -11,6 +11,7 @@ import '../../core/models/training.dart';
 import '../../core/offline/guest_dive_drafts.dart';
 import '../../core/settings/units.dart';
 import '../../core/sound/app_sound.dart';
+import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -2088,10 +2089,15 @@ class _GearPicker extends ConsumerWidget {
                 runSpacing: AppSpacing.xs,
                 children: items
                     .map(
-                      (item) => FilterChip(
-                        label: Text(item.name),
-                        selected: selected.contains(item.id),
-                        onSelected: (_) => onToggle(item.id),
+                      (item) => SoundToggleRegion(
+                        child: FilterChip(
+                          label: Text(item.name),
+                          selected: selected.contains(item.id),
+                          onSelected: (_) {
+                            AppSound.play(SoundMoment.toggle);
+                            onToggle(item.id);
+                          },
+                        ),
                       ),
                     )
                     .toList(),

@@ -24,8 +24,10 @@ class SoundSwitch extends StatelessWidget {
   }
 
   void _changed(bool value) {
-    AppSound.play(SoundMoment.toggle);
+    // Change first: the Sounds switch sets the enable flag inside onChanged,
+    // so the click that confirms turning sound on has to come after it.
     onChanged!(value);
+    AppSound.play(SoundMoment.toggle);
   }
 }
 
@@ -56,7 +58,8 @@ class SoundCheckbox extends StatelessWidget {
   }
 
   void _changed(bool? value) {
-    AppSound.play(SoundMoment.toggle);
+    // Same order as [SoundSwitch]: apply the change, then play.
     onChanged!(value);
+    AppSound.play(SoundMoment.toggle);
   }
 }

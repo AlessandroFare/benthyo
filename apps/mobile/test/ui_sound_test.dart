@@ -1,7 +1,9 @@
 import 'package:benthyo/core/sound/app_sound.dart';
 import 'package:benthyo/core/sound/sheet_sound_observer.dart';
 import 'package:benthyo/core/sound/tap_sound_region.dart';
+import 'package:benthyo/core/widgets/choice_cards.dart';
 import 'package:benthyo/core/widgets/ocean_card.dart';
+import 'package:benthyo/core/widgets/sound_toggles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -144,5 +146,84 @@ void main() {
     await tester.pump();
 
     expect(played, [SoundMoment.toggle]);
+  });
+
+  testWidgets('a bare GestureDetector plays the tap moment through the region',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => TapSoundRegion(child: child!),
+        home: Scaffold(
+          body: GestureDetector(
+            onTap: () {},
+            child: const SizedBox(
+              width: 200,
+              height: 200,
+              child: Center(child: Text('hit')),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('hit'));
+    await tester.pump();
+
+    expect(played, [SoundMoment.tap]);
+  });
+
+  testWidgets('a ChoiceCards card plays the toggle moment, not the tap',
+      (tester) async {
+    var value = 'reef';
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => TapSoundRegion(child: child!),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => ChoiceCards<String>(
+              title: 'Kind',
+              options: const [
+                ChoiceCardOption(
+                  value: 'reef',
+                  label: 'Reef',
+                  icon: Icons.water,
+                ),
+                ChoiceCardOption(
+                  value: 'wreck',
+                  label: 'Wreck',
+                  icon: Icons.directions_boat,
+                ),
+              ],
+              selected: value,
+              onSelected: (v) => setState(() => value = v),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('WRECK'));
+    await tester.pump();
+
+    expect(played, [SoundMoment.toggle]);
+  });
+
+  testWidgets('SoundSwitch applies the change before it plays', (tester) async {
+    // The Sounds switch sets the enable flag inside onChanged; playing after it
+    // is what makes the click that confirms turning sound on audible.
+    final order = <String>[];
+    AppSound.debugOnPlay = (_) => order.add('play');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SoundSwitch(value: false, onChanged: (_) => order.add('change')),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+
+    expect(order, ['change', 'play']);
   });
 }

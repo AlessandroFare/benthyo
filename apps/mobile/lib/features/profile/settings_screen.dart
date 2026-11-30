@@ -186,6 +186,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             groupValue: themeMode,
             onChanged: (mode) {
               if (mode != null) {
+                // Tapping the Radio itself does not reach the row's onTap.
+                AppSound.play(SoundMoment.toggle);
                 ref.read(settingsProvider.notifier).setThemeMode(mode);
               }
             },
