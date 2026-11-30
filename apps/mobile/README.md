@@ -57,11 +57,14 @@ flutter build web         # production web bundle
 
 `flutter build web` copies the engine's `flutter.js.map` into `build/web`.
 Delete it before uploading, or Cloudflare Pages serves the engine source to
-anyone who asks for `/flutter.js.map`:
+anyone who asks for `/flutter.js.map`.
+
+Do not run the steps by hand. `scripts/deploy-web.mjs` builds, strips every
+`.map`, refuses to deploy if one survives, then uploads:
 
 ```bash
-flutter build web --release --no-wasm-dry-run \
-  --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...
-Remove-Item build/web/*.map
-npx wrangler pages deploy build/web --project-name=benthyo-app --branch=main
+pnpm deploy:web
 ```
+
+The script reads `SUPABASE_URL` and `SUPABASE_ANON_KEY` from the environment
+or `.env`.

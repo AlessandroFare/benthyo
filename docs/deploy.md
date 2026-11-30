@@ -181,17 +181,14 @@ flutter build appbundle --release \
 flutter build ipa --release \
   --dart-define=API_URL=https://benthyo-api.onrender.com/api/v1
 
-# 4.3 Build the Web release (Cloudflare Pages)
-flutter build web --release \
-  --base-href=/ \
-  --dart-define=API_URL=https://benthyo-api.onrender.com/api/v1 \
-  --dart-define=SUPABASE_URL=<your-supabase-url> \
-  --dart-define=SUPABASE_PUBLISHABLE_KEY=<your-anon-key>
-#    Output: apps/mobile/build/web/
-#    Deploy it as its own project (it is the installable PWA the landing links
-#    to at https://benthyo-app.pages.dev). Rebuild and redeploy whenever the
-#    API_URL changes:
-npx wrangler pages deploy apps/mobile/build/web --project-name=benthyo-app
+# 4.3 Build + deploy the Web release (Cloudflare Pages)
+#   `scripts/deploy-web.mjs` builds, strips the engine source maps the Flutter
+#   tool copies in (`flutter.js.map`), refuses to deploy if any survive, then
+#   uploads. It is the installable PWA the landing links to at
+#   https://benthyo-app.pages.dev. Rebuild and redeploy whenever API_URL changes.
+#   Reads SUPABASE_URL and SUPABASE_ANON_KEY from the environment or .env.
+pnpm deploy:web
+#    Output served from: apps/mobile/build/web/
 
 # 4.4 Tag the release in git.
 git tag -a v1.x.y -m "Release v1.x.y"

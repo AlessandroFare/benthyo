@@ -9,6 +9,7 @@
     "dev:dashboard": "pnpm --filter @benthyo/dashboard dev",
     "test:etl": "pnpm --filter @benthyo/etl test",
     "typecheck": "pnpm -r typecheck",
+    "deploy:web": "node scripts/deploy-web.mjs",
     "explore:data": "node apps/landing/scripts/explore-data.mjs"
   },
   "engines": {
