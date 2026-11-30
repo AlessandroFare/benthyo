@@ -177,3 +177,34 @@ export class OperatorRosterQueryDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'date must be in YYYY-MM-DD format' })
   date?: string;
 }
+
+/** A dive the centre enters for a customer, straight into their logbook. */
+export class LogCustomerDiveDto {
+  @ApiProperty({ example: '2026-11-28' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'dive_date must be in YYYY-MM-DD format' })
+  dive_date!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  dive_site_id?: string;
+
+  @ApiProperty({ example: 24.5 })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(400)
+  max_depth_m!: number;
+
+  @ApiProperty({ example: 45 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1440)
+  duration_min!: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}

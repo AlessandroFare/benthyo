@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -211,6 +212,14 @@ export class CreateBookingDto {
   @IsOptional()
   @IsUUID()
   credit_id?: string;
+
+  @ApiPropertyOptional({
+    description: "diver (fun dive), discover (baptism) or companion (does not dive)",
+    enum: ['diver', 'discover', 'companion'],
+  })
+  @IsOptional()
+  @IsIn(['diver', 'discover', 'companion'])
+  participant_kind?: 'diver' | 'discover' | 'companion';
 }
 
 export class CreateWaitlistDto {

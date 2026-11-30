@@ -26,8 +26,7 @@ class MarineCurrentSample {
 }
 
 /// Point sea state from Open-Meteo Marine + Forecast. Free, no API key.
-class SeaConditions {
-  const SeaConditions({
+class SeaConditions {  const SeaConditions({
     this.waveHeightM,
     this.seaTemperatureC,
     this.windSpeedKmh,
@@ -85,6 +84,32 @@ class MarineBounds {
 
   @override
   int get hashCode => Object.hash(south, north, west, east);
+}
+
+/// What the sea is doing on a departure's date, at the site. One line the
+/// diver and the centre read the same way: can the boat go?
+class DepartureSea {
+  const DepartureSea({
+    required this.date,
+    this.maxWaveM,
+    this.maxWindKmh,
+  });
+
+  final DateTime date;
+  final double? maxWaveM;
+  final double? maxWindKmh;
+
+  bool get isEmpty => maxWaveM == null && maxWindKmh == null;
+
+  /// Null when the date is outside the forecast horizon.
+  String? get verdict {
+    if (isEmpty) return null;
+    final wave = maxWaveM ?? 0;
+    final wind = maxWindKmh ?? 0;
+    if (wave >= 1.2 || wind >= 40) return 'rough';
+    if (wave >= 0.6 || wind >= 25) return 'choppy';
+    return 'good';
+  }
 }
 
 class MarineCurrentsService {
@@ -243,6 +268,69 @@ class MarineCurrentsService {
       windDirectionDeg: wind('wind_direction_10m'),
       observedAt: observedAt,
     );
+  }
+
+  /// The sea on a future date at a site. Open-Meteo gives 7 days of marine
+  /// hourly data; past that the card simply stays quiet.
+  Future<DepartureSea?> fetchDepartureSea(LatLng point, DateTime date) async {
+    final day = DateTime(date.year, date.month, date.day);
+    final today = DateTime.now();
+    final offset = day.difference(DateTime(today.year, today.month, today.day)).inDays;
+    if (offset < 0 || offset > 7) return null;
+
+    final lat = point.latitude.toStringAsFixed(3);
+    final lng = point.longitude.toStringAsFixed(3);
+    final iso = day.toIso8601String().split('T').first;
+
+    final marineUri = Uri.parse(_base).replace(
+      queryParameters: {
+        'latitude': lat,
+        'longitude': lng,
+        'hourly': 'wave_height',
+        'start_date': iso,
+        'end_date': iso,
+        'timezone': 'auto',
+        'cell_selection': 'sea',
+      },
+    );
+    final windUri = Uri.parse('https://api.open-meteo.com/v1/forecast').replace(
+      queryParameters: {
+        'latitude': lat,
+        'longitude': lng,
+        'hourly': 'wind_speed_10m',
+        'wind_speed_unit': 'kmh',
+        'start_date': iso,
+        'end_date': iso,
+        'timezone': 'auto',
+      },
+    );
+
+    final responses =
+        await Future.wait([_http.get(marineUri), _http.get(windUri)]);
+
+    double? peak(http.Response res, String key) {
+      if (res.statusCode >= 400) return null;
+      try {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        final values = (body['hourly'] as Map<String, dynamic>?)?[key] as List?;
+        if (values == null) return null;
+        double? top;
+        for (final value in values) {
+          final n = (value as num?)?.toDouble();
+          if (n != null && (top == null || n > top)) top = n;
+        }
+        return top;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final sea = DepartureSea(
+      date: day,
+      maxWaveM: peak(responses[0], 'wave_height'),
+      maxWindKmh: peak(responses[1], 'wind_speed_10m'),
+    );
+    return sea.isEmpty ? null : sea;
   }
 
   List<LatLng> _gridPoints(MarineBounds bounds, {required int gridSize}) {

@@ -45,6 +45,33 @@ export interface SlotReadiness {
   required_level: string;
   cert_ok: boolean;
   rusty: boolean;
+  participant_kind: string;
+  nitrox_required: boolean;
+  nitrox_ok: boolean;
+  insurance_expires_on: string | null;
+  insurance_ok: boolean;
+  medical_expires_on: string | null;
+  medical_ok: boolean;
+  diver_phone: string | null;
+}
+
+/** Send the departure reminder to every diver booked on this slot. */
+export function useRemindSlot() {
+  return useMutation({
+    mutationFn: (slotId: string) =>
+      api.post<{ sent: number }>(`/operators/me/slots/${slotId}/remind`),
+  });
+}
+
+/** Warn everyone booked about the sea conditions. */
+export function useWarnSlotWeather() {
+  return useMutation({
+    mutationFn: ({ slotId, message }: { slotId: string; message?: string }) =>
+      api.post<{ sent: number }>(
+        `/operators/me/slots/${slotId}/weather-warning`,
+        { message: message ?? null },
+      ),
+  });
 }
 
 export interface CreateSlotInput {

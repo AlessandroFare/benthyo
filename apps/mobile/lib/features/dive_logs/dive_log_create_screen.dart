@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
@@ -72,6 +73,10 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
   double? _avgDepthM;
   TimeOfDay? _entryTime;
   TimeOfDay? _exitTime;
+  double? _entryLat;
+  double? _entryLng;
+  double? _exitLat;
+  double? _exitLng;
   double? _tankStartBar;
   double? _tankEndBar;
   double? _tankSizeL;
@@ -315,6 +320,10 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     _exitTime = log.exitTime == null
         ? null
         : TimeOfDay.fromDateTime(log.exitTime!.toLocal());
+    _entryLat = log.entryLat;
+    _entryLng = log.entryLng;
+    _exitLat = log.exitLat;
+    _exitLng = log.exitLng;
     _tankStartBar = log.tankStartBar;
     _tankEndBar = log.tankEndBar;
     _tankSizeL = log.tankSizeL;
@@ -686,6 +695,57 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
         '${time.minute.toString().padLeft(2, '0')}';
   }
 
+  /// The GPS point is taken on demand, at the surface: the diver taps it as
+  /// they enter and again as they climb out. That is what makes the site's
+  /// suggested entry marker real (migration 109).
+  Future<void> _captureGps({required bool entry}) async {
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Location permission is needed to record the point.'),
+            ),
+          );
+        }
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        if (entry) {
+          _entryLat = position.latitude;
+          _entryLng = position.longitude;
+        } else {
+          _exitLat = position.latitude;
+          _exitLng = position.longitude;
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not get a GPS fix. Try again in the open.'),
+          ),
+        );
+      }
+    }
+  }
+
+  String _gpsLabel(double? lat, double? lng) => lat == null || lng == null
+      ? 'Optional'
+      : '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
+
   Future<void> _submit() async {
     final validation = validateDiveLogInput(
       diveDate: _diveDate,
@@ -821,6 +881,10 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
       diveType: _diveType,
       entryTime: _onDiveDate(_entryTime),
       exitTime: _onDiveDate(_exitTime),
+      entryLat: _entryLat,
+      entryLng: _entryLng,
+      exitLat: _exitLat,
+      exitLng: _exitLng,
       maxDepthM: _maxDepthM,
       avgDepthM: _avgDepthM,
       durationMin: _durationMin,
@@ -1247,6 +1311,35 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                           _BuddyChips(
                             onPick: (name) => _buddyController.text = name,
                           ),
+                          // A name typed once can become part of the shortlist,
+                          // so the next log offers it as a chip.
+                          Consumer(
+                            builder: (context, ref, _) =>
+                                ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: _buddyController,
+                              builder: (context, value, __) {
+                                final name = value.text.trim();
+                                final saved =
+                                    ref.watch(savedBuddiesProvider).valueOrNull ??
+                                        const [];
+                                if (name.isEmpty || saved.contains(name)) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: TextButton.icon(
+                                    icon: const Icon(Icons.star_border, size: 16),
+                                    label: Text('Always dive with $name'),
+                                    onPressed: () async {
+                                      await saveBuddyName(name);
+                                      ref.invalidate(savedBuddiesProvider);
+                                      ref.invalidate(regularBuddiesProvider);
+                                    },
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -1301,6 +1394,16 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                       label: 'Exit time',
                       value: _formatTime(_exitTime),
                       onTap: () => _pickTime(entry: false),
+                    ),
+                    _FormRow(
+                      label: 'Entry GPS',
+                      value: _gpsLabel(_entryLat, _entryLng),
+                      onTap: () => _captureGps(entry: true),
+                    ),
+                    _FormRow(
+                      label: 'Exit GPS',
+                      value: _gpsLabel(_exitLat, _exitLng),
+                      onTap: () => _captureGps(entry: false),
                     ),
                     if (_diveType == DiveType.scuba) ...[
                       _FormRow(

@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
+import '../dive_sites/services/marine_currents_service.dart';
 import 'bookings_providers.dart';
 
 class BookingCreateScreen extends ConsumerStatefulWidget {
@@ -28,9 +31,15 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
   int _seats = 1;
   String? _creditId;
 
+  /// The seat can be a fun diver, a Discover Scuba (baptism) or a companion who
+  /// stays on the boat. Only the fun diver needs the documents.
+  String _participantKind = 'diver';
+
   /// A paid seat is held, not paid: the API returns a Stripe client secret and
   /// the webhook confirms it, but the app has no card entry yet.
   bool _paymentPending = false;
+  String? _bookingId;
+  String _paymentMode = 'centre';
 
   Future<void> _book() async {
     final token =
@@ -55,6 +64,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
         body: jsonEncode({
           'slot_id': widget.slotId,
           'seats': _seats,
+          'participant_kind': _participantKind,
           if (_creditId != null) 'credit_id': _creditId,
         }),
       );
@@ -66,19 +76,61 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
       }
 
       final data = jsonDecode(res.body) as Map<String, dynamic>;
-      final stripe = data['stripe'] as Map<String, dynamic>?;
+      final checkoutUrl = data['checkout_url'] as String?;
+      final mode = data['payment_mode'] as String? ?? 'centre';
       // The departures list and My bookings cache their rows: drop them so the
       // seat count and the new booking show on return.
       ref.invalidate(availableSlotsProvider);
       ref.invalidate(myBookingsProvider);
+      final bookingId = data['booking_id'] as String?;
       setState(() {
         _joined = true;
-        _paymentPending = stripe?['client_secret'] != null;
+        // Only an online payment leaves the seat waiting; pay-at-the-centre
+        // seats are already confirmed.
+        _paymentPending = checkoutUrl != null;
+        _bookingId = bookingId;
+        _paymentMode = mode;
       });
+      if (checkoutUrl != null) {
+        await launchUrl(Uri.parse(checkoutUrl), mode: LaunchMode.externalApplication);
+      }
     } catch (e) {
       setState(() => _error = '$e');
     } finally {
       setState(() => _loading = false);
+    }
+  }
+
+  /// Coming back from the centre's Stripe page. The redirect proves nothing,
+  /// so the API asks Stripe whether the session was paid.
+  Future<void> _checkPayment() async {
+    final token =
+        ref.read(supabaseClientProvider).auth.currentSession?.accessToken;
+    if (token == null || _bookingId == null) return;
+    setState(() => _loading = true);
+    try {
+      final res = await http.post(
+        Uri.parse('${ApiConfig.baseUrl}/bookings/$_bookingId/verify-payment'),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      if (res.statusCode >= 400) {
+        throw Exception('Could not check the payment');
+      }
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      final paid = body['status'] == 'confirmed';
+      if (!paid) {
+        throw Exception('Stripe has not received the payment yet');
+      }
+      ref.invalidate(myBookingsProvider);
+      setState(() => _paymentPending = false);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -154,6 +206,31 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
         ? 8
         : selectedCredit.divesLeft.clamp(1, 8);
     final seats = _seats.clamp(1, maxSeats);
+    final warnings = _participantKind == 'diver'
+        ? (ref.watch(slotWarningsProvider(widget.slotId)).valueOrNull ?? const [])
+        : const <Map<String, dynamic>>[];
+
+    // The sea on the trip date, when the slot is pinned to a site inside the
+    // forecast week. Shown before the seat: a diver about to book wants to
+    // know the boat may not go.
+    Map<String, dynamic>? slot;
+    for (final row in ref.watch(availableSlotsProvider(null)).valueOrNull ??
+        const <Map<String, dynamic>>[]) {
+      if (row['id'] == widget.slotId) {
+        slot = row;
+        break;
+      }
+    }
+    final site = slot?['dive_site'] as Map<String, dynamic>?;
+    final siteLat = (site?['lat'] as num?)?.toDouble();
+    final siteLng = (site?['lng'] as num?)?.toDouble();
+    final tripDate = DateTime.tryParse(slot?['trip_date'] as String? ?? '');
+    final sea = siteLat == null || siteLng == null || tripDate == null
+        ? null
+        : ref
+            .watch(departureSeaProvider(
+                DepartureSeaRequest(siteLat, siteLng, tripDate)))
+            .valueOrNull;
 
     return AppScaffold(
       title: 'Join this dive',
@@ -201,15 +278,17 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 !joined
-                    ? 'Your seat is reserved. A free departure is confirmed '
-                        'straight away; a paid one stays held until you settle '
-                        'it with the centre.'
+                    ? 'A free departure is confirmed straight away. A paid one '
+                        'is settled at the centre, or on its card page when it '
+                        'takes payment online.'
                     : _paymentPending
-                        ? 'Your seat is held. Payment is settled with the '
-                            'dive centre — taking a card in the app is not '
-                            'available yet.'
-                        : 'Your seat is confirmed. You will find it under '
-                            'My bookings.',
+                        ? 'Your seat is held while Stripe confirms the payment. '
+                            'Come back here and tap Check payment.'
+                        : _paymentMode == 'centre'
+                            ? 'Your seat is confirmed. Pay the dive centre on '
+                                'the day.'
+                            : 'Your seat is confirmed. You will find it under '
+                                'My bookings.',
                 textAlign: TextAlign.center,
                 style: textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
@@ -217,12 +296,81 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
+              if (!joined && sea?.verdict != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.sm + 2),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: scheme.outline),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        sea!.verdict == 'good'
+                            ? Icons.waves
+                            : sea.verdict == 'choppy'
+                                ? Icons.water
+                                : Icons.thunderstorm_outlined,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Sea on ${DateFormat.MMMd().format(tripDate!)}: '
+                          '${sea.verdict == 'good' ? 'calm' : sea.verdict == 'choppy' ? 'choppy' : 'rough'}'
+                          '${sea.maxWaveM != null ? ' · waves up to ${sea.maxWaveM!.toStringAsFixed(1)} m' : ''}'
+                          '${sea.maxWindKmh != null ? ' · wind ${sea.maxWindKmh!.round()} km/h' : ''}',
+                          style: textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+              ],
               if (joined)
-                FilledButton(
-                  onPressed: () => context.go('/bookings'),
-                  child: const Text('View my bookings'),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_paymentPending) ...[
+                      FilledButton(
+                        onPressed: _loading ? null : _checkPayment,
+                        child: const Text('Check payment'),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                    OutlinedButton(
+                      onPressed: () => context.go('/bookings'),
+                      child: const Text('View my bookings'),
+                    ),
+                  ],
                 )
               else ...[
+                Text(
+                  'Who is diving?',
+                  style: textTheme.titleSmall,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final entry in const {
+                      'diver': 'Fun dive',
+                      'discover': 'Discover Scuba',
+                      'companion': 'Companion',
+                    }.entries)
+                      ChoiceChip(
+                        label: Text(entry.value),
+                        selected: _participantKind == entry.key,
+                        onSelected: (_) =>
+                            setState(() => _participantKind = entry.key),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
                 // Seats: book the buddy pair or the family on one departure.
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -319,6 +467,54 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                       style: textTheme.bodySmall?.copyWith(
                         color: scheme.onErrorContainer,
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+                if (warnings.isNotEmpty) ...[
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.sm + 2),
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      border: Border.all(color: scheme.outline),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.fact_check_outlined,
+                              size: 18,
+                              color: scheme.onSecondaryContainer,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Text(
+                              'Before you dive',
+                              style: textTheme.titleSmall?.copyWith(
+                                color: scheme.onSecondaryContainer,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        for (final warning in warnings)
+                          Text(
+                            '• ${warning['message'] ?? warning['code']}',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: scheme.onSecondaryContainer,
+                            ),
+                          ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'The centre will check the originals at the boat. '
+                          'You can update these in Settings.',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSecondaryContainer,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),

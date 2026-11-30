@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { SupabaseService } from '../database/supabase.service';
 import { Operator, OperatorDiveSite, OperatorUser, UserProfile } from '../database/database.types';
 import { assertNoError } from '../common/utils/supabase-error.util';
@@ -18,6 +18,7 @@ import {
   ListOperatorCustomersDto,
   ListOperatorSpeciesDto,
   ListOperatorsDto,
+  LogCustomerDiveDto,
   OperatorAnalyticsQueryDto,
   UpdateOperatorDto,
   InviteOperatorUserDto,
@@ -636,7 +637,7 @@ export class OperatorsService {
     const siteIds = siteRows.map((row) => row.dive_site_id);
 
     const noRows = Promise.resolve({ data: [], error: null, count: 0 });
-    const [userResult, divesResult, sightingsResult] = await Promise.all([
+    const [userResult, divesResult, sightingsResult, noShowResult] = await Promise.all([
       admin
         .from('users')
         .select('id, username, full_name, certification_level, created_at, updated_at')
@@ -646,7 +647,7 @@ export class OperatorsService {
         ? admin
             .from('dive_logs')
             .select(
-              'id, dive_date, max_depth_m, duration_min, dive_sites(name)',
+              'id, dive_date, max_depth_m, duration_min, operator_id, logged_by_operator_id, verified_at, verified_by_operator_id, dive_sites(name)',
               { count: 'exact' },
             )
             .eq('user_id', customerId)
@@ -665,6 +666,12 @@ export class OperatorsService {
             .order('observed_at', { ascending: false })
             .limit(1000)
         : noRows,
+      admin
+        .from('bookings')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', customerId)
+        .eq('operator_id', operatorId)
+        .not('no_show_at', 'is', null),
     ]);
 
     const user = assertNoError(userResult) as {
@@ -684,6 +691,10 @@ export class OperatorsService {
       dive_date: string;
       max_depth_m: number | string;
       duration_min: number | string;
+      operator_id: string | null;
+      logged_by_operator_id: string | null;
+      verified_at: string | null;
+      verified_by_operator_id: string | null;
       dive_sites: { name: string } | null;
     }>;
     const sightings = assertNoError(sightingsResult) as unknown as Array<{
@@ -735,6 +746,7 @@ export class OperatorsService {
       certification_level: user.certification_level ?? null,
       total_dives: divesResult.count ?? dives.length,
       last_dive_at: lastDiveAt,
+      no_show_count: noShowResult.count ?? 0,
       tags: [],
       created_at: user.created_at,
       updated_at: user.updated_at,
@@ -744,11 +756,80 @@ export class OperatorsService {
         dive_date: dive.dive_date,
         max_depth_m: Number(dive.max_depth_m),
         duration_min: Number(dive.duration_min),
+        // A dive is the centre's to verify when it happened with that centre,
+        // or was entered by its staff on the diver's behalf.
+        verifiable:
+          dive.operator_id === operatorId || dive.logged_by_operator_id === operatorId,
+        verified_at: dive.verified_at,
+        verified_by_operator_id: dive.verified_by_operator_id,
       })),
       species_seen: Array.from(speciesById.values())
         .sort((a, b) => b.sighting_count - a.sighting_count)
         .slice(0, 20),
     };
+  }
+
+  /**
+   * The centre enters a dive for a customer. It lands verified and attributed
+   * to the centre in one step: the divers' logbook says who wrote it, and the
+   * customer never has to retype the day.
+   */
+  async logCustomerDive(
+    operatorId: string,
+    customerId: string,
+    dto: LogCustomerDiveDto,
+  ) {
+    const admin = this.supabase.serviceRole();
+
+    // A centre may only write into the logbook of someone who actually dived
+    // with it, or already appears in its customer list.
+    const booking = assertNoError(
+      await admin
+        .from('bookings')
+        .select('id')
+        .eq('operator_id', operatorId)
+        .eq('user_id', customerId)
+        .limit(1)
+        .maybeSingle(),
+    );
+    const linkedSite = dto.dive_site_id
+      ? assertNoError(
+          await admin
+            .from('operator_dive_sites')
+            .select('dive_site_id')
+            .eq('operator_id', operatorId)
+            .eq('dive_site_id', dto.dive_site_id)
+            .maybeSingle(),
+        )
+      : { dive_site_id: dto.dive_site_id };
+    if (!booking && !dto.dive_site_id) {
+      throw new NotFoundException('This diver has no booking with you');
+    }
+    if (dto.dive_site_id && !linkedSite) {
+      throw new BadRequestException('That site is not one of your dive sites');
+    }
+
+    const inserted = assertNoError(
+      await admin
+        .from('dive_logs')
+        .insert({
+          user_id: customerId,
+          operator_id: operatorId,
+          logged_by_operator_id: operatorId,
+          dive_site_id: dto.dive_site_id ?? null,
+          dive_date: dto.dive_date,
+          max_depth_m: dto.max_depth_m,
+          duration_min: dto.duration_min,
+          notes: dto.notes ?? null,
+          // The centre is the source: it needs no second confirmation.
+          verified_by_operator_id: operatorId,
+          verified_at: new Date().toISOString(),
+        })
+        .select('id')
+        .single(),
+    ) as { id: string };
+
+    return { id: inserted.id };
   }
 
   /**

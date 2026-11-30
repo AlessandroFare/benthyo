@@ -1,6 +1,6 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Fish, MapPin, MessageSquare, Users } from "lucide-react";
-import { useCustomer } from "@/hooks/useCustomers";
+import { ArrowLeft, Fish, MapPin, MessageSquare, ShieldCheck, Users } from "lucide-react";
+import { useCustomer, useLogCustomerDive, useVerifyDive } from "@/hooks/useCustomers";
 import { useEnsureOperatorConversation } from "@/hooks/useOperatorChat";
 import { useToast } from "@/components/shared/Toast";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -23,7 +23,27 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDate, formatNumber } from "@/lib/utils";
+import { formatDate, formatNumber, todayLocalISO } from "@/lib/utils";
+import { useSites } from "@/hooks/useSites";
+import { useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -31,6 +51,15 @@ export function CustomerDetailPage() {
   const navigate = useNavigate();
   const ensure = useEnsureOperatorConversation();
   const { toast } = useToast();
+  const verifyDive = useVerifyDive(id);
+  const logDive = useLogCustomerDive(id);
+  const { data: sites } = useSites();
+  const [logOpen, setLogOpen] = useState(false);
+  const [diveDate, setDiveDate] = useState(() => todayLocalISO());
+  const [siteId, setSiteId] = useState("");
+  const [depth, setDepth] = useState("20");
+  const [duration, setDuration] = useState("45");
+  const [notes, setNotes] = useState("");
 
   if (isLoading) {
     return <PageSkeleton />;
@@ -119,6 +148,12 @@ export function CustomerDetailPage() {
               <p className="text-sm text-muted-foreground">Last Dive</p>
               <p className="font-medium">{formatDate(customer.last_dive_at)}</p>
             </div>
+            {customer.no_show_count > 0 && (
+              <div>
+                <p className="text-sm text-muted-foreground">No-shows with you</p>
+                <p className="font-medium text-amber-600">{customer.no_show_count}</p>
+              </div>
+            )}
             {customer.tags.length > 0 && (
               <div>
                 <p className="mb-2 text-sm text-muted-foreground">Tags</p>
@@ -139,6 +174,14 @@ export function CustomerDetailPage() {
             <CardTitle className="flex items-center gap-2">
               <MapPin className="h-5 w-5" />
               Recent Dives
+              <Button
+                size="sm"
+                variant="outline"
+                className="ml-auto"
+                onClick={() => setLogOpen(true)}
+              >
+                Add a dive
+              </Button>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -157,6 +200,7 @@ export function CustomerDetailPage() {
                     <TableHead>Date</TableHead>
                     <TableHead>Max Depth</TableHead>
                     <TableHead>Duration</TableHead>
+                    <TableHead className="text-right">Verified</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -168,6 +212,42 @@ export function CustomerDetailPage() {
                       <TableCell>{formatDate(dive.dive_date)}</TableCell>
                       <TableCell>{dive.max_depth_m}m</TableCell>
                       <TableCell>{dive.duration_min} min</TableCell>
+                      <TableCell className="text-right">
+                        {dive.verified_at ? (
+                          <Badge variant="success">
+                            <ShieldCheck className="mr-1 h-3 w-3" />
+                            Verified
+                          </Badge>
+                        ) : dive.verifiable ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={verifyDive.isPending}
+                            onClick={() =>
+                              verifyDive.mutate(dive.id, {
+                                onSuccess: () =>
+                                  toast({
+                                    title: "Dive verified",
+                                    description:
+                                      "The diver sees your centre's stamp on this dive.",
+                                  }),
+                                onError: (error: Error) =>
+                                  toast({
+                                    title: "Could not verify",
+                                    description: error.message,
+                                    variant: "error",
+                                  }),
+                              })
+                            }
+                          >
+                            Verify
+                          </Button>
+                        ) : (
+                          <span className="text-[12px] text-muted-foreground">
+                            Not this centre
+                          </span>
+                        )}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -222,6 +302,113 @@ export function CustomerDetailPage() {
         </CardContent>
       </Card>
       </AnimatedItem>
+
+      <Dialog open={logOpen} onOpenChange={setLogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add a dive to their logbook</DialogTitle>
+            <DialogDescription>
+              It is entered in your centre's name and arrives already verified, so the diver
+              does not have to retype the day.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="dive-date">Date</Label>
+              <Input
+                id="dive-date"
+                type="date"
+                value={diveDate}
+                onChange={(event) => setDiveDate(event.target.value)}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label>Site</Label>
+              <Select value={siteId} onValueChange={setSiteId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Pick one of your sites (optional)" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(sites ?? []).map((site) => (
+                    <SelectItem key={site.dive_site_id} value={site.dive_site_id}>
+                      {site.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-2">
+                <Label htmlFor="dive-depth">Max depth (m)</Label>
+                <Input
+                  id="dive-depth"
+                  type="number"
+                  min={1}
+                  value={depth}
+                  onChange={(event) => setDepth(event.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="dive-duration">Duration (min)</Label>
+                <Input
+                  id="dive-duration"
+                  type="number"
+                  min={1}
+                  value={duration}
+                  onChange={(event) => setDuration(event.target.value)}
+                />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="dive-notes">Notes</Label>
+              <Textarea
+                id="dive-notes"
+                rows={2}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                placeholder="Anything the diver should keep"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setLogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={logDive.isPending || !diveDate}
+              onClick={() =>
+                logDive.mutate(
+                  {
+                    dive_date: diveDate,
+                    max_depth_m: Number(depth),
+                    duration_min: Number(duration),
+                    dive_site_id: siteId || undefined,
+                    notes: notes.trim() || undefined,
+                  },
+                  {
+                    onSuccess: () => {
+                      setLogOpen(false);
+                      setNotes("");
+                      toast({
+                        title: "Dive added",
+                        description: "It is in their logbook, verified by you.",
+                      });
+                    },
+                    onError: (error: Error) =>
+                      toast({
+                        title: "Could not add the dive",
+                        description: error.message,
+                        variant: "error",
+                      }),
+                  },
+                )
+              }
+            >
+              {logDive.isPending ? "Saving…" : "Add the dive"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AnimatedPage>
   );
 }

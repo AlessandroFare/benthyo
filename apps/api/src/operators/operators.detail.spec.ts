@@ -6,7 +6,7 @@ type QueryResult = { data: unknown; error: unknown; count?: number | null };
 
 const query = (result: QueryResult) => {
   const builder: Record<string, unknown> = {};
-  for (const method of ['select', 'eq', 'in', 'order', 'limit']) {
+  for (const method of ['select', 'eq', 'in', 'order', 'limit', 'not']) {
     builder[method] = jest.fn().mockReturnValue(builder);
   }
   builder.maybeSingle = jest.fn().mockResolvedValue(result);
@@ -54,6 +54,7 @@ describe('OperatorsService.getCustomerDetail', () => {
       error: null,
       count: 37,
     },
+    bookings: { data: null, error: null, count: 2 },
     sightings: {
       data: [
         {
@@ -82,6 +83,7 @@ describe('OperatorsService.getCustomerDetail', () => {
     const result = await service.getCustomerDetail('op-1', 'user-1');
 
     expect(result.total_dives).toBe(37);
+    expect(result.no_show_count).toBe(2);
     expect(result.first_name).toBe('Ada');
     expect(result.last_name).toBe('Lovelace');
     expect(result.email).toBe('ada@example.com');
@@ -93,6 +95,9 @@ describe('OperatorsService.getCustomerDetail', () => {
         dive_date: '2026-11-01',
         max_depth_m: 18.5,
         duration_min: 42,
+        verifiable: false,
+        verified_at: undefined,
+        verified_by_operator_id: undefined,
       },
     ]);
     expect(result.species_seen).toEqual([

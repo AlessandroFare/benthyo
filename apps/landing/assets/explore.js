@@ -221,7 +221,7 @@
         '<span class="pop-meta">' + esc(opMeta) + '</span>' +
         (row[7] ? '<span class="pop-meta">Unclaimed listing</span>' : '') +
         '<span class="pop-src">Source: ' + esc(sourceLabel(row[6])) + '</span>' +
-        '<a class="pop-link" href="' + esc('/pages/' + row[8] + '-' + row[3]) + '">Open the record</a>'
+        '<a class="pop-link" href="' + esc('/centres/' + row[8] + '-' + row[3]) + '">Open the record</a>'
       );
     }
     var meta = [countryName(row[4]), row[5], (row[6] || '').replace(/_/g, ' '), depthRange(row[7], row[8])]

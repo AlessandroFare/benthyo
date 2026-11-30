@@ -25,6 +25,7 @@ import {
   ListOperatorCustomersDto,
   ListOperatorSpeciesDto,
   ListOperatorsDto,
+  LogCustomerDiveDto,
   OperatorAnalyticsQueryDto,
   OperatorRosterQueryDto,
   UpdateOperatorDto,
@@ -114,6 +115,20 @@ export class OperatorsController {
   ) {
     return this.operatorsService.getMyOperator(token, user.id).then((op) =>
       this.operatorsService.getCustomerDetail(op.id, id),
+    );
+  }
+
+  @Post('me/customers/:id/dives')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Enter a dive in the customer's logbook, in the centre's name" })
+  logCustomerDive(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: LogCustomerDiveDto,
+  ) {
+    return this.operatorsService.getMyOperator(token, user.id).then((op) =>
+      this.operatorsService.logCustomerDive(op.id, id, body),
     );
   }
 

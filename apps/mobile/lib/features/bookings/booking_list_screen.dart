@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/supabase/supabase_client.dart';
@@ -43,6 +44,9 @@ class BookingListScreen extends ConsumerWidget {
             final date =
                 tripDate.isNotEmpty ? DateTime.tryParse(tripDate) : null;
 
+            final phone = operator['phone'] as String?;
+            final digits = phone?.replaceAll(RegExp(r'[^\d]'), '') ?? '';
+
             return _BookingRow(
               siteName: slotSiteName(slot),
               operatorName: operator['name'] as String? ?? 'Operator',
@@ -61,6 +65,13 @@ class BookingListScreen extends ConsumerWidget {
                       status != 'refunded'
                   ? () => context.push('/album/$slotId')
                   : null,
+              whatsappUrl: digits.isEmpty
+                  ? null
+                  : 'https://wa.me/$digits?text=${Uri.encodeComponent(
+                      'Hi, about my Benthyo booking for '
+                      '${slotSiteName(slot)} on '
+                      '${date != null ? DateFormat.yMMMd().format(date) : tripDate}',
+                    )}',
             );
           },
         ),
@@ -100,6 +111,7 @@ class _BookingRow extends StatelessWidget {
     this.seats = 1,
     this.onCancel,
     this.onAlbum,
+    this.whatsappUrl,
   });
 
   final String siteName;
@@ -110,6 +122,7 @@ class _BookingRow extends StatelessWidget {
   final int seats;
   final VoidCallback? onCancel;
   final VoidCallback? onAlbum;
+  final String? whatsappUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -227,6 +240,15 @@ class _BookingRow extends StatelessWidget {
               ],
             ),
           ),
+          if (whatsappUrl != null)
+            IconButton(
+              icon: const Icon(Icons.chat_outlined, size: 20),
+              tooltip: 'Message the centre on WhatsApp',
+              onPressed: () => launchUrl(
+                Uri.parse(whatsappUrl!),
+                mode: LaunchMode.externalApplication,
+              ),
+            ),
           if (onAlbum != null)
             IconButton(
               icon: const Icon(Icons.photo_library_outlined, size: 20),

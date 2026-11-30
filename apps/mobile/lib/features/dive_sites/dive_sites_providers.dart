@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
@@ -582,7 +583,12 @@ final siteBriefingProvider =
         .eq('dive_site_id', siteId);
 
     final list = (rows as List).cast<Map<String, dynamic>>();
-    final chosen = list.where((r) => r['language'] == 'en').firstOrNull ??
+    // The diver's own language first, then English, then whatever the centre
+    // wrote. Only English exists today, but an added language takes effect
+    // without touching this code.
+    final lang = PlatformDispatcher.instance.locale.languageCode;
+    final chosen = list.where((r) => r['language'] == lang).firstOrNull ??
+        list.where((r) => r['language'] == 'en').firstOrNull ??
         list.firstOrNull;
 
     double? d(Object? value) => (value as num?)?.toDouble();

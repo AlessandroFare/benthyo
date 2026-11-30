@@ -23,6 +23,7 @@ import { useChartTheme } from "@/hooks/useChartTheme";
 import { KpiCard } from "@/components/dashboard/KpiCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { AnimatedPage, AnimatedItem } from "@/components/shared/AnimatedPage";
+import { OperatorUpdateComposer } from "@/components/shared/OperatorUpdateComposer";
 import { StatusPill } from "@/components/shared/StatusPill";
 import {
   ChartSkeleton,
@@ -129,6 +130,10 @@ export function DashboardPage() {
         <div className="flex items-center gap-2">
           <StatusPill tone="success">Live data</StatusPill>
         </div>
+      </AnimatedItem>
+
+      <AnimatedItem>
+        <OperatorUpdateComposer />
       </AnimatedItem>
 
       <AnimatedItem>

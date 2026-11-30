@@ -183,4 +183,59 @@ export class BookingsController {
   ) {
     return this.bookings.cancelBooking(token, user.id, id);
   }
+
+  @Post('bookings/:id/verify-payment')
+  @ApiOperation({ summary: 'Confirm a booking after returning from the centre Stripe checkout' })
+  verifyPayment(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Param('id') id: string,
+  ) {
+    return this.bookings.verifyPayment(token, user.id, id);
+  }
+
+  @Post('operators/me/bookings/:bookingId/no-show')
+  @ApiOperation({ summary: 'Mark a diver as a no-show' })
+  async markNoShow(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Param('bookingId') bookingId: string,
+  ) {
+    const op = await this.operators.getMyOperator(token, user.id);
+    return this.bookings.markNoShow(token, op.id, bookingId);
+  }
+
+  @Delete('operators/me/bookings/:bookingId/no-show')
+  @ApiOperation({ summary: 'Undo a no-show' })
+  async clearNoShow(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Param('bookingId') bookingId: string,
+  ) {
+    const op = await this.operators.getMyOperator(token, user.id);
+    return this.bookings.clearNoShow(token, op.id, bookingId);
+  }
+
+  @Post('operators/me/slots/:slotId/remind')
+  @ApiOperation({ summary: 'Send the departure reminder to everyone booked' })
+  async remindSlot(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Param('slotId') slotId: string,
+  ) {
+    const op = await this.operators.getMyOperator(token, user.id);
+    return this.bookings.remindSlot(token, op.id, slotId);
+  }
+
+  @Post('operators/me/slots/:slotId/weather-warning')
+  @ApiOperation({ summary: 'Warn everyone booked about the sea conditions' })
+  async warnWeather(
+    @CurrentUser() user: AuthUser,
+    @AccessToken() token: string,
+    @Param('slotId') slotId: string,
+    @Body() body: { message?: string },
+  ) {
+    const op = await this.operators.getMyOperator(token, user.id);
+    return this.bookings.warnWeather(token, op.id, slotId, body?.message);
+  }
 }

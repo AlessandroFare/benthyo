@@ -127,8 +127,8 @@
       '&kind=' + encodeURIComponent(typeLabel(row[6])) +
       (maxDepth(row) != null ? '&depth=' + maxDepth(row) : '');
   }
-  function centrePath(row) { return '/pages/' + row[8] + '-' + row[3]; }
-  function countryPath(kind, slug) { return (kind === 'pages' ? '/pages/country/' : '/dive-sites/country/') + slug; }
+  function centrePath(row) { return '/centres/' + row[8] + '-' + row[3]; }
+  function countryPath(kind, slug) { return (kind === 'centres' ? '/centres/country/' : '/dive-sites/country/') + slug; }
 
   function crumb(parts) {
     return '<nav class="crumbs" aria-label="Breadcrumb">' + parts.map(function (p, i) {
@@ -339,9 +339,9 @@
 
   function countryCards(list, kind) {
     return '<div class="cc-grid">' + list.map(function (c) {
-      var count = kind === 'pages' ? c[6] : c[5];
+      var count = kind === 'centres' ? c[6] : c[5];
       if (!count) return '';
-      var sub = kind === 'pages'
+      var sub = kind === 'centres'
         ? num(count) + (count === 1 ? ' centre or club' : ' centres and clubs')
         : num(c[3]) + ' dive sites' + (c[4] ? ' · ' + num(c[4]) + ' registry wrecks' : '');
       return '<a class="cc-card" href="' + esc(countryPath(kind, c[1])) + '" data-name="' + esc(c[2].toLowerCase()) + '">' +
@@ -359,7 +359,7 @@
     return Object.keys(by).sort().map(function (L1) {
       return '<section class="letter" id="l-' + L1 + '"><h2>' + L1 + '</h2>' +
         '<ul>' + by[L1].map(function (c) {
-          var count = kind === 'pages' ? c[6] : c[5];
+          var count = kind === 'centres' ? c[6] : c[5];
           return '<li><a href="' + esc(countryPath(kind, c[1])) + '">' + esc(c[2]) +
             ' <span>' + num(count) + '</span></a></li>';
         }).join('') + '</ul></section>';
@@ -470,7 +470,7 @@
       regionChips(sites) +
       '<h2 class="hub-sub">Dive sites</h2>' +
       '<div id="site-results"></div>' +
-      '<p class="xlink"><a href="' + esc(countryPath('pages', slug)) + '">Dive centres and clubs in ' + esc(c[2]) + ' →</a></p>';
+      '<p class="xlink"><a href="' + esc(countryPath('centres', slug)) + '">Dive centres and clubs in ' + esc(c[2]) + ' →</a></p>';
 
     var map = makeMap(document.getElementById('map'), 3);
     addBaseToggle(document.getElementById('map-bar'), map);
@@ -619,9 +619,9 @@
       '<input id="hub-q" type="search" placeholder="Find a dive centre, resort or liveaboard" autocomplete="off"><\/label>' +
       '<a class="btn btn-quiet" href="/explore">Open the chart</a></div>' +
       '<h2 class="hub-sub">Most centres and clubs</h2>' +
-      countryCards(withOps.slice(0, 24), 'pages') +
+      countryCards(withOps.slice(0, 24), 'centres') +
       '<h2 class="hub-sub">All countries</h2>' +
-      '<div class="letters">' + letters(withOps, 'pages') + '</div>' +
+      '<div class="letters">' + letters(withOps, 'centres') + '</div>' +
       '<p class="xlink"><a href="/dive-sites">Browse dive sites instead →</a></p>';
     filterHub();
   }
@@ -635,7 +635,7 @@
     title('Dive centres in ' + c[2]);
     setMeta(num(rows.length) + ' dive centres and clubs in ' + c[2] + '.');
     app.innerHTML =
-      crumb([['Dive centres', '/pages'], [c[2], '']]) +
+      crumb([['Dive centres', '/centres'], [c[2], '']]) +
       '<header class="rec-head"><h1>Dive centres in ' + esc(c[2]) + '</h1>' +
       '<p class="rec-sub">' + num(rows.length) + ' centres and clubs.</p></header>' +
       '<figure class="map-wrap"><div class="map" id="map"></div><div class="map-bar" id="map-bar"></div></figure>' +
@@ -668,7 +668,7 @@
     title(row[2]);
     setMeta(row[2] + ' — ' + [typeLabel(row[5]), countryName(row[4])].filter(Boolean).join(', ') + '.');
     app.innerHTML =
-      crumb([['Dive centres', '/pages'], [countryName(row[4]), c ? countryPath('pages', c[1]) : '/pages'], [row[2], '']]) +
+      crumb([['Dive centres', '/centres'], [countryName(row[4]), c ? countryPath('centres', c[1]) : '/centres'], [row[2], '']]) +
       '<header class="rec-head"><div class="rec-title"><h1>' + esc(row[2]) + '</h1>' +
       '<div class="rec-actions"><button type="button" class="btn btn-quiet" data-share>Share</button></div></div>' +
       '<p class="rec-sub">' + esc([typeLabel(row[5]), countryName(row[4])].filter(Boolean).join(' · ')) +

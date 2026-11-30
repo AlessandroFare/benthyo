@@ -192,12 +192,16 @@ export interface OperatorSite {
 }
 
 export interface CustomerDetail extends Customer {
+  no_show_count: number;
   recent_dives: {
     id: Uuid;
     dive_site_name: string;
     dive_date: string;
     max_depth_m: number;
     duration_min: number;
+    verifiable: boolean;
+    verified_at: string | null;
+    verified_by_operator_id: Uuid | null;
   }[];
   species_seen: {
     id: Uuid;

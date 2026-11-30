@@ -9,11 +9,16 @@ class DiveLog {
     this.diveSiteId,
     this.siteName,
     this.operatorId,
+    this.loggedByOperatorId,
     required this.diveDate,
     this.diveNumber,
     this.diveType = DiveType.scuba,
     this.entryTime,
     this.exitTime,
+    this.entryLat,
+    this.entryLng,
+    this.exitLat,
+    this.exitLng,
     required this.maxDepthM,
     this.avgDepthM,
     required this.durationMin,
@@ -63,11 +68,22 @@ class DiveLog {
   /// `dive_sites(name)` embed (list/detail reads). Never written back.
   final String? siteName;
   final String? operatorId;
+
+  /// Set when a centre entered this dive itself, in its own name, instead of
+  /// the diver typing it. The dive arrives already verified.
+  final String? loggedByOperatorId;
   final DateTime diveDate;
   final int? diveNumber;
   final DiveType diveType;
   final DateTime? entryTime;
   final DateTime? exitTime;
+
+  /// GPS taken at the start and at the end of the dive. They are what places
+  /// the entry and exit markers on a site nobody has briefed yet.
+  final double? entryLat;
+  final double? entryLng;
+  final double? exitLat;
+  final double? exitLng;
   final double maxDepthM;
   final double? avgDepthM;
   final int durationMin;
@@ -119,6 +135,7 @@ class DiveLog {
         diveSiteId: json['dive_site_id'] as String?,
         siteName: (json['dive_sites'] as Map<String, dynamic>?)?['name'] as String?,
         operatorId: json['operator_id'] as String?,
+        loggedByOperatorId: json['logged_by_operator_id'] as String?,
         diveDate: DateTime.parse(json['dive_date'] as String),
         diveNumber: parseInt(json['dive_number']),
         diveType: DiveTypeX.fromDb(json['dive_type'] as String?),
@@ -128,6 +145,10 @@ class DiveLog {
         exitTime: json['exit_time'] != null
             ? DateTime.parse(json['exit_time'] as String)
             : null,
+        entryLat: parseDouble(json['entry_lat']),
+        entryLng: parseDouble(json['entry_lng']),
+        exitLat: parseDouble(json['exit_lat']),
+        exitLng: parseDouble(json['exit_lng']),
         maxDepthM: parseDouble(json['max_depth_m']) ?? 0,
         avgDepthM: parseDouble(json['avg_depth_m']),
         durationMin: parseInt(json['duration_min']) ?? 0,
@@ -197,6 +218,10 @@ class DiveLog {
         'dive_type': diveType.dbValue,
         'entry_time': entryTime?.toIso8601String(),
         'exit_time': exitTime?.toIso8601String(),
+        'entry_lat': entryLat,
+        'entry_lng': entryLng,
+        'exit_lat': exitLat,
+        'exit_lng': exitLng,
         'max_depth_m': maxDepthM,
         'avg_depth_m': avgDepthM,
         'duration_min': durationMin,

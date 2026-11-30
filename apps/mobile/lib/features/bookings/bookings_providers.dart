@@ -1,7 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../core/supabase/supabase_client.dart';
+import '../dive_sites/services/marine_currents_service.dart';
 
 /// Departures and bookings are read straight from Supabase (RLS scopes both
 /// tables): the read used to go through the API, whose free host sleeps after
@@ -22,7 +25,7 @@ final availableSlotsProvider =
       .from('booking_slots')
       .select(
         '*, operator:operators(id, slug, name), '
-        'dive_site:dive_sites(id, name, slug, location)',
+        'dive_site:dive_sites(id, name, slug, location, lat, lng)',
       )
       .eq('is_active', true)
       .gte('trip_date', today);
@@ -44,7 +47,7 @@ final myBookingsProvider =
       .from('bookings')
       .select(
         '*, slot:booking_slots(*, dive_site:dive_sites(id, name, slug)), '
-        'operator:operators(id, slug, name)',
+        'operator:operators(id, slug, name, phone)',
       )
       .eq('user_id', me)
       .order('created_at', ascending: false);
@@ -102,6 +105,89 @@ Future<void> leaveWaitlist(String slotId) async {
     'p_user_id': me,
   });
 }
+
+/// The diver's own documents (nitrox/insurance/medical) that this departure
+/// would flag. Read before confirming, so the warning is not a surprise after
+/// the seat is held.
+final slotWarningsProvider =
+    FutureProvider.family<List<Map<String, dynamic>>, String>((ref, slotId) async {
+  final client = ref.watch(supabaseClientProvider);
+  if (client.auth.currentUser == null) return const [];
+  final data =
+      await client.rpc<dynamic>('my_slot_warnings', params: {'p_slot_id': slotId});
+  return (data as List? ?? const [])
+      .map((e) => (e as Map).cast<String, dynamic>())
+      .toList();
+});
+
+/// The sea on a departure's date at its site. Open-Meteo, free and keyless;
+/// only read when the slot has a pinned site inside the week ahead.
+class DepartureSeaRequest {
+  const DepartureSeaRequest(this.lat, this.lng, this.date);
+
+  final double lat;
+  final double lng;
+  final DateTime date;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DepartureSeaRequest &&
+      other.lat == lat &&
+      other.lng == lng &&
+      other.date == date;
+
+  @override
+  int get hashCode => Object.hash(lat, lng, date);
+}
+
+final departureSeaProvider =
+    FutureProvider.family<DepartureSea?, DepartureSeaRequest>((ref, req) async {
+  return MarineCurrentsService()
+      .fetchDepartureSea(LatLng(req.lat, req.lng), req.date);
+});
+
+/// Departures within [km] of where the diver is standing, nearest first.
+/// Empty when location is denied or no site has coordinates — the browser
+/// still shows the full catalogue below.
+final nearbySlotsProvider =
+    FutureProvider.family<List<({Map<String, dynamic> slot, double km})>, double>(
+        (ref, km) async {
+  final slots = await ref.watch(availableSlotsProvider(null).future);
+
+  var permission = await Geolocator.checkPermission();
+  if (permission == LocationPermission.denied) {
+    permission = await Geolocator.requestPermission();
+  }
+  if (permission == LocationPermission.denied ||
+      permission == LocationPermission.deniedForever) {
+    return const [];
+  }
+  final position = await Geolocator.getCurrentPosition(
+    locationSettings: const LocationSettings(
+      accuracy: LocationAccuracy.low,
+      timeLimit: Duration(seconds: 10),
+    ),
+  );
+
+  const distance = Distance();
+  final near = <({Map<String, dynamic> slot, double km})>[];
+  for (final slot in slots) {
+    final site = slot['dive_site'] as Map<String, dynamic>?;
+    final lat = (site?['lat'] as num?)?.toDouble();
+    final lng = (site?['lng'] as num?)?.toDouble();
+    if (lat == null || lng == null) continue;
+    final meters = distance.as(
+      LengthUnit.Meter,
+      LatLng(position.latitude, position.longitude),
+      LatLng(lat, lng),
+    );
+    if (meters <= km * 1000) {
+      near.add((slot: slot, km: meters / 1000));
+    }
+  }
+  near.sort((a, b) => a.km.compareTo(b.km));
+  return near;
+});
 
 /// A dive package or voucher the diver can spend on a booking.
 class DiverCredit {

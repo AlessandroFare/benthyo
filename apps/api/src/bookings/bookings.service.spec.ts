@@ -30,6 +30,7 @@ describe('BookingsService.browseSlots', () => {
     const service = new BookingsService(
       supabase as unknown as SupabaseService,
       { get: jest.fn() } as never,
+      {} as never,
     );
 
     await expect(
@@ -50,6 +51,7 @@ describe('BookingsService.browseSlots', () => {
     const service = new BookingsService(
       supabase as unknown as SupabaseService,
       { get: jest.fn() } as never,
+      {} as never,
     );
 
     await expect(

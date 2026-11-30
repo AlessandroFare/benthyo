@@ -232,7 +232,7 @@ const FEATURE_SECTIONS = {
       <p>Attach the trip to the centre you booked it with, and the dives you do with them
       collect on the same page as the plan.</p>
       <div class="cards">
-        <article class="card"><h3>Browse centres</h3><p>{{centres}} centres and clubs, country by country, with the source on every record.</p><a class="go" href="/pages">Browse dive centres →</a></article>
+        <article class="card"><h3>Browse centres</h3><p>{{centres}} centres and clubs, country by country, with the source on every record.</p><a class="go" href="/centres">Browse dive centres →</a></article>
         <article class="card"><h3>Run a centre?</h3><p>Claim the listing and fix what is wrong with it.</p><a class="go" href="/contact">Claim a listing →</a></article>
       </div>`,
   'dive-computers': `

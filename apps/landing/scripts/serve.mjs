@@ -23,6 +23,7 @@ const TYPES = {
 const REWRITES = [
   [/^\/explore/, 'explore.html'],
   [/^\/dive-sites/, 'dive-sites.html'],
+  [/^\/centres/, 'centres.html'],
   [/^\/pages/, 'centres.html'],
   [/^\/species/, 'species.html'],
 ];

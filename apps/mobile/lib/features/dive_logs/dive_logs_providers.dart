@@ -90,6 +90,10 @@ class DiveLogCreateInput {
     this.diveType = DiveType.scuba,
     this.entryTime,
     this.exitTime,
+    this.entryLat,
+    this.entryLng,
+    this.exitLat,
+    this.exitLng,
     this.avgDepthM,
     this.waterTempSurfaceC,
     this.waterTempBottomC,
@@ -135,6 +139,10 @@ class DiveLogCreateInput {
   final DiveType diveType;
   final DateTime? entryTime;
   final DateTime? exitTime;
+  final double? entryLat;
+  final double? entryLng;
+  final double? exitLat;
+  final double? exitLng;
   final double? avgDepthM;
   final double? waterTempSurfaceC;
   final double? waterTempBottomC;
@@ -197,6 +205,10 @@ class DiveLogCreateInput {
         'dive_type': diveType.dbValue,
         'entry_time': entryTime?.toIso8601String(),
         'exit_time': exitTime?.toIso8601String(),
+        'entry_lat': entryLat,
+        'entry_lng': entryLng,
+        'exit_lat': exitLat,
+        'exit_lng': exitLng,
         'max_depth_m': maxDepthM,
         'avg_depth_m': avgDepthM,
         'duration_min': durationMin,

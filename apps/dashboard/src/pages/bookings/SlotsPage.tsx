@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
-import { Calendar, Copy, QrCode, Trash2, UserCheck, Users } from 'lucide-react';
+import { Calendar, CloudRain, Copy, QrCode, Send, Trash2, UserCheck, Users } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -35,6 +35,8 @@ import {
   useSlotWaitlist,
   useToggleSlot,
   useTripAlbum,
+  useRemindSlot,
+  useWarnSlotWeather,
 } from '../../hooks/useSlots';
 import { formatDate, todayLocalISO } from '../../lib/utils';
 
@@ -78,6 +80,8 @@ export function SlotsPage() {
 
   const waitlist = useSlotWaitlist(waitlistSlot?.id ?? null);
   const readiness = useSlotReadiness(readinessSlot?.id ?? null);
+  const remindSlot = useRemindSlot();
+  const warnWeather = useWarnSlotWeather();
   const album = useTripAlbum(albumSlot?.id ?? null);
   const deleteAlbumPhoto = useDeleteAlbumPhoto();
 
@@ -438,7 +442,8 @@ export function SlotsPage() {
           <DialogHeader>
             <DialogTitle>Before the boat leaves</DialogTitle>
             <DialogDescription>
-              Certification against the site, and how long since the last logged dive.
+              Certification against the site, documents on file, and how long since the last
+              logged dive.
             </DialogDescription>
           </DialogHeader>
           {readiness.isLoading ? (
@@ -453,11 +458,23 @@ export function SlotsPage() {
                     <span className="text-[13px] font-medium">
                       {diver.full_name ?? diver.username}
                     </span>
-                    <div className="flex gap-1">
+                    <div className="flex flex-wrap justify-end gap-1">
+                      {diver.participant_kind !== 'diver' && (
+                        <Badge variant="outline">
+                          {diver.participant_kind === 'discover' ? 'Baptism' : 'Companion'}
+                        </Badge>
+                      )}
                       <Badge variant={diver.cert_ok ? 'success' : 'warning'}>
                         {diver.cert_ok ? 'Certified' : `Needs ${diver.required_level}`}
                       </Badge>
                       {diver.rusty && <Badge variant="warning">Rusty</Badge>}
+                      {diver.nitrox_required && (
+                        <Badge variant={diver.nitrox_ok ? 'success' : 'warning'}>
+                          {diver.nitrox_ok ? 'Nitrox' : 'No nitrox cert'}
+                        </Badge>
+                      )}
+                      {!diver.insurance_ok && <Badge variant="warning">No insurance</Badge>}
+                      {!diver.medical_ok && <Badge variant="warning">No medical</Badge>}
                     </div>
                   </div>
                   <div className="text-[11px] text-muted-foreground">
@@ -466,10 +483,65 @@ export function SlotsPage() {
                       ? 'no logged dives'
                       : `last dive ${diver.days_since_last_dive} days ago`}
                   </div>
+                  {diver.diver_phone ? (
+                    <a
+                      className="text-[11px] text-primary underline-offset-2 hover:underline"
+                      href={`https://wa.me/${diver.diver_phone.replace(/[^\d]/g, '')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      WhatsApp {diver.diver_phone}
+                    </a>
+                  ) : null}
                 </li>
               ))}
             </ul>
           )}
+          <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={remindSlot.isPending || !readinessSlot}
+              onClick={() =>
+                readinessSlot &&
+                remindSlot.mutate(readinessSlot.id, {
+                  onSuccess: (r) =>
+                    toast({
+                      title: 'Reminder sent',
+                      description: `${r.sent} divers were notified in the app.`,
+                    }),
+                  onError: (error: Error) =>
+                    toast({ title: 'Could not remind', description: error.message, variant: 'error' }),
+                })
+              }
+            >
+              <Send className="mr-1 h-3.5 w-3.5" />
+              Remind everyone
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={warnWeather.isPending || !readinessSlot}
+              onClick={() =>
+                readinessSlot &&
+                warnWeather.mutate(
+                  { slotId: readinessSlot.id },
+                  {
+                    onSuccess: (r) =>
+                      toast({
+                        title: 'Warning sent',
+                        description: `${r.sent} divers were notified.`,
+                      }),
+                    onError: (error: Error) =>
+                      toast({ title: 'Could not send', description: error.message, variant: 'error' }),
+                  },
+                )
+              }
+            >
+              <CloudRain className="mr-1 h-3.5 w-3.5" />
+              Weather warning
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

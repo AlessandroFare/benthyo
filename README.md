@@ -1,19 +1,48 @@
 # Benthyo
 
-> B2B-anchored citizen-science platform for scuba diving.
+> The dive map, the booking, and the logbook in one place.
 
-Divers use the mobile app to log dives, discover sites, and record
-marine species sightings. Dive centers and liveaboards use the web
-dashboard to manage customers, sites, and analytics. Verified
-sightings feed a GBIF-exportable data moat with contributor
-attribution.
+Benthyo is how a diver finds a dive and how a centre fills the boat.
+Divers open a map of dive sites — the way they open Google Maps — see the
+sea conditions, and book a seat on a departure in a few taps instead of
+chasing a WhatsApp group. The dive centre publishes departures from its
+dashboard and gets a clean roster: who is on the boat, what they need,
+who is certified, and who has not shown up.
+
+After the dive, the logbook writes itself: the centre enters the dive in
+its own name or verifies the diver's entry, the dive lands on the map at
+the site, and the species seen feed both the diver's life list and the
+centre's data.
+
+No paperwork. The waiver, the medical statement and the certification
+check live in the app, and the centre sees the same flags the diver sees
+before the seat is held.
 
 **Stack:** Flutter (mobile) · NestJS (API) · Supabase (PostgreSQL +
 PostGIS + RLS + Edge Functions) · Cloudflare R2 (media) · GitHub
-Actions (ETL cron) · Stripe (billing) · Resend (transactional email).
+Actions (ETL cron) · Stripe (each centre's own account) · Resend
+(transactional email).
 
 **$0/month launch target** on free tiers; production-grade path
 documented in [`docs/configuration.md`](docs/configuration.md).
+
+### Bookings, readiness and money
+
+A departure is a `booking_slots` row (site, date, departure time, price,
+capacity). A diver books through `book_slot`, which holds the seats, refuses a
+second seat on the same departure, and applies a package or voucher credit in
+the same transaction.
+
+Before the boat leaves, `slot_readiness` lines up each booked diver against the
+site: certification, nitrox, insurance, medical statement and how long since
+the last logged dive. The diver sees the same warnings in the app before
+confirming, so nothing is a surprise at the dock.
+
+Money never passes through Benthyo. A centre either takes payment at the desk —
+the default, and the only thing a pilot needs — or pastes the secret key of its
+own Stripe account in **Settings → Payments**; bookings are then charged through
+Stripe Checkout on that account. The key is tested against Stripe before it is
+stored, encrypted at rest, and only ever read by the API.
 
 ### Daily Roster (Today)
 

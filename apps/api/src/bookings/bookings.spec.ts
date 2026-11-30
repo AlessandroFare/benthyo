@@ -1,25 +1,19 @@
-import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { BookingsService } from './bookings.service';
+import { PaymentsService } from '../payments/payments.service';
 import { SupabaseService } from '../database/supabase.service';
 
-// Mock Stripe so we can exercise the payment-intent path without network. The
-// factory returns a fresh mock per test via mockImplementation in tests that
-// need it; by default paymentIntents.create rejects.
-const mockStripeCreate = jest.fn();
-jest.mock('stripe', () => {
-  return {
-    __esModule: true,
-    default: jest.fn().mockImplementation(() => ({
-      paymentIntents: { create: mockStripeCreate },
-    })),
-  };
-});
+// The centre's own Stripe account is mocked by PaymentsService.stripeFor; no
+// network, no platform Stripe key. A slot with no centre key settles at the
+// desk instead of stranding the seat.
+const mockSessionsCreate = jest.fn();
 
 describe('BookingsService', () => {
   let service: BookingsService;
-  let supabase: jest.Mocked<Pick<SupabaseService, 'createClient'>>;
+  let supabase: jest.Mocked<Pick<SupabaseService, 'createClient' | 'serviceRole'>>;
   let config: jest.Mocked<Pick<ConfigService, 'get'>>;
+  let payments: jest.Mocked<Pick<PaymentsService, 'stripeFor'>>;
 
   const mockUser = 'user-1';
   const mockSlot = 'slot-1';
@@ -28,12 +22,24 @@ describe('BookingsService', () => {
   const buildClient = (overrides: Record<string, unknown> = {}) => {
     const rpc = jest.fn().mockImplementation((fnName: string, _args: unknown) => {
       if (fnName === 'book_slot') {
-        return { data: { booking_id: 'b-1', price_cents: 0, currency: 'eur', status: 'confirmed', ...overrides }, error: null };
+        return {
+          data: {
+            booking_id: 'b-1',
+            price_cents: 0,
+            currency: 'eur',
+            status: 'confirmed',
+            ...overrides,
+          },
+          error: null,
+        };
       }
       return { data: null, error: null };
     });
 
-    const singleResult = { data: { id: mockSlot, operator: { id: mockOperator }, currency: 'eur', ...overrides }, error: null };
+    const singleResult = {
+      data: { id: mockSlot, operator: { id: mockOperator }, currency: 'eur', ...overrides },
+      error: null,
+    };
     const selectBuilder = {
       select: jest.fn().mockReturnThis(),
       eq: jest.fn().mockReturnThis(),
@@ -51,80 +57,88 @@ describe('BookingsService', () => {
     };
   };
 
-  beforeEach(() => {
-    supabase = { createClient: jest.fn() };
-    config = { get: jest.fn() };
-    (supabase.createClient as jest.Mock).mockReturnValue(buildClient());
-    service = new BookingsService(supabase as unknown as SupabaseService, config as unknown as ConfigService);
+  const serviceRoleClient = () => ({
+    from: jest.fn(() => ({
+      update: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+    })),
   });
 
+  beforeEach(() => {
+    supabase = {
+      createClient: jest.fn(),
+      serviceRole: jest.fn().mockReturnValue(serviceRoleClient()),
+    };
+    config = { get: jest.fn() };
+    payments = { stripeFor: jest.fn().mockResolvedValue(null) };
+    (supabase.createClient as jest.Mock).mockReturnValue(buildClient());
+    service = new BookingsService(
+      supabase as unknown as SupabaseService,
+      config as unknown as ConfigService,
+      payments as unknown as PaymentsService,
+    );
+  });
+
+  const newService = () =>
+    new BookingsService(
+      supabase as unknown as SupabaseService,
+      config as unknown as ConfigService,
+      payments as unknown as PaymentsService,
+    );
+
   describe('createBooking', () => {
-    it('calls book_slot RPC with correct args', async () => {
+    it('calls book_slot RPC with the participant kind', async () => {
       const client = buildClient();
       (supabase.createClient as jest.Mock).mockReturnValue(client);
 
-      await service.createBooking('token', mockUser, { slot_id: mockSlot });
+      await service.createBooking('token', mockUser, {
+        slot_id: mockSlot,
+        participant_kind: 'discover',
+      });
 
-      expect(client.rpc).toHaveBeenCalled();
       const callArgs = (client.rpc as jest.Mock).mock.calls[0][1];
       expect(callArgs.p_slot_id).toBe(mockSlot);
       expect(callArgs.p_user_id).toBe(mockUser);
       expect(callArgs.p_operator_id).toEqual(expect.any(String));
+      expect(callArgs.p_participant_kind).toBe('discover');
     });
 
-    it('returns confirmed status for free slots (price_cents = 0)', async () => {
+    it('confirms a free slot with no payment', async () => {
       const client = buildClient({ price_cents: 0, status: 'confirmed' });
       (supabase.createClient as jest.Mock).mockReturnValue(client);
 
       const result = await service.createBooking('token', mockUser, { slot_id: mockSlot });
-      expect(result).toHaveProperty('booking_id');
-      expect(result.stripe).toBeNull();
+      expect(result.payment_mode).toBe('centre');
+      expect(result.checkout_url).toBeNull();
+      expect(payments.stripeFor).not.toHaveBeenCalled();
     });
 
-    it('generates Stripe PaymentIntent for paid slots when payments are configured', async () => {
-      // Configure Stripe via ConfigService and make paymentIntents.create succeed.
-      (config.get as jest.Mock).mockImplementation((key: string) =>
-        key === 'STRIPE_SECRET_KEY' ? 'sk_test_xxx' : undefined,
-      );
-      mockStripeCreate.mockResolvedValueOnce({
-        id: 'pi_test_1',
-        client_secret: 'cs_test_1',
-      });
-      // Re-instantiate so the constructor wires up this.stripe with the key.
+    it('settles at the centre when no Stripe key is connected', async () => {
       const client = buildClient({ price_cents: 500, status: 'pending_payment' });
+      const rpcSpy = client.rpc as jest.Mock;
       (supabase.createClient as jest.Mock).mockReturnValue(client);
-      service = new BookingsService(supabase as unknown as SupabaseService, config as unknown as ConfigService);
 
       const result = await service.createBooking('token', mockUser, { slot_id: mockSlot });
-      expect(result).toHaveProperty('booking_id');
-      expect(result.stripe).toEqual({ client_secret: 'cs_test_1', id: 'pi_test_1' });
+      expect(result.payment_mode).toBe('centre');
+      expect(result.checkout_url).toBeNull();
+      expect(rpcSpy).toHaveBeenCalledWith('settle_at_centre', { p_booking_id: 'b-1' });
     });
 
-    it('rolls back the booking when payments are not configured for a paid slot', async () => {
-      // No STRIPE_SECRET_KEY → this.stripe is null (default beforeEach state).
+    it('opens a Checkout Session on the centre account when it has a key', async () => {
+      payments.stripeFor.mockResolvedValue({
+        checkout: { sessions: { create: mockSessionsCreate } },
+      } as never);
+      mockSessionsCreate.mockResolvedValueOnce({
+        id: 'cs_1',
+        url: 'https://checkout.stripe.com/cs_1',
+      });
       const client = buildClient({ price_cents: 500, status: 'pending_payment' });
-      const rpcSpy = client.rpc as jest.Mock;
       (supabase.createClient as jest.Mock).mockReturnValue(client);
+      service = newService();
 
-      await expect(service.createBooking('token', mockUser, { slot_id: mockSlot }))
-        .rejects.toThrow(ServiceUnavailableException);
-      // cancel_booking rollback must have been invoked with the booking id.
-      expect(rpcSpy).toHaveBeenCalledWith('cancel_booking', { p_booking_id: 'b-1' });
-    });
-
-    it('rolls back the booking when Stripe PI creation fails', async () => {
-      (config.get as jest.Mock).mockImplementation((key: string) =>
-        key === 'STRIPE_SECRET_KEY' ? 'sk_test_xxx' : undefined,
-      );
-      mockStripeCreate.mockRejectedValueOnce(new Error('stripe down'));
-      const client = buildClient({ price_cents: 500, status: 'pending_payment' });
-      const rpcSpy = client.rpc as jest.Mock;
-      (supabase.createClient as jest.Mock).mockReturnValue(client);
-      service = new BookingsService(supabase as unknown as SupabaseService, config as unknown as ConfigService);
-
-      await expect(service.createBooking('token', mockUser, { slot_id: mockSlot }))
-        .rejects.toThrow(ServiceUnavailableException);
-      expect(rpcSpy).toHaveBeenCalledWith('cancel_booking', { p_booking_id: 'b-1' });
+      const result = await service.createBooking('token', mockUser, { slot_id: mockSlot });
+      expect(result.payment_mode).toBe('stripe');
+      expect(result.checkout_url).toBe('https://checkout.stripe.com/cs_1');
     });
 
     it('throws when slot is not found', async () => {
@@ -136,18 +150,22 @@ describe('BookingsService', () => {
         .rejects.toThrow(BadRequestException);
     });
 
-    it('throws when slot is fully booked', async () => {
+    it('throws when the slot cannot be read', async () => {
       const client = buildClient();
-      client.rpc = jest.fn().mockResolvedValue({ data: { error: 'Slot is fully booked' }, error: null });
+      (client.from as jest.Mock).mockReturnValue({
+        select: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockReturnThis(),
+        single: jest.fn().mockResolvedValue({ data: null, error: { message: 'nope' } }),
+      });
       (supabase.createClient as jest.Mock).mockReturnValue(client);
 
       await expect(service.createBooking('token', mockUser, { slot_id: mockSlot }))
-        .rejects.toThrow(BadRequestException);
+        .rejects.toThrow(NotFoundException);
     });
   });
 
   describe('listMyBookings', () => {
-    it('returns user bookings ordered by created_at desc', async () => {
+    it('reads the caller\'s bookings', async () => {
       const client = buildClient();
       (supabase.createClient as jest.Mock).mockReturnValue(client);
 

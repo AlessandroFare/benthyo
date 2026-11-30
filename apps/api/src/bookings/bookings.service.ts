@@ -5,27 +5,22 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { ConfigService } from '@nestjs/config';
-import Stripe from 'stripe';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { SupabaseService } from '../database/supabase.service';
 import { assertNoError } from '../common/utils/supabase-error.util';
+import { PaymentsService } from '../payments/payments.service';
 import type { CreateBookingSlotDto, UpdateBookingSlotDto, CreateBookingDto, SlotQueryDto } from './dto/bookings.dto';
 
 @Injectable()
 export class BookingsService {
   private readonly logger = new Logger(BookingsService.name);
-  private readonly stripe: Stripe | null = null;
 
   constructor(
     private readonly supabase: SupabaseService,
     private readonly configService: ConfigService,
-  ) {
-    const secretKey = this.configService.get<string>('STRIPE_SECRET_KEY') ?? '';
-    if (secretKey) {
-      this.stripe = new Stripe(secretKey, { apiVersion: '2025-02-24.acacia' });
-    }
-  }
+    private readonly payments: PaymentsService,
+  ) {}
 
   // ─── Booking Slots (operator-facing) ───────────────────────────────────
 
@@ -170,6 +165,74 @@ export class BookingsService {
     return data ?? [];
   }
 
+  /** Confirm the booking belongs to this centre before the RPC sees it. */
+  private async assertSlotOfOperator(
+    client: SupabaseClient,
+    operatorId: string,
+    slotId: string,
+  ) {
+    const slot = assertNoError(
+      await client
+        .from('booking_slots')
+        .select('id')
+        .eq('id', slotId)
+        .eq('operator_id', operatorId)
+        .maybeSingle(),
+    );
+    if (!slot) throw new NotFoundException('Slot not found');
+  }
+
+  async markNoShow(token: string, operatorId: string, bookingId: string) {
+    const client = this.supabase.createClient(token);
+    const booking = assertNoError(
+      await client
+        .from('bookings')
+        .select('id')
+        .eq('id', bookingId)
+        .eq('operator_id', operatorId)
+        .maybeSingle(),
+    );
+    if (!booking) throw new NotFoundException('Booking not found');
+    const { data, error } = await client.rpc('mark_no_show', { p_booking_id: bookingId });
+    if (error) throw new BadRequestException(error.message);
+    return data;
+  }
+
+  async clearNoShow(token: string, operatorId: string, bookingId: string) {
+    const client = this.supabase.createClient(token);
+    const booking = assertNoError(
+      await client
+        .from('bookings')
+        .select('id')
+        .eq('id', bookingId)
+        .eq('operator_id', operatorId)
+        .maybeSingle(),
+    );
+    if (!booking) throw new NotFoundException('Booking not found');
+    const { data, error } = await client.rpc('clear_no_show', { p_booking_id: bookingId });
+    if (error) throw new BadRequestException(error.message);
+    return data;
+  }
+
+  async remindSlot(token: string, operatorId: string, slotId: string) {
+    const client = this.supabase.createClient(token);
+    await this.assertSlotOfOperator(client, operatorId, slotId);
+    const { data, error } = await client.rpc('remind_slot', { p_slot_id: slotId });
+    if (error) throw new BadRequestException(error.message);
+    return data;
+  }
+
+  async warnWeather(token: string, operatorId: string, slotId: string, message?: string) {
+    const client = this.supabase.createClient(token);
+    await this.assertSlotOfOperator(client, operatorId, slotId);
+    const { data, error } = await client.rpc('notify_slot_weather', {
+      p_slot_id: slotId,
+      p_message: message ?? null,
+    });
+    if (error) throw new BadRequestException(error.message);
+    return data;
+  }
+
   async joinWaitlist(token: string, userId: string, slotId: string) {
     const client = this.supabase.createClient(token);
     const { data, error } = await client.rpc('join_waitlist', {
@@ -263,69 +326,127 @@ export class BookingsService {
       p_diver_phone: dto.diver_phone ?? null,
       p_seats: dto.seats ?? 1,
       p_credit_id: dto.credit_id ?? null,
+      p_participant_kind: dto.participant_kind ?? 'diver',
     });
 
     if (error) throw new BadRequestException(error.message);
 
-    const result = data as { error?: string; booking_id?: string; price_cents?: number };
+    const result = data as {
+      error?: string;
+      booking_id?: string;
+      price_cents?: number;
+      warnings?: unknown;
+    };
     if (result.error) throw new BadRequestException(result.error);
 
-    // Create Stripe PaymentIntent
-    let stripePi: { client_secret: string; id: string } | null = null;
+    // Paid seats: charge the centre's own Stripe account when it connected one.
+    // Otherwise the seat is confirmed and the diver pays at the centre, which
+    // is the pilot default — a booking must never be stranded waiting for a
+    // payment nobody can take.
+    let checkoutUrl: string | null = null;
+    let paymentMode: 'centre' | 'stripe' | 'credit' | 'free' = 'centre';
     if (result.price_cents && result.price_cents > 0) {
-      if (!this.stripe) {
-        // Paid slot but payments not configured: roll back so we never leave a
-        // pending booking that holds capacity yet can never be paid.
-        await this.rollbackBooking(client, result.booking_id);
-        throw new ServiceUnavailableException('Payments are not configured');
+      const centreStripe = await this.payments.stripeFor(operatorId);
+      const appUrl = this.configService.get<string>('APP_URL') ?? 'https://benthyo-app.pages.dev';
+      if (centreStripe) {
+        try {
+          const session = await centreStripe.checkout.sessions.create({
+            mode: 'payment',
+            line_items: [
+              {
+                quantity: 1,
+                price_data: {
+                  currency: (slotData['currency'] as string) ?? 'eur',
+                  unit_amount: result.price_cents,
+                  product_data: { name: 'Dive departure' },
+                },
+              },
+            ],
+            client_reference_id: result.booking_id,
+            metadata: { booking_id: result.booking_id!, slot_id: dto.slot_id },
+            success_url: `${appUrl}/bookings?paid=1&booking=${result.booking_id}`,
+            cancel_url: `${appUrl}/bookings`,
+          });
+          checkoutUrl = session.url;
+          paymentMode = 'stripe';
+          await this.supabase
+            .serviceRole()
+            .from('bookings')
+            .update({ stripe_checkout_session_id: session.id })
+            .eq('id', result.booking_id!);
+        } catch (err) {
+          this.logger.error(`Checkout session failed: ${(err as Error).message}`);
+        }
       }
-      try {
-        const pi = await this.stripe.paymentIntents.create({
-          amount: result.price_cents,
-          currency: (slotData['currency'] as string) ?? 'eur',
-          metadata: {
-            booking_id: result.booking_id!,
-            slot_id: dto.slot_id,
-          },
-          automatic_payment_methods: { enabled: true },
-        });
-        stripePi = { client_secret: pi.client_secret!, id: pi.id };
-      } catch (err) {
-        // PI creation failed → the booking can never be paid (confirm_booking
-        // is webhook-only). Roll it back to free the slot and surface the error
-        // instead of returning a stranded pending booking with stripe: null.
-        this.logger.error(`Stripe PI creation failed: ${(err as Error).message}`);
-        await this.rollbackBooking(client, result.booking_id);
-        throw new ServiceUnavailableException(
-          'Could not initiate payment — booking cancelled, please retry',
-        );
+      if (!checkoutUrl) {
+        await client.rpc('settle_at_centre', { p_booking_id: result.booking_id });
       }
     }
-    // Free slots (price 0) are confirmed inline by book_slot (migration 048);
-    // paid slots are confirmed by the Stripe webhook via confirm_booking,
-    // which is now service-role only. The API never confirms payment itself.
 
-    return { booking_id: result.booking_id, price_cents: result.price_cents, stripe: stripePi };
+    return {
+      booking_id: result.booking_id,
+      price_cents: result.price_cents,
+      payment_mode: paymentMode,
+      checkout_url: checkoutUrl,
+      warnings: result.warnings ?? [],
+    };
   }
 
   /**
-   * Cancel a just-created booking when payment initiation fails, so the slot's
-   * capacity is freed and no unpayable pending booking is left behind. Uses the
-   * caller's own token (owner check in cancel_booking passes for auth.uid()).
-   * Best-effort: a failure here is logged, not re-thrown, so the original
-   * payment error still surfaces to the client.
+   * Called when the diver comes back from Stripe. The redirect itself proves
+   * nothing, so the session is fetched from the centre's account and only a
+   * session Stripe reports as paid confirms the booking.
    */
-  private async rollbackBooking(
-    client: SupabaseClient,
-    bookingId: string | undefined,
-  ): Promise<void> {
-    if (!bookingId) return;
-    const { error } = await client.rpc('cancel_booking', { p_booking_id: bookingId });
-    if (error) {
-      this.logger.error(
-        `Failed to roll back booking ${bookingId} after payment error: ${error.message}`,
-      );
+  async verifyPayment(token: string, userId: string, bookingId: string) {
+    const client = this.supabase.createClient(token);
+    const booking = assertNoError(
+      await client
+        .from('bookings')
+        .select('id, user_id, operator_id, status, stripe_checkout_session_id')
+        .eq('id', bookingId)
+        .maybeSingle(),
+    ) as {
+      id: string;
+      user_id: string;
+      operator_id: string;
+      status: string;
+      stripe_checkout_session_id: string | null;
+    } | null;
+
+    if (!booking || booking.user_id !== userId) {
+      throw new NotFoundException('Booking not found');
     }
+    if (booking.status === 'confirmed') {
+      return { status: 'confirmed' };
+    }
+    if (!booking.stripe_checkout_session_id) {
+      return { status: booking.status };
+    }
+
+    const stripe = await this.payments.stripeFor(booking.operator_id);
+    if (!stripe) throw new ServiceUnavailableException('Payments are not configured');
+
+    const session = await stripe.checkout.sessions.retrieve(
+      booking.stripe_checkout_session_id,
+    );
+    if (session.payment_status !== 'paid') {
+      return { status: booking.status, payment_status: session.payment_status };
+    }
+
+    assertNoError(
+      await this.supabase
+        .serviceRole()
+        .from('bookings')
+        .update({
+          status: 'confirmed',
+          payment_mode: 'stripe',
+          paid_at: new Date().toISOString(),
+          stripe_checkout_session_id: null,
+        })
+        .eq('id', bookingId)
+        .eq('status', 'pending_payment'),
+    );
+    return { status: 'confirmed' };
   }
 
   async listMyBookings(token: string, userId: string) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -45,6 +46,7 @@ class SlotBrowserScreen extends ConsumerWidget {
     final waitlisted = waitlistedSlotIds(
       ref.watch(myWaitlistProvider).valueOrNull ?? const [],
     );
+    final nearAsync = ref.watch(nearbySlotsProvider(60));
 
     return AppScaffold(
       title: 'Upcoming departures',
@@ -59,6 +61,38 @@ class SlotBrowserScreen extends ConsumerWidget {
         ),
         data: (slots) => ListView(
           children: [
+            // Day trips a diver can actually reach today: the nearest
+            // departures first, before the whole catalogue.
+            ...switch (nearAsync) {
+              AsyncData(:final value) when value.isNotEmpty => [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    child: Text(
+                      'WITHIN AN HOUR OF YOU',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                            letterSpacing: 1.2,
+                          ),
+                    ),
+                  ),
+                  SlotRows(
+                    slots: [for (final near in value) near.slot],
+                    bookedSlotIds: bookedIds,
+                    waitlistedSlotIds: waitlisted,
+                    onBook: (slotId) => context.push('/book/$slotId'),
+                    onWaitlist: (slotId) => _join(context, ref, slotId),
+                    onLeaveWaitlist: (slotId) => _leave(context, ref, slotId),
+                  ),
+                  const Divider(height: 1),
+                ],
+              _ => const <Widget>[],
+            },
             SlotRows(
               slots: slots,
               bookedSlotIds: bookedIds,

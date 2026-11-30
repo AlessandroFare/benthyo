@@ -14,6 +14,7 @@ import {
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageSkeleton } from "@/components/shared/LoadingSkeleton";
 import { QrPoster } from "@/components/shared/QrPoster";
+import { OperatorPayments } from "@/components/shared/OperatorPayments";
 import { AnimatedPage } from "@/components/shared/AnimatedPage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -154,6 +155,7 @@ export function SettingsPage() {
           <TabsTrigger value="profile">Operator profile</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
           <TabsTrigger value="subscription">Subscription</TabsTrigger>
+          <TabsTrigger value="payments">Payments</TabsTrigger>
           <TabsTrigger value="compliance">Compliance</TabsTrigger>
         </TabsList>
 
@@ -387,6 +389,10 @@ export function SettingsPage() {
 
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="payments" className="mt-6">
+          <OperatorPayments />
         </TabsContent>
 
         <TabsContent value="compliance" className="mt-6 space-y-6">

@@ -3,7 +3,9 @@
 # explicit ".html" URL to the extensionless one. A 200 rewrite that points at a
 # ".html" path therefore redirects back onto the request and loops, so the
 # targets below are extensionless: only the paths with no file behind them need
-# a rule.
+# a rule. The old /pages paths move to the real /centres family.
 /dive-sites/*       /dive-sites   200
-/pages/*            /centres      200
+/centres/*          /centres      200
+/pages/*            /centres/:splat  301
+/pages              /centres         301
 /species/*          /species      200

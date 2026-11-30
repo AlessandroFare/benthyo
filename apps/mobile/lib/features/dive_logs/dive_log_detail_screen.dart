@@ -205,7 +205,29 @@ class DiveLogDetailScreen extends ConsumerWidget {
                                 letterSpacing: 1.2,
                               ),
                             ),
-                          if (log.verifiedAt != null)
+                          if (log.loggedByOperatorId != null)
+                            Padding(
+                              padding:
+                                  const EdgeInsets.only(top: AppSpacing.xs),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.edit_note,
+                                    size: 14,
+                                    color: Theme.of(context).colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Entered by the centre',
+                                    style: textTheme.labelSmall?.copyWith(
+                                      color: AppColors.ink3,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else if (log.verifiedAt != null)
                             Padding(
                               padding:
                                   const EdgeInsets.only(top: AppSpacing.xs),
@@ -283,6 +305,18 @@ class DiveLogDetailScreen extends ConsumerWidget {
               if (log.entryTime != null)
                 _DetailRow('Entry', _hm(log.entryTime!)),
               if (log.exitTime != null) _DetailRow('Exit', _hm(log.exitTime!)),
+              if (log.entryLat != null && log.entryLng != null)
+                _DetailRow(
+                  'Entry GPS',
+                  '${log.entryLat!.toStringAsFixed(5)}, '
+                      '${log.entryLng!.toStringAsFixed(5)}',
+                ),
+              if (log.exitLat != null && log.exitLng != null)
+                _DetailRow(
+                  'Exit GPS',
+                  '${log.exitLat!.toStringAsFixed(5)}, '
+                      '${log.exitLng!.toStringAsFixed(5)}',
+                ),
               if (log.avgDepthM != null)
                 _DetailRow('Avg depth', units.depth(log.avgDepthM!)),
               _DetailRow('Duration', '${log.durationMin} min'),
