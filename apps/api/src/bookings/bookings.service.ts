@@ -402,7 +402,9 @@ export class BookingsService {
     const booking = assertNoError(
       await client
         .from('bookings')
-        .select('id, user_id, operator_id, status, stripe_checkout_session_id')
+        .select(
+          'id, user_id, operator_id, status, stripe_checkout_session_id, price_cents',
+        )
         .eq('id', bookingId)
         .maybeSingle(),
     ) as {
@@ -411,6 +413,7 @@ export class BookingsService {
       operator_id: string;
       status: string;
       stripe_checkout_session_id: string | null;
+      price_cents: number;
     } | null;
 
     if (!booking || booking.user_id !== userId) {
@@ -431,6 +434,12 @@ export class BookingsService {
     );
     if (session.payment_status !== 'paid') {
       return { status: booking.status, payment_status: session.payment_status };
+    }
+    // The amount was set from this booking's price when the session was
+    // created; refuse anything that does not match rather than trust the
+    // redirect.
+    if (session.amount_total !== booking.price_cents) {
+      throw new BadRequestException('Paid amount does not match the booking');
     }
 
     assertNoError(

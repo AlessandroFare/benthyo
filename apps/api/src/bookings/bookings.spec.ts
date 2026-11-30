@@ -186,4 +186,51 @@ describe('BookingsService', () => {
       });
     });
   });
+
+  describe('verifyPayment', () => {
+    const verifyClient = (booking: unknown) => {
+      const builder = {
+        select: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockReturnThis(),
+        maybeSingle: jest.fn().mockResolvedValue({ data: booking, error: null }),
+      };
+      return { from: jest.fn(() => builder), rpc: jest.fn() };
+    };
+    const booking = {
+      id: 'b-1',
+      user_id: mockUser,
+      operator_id: mockOperator,
+      status: 'pending_payment',
+      stripe_checkout_session_id: 'cs_1',
+      price_cents: 500,
+    };
+    const stripeReporting = (amount_total: number) =>
+      ({
+        checkout: {
+          sessions: {
+            retrieve: jest
+              .fn()
+              .mockResolvedValue({ payment_status: 'paid', amount_total }),
+          },
+        },
+      }) as never;
+
+    it('confirms when Stripe reports the session paid for the booking amount', async () => {
+      (supabase.createClient as jest.Mock).mockReturnValue(verifyClient(booking));
+      payments.stripeFor.mockResolvedValue(stripeReporting(500));
+
+      await expect(service.verifyPayment('t', mockUser, 'b-1')).resolves.toEqual({
+        status: 'confirmed',
+      });
+    });
+
+    it('refuses a paid session whose amount does not match the booking', async () => {
+      (supabase.createClient as jest.Mock).mockReturnValue(verifyClient(booking));
+      payments.stripeFor.mockResolvedValue(stripeReporting(100));
+
+      await expect(service.verifyPayment('t', mockUser, 'b-1')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+  });
 });
