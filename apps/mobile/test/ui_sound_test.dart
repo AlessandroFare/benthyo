@@ -80,4 +80,37 @@ void main() {
 
     expect(played, [SoundMoment.toggle]);
   });
+
+  testWidgets('a Material button plays the tap moment through the region',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => TapSoundRegion(child: child!),
+        home: Scaffold(
+          body: ElevatedButton(onPressed: () {}, child: const Text('press')),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('press'));
+    await tester.pump();
+
+    expect(played, [SoundMoment.tap]);
+  });
+
+  testWidgets('a drag stays silent', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => TapSoundRegion(child: child!),
+        home: Scaffold(
+          body: ElevatedButton(onPressed: () {}, child: const Text('press')),
+        ),
+      ),
+    );
+
+    await tester.drag(find.text('press'), const Offset(0, 40));
+    await tester.pump();
+
+    expect(played, isEmpty);
+  });
 }
