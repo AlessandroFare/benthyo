@@ -14,6 +14,7 @@ import '../../core/config/api_config.dart';
 import '../../core/offline/sync_manager.dart';
 import '../../core/settings/units.dart';
 import '../../core/sound/app_sound.dart';
+import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -191,14 +192,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Column(
               children: AppThemeMode.values
                   .map(
-                    (mode) => _ChartRow(
-                      key: ValueKey('theme_${mode.name}'),
-                      title:
-                          mode.name[0].toUpperCase() + mode.name.substring(1),
-                      onTap: () => ref
-                          .read(settingsProvider.notifier)
-                          .setThemeMode(mode),
-                      trailing: Radio<AppThemeMode>(value: mode),
+                    (mode) => SoundToggleRegion(
+                      child: _ChartRow(
+                        key: ValueKey('theme_${mode.name}'),
+                        title: mode.name[0].toUpperCase() +
+                            mode.name.substring(1),
+                        onTap: () {
+                          AppSound.play(SoundMoment.toggle);
+                          ref
+                              .read(settingsProvider.notifier)
+                              .setThemeMode(mode);
+                        },
+                        trailing: Radio<AppThemeMode>(value: mode),
+                      ),
                     ),
                   )
                   .toList(growable: false),

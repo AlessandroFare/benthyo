@@ -9,6 +9,23 @@ class SoundToggleMarker {
   const SoundToggleMarker();
 }
 
+/// Wraps a control that is not a [Switch] or [Checkbox] but still chooses a
+/// value — a Radio row, a [SegmentedButton], a [ChoiceChip] — and plays the
+/// toggle moment through the control's own callback. The marker stops the root
+/// region from also playing the tap.
+class SoundToggleRegion extends StatelessWidget {
+  const SoundToggleRegion({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MetaData(
+        behavior: HitTestBehavior.opaque,
+        metaData: const SoundToggleMarker(),
+        child: child,
+      );
+}
+
 /// Plays the tap sound once per real tap, wherever it lands.
 ///
 /// A root [Listener] cannot tell which widget was hit, so on pointer-down it

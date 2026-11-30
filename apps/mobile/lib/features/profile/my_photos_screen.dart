@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/sound/app_sound.dart';
+import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -107,26 +109,30 @@ class _MyPhotosScreenState extends ConsumerState<MyPhotosScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.sm),
-                child: SegmentedButton<_MediaFilter>(
-                  segments: const [
-                    ButtonSegment(
-                      value: _MediaFilter.all,
-                      label: Text('All'),
-                    ),
-                    ButtonSegment(
-                      value: _MediaFilter.photos,
-                      icon: Icon(Icons.photo_outlined, size: 18),
-                      label: Text('Photos'),
-                    ),
-                    ButtonSegment(
-                      value: _MediaFilter.videos,
-                      icon: Icon(Icons.videocam_outlined, size: 18),
-                      label: Text('Videos'),
-                    ),
-                  ],
-                  selected: {_filter},
-                  onSelectionChanged: (set) =>
-                      setState(() => _filter = set.first),
+                child: SoundToggleRegion(
+                  child: SegmentedButton<_MediaFilter>(
+                    segments: const [
+                      ButtonSegment(
+                        value: _MediaFilter.all,
+                        label: Text('All'),
+                      ),
+                      ButtonSegment(
+                        value: _MediaFilter.photos,
+                        icon: Icon(Icons.photo_outlined, size: 18),
+                        label: Text('Photos'),
+                      ),
+                      ButtonSegment(
+                        value: _MediaFilter.videos,
+                        icon: Icon(Icons.videocam_outlined, size: 18),
+                        label: Text('Videos'),
+                      ),
+                    ],
+                    selected: {_filter},
+                    onSelectionChanged: (set) {
+                      AppSound.play(SoundMoment.toggle);
+                      setState(() => _filter = set.first);
+                    },
+                  ),
                 ),
               ),
               Expanded(

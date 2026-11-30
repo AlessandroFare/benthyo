@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/config/api_config.dart';
+import '../../core/sound/app_sound.dart';
+import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/animated_fab.dart';
@@ -742,17 +744,26 @@ Future<void> _showComposeSheet(BuildContext context, WidgetRef ref) async {
                 spacing: AppSpacing.xs,
                 runSpacing: AppSpacing.xs,
                 children: [
-                  ChoiceChip(
-                    label: const Text('You'),
-                    selected: asOperatorId == null,
-                    onSelected: (_) => setLocal(() => asOperatorId = null),
+                  SoundToggleRegion(
+                    child: ChoiceChip(
+                      label: const Text('You'),
+                      selected: asOperatorId == null,
+                      onSelected: (_) {
+                        AppSound.play(SoundMoment.toggle);
+                        setLocal(() => asOperatorId = null);
+                      },
+                    ),
                   ),
                   for (final page in pages)
-                    ChoiceChip(
-                      label: Text(page.name),
-                      selected: asOperatorId == page.id,
-                      onSelected: (_) =>
-                          setLocal(() => asOperatorId = page.id),
+                    SoundToggleRegion(
+                      child: ChoiceChip(
+                        label: Text(page.name),
+                        selected: asOperatorId == page.id,
+                        onSelected: (_) {
+                          AppSound.play(SoundMoment.toggle);
+                          setLocal(() => asOperatorId = page.id);
+                        },
+                      ),
                     ),
                 ],
               ),

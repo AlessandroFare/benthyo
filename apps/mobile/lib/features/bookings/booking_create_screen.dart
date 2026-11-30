@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/sound/app_sound.dart';
+import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/geo_utils.dart';
@@ -389,11 +390,15 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                       'discover': 'Discover Scuba',
                       'companion': 'Companion',
                     }.entries)
-                      ChoiceChip(
-                        label: Text(entry.value),
-                        selected: _participantKind == entry.key,
-                        onSelected: (_) =>
-                            setState(() => _participantKind = entry.key),
+                      SoundToggleRegion(
+                        child: ChoiceChip(
+                          label: Text(entry.value),
+                          selected: _participantKind == entry.key,
+                          onSelected: (_) {
+                            AppSound.play(SoundMoment.toggle);
+                            setState(() => _participantKind = entry.key);
+                          },
+                        ),
                       ),
                   ],
                 ),

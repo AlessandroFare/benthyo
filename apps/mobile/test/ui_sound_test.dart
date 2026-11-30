@@ -113,4 +113,36 @@ void main() {
 
     expect(played, isEmpty);
   });
+
+  testWidgets('a select control plays the toggle moment, not the tap',
+      (tester) async {
+    var value = 'a';
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => TapSoundRegion(child: child!),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => SoundToggleRegion(
+              child: SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'a', label: Text('A')),
+                  ButtonSegment(value: 'b', label: Text('B')),
+                ],
+                selected: {value},
+                onSelectionChanged: (set) {
+                  AppSound.play(SoundMoment.toggle);
+                  setState(() => value = set.first);
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('B'));
+    await tester.pump();
+
+    expect(played, [SoundMoment.toggle]);
+  });
 }
