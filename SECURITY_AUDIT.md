@@ -542,3 +542,10 @@ until the statement timeout).
   using the demo can approve corrections/site suggestions/listing claims and
   verify sightings. Left as-is (it showcases the moderation dashboard); demote
   it before real data goes in.
+- **`on-sighting-created` has no caller check.** Unlike `weekly-digest` and
+  `darwin-core-export`, it does not require `CRON_SHARED_SECRET` or an admin
+  JWT. It can only award badges whose criteria it recomputes from the database,
+  so it cannot forge an award, but it is an unauthenticated write path that
+  accepts any `user_id`. The caller is a Supabase dashboard webhook that is not
+  defined in the repo, so the fix (add the header check) has to be paired with
+  the webhook configuration.
