@@ -62,6 +62,9 @@ class AppNotification {
             ('claim', 'rejected') => 'Your dive centre claim was declined',
             _ => 'Your submission was reviewed',
           },
+        // The centre or the app nudging a diver about a held seat.
+        'reminder' => 'Your dive trip is in the next two days',
+        'weather_warning' => 'The centre flagged the sea on your trip',
         _ => '$actor sent you a notification',
       };
 
@@ -94,6 +97,14 @@ final notificationsProvider =
   final client = ref.watch(supabaseClientProvider);
   final userId = client.auth.currentUser?.id;
   if (userId == null) return const [];
+  // The inbox is the one screen every diver opens before a trip: mint any
+  // departure reminder still owed here. The function is idempotent, so a
+  // refresh never duplicates one.
+  try {
+    await client.rpc<dynamic>('departure_reminders');
+  } catch (_) {
+    // A reminder is a nicety; never block the inbox on it.
+  }
   final rows = await client
       .from('notifications')
       .select(_notificationSelect)

@@ -25,6 +25,7 @@ class BookingCreateScreen extends ConsumerStatefulWidget {
 }
 
 class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
+  final _phoneController = TextEditingController();
   bool _loading = false;
   String? _error;
   bool _joined = false;
@@ -40,6 +41,12 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
   bool _paymentPending = false;
   String? _bookingId;
   String _paymentMode = 'centre';
+
+  @override
+  void dispose() {
+    _phoneController.dispose();
+    super.dispose();
+  }
 
   Future<void> _book() async {
     final token =
@@ -65,6 +72,8 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
           'slot_id': widget.slotId,
           'seats': _seats,
           'participant_kind': _participantKind,
+          if (_phoneController.text.trim().isNotEmpty)
+            'diver_phone': _phoneController.text.trim(),
           if (_creditId != null) 'credit_id': _creditId,
         }),
       );
@@ -519,6 +528,18 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                 ],
+                const SizedBox(height: AppSpacing.md),
+                // The centre's WhatsApp link needs a number; it is optional and
+                // only used to reach the diver about the trip.
+                TextField(
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Mobile for the centre (optional)',
+                    helperText: 'So the centre can reach you if the boat changes.',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
                 FilledButton(
                   onPressed: _loading ? null : _book,
                   child: _loading

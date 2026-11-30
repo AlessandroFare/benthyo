@@ -87,6 +87,8 @@ class _NotificationTile extends ConsumerWidget {
         // A site decision has a screen to land on; a claim decision is read
         // here and acted on from the centre page.
         if (item.subjectKind == 'site') context.push('/suggest-site');
+      } else if (item.type == 'reminder' || item.type == 'weather_warning') {
+        context.push('/bookings');
       } else if (item.postId != null) {
         context.push('/feed/post/${item.postId}');
       } else if (item.actorUsername?.isNotEmpty == true) {
@@ -192,6 +194,8 @@ class _NotificationAvatar extends StatelessWidget {
         'follow' => Icons.person_add_alt,
         'post' => Icons.photo_camera_outlined,
         'review' => Icons.fact_check_outlined,
+        'reminder' => Icons.alarm,
+        'weather_warning' => Icons.thunderstorm_outlined,
         _ => Icons.notifications_none,
       };
 }
