@@ -549,3 +549,53 @@ until the statement timeout).
   accepts any `user_id`. The caller is a Supabase dashboard webhook that is not
   defined in the repo, so the fix (add the header check) has to be paired with
   the webhook configuration.
+
+## Break-In pass, follow-up after the fresh-eyes verifier (2026-11-30)
+
+The verifier re-checked the fixes above and found two holes the first pass
+missed, plus one fix that was documentation only.
+
+**F85 — anonymous callers could book/join/leave/cancel for any user.** Fixed in
+migration `124_booking_and_medical_rpc_authz.sql`. `book_slot`, `join_waitlist`,
+`leave_waitlist` and `cancel_booking` guarded ownership with
+`... AND auth.uid() IS NOT NULL AND p_user_id <> auth.uid()`. With no session
+`auth.uid()` is NULL, the term is NULL, the `IF` is not taken and the check is
+skipped; the functions are `SECURITY DEFINER` (RLS bypassed) and anon-executable
+(Supabase grants `EXECUTE` to PUBLIC by default, which the earlier `GRANT … TO
+authenticated` never removed). Now a session-less caller is denied, the subject
+must be the caller, and PUBLIC/anon lost `EXECUTE` on all five.
+
+**Medical RPCs — the same NULL guard plus a broken feature.** Fixed in
+migration `125_medical_rpc_guard_and_decrypt.sql`:
+
+- `submit_medical_form` (075) had the identical inverted guard, so an anonymous
+  caller could file a medical statement for any user id.
+- `my_medical_submissions_decrypted_v2` took the subject's id from the caller
+  and was granted to `authenticated`, so any signed-in user could read another
+  diver's answers.
+- The encryption never worked in production: pgcrypto is in the `extensions`
+  schema but the encrypt/decrypt helpers set no `search_path`, so every submit
+  raised `42883: function pgp_sym_encrypt(...) does not exist`. The read helper
+  then returned the `bytea` ciphertext into a `jsonb` column (`42P13`). Both are
+  fixed; the round-trip now returns the original answers.
+- `diver_warnings(uuid, uuid)` (leaks a diver's insurance/medical status) is no
+  longer reachable by anon or authenticated.
+
+**F83 — source maps.** The removal was a manual README step with nothing
+enforcing it, and the artifact was still served. `scripts/deploy-web.mjs`
+(now `pnpm deploy:web`) builds, strips every `.map` and refuses to deploy if one
+survives. The live copy is a Cloudflare edge-cache entry from an older
+deployment (`CF-Cache-Status: HIT`, `Cache-Control: public, s-maxage=604800`):
+it has `Age ≈ 58 min` and expires on its own within the 7-day TTL, because a
+deployment cannot purge a path it no longer contains. Every current deployment
+(including the newest `b42784d7`) returns the SPA fallback for that URL, not the
+map.
+
+**Still open (not holes).** `set_operator_subscription` has the `text`→enum
+`42804` cast bug. Live `schema_migrations` records 001–099 and 120–125; 100–119
+were applied out of band and are not recorded, so `supabase db push` must not be
+run until the registry is repaired. `MEDICAL_ENCRYPTION_MASTER_KEY` falls back
+to the repo-public dev key outside `NODE_ENV=production`. `confirm_booking`
+never compares the amount paid to `price_cents`. 74 `SECURITY DEFINER`
+functions still carry PUBLIC `EXECUTE`. Full quality audit:
+`oceanlog-quality-audit-2026-11-30.md` (workspace root).
