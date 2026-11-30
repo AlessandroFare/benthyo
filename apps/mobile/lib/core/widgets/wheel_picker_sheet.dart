@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../sound/app_sound.dart';
 import '../theme/app_theme.dart';
 
 Future<T?> showWheelPickerSheet<T>({
@@ -10,6 +11,7 @@ Future<T?> showWheelPickerSheet<T>({
   required String Function(T value) labelBuilder,
   String? unit,
 }) {
+  AppSound.play(SoundMoment.open);
   var selectedIndex = values.indexOf(initialValue);
   if (selectedIndex < 0) selectedIndex = 0;
   final scheme = Theme.of(context).colorScheme;
@@ -125,6 +127,7 @@ Future<T?> showOptionSheet<T>({
   required String Function(T option) labelBuilder,
   T? selected,
 }) {
+  AppSound.play(SoundMoment.open);
   final scheme = Theme.of(context).colorScheme;
 
   return showModalBottomSheet<T>(

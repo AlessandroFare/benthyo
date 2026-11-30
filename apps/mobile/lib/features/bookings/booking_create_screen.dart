@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/api_config.dart';
+import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/geo_utils.dart';
@@ -81,6 +82,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
 
       if (res.statusCode >= 400) {
         final body = jsonDecode(res.body) as Map<String, dynamic>;
+        AppSound.play(SoundMoment.error);
         setState(() => _error = body['message'] as String? ?? 'Booking failed');
         return;
       }
@@ -93,6 +95,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
       ref.invalidate(availableSlotsProvider);
       ref.invalidate(myBookingsProvider);
       final bookingId = data['booking_id'] as String?;
+      AppSound.play(SoundMoment.success);
       setState(() {
         _joined = true;
         // Only an online payment leaves the seat waiting; pay-at-the-centre
@@ -105,6 +108,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
         await launchUrl(Uri.parse(checkoutUrl), mode: LaunchMode.externalApplication);
       }
     } catch (e) {
+      AppSound.play(SoundMoment.error);
       setState(() => _error = '$e');
     } finally {
       setState(() => _loading = false);

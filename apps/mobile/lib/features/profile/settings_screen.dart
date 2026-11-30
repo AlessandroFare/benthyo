@@ -13,10 +13,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/api_config.dart';
 import '../../core/offline/sync_manager.dart';
 import '../../core/settings/units.dart';
+import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/sound_toggles.dart';
 import '../../core/widgets/wheel_picker_sheet.dart';
 import '../auth/auth_providers.dart';
 import '../dive_logs/export/download_text_native.dart'
@@ -135,7 +137,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               assign(!value);
               _patchPref(field, !value);
             },
-      trailing: Switch(
+      trailing: SoundSwitch(
         value: value ?? true,
         onChanged: value == null
             ? null
@@ -169,6 +171,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final themeMode = ref.watch(settingsProvider);
+    final soundOn = ref.watch(soundEnabledProvider);
     final pendingAsync = ref.watch(pendingSyncCountProvider);
     final pendingItemsAsync = ref.watch(pendingSyncItemsProvider);
 
@@ -221,6 +224,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 await ref.read(unitSystemProvider.notifier).select(picked);
               }
             },
+          ),
+          const SectionHeader(title: 'Feedback'),
+          _ChartRow(
+            icon: Icons.volume_up_outlined,
+            title: 'Sounds',
+            subtitle: 'A soft click on taps, toggles and alerts',
+            onTap: () =>
+                ref.read(soundEnabledProvider.notifier).set(!soundOn),
+            trailing: SoundSwitch(
+              value: soundOn,
+              onChanged: (v) => ref.read(soundEnabledProvider.notifier).set(v),
+            ),
           ),
           const SectionHeader(title: 'Offline sync'),
           AsyncValueWidget(
@@ -283,7 +298,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 setState(() => _digestOptIn = v);
                 _patchPref('weekly_digest_opt_in', v);
               },
-              trailing: Switch(
+              trailing: SoundSwitch(
                 value: _digestOptIn ?? true,
                 onChanged: (v) {
                   setState(() => _digestOptIn = v);
@@ -299,7 +314,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 setState(() => _conservationOptIn = v);
                 _patchPref('conservation_alerts_opt_in', v);
               },
-              trailing: Switch(
+              trailing: SoundSwitch(
                 value: _conservationOptIn ?? true,
                 onChanged: (v) {
                   setState(() => _conservationOptIn = v);
@@ -315,7 +330,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 setState(() => _gbifOptIn = v);
                 _patchPref('gbif_export_opt_in', v);
               },
-              trailing: Switch(
+              trailing: SoundSwitch(
                 value: _gbifOptIn ?? false,
                 onChanged: (v) {
                   setState(() => _gbifOptIn = v);
@@ -408,7 +423,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     : 'Off · photos stay on the device',
                 onTap:
                     consent == null ? null : () => _setPhotoConsent(!consent),
-                trailing: Switch(
+                trailing: SoundSwitch(
                   value: consent ?? false,
                   onChanged: consent == null
                       ? null
@@ -426,7 +441,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onTap: _publicLogbook == null
                 ? null
                 : () => _patchPref('public_logbook', !_publicLogbook!),
-            trailing: Switch(
+            trailing: SoundSwitch(
               value: _publicLogbook ?? false,
               onChanged: _publicLogbook == null
                   ? null

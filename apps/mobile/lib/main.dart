@@ -6,6 +6,8 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'core/map/dive_map_tile_cache.dart';
 import 'core/router/app_router.dart';
 import 'core/router/page_transitions.dart';
+import 'core/sound/app_sound.dart';
+import 'core/sound/tap_sound_region.dart';
 import 'core/supabase/supabase_client.dart';
 import 'core/theme/app_theme.dart';
 import 'features/dive_logs/guest_draft_providers.dart';
@@ -27,6 +29,7 @@ Future<void> main() async {
       appRunner: () async {
         await initializeSupabase();
         await DiveMapTileCache.initialize();
+        await AppSound.instance.init();
         runApp(_app());
       },
     );
@@ -35,6 +38,7 @@ Future<void> main() async {
 
   await initializeSupabase();
   await DiveMapTileCache.initialize();
+  await AppSound.instance.init();
   runApp(_app());
 }
 
@@ -98,6 +102,9 @@ class BenthyoApp extends ConsumerWidget {
       themeMode: themeMode,
       routerConfig: router,
       themeAnimationDuration: Duration.zero,
+      // One place for the tap sound: every button, InkWell and nav item.
+      builder: (context, child) =>
+          TapSoundRegion(child: child ?? const SizedBox.shrink()),
     );
   }
 }

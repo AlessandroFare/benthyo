@@ -513,6 +513,10 @@ class _ResultPage extends StatelessWidget {
             footnote,
             style: text.bodySmall?.copyWith(color: AppColors.ink3),
           ),
+          Text(
+            'Sound effects are on. Turn them off any time in Settings → Sounds.',
+            style: text.bodySmall?.copyWith(color: AppColors.ink3),
+          ),
           TextButton(
             onPressed: onSecondary,
             child: Text(

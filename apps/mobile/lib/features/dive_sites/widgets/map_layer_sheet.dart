@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/config/map_config.dart';
 import '../../../core/models/species.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/sound_toggles.dart';
 
 class MapLayerSheet extends StatefulWidget {
   const MapLayerSheet({
@@ -430,7 +431,7 @@ class _OverlayTile extends StatelessWidget {
                   ],
                 ),
               ),
-              Switch(
+              SoundSwitch(
                 value: value,
                 onChanged: onChanged,
               ),

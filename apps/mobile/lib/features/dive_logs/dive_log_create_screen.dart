@@ -16,6 +16,7 @@ import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/choice_cards.dart';
 import '../../core/widgets/sounding.dart';
+import '../../core/widgets/sound_toggles.dart';
 import '../../core/widgets/wheel_picker_sheet.dart';
 import '../auth/auth_providers.dart';
 import '../dive_sites/dive_sites_providers.dart';
@@ -1795,7 +1796,7 @@ class _SkillCheckbox extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Checkbox(
+            SoundCheckbox(
               value: completed,
               onChanged: onChanged,
               side: BorderSide(color: scheme.outline),

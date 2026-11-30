@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/models/enums.dart';
 import '../../core/ml/clip_providers.dart';
 import '../../core/settings/units.dart';
+import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -197,6 +198,7 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
       ref.invalidate(sightingsFeedProvider);
       ref.invalidate(userSightingsProvider);
       if (!mounted) return;
+      AppSound.play(SoundMoment.success);
       if (uploadWarning != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(uploadWarning)),
@@ -204,6 +206,7 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
       }
       context.pop();
     } catch (e) {
+      AppSound.play(SoundMoment.error);
       setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/models/enums.dart';
 import '../../core/settings/units.dart';
+import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -91,11 +92,13 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
       ref.invalidate(diveLogsProvider);
 
       if (mounted) {
+        AppSound.play(SoundMoment.success);
         await _playSounding();
         if (!mounted) return;
         context.pop();
       }
     } catch (e) {
+      AppSound.play(SoundMoment.error);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not save: $e')),
