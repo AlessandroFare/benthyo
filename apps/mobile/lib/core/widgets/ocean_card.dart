@@ -43,9 +43,6 @@ class _OceanCardState extends State<OceanCard> {
 
   void _activate() {
     if (widget.onTap == null) return;
-    // The root tap region skips a GestureDetector (no Semantics onTap), so the
-    // card plays the tap moment itself, haptic included.
-    AppSound.play(SoundMoment.tap);
     widget.onTap!.call();
   }
 
@@ -100,6 +97,11 @@ class _OceanCardState extends State<OceanCard> {
         ActivateIntent: CallbackAction<ActivateIntent>(
           onInvoke: (_) {
             _setPressed(false);
+            // Keyboard activation is not a pointer tap, so the root tap region
+            // never sees it and would stay silent; play it here. A finger tap
+            // is played once by the region, which now matches a GestureDetector
+            // too — playing it here as well would double it.
+            AppSound.play(SoundMoment.tap);
             _activate();
             return null;
           },

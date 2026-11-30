@@ -18,17 +18,23 @@ void main() {
   });
   tearDown(() => AppSound.debugOnPlay = null);
 
-  testWidgets('a tapped OceanCard plays the tap moment', (tester) async {
+  testWidgets('a tapped OceanCard plays the tap moment once, via the region',
+      (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: OceanCard(onTap: () {}, child: const Text('card')),
+        builder: (context, child) => TapSoundRegion(child: child!),
+        home: Scaffold(
+          body: OceanCard(onTap: () {}, child: const Text('card')),
+        ),
       ),
     );
 
     await tester.tap(find.text('card'));
     await tester.pump();
 
-    expect(played, contains(SoundMoment.tap));
+    // Exactly once: the card's own GestureDetector is caught by the region, so
+    // the card must not also play it (that was the double-play).
+    expect(played, [SoundMoment.tap]);
   });
 
   testWidgets('a modal sheet plays the open moment', (tester) async {
