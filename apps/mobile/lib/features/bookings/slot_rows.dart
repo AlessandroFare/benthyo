@@ -25,6 +25,100 @@ String slotPriceLabel(int cents, String currency) {
   return '$symbol${(cents / 100).toStringAsFixed(2)}';
 }
 
+/// The departure logistics a diver needs before the boat leaves: where to
+/// meet, when it leaves and comes back, and what to bring. The centre fills
+/// these on its dashboard; when it has filled none of them this draws nothing.
+class DepartureDetails extends StatelessWidget {
+  const DepartureDetails({super.key, required this.slot, this.title = false});
+
+  final Map<String, dynamic> slot;
+
+  /// The centred block on the booking screen reads with a heading; the
+  /// booking row takes the bare lines.
+  final bool title;
+
+  static bool has(Map<String, dynamic>? slot) {
+    if (slot == null) return false;
+    final point = (slot['meeting_point'] as String?)?.trim();
+    final checklist = slot['checklist'];
+    return (point != null && point.isNotEmpty) ||
+        slot['meeting_time'] != null ||
+        slot['return_time'] != null ||
+        (checklist is List && checklist.isNotEmpty);
+  }
+
+  /// Postgres `time` arrives as "07:45:00"; show the HH:mm part.
+  static String? _time(Object? raw) =>
+      raw is String && raw.length >= 5 ? raw.substring(0, 5) : null;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final meeting = _time(slot['meeting_time']);
+    final back = _time(slot['return_time']);
+    final point = (slot['meeting_point'] as String?)?.trim();
+    final checklist = (slot['checklist'] as List?)
+            ?.whereType<String>()
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList() ??
+        const <String>[];
+
+    final meetLine = [
+      if (meeting != null) 'Meet $meeting',
+      if (point != null && point.isNotEmpty) point,
+      if (back != null) 'back $back',
+    ].join(' · ');
+
+    if (meetLine.isEmpty && checklist.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (title) ...[
+          Text('Everything for the day', style: textTheme.titleSmall),
+          const SizedBox(height: AppSpacing.xs),
+        ],
+        if (meetLine.isNotEmpty)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.place_outlined,
+                size: 16,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  meetLine,
+                  style: textTheme.bodySmall?.copyWith(height: 1.4),
+                ),
+              ),
+            ],
+          ),
+        if (checklist.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.checklist, size: 16, color: scheme.onSurfaceVariant),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Bring: ${checklist.join(', ')}',
+                  style: textTheme.bodySmall?.copyWith(height: 1.4),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 /// The departure rows, shared by the global slot browser and a centre's page
 /// (which hides the operator name — it is the page's own name).
 class SlotRows extends StatelessWidget {

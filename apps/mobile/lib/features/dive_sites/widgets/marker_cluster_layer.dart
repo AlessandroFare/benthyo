@@ -127,7 +127,7 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer> {
     if (zoom >= _maxClusterZoom) {
       for (var i = 0; i < _source.length; i++) {
         if (!inFrame(_x[i], _y[i])) continue;
-        markers.add(_markerFor([_source[i]], _source[i].point));
+        markers.add(_markerFor([_source[i]], _source[i].point, showLabel: true));
       }
     } else {
       for (final group in _groupsAt(zoom)) {
@@ -143,7 +143,8 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer> {
     return MarkerLayer(markers: markers);
   }
 
-  Marker _markerFor(List<ClusterMarker> items, LatLng point) {
+  Marker _markerFor(List<ClusterMarker> items, LatLng point,
+      {bool showLabel = false}) {
     final count = items.length;
     if (count > 1) {
       final size = count >= 200 ? 48.0 : 44.0;
@@ -160,13 +161,15 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer> {
     final item = items.first;
     return Marker(
       // Wider than the dot so the name has room above it; the dot stays on the
-      // coordinate because the marker box is centre-aligned.
-      width: 160,
-      height: 72,
+      // coordinate because the marker box is centre-aligned. Without a name the
+      // box stays tight, so it never steals a neighbouring cluster's tap.
+      width: showLabel ? 160 : 44,
+      height: showLabel ? 72 : 44,
       point: point,
       child: _SingleMarkerCell(
         marker: item,
         selected: item.id == widget.selectedId,
+        showLabel: showLabel,
         onTap: () => widget.onMarkerTap(item),
       ),
     );
@@ -349,11 +352,16 @@ class _SingleMarkerCell extends StatelessWidget {
     required this.marker,
     required this.selected,
     required this.onTap,
+    this.showLabel = false,
   });
 
   final ClusterMarker marker;
   final bool selected;
   final VoidCallback onTap;
+
+  /// Names belong to the zoom where clustering has stopped; a lone site in its
+  /// bucket at world zoom would otherwise print its name over the bubbles.
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -366,7 +374,7 @@ class _SingleMarkerCell extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          if (label != null && label.isNotEmpty)
+          if (showLabel && label != null && label.isNotEmpty)
             Positioned(
               top: 0,
               left: 0,

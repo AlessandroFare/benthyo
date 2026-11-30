@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../supabase/supabase_client.dart';
 import '../theme/app_theme.dart';
-import 'press_scale.dart';
 
 class MainNavigationBar extends ConsumerWidget {
   const MainNavigationBar({super.key, required this.currentRoute});
@@ -92,6 +92,30 @@ class MainNavigationBar extends ConsumerWidget {
     ),
   ];
 
+  /// The nav keeps its dark chart colour; glass only adds the refraction and
+  /// rim the map chrome already has, so the two dark surfaces read as one
+  /// material. Slightly more opaque than the map panels, which sit over a busy
+  /// map rather than over readable page content.
+  static const _glass = LiquidGlassSettings(
+    // Opaque enough that the bar stays the same dark chart material over a
+    // white page as it does over the map; thinner glass turned milky there.
+    glassColor: Color(0xDB07242F),
+    thickness: 20,
+    blur: 10,
+    frost: 1.5,
+    frostOpacity: 0.35,
+    blurWeight: 1.0,
+    refractiveIndex: 1.16,
+    chromaticAberration: 0.004,
+    saturation: 1.2,
+    lightIntensity: 0.4,
+    rimShade: 0.6,
+    rimShadeEnds: 0.2,
+    rimLight: 0.5,
+    bodyShade: 0.15,
+    shadowElevation: 1,
+  );
+
   void _go(BuildContext context, _NavTab tab) {
     HapticFeedback.selectionClick();
     if (tab.route == '/login') {
@@ -107,37 +131,30 @@ class MainNavigationBar extends ConsumerWidget {
     final signedIn = ref.watch(currentUserProvider) != null;
     final tabs = signedIn ? _signedInTabs : _guestTabs;
     final currentIndex = tabs.indexWhere((tab) => tab.route == currentRoute);
-    final theme = Theme.of(context);
-    final labelStyle = theme.textTheme.labelMedium?.copyWith(
-      fontSize: 11,
-      letterSpacing: 0,
-      fontWeight: FontWeight.w600,
-      color: AppColors.chartInk3,
-    );
+    final labelStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
+          fontSize: 10.5,
+          letterSpacing: 0,
+          fontWeight: FontWeight.w600,
+        );
 
-    // A floating instrument panel, not a bar pinned to the screen edge. It is
-    // the same dark chart material as the map chrome and the diver card, so
-    // the light pages get one deliberate dark object instead of a second
-    // white surface.
+    // A floating instrument panel, not a bar pinned to the screen edge: the
+    // same dark chart material as the map chrome, so the light pages get one
+    // deliberate dark object instead of a second white surface.
+    //
+    // The current tab is marked the way iOS marks it — a filled icon and one
+    // accent colour — instead of a block parked behind it. Six tabs on a phone
+    // leave each item barely wider than the bar is tall, so a selection block
+    // reads as a ball, and the bar stops looking like a tab bar.
     return SafeArea(
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        child: Container(
-          height: 64,
-          decoration: BoxDecoration(
-            color: AppColors.chartPanel,
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: const Color(0x3367E0D2), width: 0.5),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x40000000),
-                blurRadius: 18,
-                offset: Offset(0, 6),
-              ),
-            ],
-          ),
+        child: GlassContainer(
+          useOwnLayer: true,
+          height: 62,
           clipBehavior: Clip.antiAlias,
+          shape: const LiquidRoundedSuperellipse(borderRadius: 28),
+          settings: _glass,
           child: Row(
             children: [
               for (var i = 0; i < tabs.length; i++)
@@ -172,7 +189,9 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.chartInk : AppColors.chartInk3;
+    // One pale ink for both surfaces the bar floats over: the map, and a white
+    // page where the glass picks up light and the chart grey goes muddy.
+    final color = selected ? AppColors.data : const Color(0xFFB6CCCE);
 
     return Semantics(
       button: true,
@@ -180,41 +199,39 @@ class _NavItem extends StatelessWidget {
       label: tab.tooltip,
       child: Tooltip(
         message: tab.tooltip,
-        child: PressScale(
-          scale: 0.94,
-          child: InkResponse(
-            onTap: onTap,
-            containedInkWell: true,
-            highlightShape: BoxShape.rectangle,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 6, bottom: 6),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    selected ? tab.selectedIcon ?? tab.icon : tab.icon,
-                    size: 21,
-                    color: color,
-                  ),
-                  const SizedBox(height: 4),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        tab.label,
-                        maxLines: 1,
-                        style: labelStyle?.copyWith(
-                          color: color,
-                          fontWeight:
-                              selected ? FontWeight.w600 : FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+        child: InkResponse(
+          onTap: onTap,
+          containedInkWell: true,
+          highlightShape: BoxShape.rectangle,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedScale(
+                scale: selected ? 1.06 : 1,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                child: Icon(
+                  selected ? tab.selectedIcon ?? tab.icon : tab.icon,
+                  size: 21,
+                  color: color,
+                ),
               ),
-            ),
+              const SizedBox(height: 3),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 220),
+                    style: (labelStyle ?? const TextStyle()).copyWith(
+                      color: color,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                    child: Text(tab.label, maxLines: 1),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

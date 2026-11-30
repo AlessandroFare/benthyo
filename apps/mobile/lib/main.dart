@@ -41,10 +41,13 @@ Future<void> main() async {
 /// Wraps the app in the liquid-glass scopes so `Glass*` widgets resolve a
 /// theme, follow the Material light/dark mode, and degrade on reduce-motion /
 /// reduce-transparency.
+///
+/// Glass is pinned to the dark variant: the nav and the map chrome are one
+/// dark instrument material on every page, and letting a light page resolve
+/// the light glass variant turned the nav a washed-out grey.
 Widget _app() => LiquidGlassWidgets.wrap(
-      theme: const GlassThemeData(),
+      theme: const GlassThemeData(brightness: Brightness.dark),
       respectSystemAccessibility: true,
-      brightnessResolver: Theme.maybeBrightnessOf,
       child: const ProviderScope(child: BenthyoApp()),
     );
 

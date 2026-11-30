@@ -48,6 +48,7 @@ class BookingListScreen extends ConsumerWidget {
             final digits = phone?.replaceAll(RegExp(r'[^\d]'), '') ?? '';
 
             return _BookingRow(
+              slot: slot,
               siteName: slotSiteName(slot),
               operatorName: operator['name'] as String? ?? 'Operator',
               date: date,
@@ -103,6 +104,7 @@ class BookingListScreen extends ConsumerWidget {
 
 class _BookingRow extends StatelessWidget {
   const _BookingRow({
+    required this.slot,
     required this.siteName,
     required this.operatorName,
     required this.date,
@@ -114,6 +116,7 @@ class _BookingRow extends StatelessWidget {
     this.whatsappUrl,
   });
 
+  final Map<String, dynamic> slot;
   final String siteName;
   final String operatorName;
   final DateTime? date;
@@ -237,30 +240,42 @@ class _BookingRow extends StatelessWidget {
                     ],
                   ],
                 ),
+                if (DepartureDetails.has(slot)) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  DepartureDetails(slot: slot),
+                ],
+                if (whatsappUrl != null || onAlbum != null || onCancel != null)
+                  Row(
+                    children: [
+                      if (whatsappUrl != null)
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.chat_outlined, size: 20),
+                          tooltip: 'Message the centre on WhatsApp',
+                          onPressed: () => launchUrl(
+                            Uri.parse(whatsappUrl!),
+                            mode: LaunchMode.externalApplication,
+                          ),
+                        ),
+                      if (onAlbum != null)
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.photo_library_outlined, size: 20),
+                          tooltip: 'Trip album',
+                          onPressed: onAlbum,
+                        ),
+                      const Spacer(),
+                      if (onCancel != null)
+                        TextButton(
+                          style: TextButton.styleFrom(foregroundColor: scheme.error),
+                          onPressed: onCancel,
+                          child: const Text('Cancel'),
+                        ),
+                    ],
+                  ),
               ],
             ),
           ),
-          if (whatsappUrl != null)
-            IconButton(
-              icon: const Icon(Icons.chat_outlined, size: 20),
-              tooltip: 'Message the centre on WhatsApp',
-              onPressed: () => launchUrl(
-                Uri.parse(whatsappUrl!),
-                mode: LaunchMode.externalApplication,
-              ),
-            ),
-          if (onAlbum != null)
-            IconButton(
-              icon: const Icon(Icons.photo_library_outlined, size: 20),
-              tooltip: 'Trip album',
-              onPressed: onAlbum,
-            ),
-          if (onCancel != null)
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: scheme.error),
-              onPressed: onCancel,
-              child: const Text('Cancel'),
-            ),
         ],
       ),
     );

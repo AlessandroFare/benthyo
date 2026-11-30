@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../core/supabase/supabase_client.dart';
+import '../../core/utils/geo_utils.dart';
 import '../dive_sites/services/marine_currents_service.dart';
 
 /// Departures and bookings are read straight from Supabase (RLS scopes both
@@ -25,7 +26,7 @@ final availableSlotsProvider =
       .from('booking_slots')
       .select(
         '*, operator:operators(id, slug, name), '
-        'dive_site:dive_sites(id, name, slug, location, lat, lng)',
+        'dive_site:dive_sites(id, name, slug, location)',
       )
       .eq('is_active', true)
       .gte('trip_date', today);
@@ -173,8 +174,9 @@ final nearbySlotsProvider =
   final near = <({Map<String, dynamic> slot, double km})>[];
   for (final slot in slots) {
     final site = slot['dive_site'] as Map<String, dynamic>?;
-    final lat = (site?['lat'] as num?)?.toDouble();
-    final lng = (site?['lng'] as num?)?.toDouble();
+    final point = parseGeography(site?['location']);
+    final lat = point?.latitude;
+    final lng = point?.longitude;
     if (lat == null || lng == null) continue;
     final meters = distance.as(
       LengthUnit.Meter,

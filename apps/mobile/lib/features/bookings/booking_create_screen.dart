@@ -10,9 +10,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/api_config.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/geo_utils.dart';
 import '../../core/widgets/app_scaffold.dart';
-import '../dive_sites/services/marine_currents_service.dart';
 import 'bookings_providers.dart';
+import 'slot_rows.dart';
 
 class BookingCreateScreen extends ConsumerStatefulWidget {
   const BookingCreateScreen({super.key, required this.slotId});
@@ -231,8 +232,9 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
       }
     }
     final site = slot?['dive_site'] as Map<String, dynamic>?;
-    final siteLat = (site?['lat'] as num?)?.toDouble();
-    final siteLng = (site?['lng'] as num?)?.toDouble();
+    final sitePoint = parseGeography(site?['location']);
+    final siteLat = sitePoint?.latitude;
+    final siteLng = sitePoint?.longitude;
     final tripDate = DateTime.tryParse(slot?['trip_date'] as String? ?? '');
     final sea = siteLat == null || siteLng == null || tripDate == null
         ? null
@@ -336,6 +338,18 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+              ],
+              if (DepartureDetails.has(slot)) ...[
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.sm + 2),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: scheme.outline),
+                  ),
+                  child: DepartureDetails(slot: slot!, title: true),
                 ),
                 const SizedBox(height: AppSpacing.md),
               ],
