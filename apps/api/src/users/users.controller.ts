@@ -82,8 +82,7 @@ export class UsersController {
     return this.gdpr.eraseUser(
       user.id,
       user.id,
-      // Caller is always the user themselves on this route; admin
-      // uses /v1/admin/erase/:userId (TODO if needed).
+      // Self-erasure only: this route has no admin caller.
       false,
       dto.confirm,
       dto.apple_refresh_token,

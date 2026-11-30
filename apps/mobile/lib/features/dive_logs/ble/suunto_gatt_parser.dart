@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:intl/intl.dart';
 
@@ -51,14 +52,20 @@ class SuuntoGattParser implements DiveComputerGattParser {
       try {
         final listData = await listChar.read();
         return _parseSuuntoList(Uint8List.fromList(listData));
-      } catch (_) {}
+      } catch (e) {
+        // A failed list read falls through to the payload characteristic; log
+        // it so an unsupported device is distinguishable from a bug.
+        debugPrint('suunto: dive-list read failed, trying payload: $e');
+      }
     }
 
     if (dataChar != null) {
       try {
         final data = await dataChar.read();
         return _parseSuuntoPayload(Uint8List.fromList(data));
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('suunto: dive-data read failed: $e');
+      }
     }
 
     return [];

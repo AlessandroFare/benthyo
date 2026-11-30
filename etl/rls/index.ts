@@ -215,10 +215,10 @@ export async function runRlsEtl(): Promise<void> {
   // this source honest we only run when RLS_API_URL points at a real, verified
   // endpoint. Otherwise we exit cleanly (success) so the scheduled ETL workflow
   // and the parallel pipeline don't go red on a DNS failure every night. This
-  // is a reasoned exclusion, documented in PRODUCTION_PASS_REPORT.md.
+  // is a reasoned exclusion, documented in docs/process/PRODUCTION_PASS_REPORT.md.
   if (!process.env.RLS_API_URL) {
     logger.info(
-      'RLS ETL skipped — RLS_API_URL is not set. Reef Life Survey has no public REST API; see PRODUCTION_PASS_REPORT.md.',
+      'RLS ETL skipped — RLS_API_URL is not set. Reef Life Survey has no public REST API; see docs/process/PRODUCTION_PASS_REPORT.md.',
     );
     return;
   }

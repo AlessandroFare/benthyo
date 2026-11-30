@@ -230,7 +230,7 @@ export async function runAllDataEtl(): Promise<void> {
   // public/free JSON API (its data is distributed as CSV/Zenodo dumps and via
   // the AODN WFS, not a REST endpoint). The previous `api.reeflifesurvey.com`
   // endpoint does not resolve. The source only runs if RLS_API_URL is set to a
-  // real endpoint you have verified. See PRODUCTION_PASS_REPORT.md.
+  // real endpoint you have verified. See docs/process/PRODUCTION_PASS_REPORT.md.
   const occurrenceSources = [
     { name: 'gbif', fn: runGbifEtl },
     { name: 'obis', fn: runObisEtl },
