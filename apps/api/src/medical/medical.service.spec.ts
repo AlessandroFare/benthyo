@@ -82,4 +82,26 @@ describe('MedicalService key threading', () => {
       /MEDICAL_ENCRYPTION_MASTER_KEY/,
     );
   });
+
+  it('fail-fasts outside development/test, e.g. staging', async () => {
+    const supabase = {} as unknown as SupabaseService;
+    const service = new MedicalService(supabase, makeConfig({ NODE_ENV: 'staging' }));
+    await expect(service.onModuleInit()).rejects.toThrow(
+      /MEDICAL_ENCRYPTION_MASTER_KEY/,
+    );
+  });
+
+  it('fail-fasts when NODE_ENV is unset and no key is given', async () => {
+    const supabase = {} as unknown as SupabaseService;
+    const service = new MedicalService(supabase, makeConfig({}));
+    await expect(service.onModuleInit()).rejects.toThrow(
+      /MEDICAL_ENCRYPTION_MASTER_KEY/,
+    );
+  });
+
+  it('allows the development fallback only in development', async () => {
+    const supabase = {} as unknown as SupabaseService;
+    const service = new MedicalService(supabase, makeConfig({ NODE_ENV: 'development' }));
+    await expect(service.onModuleInit()).resolves.toBeUndefined();
+  });
 });

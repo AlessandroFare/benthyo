@@ -25,12 +25,15 @@ export class MedicalService {
 
   async onModuleInit() {
     const masterKey = this.config.get<string>('MEDICAL_ENCRYPTION_MASTER_KEY');
-    const nodeEnv = this.config.get<string>('NODE_ENV') ?? 'development';
-    if (nodeEnv === 'production' && (!masterKey || masterKey.length < 16)) {
-      // Fail fast: without a real key, medical answers would be encrypted
-      // under the public dev placeholder baked into migration 040.
+    const nodeEnv = this.config.get<string>('NODE_ENV') ?? '';
+    // Only an explicit local environment may fall back to the development
+    // placeholder key baked into migration 040. Any other value — staging,
+    // an unset NODE_ENV, a typo — must carry a real key, otherwise medical
+    // answers would be encrypted under a key that is public in the repo.
+    const relaxed = nodeEnv === 'development' || nodeEnv === 'test';
+    if (!relaxed && (!masterKey || masterKey.length < 16)) {
       throw new Error(
-        'MEDICAL_ENCRYPTION_MASTER_KEY must be set (>=16 chars) in production',
+        'MEDICAL_ENCRYPTION_MASTER_KEY must be set (>=16 chars) outside development/test',
       );
     }
     if (!masterKey) {
