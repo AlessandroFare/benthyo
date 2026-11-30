@@ -39,7 +39,7 @@ dependencies:
   crypto: ^3.0.6
   tflite_flutter: ^0.12.1
   mobile_scanner: ^7.5.0
-
+  liquid_glass_widgets: ^1.23.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

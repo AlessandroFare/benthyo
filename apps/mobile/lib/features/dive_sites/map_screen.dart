@@ -1,6 +1,5 @@
 import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -9,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/config/map_config.dart';
@@ -1185,6 +1185,11 @@ class _ChartScaleBar extends StatelessWidget {
 
 // ── Chart panel (floating over the map) ──────────────────────────────────────
 
+/// The map's control platter, drawn as real liquid glass: the same dark chart
+/// tint, but with a live refraction/frost/specular-rim pass so the map reads
+/// through the edges. This is the one place in the app where glass belongs —
+/// floating chrome over live content — so it is the only surface that uses it
+/// (the dark nav pill stays a deliberate opaque object; list cards stay flat).
 class _GlassPanel extends StatelessWidget {
   const _GlassPanel({
     required this.child,
@@ -1194,32 +1199,39 @@ class _GlassPanel extends StatelessWidget {
   final Widget child;
   final bool tinted;
 
+  static const _panel = Color(0xB807242F); // chartPanel at ~72%
+
+  static const LiquidGlassSettings _settings = LiquidGlassSettings(
+    glassColor: _panel,
+    thickness: 20,
+    blur: 12,
+    frost: 2,
+    frostOpacity: 0.5,
+    blurWeight: 1.0,
+    refractiveIndex: 1.16,
+    chromaticAberration: 0.004,
+    saturation: 1.2,
+    lightIntensity: 0.4,
+    rimShade: 0.6,
+    rimShadeEnds: 0.2,
+    rimLight: 0.5,
+    bodyShade: 0.15,
+    shadowElevation: 1,
+  );
+
+  /// Active/selected controls take a data-colour tint, as before.
+  static final LiquidGlassSettings _tintedSettings = _settings.copyWith(
+    glassColor: Color.alphaBlend(AppColors.data.withValues(alpha: 0.22), _panel),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final bg = tinted
-        ? Color.alphaBlend(
-            AppColors.data.withValues(alpha: 0.18),
-            AppColors.chartPanel.withValues(alpha: 0.94),
-          )
-        : AppColors.chartPanel.withValues(alpha: 0.92);
-    final border = tinted
-        ? AppColors.data.withValues(alpha: 0.55)
-        : AppColors.data.withValues(alpha: 0.16);
-    final radius = BorderRadius.circular(AppRadius.md);
-
-    return ClipRRect(
-      borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Container(
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: radius,
-            border: Border.all(color: border, width: 1),
-          ),
-          child: child,
-        ),
-      ),
+    return GlassContainer(
+      useOwnLayer: true,
+      clipBehavior: Clip.antiAlias,
+      shape: const LiquidRoundedSuperellipse(borderRadius: AppRadius.md),
+      settings: tinted ? _tintedSettings : _settings,
+      child: child,
     );
   }
 }

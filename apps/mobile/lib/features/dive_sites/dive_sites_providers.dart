@@ -365,7 +365,8 @@ class DiveSiteMapPoint {
   final int? depthMax;
 
   /// `dive_site_map_points_all` rows are arrays to keep 50k of them small:
-  /// `[lat, lng, id, site_type, depth_max]`.
+  /// `[lat, lng, id, site_type, depth_max, name]`. The name arrived later
+  /// (migration 119), so a cached answer from before it simply has no label.
   factory DiveSiteMapPoint.fromArray(List<dynamic> row) {
     return DiveSiteMapPoint(
       location: LatLng(
@@ -375,6 +376,7 @@ class DiveSiteMapPoint {
       id: row[2] as String?,
       siteType: SiteTypeX.fromDb(row[3] as String? ?? 'other'),
       depthMax: (row[4] as num?)?.toInt(),
+      name: row.length > 5 ? row[5] as String? : null,
     );
   }
 }

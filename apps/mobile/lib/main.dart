@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 import 'core/map/dive_map_tile_cache.dart';
@@ -14,6 +15,8 @@ const _sentryDsn = String.fromEnvironment('SENTRY_DSN', defaultValue: '');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Pre-warms the liquid-glass shaders (map chrome). No performance monitor.
+  await LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
 
   if (_sentryDsn.isNotEmpty) {
     await SentryFlutter.init(
@@ -24,7 +27,7 @@ Future<void> main() async {
       appRunner: () async {
         await initializeSupabase();
         await DiveMapTileCache.initialize();
-        runApp(const ProviderScope(child: BenthyoApp()));
+        runApp(_app());
       },
     );
     return;
@@ -32,8 +35,18 @@ Future<void> main() async {
 
   await initializeSupabase();
   await DiveMapTileCache.initialize();
-  runApp(const ProviderScope(child: BenthyoApp()));
+  runApp(_app());
 }
+
+/// Wraps the app in the liquid-glass scopes so `Glass*` widgets resolve a
+/// theme, follow the Material light/dark mode, and degrade on reduce-motion /
+/// reduce-transparency.
+Widget _app() => LiquidGlassWidgets.wrap(
+      theme: const GlassThemeData(),
+      respectSystemAccessibility: true,
+      brightnessResolver: Theme.maybeBrightnessOf,
+      child: const ProviderScope(child: BenthyoApp()),
+    );
 
 class BenthyoApp extends ConsumerWidget {
   const BenthyoApp({super.key});
