@@ -56,6 +56,8 @@ class SpeciesRepository {
         .select('*, critter_groups(name)')
         // postgrest's order() defaults to descending; the catalogue is A→Z.
         .order('scientific_name', ascending: true)
+        // id breaks ties so a page boundary can never repeat or skip a row.
+        .order('id', ascending: true)
         .range(offset, offset + limit - 1);
     final rows = (data as List).cast<Map<String, dynamic>>();
     return rows.map(Species.fromJson).toList();
@@ -93,8 +95,19 @@ final speciesRepositoryProvider = Provider<SpeciesRepository>((ref) {
   return SpeciesRepository(ref.watch(supabaseClientProvider));
 });
 
+/// Rows per page of the A→Z catalogue. Both the browser and the picker load a
+/// page at a time as the diver scrolls; before this they stopped at the first
+/// 100 species with no way to reach the rest.
+const speciesPageSize = 50;
+
+/// How many pages of the catalogue are loaded.
+final speciesPagesProvider = StateProvider<int>((ref) => 1);
+
 final speciesListProvider = FutureProvider<List<Species>>((ref) {
-  return ref.watch(speciesRepositoryProvider).fetchAll();
+  final pages = ref.watch(speciesPagesProvider);
+  return ref
+      .watch(speciesRepositoryProvider)
+      .fetchAll(limit: pages * speciesPageSize);
 });
 
 final speciesProvider = FutureProvider.family<Species?, String>((ref, id) {

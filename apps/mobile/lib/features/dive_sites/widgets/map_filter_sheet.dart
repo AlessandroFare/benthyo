@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/models/dive_site.dart';
 import '../../../core/models/dive_site_filters.dart';
 import '../../../core/models/enums.dart';
 import '../../../core/settings/units.dart';
 import '../../../core/sound/app_sound.dart';
 import '../../../core/sound/tap_sound_region.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/country_names.dart';
 import '../dive_sites_providers.dart';
 
 /// Top of the max-depth slider, in metres. Sitting at the top means "no
@@ -128,6 +130,17 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                       onChanged: (v) => setState(
                         () => _draft = _draft.copyWith(query: v),
                       ),
+                    ),
+                    // Matches under the field as it is typed: the diver picks a
+                    // named site instead of typing a term and hoping the chart
+                    // has one. Tapping applies that name and closes the sheet.
+                    _SearchFieldResults(
+                      query: _draft.query,
+                      onPick: (site) {
+                        ref.read(diveSiteFiltersProvider.notifier).state =
+                            _draft.copyWith(query: site.name);
+                        Navigator.of(ctx).pop();
+                      },
                     ),
                     const SizedBox(height: 16),
                     _Section(
@@ -634,5 +647,58 @@ class _ApplyBar extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Live site matches for the sheet's search field. Silent on an empty query.
+class _SearchFieldResults extends ConsumerWidget {
+  const _SearchFieldResults({required this.query, required this.onPick});
+
+  final String query;
+  final ValueChanged<DiveSite> onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final term = query.trim();
+    if (term.isEmpty) return const SizedBox.shrink();
+    return ref.watch(diveSiteSearchProvider(term)).when(
+          loading: () => const SizedBox.shrink(),
+          error: (_, __) => const SizedBox.shrink(),
+          data: (sites) {
+            if (sites.isEmpty) return const SizedBox.shrink();
+            return Column(
+              children: [
+                for (final site in sites.take(5))
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(
+                      Icons.place_outlined,
+                      size: 18,
+                      color: AppColors.data,
+                    ),
+                    title: Text(
+                      site.name,
+                      style: const TextStyle(
+                        color: AppColors.chartInk,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: Text(
+                      [
+                        if (site.region != null) site.region!,
+                        countryName(site.countryCode),
+                      ].join(' · '),
+                      style: const TextStyle(
+                        color: AppColors.chartInk3,
+                        fontSize: 12,
+                      ),
+                    ),
+                    onTap: () => onPick(site),
+                  ),
+              ],
+            );
+          },
+        );
   }
 }

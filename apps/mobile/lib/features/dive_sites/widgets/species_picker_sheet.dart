@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/species.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/paging.dart';
 import '../../species/species_providers.dart';
 
 class SpeciesPickerSheet extends ConsumerStatefulWidget {
@@ -81,57 +82,75 @@ class _SpeciesPickerSheetState extends ConsumerState<SpeciesPickerSheet> {
                   ),
                 ),
                 data: (species) {
-                  final count = species.length > 30 ? 30 : species.length;
-                  return ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: count,
-                    itemBuilder: (context, index) {
-                      final s = species[index];
-                      return Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: () => Navigator.pop(context, s),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: AppSpacing.sm + 2,
-                            ),
-                            decoration: BoxDecoration(
-                              border: Border(
-                                bottom: BorderSide(color: scheme.outline),
+                  // No hard cap: the whole catalogue is reachable by scrolling.
+                  // Each page of 50 loads as the end comes into view, the same
+                  // as the species browser.
+                  return NotificationListener<ScrollNotification>(
+                    onNotification: (notification) {
+                      final pages = ref.read(speciesPagesProvider);
+                      if (shouldLoadNextPage(
+                        loaded: species.length,
+                        pages: pages,
+                        pageSize: speciesPageSize,
+                        extentAfter: notification.metrics.extentAfter,
+                      )) {
+                        ref.read(speciesPagesProvider.notifier).state =
+                            pages + 1;
+                      }
+                      return false;
+                    },
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: species.length,
+                      itemBuilder: (context, index) {
+                        final s = species[index];
+                        return Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () => Navigator.pop(context, s),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: AppSpacing.sm + 2,
+                              ),
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(color: scheme.outline),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          s.displayName(),
+                                          style: textTheme.bodyMedium,
+                                        ),
+                                        Text(
+                                          s.scientificName,
+                                          style:
+                                              textTheme.labelSmall?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                            fontStyle: FontStyle.italic,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.chevron_right,
+                                    size: 18,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ],
                               ),
                             ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        s.displayName(),
-                                        style: textTheme.bodyMedium,
-                                      ),
-                                      Text(
-                                        s.scientificName,
-                                        style: textTheme.labelSmall?.copyWith(
-                                          color: scheme.onSurfaceVariant,
-                                          fontStyle: FontStyle.italic,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Icon(
-                                  Icons.chevron_right,
-                                  size: 18,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ],
-                            ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   );
                 },
               ),

@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -7,7 +9,6 @@ import 'package:uuid/uuid.dart';
 import '../../core/icons/benthyo_icons.dart';
 import '../../core/models/dive_log.dart';
 import '../../core/models/enums.dart';
-import '../../core/models/operator.dart';
 import '../../core/models/training.dart';
 import '../../core/offline/guest_dive_drafts.dart';
 import '../../core/settings/units.dart';
@@ -25,7 +26,7 @@ import '../auth/auth_providers.dart';
 import '../dive_sites/dive_sites_providers.dart';
 import '../dive_sites/widgets/site_picker_sheet.dart';
 import '../gear/gear_providers.dart';
-import '../operators/operators_providers.dart';
+import '../operators/widgets/operator_picker_sheet.dart';
 import '../social/buddies_providers.dart';
 import 'dive_logs_providers.dart';
 import 'paper_logbook_providers.dart';
@@ -298,6 +299,9 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     final log = widget.initialLog;
     if (log == null) {
       _siteId = widget.initialSiteId;
+      // Opened from a site ("Log a dive"): the id arrives without a name, so
+      // step 2 would read "Optional" for a site that is already chosen.
+      if (_siteId != null) unawaited(_loadInitialSiteName(_siteId!));
       _prefillBuddy();
       return;
     }
@@ -392,6 +396,17 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
       }
     } catch (_) {
       // Offline and no cache: leave the field empty.
+    }
+  }
+
+  /// Resolves the site a "Log a dive" tap handed us, so the field shows its
+  /// name instead of "Optional".
+  Future<void> _loadInitialSiteName(String id) async {
+    try {
+      final site = await ref.read(diveSiteProvider(id).future);
+      if (site != null && mounted) setState(() => _siteName = site.name);
+    } catch (_) {
+      // Offline: the id is still saved, the label fills in when the site does.
     }
   }
 
@@ -517,7 +532,9 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
         context: context,
         title: 'Dive site',
         options: const ['__search__', clear],
-        selected: '__search__',
+        // No pre-selected row: the site is already set, and marking "Search
+        // the catalogue" as chosen read as if that were the answer.
+        selected: null,
         labelBuilder: (v) =>
             v == clear ? 'Remove site' : 'Search the catalogue',
       );
@@ -536,6 +553,155 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
       _siteId = site.id;
       _siteName = site.name;
     });
+  }
+
+  /// The dive centre is picked by name over the whole directory (7k+ imported
+  /// centres), not from the handful of hand-entered rows the old option sheet
+  /// offered.
+  Future<void> _pickOperator() async {
+    final picked = await OperatorPickerSheet.pick(context);
+    if (picked == null) return;
+    setState(() {
+      _operatorId = picked.id;
+      _operatorName = picked.name;
+    });
+  }
+
+  /// Entry/exit GPS is not always taken at the water: a diver logging later
+  /// can pin the site or centre they dived, or type the coordinates.
+  Future<void> _pickGps({required bool entry}) async {
+    final current = entry ? _entryLat : _exitLat;
+    final hasPoint = current != null;
+    const gps = '__gps__';
+    const site = '__site__';
+    const centre = '__centre__';
+    const manual = '__manual__';
+    const clear = '__clear__';
+    final picked = await showOptionSheet<String>(
+      context: context,
+      title: entry ? 'Entry GPS' : 'Exit GPS',
+      options: [
+        gps,
+        site,
+        centre,
+        manual,
+        if (hasPoint) clear,
+      ],
+      labelBuilder: (v) => switch (v) {
+        gps => 'Use my current location',
+        site => 'Use a dive site',
+        centre => 'Use a dive centre',
+        manual => 'Enter coordinates',
+        _ => 'Clear',
+      },
+    );
+    if (picked == null || !mounted) return;
+
+    if (picked == gps) {
+      await _captureGps(entry: entry);
+      return;
+    }
+    if (picked == site) {
+      final site = await SitePickerSheet.pick(context);
+      if (site == null || !mounted) return;
+      _setGps(entry, site.location.latitude, site.location.longitude);
+      return;
+    }
+    if (picked == centre) {
+      final centre = await OperatorPickerSheet.pick(context);
+      if (centre == null || !mounted) return;
+      _setGps(entry, centre.location.latitude, centre.location.longitude);
+      return;
+    }
+    if (picked == manual) {
+      await _enterGpsManually(entry: entry);
+      return;
+    }
+    _setGps(entry, null, null);
+  }
+
+  void _setGps(bool entry, double? lat, double? lng) {
+    setState(() {
+      if (entry) {
+        _entryLat = lat;
+        _entryLng = lng;
+      } else {
+        _exitLat = lat;
+        _exitLng = lng;
+      }
+    });
+  }
+
+  Future<void> _enterGpsManually({required bool entry}) async {
+    final latController = TextEditingController(
+      text: (entry ? _entryLat : _exitLat)?.toStringAsFixed(5) ?? '',
+    );
+    final lngController = TextEditingController(
+      text: (entry ? _entryLng : _exitLng)?.toStringAsFixed(5) ?? '',
+    );
+    final values = await showDialog<(double, double)>(
+      context: context,
+      builder: (ctx) {
+        String? error;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: Text(entry ? 'Entry coordinates' : 'Exit coordinates'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: latController,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(signed: true),
+                  decoration: const InputDecoration(labelText: 'Latitude'),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                TextField(
+                  controller: lngController,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(signed: true),
+                  decoration: const InputDecoration(labelText: 'Longitude'),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    error!,
+                    style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final lat = double.tryParse(latController.text.trim());
+                  final lng = double.tryParse(lngController.text.trim());
+                  if (lat == null ||
+                      lng == null ||
+                      lat.abs() > 90 ||
+                      lng.abs() > 180) {
+                    setDialogState(
+                      () => error = 'Enter a latitude -90..90 and longitude -180..180.',
+                    );
+                    return;
+                  }
+                  Navigator.pop(ctx, (lat, lng));
+                },
+                child: const Text('Save'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    latController.dispose();
+    lngController.dispose();
+    if (values == null || !mounted) return;
+    _setGps(entry, values.$1, values.$2);
   }
 
   Future<void> _pickDepth({
@@ -1025,33 +1191,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                     _FormRow(
                       label: 'Dive center',
                       value: _operatorName ?? 'Optional',
-                      onTap: () async {
-                        final operators = await ref
-                            .read(operatorsProvider.future)
-                            .catchError((_) => const <Operator>[]);
-                        if (!mounted) return;
-                        const none = '__none__';
-                        final picked = await showOptionSheet<Object>(
-                          context: context,
-                          title: 'Dive center',
-                          options: <Object>[
-                            none,
-                            ...operators.map((o) => o.id)
-                          ],
-                          selected: _operatorId ?? none,
-                          labelBuilder: (id) => id == none
-                              ? 'None'
-                              : operators.firstWhere((o) => o.id == id).name,
-                        );
-                        if (picked == null) return;
-                        final id = picked == none ? null : picked as String;
-                        setState(() {
-                          _operatorId = id;
-                          _operatorName = id == null
-                              ? null
-                              : operators.firstWhere((o) => o.id == id).name;
-                        });
-                      },
+                      onTap: _pickOperator,
                     ),
                     _FormRow(
                       label: 'Log type',
@@ -1408,12 +1548,12 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                     _FormRow(
                       label: 'Entry GPS',
                       value: _gpsLabel(_entryLat, _entryLng),
-                      onTap: () => _captureGps(entry: true),
+                      onTap: () => _pickGps(entry: true),
                     ),
                     _FormRow(
                       label: 'Exit GPS',
                       value: _gpsLabel(_exitLat, _exitLng),
-                      onTap: () => _captureGps(entry: false),
+                      onTap: () => _pickGps(entry: false),
                     ),
                     if (_diveType == DiveType.scuba) ...[
                       _FormRow(

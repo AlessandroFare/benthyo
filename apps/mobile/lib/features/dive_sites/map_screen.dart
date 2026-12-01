@@ -444,6 +444,27 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     );
   }
 
+  /// A search result: remember the term, close the panel, bring the site up.
+  /// From the centre chart it also switches back, or the preview sheet would
+  /// open over a map with no pin for that site.
+  void _goToSite(DiveSite site) {
+    unawaited(_recordSearch(site.name));
+    _searchFocus.unfocus();
+    if (_showCentres) {
+      _toggleDataset(false);
+      if (_mapReady) _mapController.move(site.location, 12);
+    }
+    _selectSite(site);
+  }
+
+  /// A centre result: its pin only exists on the centre chart, so switch the
+  /// dataset over before moving onto it.
+  void _goToCentre(OperatorMapPoint centre) {
+    unawaited(_recordSearch(centre.name));
+    _toggleDataset(true);
+    if (_mapReady) _mapController.move(centre.location, 12);
+  }
+
   void _resetFilters() {
     _searchDebounce?.cancel();
     _searchController.clear();
@@ -598,10 +619,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         _showLiveCurrents ||
         _showSpeciesHeatmap;
 
-    // The suggestion panel owns the search until the diver picks a term,
-    // so the chip row steps aside while it is open.
-    final showSuggestions =
-        !_showCentres && _searchFocus.hasFocus && _query.isEmpty;
+    // The search panel owns the field while it is open, so the chip row and
+    // the map controls step aside. An empty query shows the recent/nearby
+    // panel; a typed query shows live matches instead of nothing.
+    final searchOpen = _searchFocus.hasFocus && _selectedSite == null;
+    final showSuggestions = !_showCentres && searchOpen && _query.isEmpty;
+    final showSearchResults = searchOpen && _query.isNotEmpty;
+    final showPanel = showSuggestions || showSearchResults;
     final markers = _showCentres ? _centreVisible : _markers;
 
     return Scaffold(
@@ -914,7 +938,17 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         onClearRecents: _clearRecentSearches,
                       ),
                     ),
-                  if (!_showCentres && !showSuggestions) ...[
+                  if (showSearchResults)
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.sm),
+                      child: _SearchResults(
+                        query: _query,
+                        centresFirst: _showCentres,
+                        onPickSite: _goToSite,
+                        onPickCentre: _goToCentre,
+                      ),
+                    ),
+                  if (!_showCentres && !showPanel) ...[
                     const SizedBox(height: AppSpacing.sm),
                     SizedBox(
                       height: 44,
@@ -1010,7 +1044,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           // The preview sheet is the focus while a site is selected; the
           // map controls would sit underneath it, so hide them. The same goes
           // for the suggestion panel, which the controls would overlap.
-          if (_selectedSite == null && !showSuggestions)
+          if (!showPanel)
             Positioned(
               right: AppSpacing.md,
               top: MediaQuery.paddingOf(context).top + 124,
@@ -1042,7 +1076,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             ),
 
           // ── Chart dataset switch (dive sites / dive centres) ─────────────
-          if (_selectedSite == null && !showSuggestions)
+          if (!showPanel)
             Positioned(
               left: AppSpacing.md,
               bottom: 70,
@@ -1766,5 +1800,166 @@ class _SearchSuggestions extends ConsumerWidget {
         .where((p) => p.isNotEmpty)
         .toList();
     return parts.isEmpty ? null : parts.join(' · ');
+  }
+}
+
+/// Live matches for what the diver has typed: dive sites by name or region and
+/// dive centres by name. Tapping one closes the field and moves the chart onto
+/// it. Before this the chart showed nothing while typing and only reacted on
+/// submit, so a search felt dead until it was over.
+class _SearchResults extends ConsumerWidget {
+  const _SearchResults({
+    required this.query,
+    required this.centresFirst,
+    required this.onPickSite,
+    required this.onPickCentre,
+  });
+
+  final String query;
+
+  /// The centre chart lists centres before sites, so a diver browsing centres
+  /// sees their own dataset answer first.
+  final bool centresFirst;
+
+  final ValueChanged<DiveSite> onPickSite;
+  final ValueChanged<OperatorMapPoint> onPickCentre;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sitesAsync = ref.watch(diveSiteSearchProvider(query));
+    final centresAsync = ref.watch(operatorSearchProvider(query));
+    final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: AppColors.chartInk3,
+          letterSpacing: 1.1,
+        );
+
+    final sites = sitesAsync.valueOrNull ?? const <DiveSite>[];
+    final centres = centresAsync.valueOrNull ?? const <OperatorMapPoint>[];
+    final loading = sitesAsync.isLoading || centresAsync.isLoading;
+
+    final siteSection = _section(
+      label: 'DIVE SITES',
+      labelStyle: labelStyle,
+      tiles: [
+        for (final site in sites.take(6))
+          ListTile(
+            dense: true,
+            leading: const Icon(
+              Icons.place_outlined,
+              size: 18,
+              color: AppColors.data,
+            ),
+            title: Text(
+              site.name,
+              style: const TextStyle(color: AppColors.chartInk, fontSize: 14),
+            ),
+            subtitle: _subtitle([site.region, countryName(site.countryCode)]),
+            onTap: () => onPickSite(site),
+          ),
+      ],
+    );
+    final centreSection = _section(
+      label: 'DIVE CENTRES',
+      labelStyle: labelStyle,
+      tiles: [
+        for (final centre in centres.take(6))
+          ListTile(
+            dense: true,
+            leading: const Icon(
+              Icons.storefront_outlined,
+              size: 18,
+              color: AppColors.chartInk3,
+            ),
+            title: Text(
+              centre.name,
+              style: const TextStyle(color: AppColors.chartInk, fontSize: 14),
+            ),
+            onTap: () => onPickCentre(centre),
+          ),
+      ],
+    );
+
+    return _GlassPanel(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 340),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (loading && sites.isEmpty && centres.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(AppSpacing.md),
+                  child: Center(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                )
+              else if (sites.isEmpty && centres.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Text(
+                    // A failed request is not an empty catalogue: say which,
+                    // or a diver reads "nothing matches" for a dead network.
+                    sitesAsync.hasError || centresAsync.hasError
+                        ? 'Search is unavailable right now.'
+                        : 'Nothing matches "$query".',
+                    style: const TextStyle(
+                      color: AppColors.chartInk3,
+                      fontSize: 14,
+                    ),
+                  ),
+                )
+              else ...[
+                if (centresFirst) ...[centreSection, siteSection] else ...[
+                  siteSection,
+                  centreSection,
+                ],
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// A titled group of result rows; an empty group renders nothing at all.
+  Widget _section({
+    required String label,
+    required TextStyle? labelStyle,
+    required List<Widget> tiles,
+  }) {
+    if (tiles.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.xs,
+          ),
+          child: Text(label, style: labelStyle),
+        ),
+        ...tiles,
+      ],
+    );
+  }
+
+  static Widget? _subtitle(List<String?> parts) {
+    final value = parts
+        .whereType<String>()
+        .where((p) => p.isNotEmpty)
+        .join(' · ');
+    if (value.isEmpty) return null;
+    return Text(
+      value,
+      style: const TextStyle(color: AppColors.chartInk3, fontSize: 12),
+    );
   }
 }

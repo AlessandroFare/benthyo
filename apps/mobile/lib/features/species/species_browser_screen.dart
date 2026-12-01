@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/paging.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -154,19 +155,35 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
                 actionLabel: 'Identify from photo',
                 onAction: _identifyFromPhoto,
               ),
-              data: (species) => StaggeredListAnimation(
-                children: [
-                  ...species.map((s) {
-                    return _SpeciesRow(
-                      key: ValueKey(s.id),
-                      displayName: s.displayName(),
-                      scientificName: s.scientificName,
-                      imageUrl: s.imageUrl,
-                      onTap: () => context.push('/species/${s.id}'),
-                    );
-                  }),
-                  const SizedBox(height: AppSpacing.xl * 2),
-                ],
+              data: (species) => NotificationListener<ScrollNotification>(
+                // Load the next page as the end comes into view, so the whole
+                // catalogue is reachable rather than the first 100 rows.
+                onNotification: (notification) {
+                  final pages = ref.read(speciesPagesProvider);
+                  if (shouldLoadNextPage(
+                    loaded: species.length,
+                    pages: pages,
+                    pageSize: speciesPageSize,
+                    extentAfter: notification.metrics.extentAfter,
+                  )) {
+                    ref.read(speciesPagesProvider.notifier).state = pages + 1;
+                  }
+                  return false;
+                },
+                child: StaggeredListAnimation(
+                  children: [
+                    ...species.map((s) {
+                      return _SpeciesRow(
+                        key: ValueKey(s.id),
+                        displayName: s.displayName(),
+                        scientificName: s.scientificName,
+                        imageUrl: s.imageUrl,
+                        onTap: () => context.push('/species/${s.id}'),
+                      );
+                    }),
+                    const SizedBox(height: AppSpacing.xl * 2),
+                  ],
+                ),
               ),
             ),
           ),

@@ -152,6 +152,8 @@ class _FollowCentre extends ConsumerWidget {
     try {
       await setOperatorFollowing(operatorId, !following);
       ref.invalidate(operatorFollowStateProvider(operatorId));
+      // The Operators screen lists what you follow, so it is stale now.
+      ref.invalidate(followedOperatorsProvider);
     } catch (error) {
       messenger.showSnackBar(SnackBar(content: Text('$error')));
     }

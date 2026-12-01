@@ -73,6 +73,9 @@ dive-map-vision-dry-run.jsonl
 species-fill*.csv
 
 # Tooling
+# `wrangler pages deploy` (pnpm deploy:web) writes local state and cached
+# vars here; it is not a secret today but it can hold a dev token tomorrow.
+.wrangler/
 .cursor/
 .idea/
 .vscode/*

@@ -8,6 +8,7 @@ import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/models/enums.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/paging.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -51,55 +52,78 @@ class SightingsFeedScreen extends ConsumerWidget {
                 onAction: () => context.push('/sightings/add'),
               ),
               data: (items) => RefreshIndicator(
-                onRefresh: () async => ref.invalidate(sightingsFeedProvider),
+                onRefresh: () async {
+                  ref.read(sightingsFeedPagesProvider.notifier).state = 1;
+                  ref.invalidate(sightingsFeedProvider);
+                },
                 color: scheme.onSurface,
-                child: ListView.separated(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    0,
-                    AppSpacing.md,
-                    AppSpacing.xl * 2,
-                  ),
-                  itemCount: items.length,
-                  separatorBuilder: (_, __) => const SizedBox.shrink(),
-                  itemBuilder: (context, index) {
-                    final s = items[index];
-                    final canCorrect =
-                        currentUser != null && s.userId != currentUser.id;
-                    return _AnimatedSightingCard(
-                      index: index,
-                      child: s.isRemoved
-                          ? const _RemovedSightingCard()
-                          : _SightingCardContent(
-                              id: s.id,
-                              imageUrl: s.speciesImageUrl,
-                              title: s.speciesName ??
-                                  s.speciesScientificName ??
-                                  'Unknown',
-                              subtitle:
-                                  '${s.siteName ?? 'Unknown site'}  ·  ${dateFormat.format(s.observedAt)}',
-                              confidence: s.confidenceLevel,
-                              onTap: () =>
-                                  context.push('/species/${s.speciesId}'),
-                              onLongPress: canCorrect
-                                  ? () async {
-                                      final species =
-                                          await SpeciesPickerSheet.pick(
-                                              context);
-                                      if (species != null && context.mounted) {
-                                        await showSuggestCorrectionSheet(
-                                          context,
-                                          ref,
-                                          sightingId: s.id,
-                                          proposedSpeciesId: species.id,
-                                        );
-                                      }
-                                    }
-                                  : null,
-                            ),
-                    );
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (notification) {
+                    // Load the next page of 50 as the end comes into view. The
+                    // feed used to stop at the first page; a diver who scrolls
+                    // now sees the whole table, a page at a time.
+                    final pages = ref.read(sightingsFeedPagesProvider);
+                    if (!feedAsync.isLoading &&
+                        shouldLoadNextPage(
+                          loaded: items.length,
+                          pages: pages,
+                          pageSize: sightingsPageSize,
+                          extentAfter: notification.metrics.extentAfter,
+                          maxPages: 40,
+                        )) {
+                      ref.read(sightingsFeedPagesProvider.notifier).state =
+                          pages + 1;
+                    }
+                    return false;
                   },
+                  child: ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      0,
+                      AppSpacing.md,
+                      AppSpacing.xl * 2,
+                    ),
+                    itemCount: items.length,
+                    separatorBuilder: (_, __) => const SizedBox.shrink(),
+                    itemBuilder: (context, index) {
+                      final s = items[index];
+                      final canCorrect =
+                          currentUser != null && s.userId != currentUser.id;
+                      return _AnimatedSightingCard(
+                        index: index,
+                        child: s.isRemoved
+                            ? const _RemovedSightingCard()
+                            : _SightingCardContent(
+                                id: s.id,
+                                imageUrl: s.speciesImageUrl,
+                                title: s.speciesName ??
+                                    s.speciesScientificName ??
+                                    'Unknown',
+                                subtitle:
+                                    '${s.siteName ?? 'Unknown site'}  ·  ${dateFormat.format(s.observedAt)}',
+                                confidence: s.confidenceLevel,
+                                onTap: () =>
+                                    context.push('/species/${s.speciesId}'),
+                                onLongPress: canCorrect
+                                    ? () async {
+                                        final species =
+                                            await SpeciesPickerSheet.pick(
+                                                context);
+                                        if (species != null && context.mounted) {
+                                          await showSuggestCorrectionSheet(
+                                            context,
+                                            ref,
+                                            sightingId: s.id,
+                                            proposedSpeciesId: species.id,
+                                          );
+                                        }
+                                      }
+                                    : null,
+                              ),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

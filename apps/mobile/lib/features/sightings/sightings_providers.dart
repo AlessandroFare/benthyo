@@ -29,7 +29,16 @@ class SightingsRepository {
         .order('observed_at', ascending: false, nullsFirst: true)
         .limit(limit);
     final rows = (data as List).cast<Map<String, dynamic>>();
-    return rows.map(SightingWithDetails.fromJson).toList();
+    // The feed is a public table with imported rows; the same id can occur
+    // twice in one page (duplicate imports), which reads as a repeated card.
+    // Keep the first and drop the rest.
+    final seen = <String>{};
+    final items = <SightingWithDetails>[];
+    for (final row in rows) {
+      final sighting = SightingWithDetails.fromJson(row);
+      if (seen.add(sighting.id)) items.add(sighting);
+    }
+    return items;
   }
 
   /// Calls the `citizen_science_impact` RPC and returns the parsed result.
@@ -195,8 +204,17 @@ final sightingsRepositoryProvider = Provider<SightingsRepository>((ref) {
   );
 });
 
+/// How many 50-row pages the feed has loaded. Bumped as the diver scrolls;
+/// the header count and the list both grow from the same value.
+final sightingsFeedPagesProvider = StateProvider<int>((ref) => 1);
+
+const sightingsPageSize = 50;
+
 final sightingsFeedProvider = FutureProvider<List<SightingWithDetails>>((ref) {
-  return ref.watch(sightingsRepositoryProvider).fetchFeed();
+  final pages = ref.watch(sightingsFeedPagesProvider);
+  return ref
+      .watch(sightingsRepositoryProvider)
+      .fetchFeed(limit: pages * sightingsPageSize);
 });
 
 final userSightingsProvider =
