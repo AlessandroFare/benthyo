@@ -123,19 +123,43 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer> {
       return dx.abs() <= halfX && (y - centerY).abs() <= halfY;
     }
 
+    // Names are placed first-come: a name is drawn only if it clears the frame
+    // and every name already placed this frame, so two wrecks a cell apart
+    // never print over each other. Screens are small and site names are long;
+    // without this the labels of adjacent cells run together.
+    final labels = LabelCollider(
+      Rect.fromLTWH(0, 0, camera.size.x, camera.size.y),
+    );
+
     final markers = <Marker>[];
     if (zoom >= _maxClusterZoom) {
       for (var i = 0; i < _source.length; i++) {
         if (!inFrame(_x[i], _y[i])) continue;
-        markers.add(_markerFor([_source[i]], _source[i].point, showLabel: true));
+        markers.add(
+          _markerFor(
+            [_source[i]],
+            _source[i].point,
+            showLabel: labels.place(
+              _source[i].label ?? '',
+              camera.getOffsetFromOrigin(_source[i].point),
+            ),
+          ),
+        );
       }
     } else {
       for (final group in _groupsAt(zoom)) {
         if (!inFrame(group.x, group.y)) continue;
+        final items = [for (final i in group.ids) _source[i]];
+        final point = LatLng(group.lat, group.lng);
         markers.add(
           _markerFor(
-            [for (final i in group.ids) _source[i]],
-            LatLng(group.lat, group.lng),
+            items,
+            point,
+            showLabel: items.length == 1 &&
+                labels.place(
+                  items.first.label ?? '',
+                  camera.getOffsetFromOrigin(point),
+                ),
           ),
         );
       }
@@ -231,6 +255,48 @@ double _mercatorLat(double y) {
 }
 
 double _sinh(double v) => (math.exp(v) - math.exp(-v)) / 2;
+
+/// Decides which site names fit on the chart this frame. A name is a chip
+/// wider than the fix it belongs to, so in a busy cell two names a few pixels
+/// apart would print over each other; the first one placed keeps the space.
+@visibleForTesting
+class LabelCollider {
+  LabelCollider(this.frame);
+
+  /// The map viewport in logical pixels.
+  final Rect frame;
+
+  /// The chip sits this far above the fix, centred on it.
+  static const double lift = 27;
+
+  /// Still a guess, not a text measurement: a Barlow 600 name at 10.5 px.
+  static const double _perChar = 5.8;
+  static const double _maxWidth = 150;
+  static const double _height = 18;
+
+  final List<Rect> _taken = [];
+
+  /// Registers the name at [dot] when it does not collide with a name already
+  /// placed, and answers whether the marker should print it.
+  bool place(String text, Offset dot) {
+    if (text.isEmpty) return false;
+    final rect = Rect.fromCenter(
+      center: dot.translate(0, -lift),
+      width: math.min(_maxWidth, text.length * _perChar + 16),
+      height: _height,
+    );
+    // A name half under the edge reads as a truncated word; skip it until the
+    // site is properly on screen.
+    if (!frame.contains(rect.topLeft) || !frame.contains(rect.bottomRight)) {
+      return false;
+    }
+    for (final other in _taken) {
+      if (other.overlaps(rect.inflate(2))) return false;
+    }
+    _taken.add(rect);
+    return true;
+  }
+}
 
 /// One cell of the clustering grid: its centre in normalised Web Mercator and
 /// the indices of the sites that fell in it.
@@ -345,8 +411,7 @@ class _ClusterBubbleState extends State<_ClusterBubble>
 // ── Single-site marker cell (dot plus its name) ───────────────────────────────
 
 /// One sounding with its name above it. The label is what turns a lone blue
-/// speck into a place; it only appears at the zoom where markers stop being
-/// clustered.
+/// speck into a place; clusters keep their count stamp.
 class _SingleMarkerCell extends StatelessWidget {
   const _SingleMarkerCell({
     required this.marker,
@@ -359,8 +424,8 @@ class _SingleMarkerCell extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// Names belong to the zoom where clustering has stopped; a lone site in its
-  /// bucket at world zoom would otherwise print its name over the bubbles.
+  /// Set by [LabelCollider]: a lone fix carries its name whenever the name
+  /// clears the frame and the names already placed.
   final bool showLabel;
 
   @override
