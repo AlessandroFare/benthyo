@@ -9,6 +9,21 @@ import '../../core/models/sighting_photo.dart';
 import '../../core/offline/sync_manager.dart';
 import '../../core/supabase/supabase_client.dart';
 
+/// Newest first, one row per id, at most [limit]. A species search and a
+/// dive-site search can return the same sighting; the first copy wins.
+List<SightingWithDetails> mergeSightings(
+  Iterable<SightingWithDetails> sightings, {
+  required int limit,
+}) {
+  final seen = <String>{};
+  final items = <SightingWithDetails>[];
+  for (final sighting in sightings) {
+    if (seen.add(sighting.id)) items.add(sighting);
+  }
+  items.sort((a, b) => b.observedAt.compareTo(a.observedAt));
+  return items.length > limit ? items.sublist(0, limit) : items;
+}
+
 class SightingsRepository {
   SightingsRepository(this._client, this._syncManager);
 
@@ -39,6 +54,66 @@ class SightingsRepository {
       if (seen.add(sighting.id)) items.add(sighting);
     }
     return items;
+  }
+
+  /// Sightings whose species or dive site matches [query], newest first.
+  ///
+  /// Names are resolved to ids first: filtering `sightings` through the
+  /// embedded name made Postgres sort/scan and hit the 8 s statement timeout,
+  /// while `species_id in (...)` uses `idx_sightings_species`. PostgREST
+  /// cannot OR across two embedded tables, so the two id lists are queried
+  /// separately and merged here. Measured ~0.5 s each, ~0.9 s for the pair.
+  Future<List<SightingWithDetails>> searchFeed(
+    String query, {
+    int limit = 50,
+  }) async {
+    final q = query.trim();
+    if (q.isEmpty) return const [];
+    // A comma or paren would break the filter value.
+    final safe = q.replaceAll(RegExp(r'[,()]'), ' ');
+
+    final speciesRows = await _client
+        .from('species')
+        .select('id')
+        .or('common_name.ilike.%$safe%,scientific_name.ilike.%$safe%')
+        .limit(30);
+    final siteRows = await _client
+        .from('dive_sites')
+        .select('id')
+        .or('name.ilike.%$safe%,region.ilike.%$safe%')
+        .limit(30);
+
+    final speciesIds = [
+      for (final row in (speciesRows as List).cast<Map<String, dynamic>>())
+        row['id'] as String,
+    ];
+    final siteIds = [
+      for (final row in (siteRows as List).cast<Map<String, dynamic>>())
+        row['id'] as String,
+    ];
+    if (speciesIds.isEmpty && siteIds.isEmpty) return const [];
+
+    const select =
+        '*, dive_sites(name), species(common_name, scientific_name, image_url)';
+    Future<List<Map<String, dynamic>>> page(
+      String column,
+      List<String> ids,
+    ) async {
+      final data = await _client
+          .from('sightings')
+          .select(select)
+          .inFilter(column, ids)
+          .order('observed_at', ascending: false, nullsFirst: true)
+          .limit(limit);
+      return (data as List).cast<Map<String, dynamic>>();
+    }
+
+    final rows = [
+      if (speciesIds.isNotEmpty) ...await page('species_id', speciesIds),
+      if (siteIds.isNotEmpty) ...await page('dive_site_id', siteIds),
+    ];
+
+    return mergeSightings(rows.map(SightingWithDetails.fromJson), limit: limit);
   }
 
   /// Calls the `citizen_science_impact` RPC and returns the parsed result.
@@ -215,6 +290,13 @@ final sightingsFeedProvider = FutureProvider<List<SightingWithDetails>>((ref) {
   return ref
       .watch(sightingsRepositoryProvider)
       .fetchFeed(limit: pages * sightingsPageSize);
+});
+
+/// Sightings matching a species or dive-site name. Backs the feed's search
+/// field; the feed itself is paged, so a search is its own query.
+final sightingsSearchProvider =
+    FutureProvider.family<List<SightingWithDetails>, String>((ref, query) {
+  return ref.watch(sightingsRepositoryProvider).searchFeed(query);
 });
 
 final userSightingsProvider =

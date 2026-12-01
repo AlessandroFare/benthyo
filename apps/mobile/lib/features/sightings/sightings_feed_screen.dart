@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,12 +21,42 @@ import 'suggest_correction_sheet.dart';
 
 /// Sightings feed as a ruled chart list: photo stamps, species names in
 /// Barlow Condensed, a tonal confidence stamp.
-class SightingsFeedScreen extends ConsumerWidget {
+class SightingsFeedScreen extends ConsumerStatefulWidget {
   const SightingsFeedScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final feedAsync = ref.watch(sightingsFeedProvider);
+  ConsumerState<SightingsFeedScreen> createState() =>
+      _SightingsFeedScreenState();
+}
+
+class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
+  final _searchController = TextEditingController();
+  Timer? _searchDebounce;
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  // Wait for a pause before querying: a search is three round-trips.
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    final trimmed = value.trim();
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 300),
+      () => setState(() => _query = trimmed),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final searching = _query.isNotEmpty;
+    final feedAsync = searching
+        ? ref.watch(sightingsSearchProvider(_query))
+        : ref.watch(sightingsFeedProvider);
     final currentUser = ref.watch(currentUserProvider);
     final dateFormat = DateFormat.yMMMd().add_jm();
     final scheme = Theme.of(context).colorScheme;
@@ -39,26 +71,65 @@ class SightingsFeedScreen extends ConsumerWidget {
             count: feedAsync.valueOrNull?.length,
             onReport: () => context.push('/sightings/add'),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            child: TextField(
+              controller: _searchController,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Search species or dive site',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: searching
+                    ? IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchDebounce?.cancel();
+                          _searchController.clear();
+                          setState(() => _query = '');
+                        },
+                      )
+                    : null,
+              ),
+              onChanged: _onSearchChanged,
+            ),
+          ),
           Expanded(
             child: AsyncValueWidget(
               value: feedAsync,
               isEmpty: (items) => items.isEmpty,
-              empty: EmptyState(
-                mascot: MascotMood.hello,
-                title: 'No sightings yet',
-                subtitle:
-                    'Log your first underwater observation\nto start your life list.',
-                actionLabel: 'Report first sighting',
-                onAction: () => context.push('/sightings/add'),
-              ),
+              empty: searching
+                  ? EmptyState(
+                      icon: Icons.search_off,
+                      title: 'No sightings match "$_query"',
+                      subtitle: 'Try a species name, or the site you dived.',
+                    )
+                  : EmptyState(
+                      mascot: MascotMood.hello,
+                      title: 'No sightings yet',
+                      subtitle:
+                          'Log your first underwater observation\nto start your life list.',
+                      actionLabel: 'Report first sighting',
+                      onAction: () => context.push('/sightings/add'),
+                    ),
               data: (items) => RefreshIndicator(
                 onRefresh: () async {
+                  if (searching) {
+                    ref.invalidate(sightingsSearchProvider(_query));
+                    return;
+                  }
                   ref.read(sightingsFeedPagesProvider.notifier).state = 1;
                   ref.invalidate(sightingsFeedProvider);
                 },
                 color: scheme.onSurface,
                 child: NotificationListener<ScrollNotification>(
                   onNotification: (notification) {
+                    // A search is one query, not a paged feed.
+                    if (searching) return false;
                     // Load the next page of 50 as the end comes into view. The
                     // feed used to stop at the first page; a diver who scrolls
                     // now sees the whole table, a page at a time.
