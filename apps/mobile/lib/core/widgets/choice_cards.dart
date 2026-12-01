@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../icons/benthyo_icons.dart';
 import '../sound/app_sound.dart';
 import '../sound/tap_sound_region.dart';
 import '../theme/app_theme.dart';
@@ -10,12 +11,12 @@ class ChoiceCardOption<T> {
   const ChoiceCardOption({
     required this.value,
     required this.label,
-    required this.icon,
+    required this.glyph,
   });
 
   final T value;
   final String label;
-  final IconData icon;
+  final BenthyoGlyph glyph;
 }
 
 /// A grid of tappable icon cards, three to a row.
@@ -64,9 +65,13 @@ class ChoiceCards<T> extends StatelessWidget {
     final hasNone = noneLabel != null && onNone != null;
     final entries = <_Entry<T>>[
       if (hasNone)
-        _Entry<T>(label: noneLabel!, icon: Icons.block, value: null),
+        _Entry<T>(
+          label: noneLabel!,
+          glyph: BenthyoGlyph.notRecorded,
+          value: null,
+        ),
       for (final o in options)
-        _Entry<T>(label: o.label, icon: o.icon, value: o.value),
+        _Entry<T>(label: o.label, glyph: o.glyph, value: o.value),
     ];
     final noneSelected =
         hasNone && !options.any((o) => o.value == selected);
@@ -104,7 +109,7 @@ class ChoiceCards<T> extends StatelessWidget {
                     SizedBox(
                       width: width,
                       child: _Card(
-                        icon: entry.icon,
+                        glyph: entry.glyph,
                         label: entry.label,
                         selected: entry.value == null
                             ? noneSelected
@@ -131,13 +136,13 @@ class ValueCardOption {
   const ValueCardOption({
     required this.label,
     required this.value,
-    required this.icon,
+    required this.glyph,
     required this.onTap,
   });
 
   final String label;
   final String value;
-  final IconData icon;
+  final BenthyoGlyph glyph;
   final VoidCallback onTap;
 }
 
@@ -212,7 +217,11 @@ class _ValueTile extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(option.icon, size: 22, color: scheme.onSurfaceVariant),
+                  BenthyoIcon(
+                    glyph: option.glyph,
+                    size: 22,
+                    color: scheme.onSurfaceVariant,
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     option.value,
@@ -245,22 +254,22 @@ class _ValueTile extends StatelessWidget {
 }
 
 class _Entry<T> {
-  const _Entry({required this.label, required this.icon, this.value});
+  const _Entry({required this.label, required this.glyph, this.value});
 
   final String label;
-  final IconData icon;
+  final BenthyoGlyph glyph;
   final T? value;
 }
 
 class _Card extends StatelessWidget {
   const _Card({
-    required this.icon,
+    required this.glyph,
     required this.label,
     required this.selected,
     required this.onTap,
   });
 
-  final IconData icon;
+  final BenthyoGlyph glyph;
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -296,7 +305,7 @@ class _Card extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 25, color: ink),
+                BenthyoIcon(glyph: glyph, size: 25, color: ink),
                 const SizedBox(height: 6),
                 Text(
                   label.toUpperCase(),

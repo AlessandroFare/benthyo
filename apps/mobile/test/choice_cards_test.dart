@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:benthyo/core/icons/benthyo_icons.dart';
 import 'package:benthyo/core/theme/app_theme.dart';
 import 'package:benthyo/core/widgets/choice_cards.dart';
 import 'package:benthyo/features/dive_logs/training_verification_flow.dart';
@@ -22,8 +23,8 @@ void main() {
       selected: null,
       onNone: () => noneTaps++,
       options: const [
-        ChoiceCardOption(value: 'light', label: 'Light', icon: Icons.waves),
-        ChoiceCardOption(value: 'strong', label: 'Strong', icon: Icons.waves),
+        ChoiceCardOption(value: 'light', label: 'Light', glyph: BenthyoGlyph.currentLight),
+        ChoiceCardOption(value: 'strong', label: 'Strong', glyph: BenthyoGlyph.currentStrong),
       ],
       onSelected: (value) => picked = value,
     )));
@@ -45,7 +46,7 @@ void main() {
       ValueCardOption(
         label: 'Visibility',
         value: '15 m',
-        icon: Icons.visibility,
+        glyph: BenthyoGlyph.eye,
         onTap: () => taps++,
       ),
     ])));

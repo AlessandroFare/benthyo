@@ -1,3 +1,4 @@
+import 'package:benthyo/core/icons/benthyo_icons.dart';
 import 'package:benthyo/core/sound/app_sound.dart';
 import 'package:benthyo/core/sound/sheet_sound_observer.dart';
 import 'package:benthyo/core/sound/tap_sound_region.dart';
@@ -192,12 +193,12 @@ void main() {
                 ChoiceCardOption(
                   value: 'reef',
                   label: 'Reef',
-                  icon: Icons.water,
+                  glyph: BenthyoGlyph.ocean,
                 ),
                 ChoiceCardOption(
                   value: 'wreck',
                   label: 'Wreck',
-                  icon: Icons.directions_boat,
+                  glyph: BenthyoGlyph.entryBoat,
                 ),
               ],
               selected: value,

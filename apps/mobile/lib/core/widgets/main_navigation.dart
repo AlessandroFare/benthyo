@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../icons/benthyo_icons.dart';
 import '../supabase/supabase_client.dart';
 import '../theme/app_theme.dart';
 
@@ -16,43 +17,37 @@ class MainNavigationBar extends ConsumerWidget {
 
   static const _signedInTabs = <_NavTab>[
     _NavTab(
-      icon: Icons.explore_outlined,
-      selectedIcon: Icons.explore,
+      glyph: BenthyoGlyph.compass,
       label: 'Explore',
       tooltip: 'Explore dive sites on the map',
       route: '/map',
     ),
     _NavTab(
-      icon: Icons.book_outlined,
-      selectedIcon: Icons.book,
+      glyph: BenthyoGlyph.logbook,
       label: 'My Dives',
       tooltip: 'Your dive logbook',
       route: '/dive-logs',
     ),
     _NavTab(
-      icon: Icons.photo_camera_outlined,
-      selectedIcon: Icons.photo_camera,
+      glyph: BenthyoGlyph.fish,
       label: 'Sightings',
       tooltip: 'Marine life you have logged',
       route: '/sightings',
     ),
     _NavTab(
-      icon: Icons.biotech_outlined,
-      selectedIcon: Icons.biotech,
+      glyph: BenthyoGlyph.shell,
       label: 'Species',
       tooltip: 'Species catalogue and life list',
       route: '/species',
     ),
     _NavTab(
-      icon: Icons.emoji_events_outlined,
-      selectedIcon: Icons.emoji_events,
+      glyph: BenthyoGlyph.medal,
       label: 'Challenges',
       tooltip: 'Monthly leaderboards and challenges',
       route: '/challenges',
     ),
     _NavTab(
-      icon: Icons.account_circle_outlined,
-      selectedIcon: Icons.account_circle,
+      glyph: BenthyoGlyph.profile,
       label: 'Profile',
       tooltip: 'Your profile and settings',
       route: '/profile',
@@ -64,28 +59,25 @@ class MainNavigationBar extends ConsumerWidget {
   /// returns to the screen the visitor was reading.
   static const _guestTabs = <_NavTab>[
     _NavTab(
-      icon: Icons.explore_outlined,
-      selectedIcon: Icons.explore,
+      glyph: BenthyoGlyph.compass,
       label: 'Explore',
       tooltip: 'Explore dive sites on the map',
       route: '/map',
     ),
     _NavTab(
-      icon: Icons.photo_camera_outlined,
-      selectedIcon: Icons.photo_camera,
+      glyph: BenthyoGlyph.fish,
       label: 'Sightings',
       tooltip: 'Marine life seen by divers',
       route: '/sightings',
     ),
     _NavTab(
-      icon: Icons.biotech_outlined,
-      selectedIcon: Icons.biotech,
+      glyph: BenthyoGlyph.shell,
       label: 'Species',
       tooltip: 'Species catalogue',
       route: '/species',
     ),
     _NavTab(
-      icon: Icons.login_outlined,
+      glyph: BenthyoGlyph.profile,
       label: 'Sign in',
       tooltip: 'Sign in to log dives',
       route: '/login',
@@ -210,10 +202,11 @@ class _NavItem extends StatelessWidget {
                 scale: selected ? 1.06 : 1,
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
-                child: Icon(
-                  selected ? tab.selectedIcon ?? tab.icon : tab.icon,
+                child: BenthyoIcon(
+                  glyph: tab.glyph,
                   size: 21,
                   color: color,
+                  strokeWidth: selected ? 2.15 : 1.85,
                 ),
               ),
               const SizedBox(height: 3),
@@ -241,15 +234,13 @@ class _NavItem extends StatelessWidget {
 
 class _NavTab {
   const _NavTab({
-    required this.icon,
+    required this.glyph,
     required this.label,
     required this.tooltip,
     required this.route,
-    this.selectedIcon,
   });
 
-  final IconData icon;
-  final IconData? selectedIcon;
+  final BenthyoGlyph glyph;
   final String label;
   final String tooltip;
   final String route;

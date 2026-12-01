@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/icons/benthyo_icons.dart';
 import '../../core/models/dive_log.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/operator.dart';
@@ -187,91 +188,94 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     'Hard',
   ];
 
-  // Line icons for the card grids: one per answer, so the grid can be read
-  // without reading every label.
-  static const _diveTypeIcons = <DiveType, IconData>{
-    DiveType.scuba: Icons.scuba_diving,
-    DiveType.snorkel: Icons.surfing,
-    DiveType.freedive: Icons.air,
+  // Line icons for the card grids: one per answer, drawn for the answer, so
+  // the grid can be read without reading every label. PADI's logbook does the
+  // same — a turtle for visibility, a wave profile for swell — and it is why
+  // the old Material stand-ins (`waves` six times, `checkroom` six times) read
+  // as one answer given six times.
+  static const _diveTypeIcons = <DiveType, BenthyoGlyph>{
+    DiveType.scuba: BenthyoGlyph.diveScuba,
+    DiveType.snorkel: BenthyoGlyph.diveSnorkel,
+    DiveType.freedive: BenthyoGlyph.diveFreedive,
   };
-  static const _entryIcons = <WaterEntry, IconData>{
-    WaterEntry.shore: Icons.landscape,
-    WaterEntry.boat: Icons.directions_boat,
-    WaterEntry.liveaboard: Icons.sailing,
-    WaterEntry.other: Icons.more_horiz,
+  static const _entryIcons = <WaterEntry, BenthyoGlyph>{
+    WaterEntry.shore: BenthyoGlyph.entryShore,
+    WaterEntry.boat: BenthyoGlyph.entryBoat,
+    WaterEntry.liveaboard: BenthyoGlyph.entryLiveaboard,
+    WaterEntry.other: BenthyoGlyph.more,
   };
-  static const _waterTypeIcons = <WaterType, IconData>{
-    WaterType.salt: Icons.water,
-    WaterType.fresh: Icons.water_drop,
+  static const _waterTypeIcons = <WaterType, BenthyoGlyph>{
+    WaterType.salt: BenthyoGlyph.saltWater,
+    WaterType.fresh: BenthyoGlyph.freshWater,
   };
-  static const _bodyIcons = <BodyOfWater, IconData>{
-    BodyOfWater.ocean: Icons.waves,
-    BodyOfWater.sea: Icons.water,
-    BodyOfWater.lake: Icons.landscape,
-    BodyOfWater.quarry: Icons.terrain,
-    BodyOfWater.river: Icons.water,
-    BodyOfWater.spring: Icons.water_drop,
-    BodyOfWater.other: Icons.more_horiz,
+  static const _bodyIcons = <BodyOfWater, BenthyoGlyph>{
+    BodyOfWater.ocean: BenthyoGlyph.ocean,
+    BodyOfWater.sea: BenthyoGlyph.sea,
+    BodyOfWater.lake: BenthyoGlyph.lake,
+    BodyOfWater.quarry: BenthyoGlyph.quarry,
+    BodyOfWater.river: BenthyoGlyph.river,
+    BodyOfWater.spring: BenthyoGlyph.spring,
+    BodyOfWater.other: BenthyoGlyph.more,
   };
-  static const _gasIcons = <GasMix, IconData>{
-    GasMix.air: Icons.air,
-    GasMix.nitrox32: Icons.bolt,
-    GasMix.nitrox36: Icons.bolt,
-    GasMix.nitrox40: Icons.bolt,
-    GasMix.enriched: Icons.science,
-    GasMix.trimix: Icons.science,
-    GasMix.rebreather: Icons.loop,
+  static const _gasIcons = <GasMix, BenthyoGlyph>{
+    GasMix.air: BenthyoGlyph.gasAir,
+    GasMix.nitrox32: BenthyoGlyph.gasNitrox,
+    GasMix.nitrox36: BenthyoGlyph.gasNitrox,
+    GasMix.nitrox40: BenthyoGlyph.gasNitrox,
+    GasMix.enriched: BenthyoGlyph.gasNitrox,
+    GasMix.trimix: BenthyoGlyph.gasTrimix,
+    GasMix.rebreather: BenthyoGlyph.gasRebreather,
   };
-  static const _cylinderIcons = <CylinderMaterial, IconData>{
-    CylinderMaterial.steel: Icons.propane_tank,
-    CylinderMaterial.aluminum: Icons.propane_tank,
-    CylinderMaterial.other: Icons.more_horiz,
+  static const _cylinderIcons = <CylinderMaterial, BenthyoGlyph>{
+    CylinderMaterial.steel: BenthyoGlyph.cylinderSteel,
+    CylinderMaterial.aluminum: BenthyoGlyph.cylinderAluminium,
+    CylinderMaterial.other: BenthyoGlyph.more,
   };
-  static const _currentIcons = <CurrentStrength, IconData>{
-    CurrentStrength.none: Icons.block,
-    CurrentStrength.light: Icons.waves,
-    CurrentStrength.moderate: Icons.waves,
-    CurrentStrength.strong: Icons.waves,
+  static const _currentIcons = <CurrentStrength, BenthyoGlyph>{
+    CurrentStrength.none: BenthyoGlyph.none,
+    CurrentStrength.light: BenthyoGlyph.currentLight,
+    CurrentStrength.moderate: BenthyoGlyph.currentModerate,
+    CurrentStrength.strong: BenthyoGlyph.currentStrong,
   };
-  static const _surgeIcons = <SurgeStrength, IconData>{
-    SurgeStrength.light: Icons.waves,
-    SurgeStrength.moderate: Icons.waves,
-    SurgeStrength.strong: Icons.waves,
+  static const _surgeIcons = <SurgeStrength, BenthyoGlyph>{
+    SurgeStrength.light: BenthyoGlyph.surgeLight,
+    SurgeStrength.moderate: BenthyoGlyph.surgeModerate,
+    SurgeStrength.strong: BenthyoGlyph.surgeStrong,
   };
-  static const _skyIcons = <SkyCondition, IconData>{
-    SkyCondition.clear: Icons.wb_sunny,
-    SkyCondition.partlyCloudy: Icons.cloud_queue,
-    SkyCondition.overcast: Icons.cloud,
-    SkyCondition.rain: Icons.water_drop,
-    SkyCondition.fog: Icons.blur_on,
+  static const _skyIcons = <SkyCondition, BenthyoGlyph>{
+    SkyCondition.clear: BenthyoGlyph.skyClear,
+    SkyCondition.partlyCloudy: BenthyoGlyph.skyPartly,
+    SkyCondition.overcast: BenthyoGlyph.skyOvercast,
+    SkyCondition.rain: BenthyoGlyph.skyRain,
+    SkyCondition.fog: BenthyoGlyph.skyFog,
   };
-  static const _windIcons = <WindStrength, IconData>{
-    WindStrength.none: Icons.block,
-    WindStrength.light: Icons.air,
-    WindStrength.moderate: Icons.air,
-    WindStrength.strong: Icons.air,
+  static const _windIcons = <WindStrength, BenthyoGlyph>{
+    WindStrength.none: BenthyoGlyph.none,
+    WindStrength.light: BenthyoGlyph.windLight,
+    WindStrength.moderate: BenthyoGlyph.windModerate,
+    WindStrength.strong: BenthyoGlyph.windStrong,
   };
-  static const _suitIcons = <SuitType, IconData>{
-    SuitType.none: Icons.block,
-    SuitType.shorty: Icons.checkroom,
-    SuitType.wetsuit3mm: Icons.checkroom,
-    SuitType.wetsuit5mm: Icons.checkroom,
-    SuitType.wetsuit7mm: Icons.checkroom,
-    SuitType.semidry: Icons.checkroom,
-    SuitType.drysuit: Icons.checkroom,
+  static const _suitIcons = <SuitType, BenthyoGlyph>{
+    SuitType.none: BenthyoGlyph.none,
+    SuitType.shorty: BenthyoGlyph.suitShorty,
+    SuitType.wetsuit3mm: BenthyoGlyph.suitWetsuit,
+    SuitType.wetsuit5mm: BenthyoGlyph.suitWetsuit,
+    SuitType.wetsuit7mm: BenthyoGlyph.suitWetsuit,
+    SuitType.semidry: BenthyoGlyph.suitSemiDry,
+    SuitType.drysuit: BenthyoGlyph.suitDry,
   };
-  static const _weightFeelIcons = <WeightFeel, IconData>{
-    WeightFeel.light: Icons.arrow_upward,
-    WeightFeel.good: Icons.check,
-    WeightFeel.heavy: Icons.arrow_downward,
+  static const _weightFeelIcons = <WeightFeel, BenthyoGlyph>{
+    WeightFeel.light: BenthyoGlyph.weightLight,
+    WeightFeel.good: BenthyoGlyph.weightGood,
+    WeightFeel.heavy: BenthyoGlyph.weightHeavy,
   };
-  static const _feelIcons = <int, IconData>{
-    1: Icons.sentiment_very_satisfied,
-    2: Icons.sentiment_satisfied,
-    3: Icons.sentiment_neutral,
-    4: Icons.sentiment_dissatisfied,
-    5: Icons.sentiment_very_dissatisfied,
-    6: Icons.mood_bad,
+  static const _feelIcons = <int, BenthyoGlyph>{
+    1: BenthyoGlyph.feel1,
+    2: BenthyoGlyph.feel2,
+    3: BenthyoGlyph.feel3,
+    4: BenthyoGlyph.feel4,
+    5: BenthyoGlyph.feel5,
+    6: BenthyoGlyph.feel6,
   };
   static const _metricTankValues = [8.0, 10.0, 11.0, 12.0, 13.5, 15.0, 18.0];
   static const _imperialTankValues = [40.0, 50.0, 63.0, 80.0, 100.0, 120.0];
@@ -588,7 +592,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     String? help,
     String? noneLabel,
     required List<T> values,
-    required Map<T, IconData> icons,
+    required Map<T, BenthyoGlyph> icons,
     required T? selected,
     required String Function(T) labelBuilder,
     required ValueChanged<T?> onChanged,
@@ -605,7 +609,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
           ChoiceCardOption(
             value: value,
             label: labelBuilder(value),
-            icon: icons[value] ?? Icons.circle_outlined,
+            glyph: icons[value] ?? BenthyoGlyph.more,
           ),
       ],
       onSelected: onChanged,
@@ -1173,7 +1177,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                       ValueCardOption(
                         label: 'Visibility',
                         value: units.depth(_visibilityM),
-                        icon: Icons.visibility,
+                        glyph: BenthyoGlyph.eye,
                         onTap: () => _pickDepth(
                           title: 'Visibility',
                           values: units.isMetric
@@ -1188,7 +1192,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                         value: _swellM == null
                             ? '—'
                             : units.waveHeight(_swellM!),
-                        icon: Icons.waves,
+                        glyph: BenthyoGlyph.swell,
                         onTap: _pickSwell,
                       ),
                     ]),
@@ -1273,7 +1277,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                         value: _airTempC == null
                             ? '—'
                             : units.temperature(_airTempC!),
-                        icon: Icons.thermostat,
+                        glyph: BenthyoGlyph.tempAir,
                         onTap: () => _pickOptional(
                           title: 'Air temperature',
                           unit: units.isMetric ? 'Celsius' : 'Fahrenheit',
@@ -1465,7 +1469,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                           value: _tankStartBar == null
                               ? '—'
                               : units.pressure(_tankStartBar!),
-                          icon: Icons.speed,
+                          glyph: BenthyoGlyph.gaugeStart,
                           onTap: () => _pickOptional(
                             title: 'Start pressure',
                             unit: units.isMetric ? 'Bar' : 'PSI',
@@ -1484,7 +1488,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                           value: _tankEndBar == null
                               ? '—'
                               : units.pressure(_tankEndBar!),
-                          icon: Icons.speed,
+                          glyph: BenthyoGlyph.gaugeEnd,
                           onTap: () => _pickOptional(
                             title: 'End pressure',
                             unit: units.isMetric ? 'Bar' : 'PSI',
@@ -1505,7 +1509,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                         value: _waterTempSurfaceC == null
                             ? '—'
                             : units.temperature(_waterTempSurfaceC!),
-                        icon: Icons.thermostat,
+                        glyph: BenthyoGlyph.tempSurface,
                         onTap: () => _pickOptional(
                           title: 'Surface temperature',
                           unit: units.isMetric ? 'Celsius' : 'Fahrenheit',
@@ -1524,7 +1528,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                         value: _waterTempBottomC == null
                             ? '—'
                             : units.temperature(_waterTempBottomC!),
-                        icon: Icons.thermostat,
+                        glyph: BenthyoGlyph.tempBottom,
                         onTap: () => _pickOptional(
                           title: 'Bottom temperature',
                           unit: units.isMetric ? 'Celsius' : 'Fahrenheit',
@@ -1555,7 +1559,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                         value: _weightKg == null
                             ? '—'
                             : units.weight(_weightKg!),
-                        icon: Icons.fitness_center,
+                        glyph: BenthyoGlyph.weight,
                         onTap: () => _pickOptional(
                           title: 'Lead carried',
                           unit: units.isMetric ? 'Kilograms' : 'Pounds',
@@ -2150,7 +2154,7 @@ class _KindStep extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           _KindCard(
             selected: kind == LogKind.recreational,
-            icon: Icons.scuba_diving,
+            glyph: BenthyoGlyph.diveScuba,
             title: 'Recreational',
             subtitle: 'A fun dive, on your own or with a centre',
             onTap: () => onPick(LogKind.recreational),
@@ -2158,7 +2162,7 @@ class _KindStep extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           _KindCard(
             selected: kind == LogKind.training,
-            icon: Icons.school_outlined,
+            glyph: BenthyoGlyph.course,
             title: 'Training',
             subtitle: 'A course dive, signed off by your instructor',
             onTap: () => onPick(LogKind.training),
@@ -2172,14 +2176,14 @@ class _KindStep extends StatelessWidget {
 class _KindCard extends StatelessWidget {
   const _KindCard({
     required this.selected,
-    required this.icon,
+    required this.glyph,
     required this.title,
     required this.subtitle,
     required this.onTap,
   });
 
   final bool selected;
-  final IconData icon;
+  final BenthyoGlyph glyph;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -2206,7 +2210,7 @@ class _KindCard extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Row(
             children: [
-              Icon(icon, size: 26, color: scheme.onSurface),
+              BenthyoIcon(glyph: glyph, size: 26, color: scheme.onSurface),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
