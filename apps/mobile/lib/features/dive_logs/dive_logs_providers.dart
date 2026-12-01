@@ -6,6 +6,7 @@ import '../../core/models/dive_log.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/training.dart';
 import '../../core/offline/dive_log_cache.dart';
+import '../../core/offline/postgrest_failure.dart';
 import '../../core/offline/sync_manager.dart';
 import '../../core/supabase/supabase_client.dart';
 
@@ -371,6 +372,10 @@ class DiveLogsRepository {
             .select()
             .single();
         return DiveLog.fromJson(data);
+      } on PostgrestException catch (error) {
+        // A refused row (RLS, constraint) must surface, not retry forever;
+        // a transient host failure still falls through to the queue.
+        if (!isTransientPostgrestFailure(error)) rethrow;
       } catch (_) {
         // Connection dropped mid-submit: fall through to the queue so the
         // dive is not lost. The client-generated id makes the retry safe.
@@ -404,6 +409,8 @@ class DiveLogsRepository {
       try {
         await _client.from('dive_logs').update(payload).eq('id', id);
         return;
+      } on PostgrestException catch (error) {
+        if (!isTransientPostgrestFailure(error)) rethrow;
       } catch (_) {
         // Offline mid-save: queue the update instead of losing the edit.
       }
@@ -425,6 +432,8 @@ class DiveLogsRepository {
       try {
         await _client.from('dive_logs').delete().eq('id', id);
         return;
+      } on PostgrestException catch (error) {
+        if (!isTransientPostgrestFailure(error)) rethrow;
       } catch (_) {
         // Offline: queue the delete.
       }

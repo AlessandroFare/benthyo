@@ -6,6 +6,7 @@ import '../../core/models/citizen_science_impact.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/sighting.dart';
 import '../../core/models/sighting_photo.dart';
+import '../../core/offline/postgrest_failure.dart';
 import '../../core/offline/sync_manager.dart';
 import '../../core/supabase/supabase_client.dart';
 
@@ -245,6 +246,10 @@ class SightingsRepository {
         final data =
             await _client.from('sightings').insert(payload).select().single();
         return Sighting.fromJson(data);
+      } on PostgrestException catch (error) {
+        // A refused row must surface, not retry forever; a transient host
+        // failure still falls through to the queue.
+        if (!isTransientPostgrestFailure(error)) rethrow;
       } catch (_) {
         // Connection dropped mid-submit: fall through to the queue so the
         // sighting is not lost. The client-generated id makes the retry safe.
