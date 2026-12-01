@@ -458,15 +458,19 @@ class _GlyphPainter extends CustomPainter {
         _dot(7.6, 11.0, 0.85);
 
       case BenthyoGlyph.shell:
+        // A scallop fan: the ribs are what make it a shell at 17 px, where the
+        // spiral version read as an at-sign.
         final p = Path()
-          ..moveTo(12.2, 20.8)
-          ..cubicTo(6.0, 20.8, 3.2, 16.0, 4.6, 11.8)
-          ..cubicTo(5.8, 8.0, 9.6, 6.0, 13.2, 7.4)
-          ..cubicTo(16.2, 8.6, 17.4, 11.8, 15.8, 14.2)
-          ..cubicTo(14.4, 16.2, 11.6, 16.4, 10.2, 14.8)
-          ..cubicTo(9.0, 13.4, 9.4, 11.4, 10.9, 10.6)
-          ..cubicTo(12.0, 10.0, 13.4, 10.4, 13.8, 11.5);
+          ..moveTo(12.0, 20.6)
+          ..cubicTo(6.4, 19.0, 3.4, 15.4, 3.6, 11.6)
+          ..cubicTo(3.8, 7.2, 7.4, 3.8, 12.0, 3.8)
+          ..cubicTo(16.6, 3.8, 20.2, 7.2, 20.4, 11.6)
+          ..cubicTo(20.6, 15.4, 17.6, 19.0, 12.0, 20.6)
+          ..close();
         _c.drawPath(p, _s);
+        _line(12.0, 20.2, 12.0, 4.4);
+        _line(12.0, 20.2, 7.4, 5.6);
+        _line(12.0, 20.2, 16.6, 5.6);
 
       case BenthyoGlyph.medal:
         // A trophy, not a medal: a leaderboard trophy is read instantly at
