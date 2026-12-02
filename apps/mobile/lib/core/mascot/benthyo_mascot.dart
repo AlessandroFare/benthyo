@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../sound/app_sound.dart';
 import '../theme/app_theme.dart';
 
 /// What Nudi is doing. The mood shapes the same looping motion (hop, tilt,
@@ -127,13 +128,20 @@ class BenthyoMascot extends StatefulWidget {
 
   final String semanticLabel;
 
+  /// Test-only hook: a poke calls this. A paint is invisible to a widget test.
+  @visibleForTesting
+  static void Function()? debugOnTickle;
+
   @override
   State<BenthyoMascot> createState() => _BenthyoMascotState();
 }
 
 class _BenthyoMascotState extends State<BenthyoMascot>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _controller;
+
+  /// One-shot reaction to a poke, kept apart from the four-second idle loop.
+  late final AnimationController _tickle;
 
   @override
   void initState() {
@@ -141,6 +149,10 @@ class _BenthyoMascotState extends State<BenthyoMascot>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 4),
+    );
+    _tickle = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 560),
     );
   }
 
@@ -169,7 +181,33 @@ class _BenthyoMascotState extends State<BenthyoMascot>
   @override
   void dispose() {
     _controller.dispose();
+    _tickle.dispose();
     super.dispose();
+  }
+
+  /// A poke: crouch, hop, land. An Easter egg, so it stays out of the semantics
+  /// tree and never competes with a real control. Reduced motion keeps the
+  /// sound and the haptic and drops the movement.
+  void _tickleNudi() {
+    BenthyoMascot.debugOnTickle?.call();
+    AppSound.play(SoundMoment.notify);
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (!reduced) _tickle.forward(from: 0);
+  }
+
+  /// Vertical offset and stretch for [t] in 0..1. Identity at rest.
+  (double, double) _hopPose(double t) {
+    if (t <= 0) return (0, 1);
+    if (t < 0.22) {
+      final k = t / 0.22;
+      return (3 * k, 1 - 0.04 * k); // gather
+    }
+    if (t < 0.72) {
+      final arc = math.sin((t - 0.22) / 0.5 * math.pi);
+      return (3 - 15 * arc, 1 + 0.03 * arc); // air
+    }
+    final settle = math.sin((t - 0.72) / 0.28 * math.pi);
+    return (0, 1 - 0.035 * settle); // land
   }
 
   @override
@@ -177,17 +215,38 @@ class _BenthyoMascotState extends State<BenthyoMascot>
     return Semantics(
       image: true,
       label: widget.semanticLabel,
-      child: SizedBox(
-        width: widget.width,
-        height: widget.width / BenthyoMascot.aspectRatio,
-        child: RepaintBoundary(
-          child: CustomPaint(
-            painter: _NudiPainter(
-              animation: _controller,
-              mood: widget.mood,
-              palette: widget.palette,
-              showSpots: widget.showSpots,
-              showShadow: widget.showShadow,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        // A decorative poke, not an action for assistive tech.
+        excludeFromSemantics: true,
+        onTap: _tickleNudi,
+        child: SizedBox(
+          width: widget.width,
+          height: widget.width / BenthyoMascot.aspectRatio,
+          child: AnimatedBuilder(
+            animation: _tickle,
+            builder: (context, child) {
+              final (dy, stretch) = _hopPose(_tickle.value);
+              return Transform.translate(
+                offset: Offset(0, dy),
+                child: Transform.scale(
+                  scaleX: stretch,
+                  scaleY: 2 - stretch,
+                  alignment: Alignment.bottomCenter,
+                  child: child,
+                ),
+              );
+            },
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: _NudiPainter(
+                  animation: _controller,
+                  mood: widget.mood,
+                  palette: widget.palette,
+                  showSpots: widget.showSpots,
+                  showShadow: widget.showShadow,
+                ),
+              ),
             ),
           ),
         ),

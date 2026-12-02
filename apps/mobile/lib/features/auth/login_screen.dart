@@ -131,6 +131,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 AppSpacing.lg,
                 AppSpacing.xl,
               ),
+              keyboardDismissBehavior:
+                  ScrollViewKeyboardDismissBehavior.onDrag,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

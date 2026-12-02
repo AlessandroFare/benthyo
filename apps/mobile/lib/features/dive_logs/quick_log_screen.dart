@@ -132,6 +132,8 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
           Expanded(
             child: ListView(
               padding: const EdgeInsets.all(AppSpacing.lg),
+              keyboardDismissBehavior:
+                  ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
                 Text(
                   'Log a dive in seconds',

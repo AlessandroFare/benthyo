@@ -1146,6 +1146,8 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+              keyboardDismissBehavior:
+                  ScrollViewKeyboardDismissBehavior.onDrag,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

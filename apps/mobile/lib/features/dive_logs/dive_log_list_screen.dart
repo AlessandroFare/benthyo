@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -181,7 +182,12 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
                   return _NoMatches(onClear: _clearSearch);
                 }
                 return RefreshIndicator(
-                  onRefresh: () async => ref.invalidate(diveLogsProvider),
+                  onRefresh: () async {
+                    // iOS answers the pull with a click; without it the
+                    // indicator spins in silence.
+                    HapticFeedback.selectionClick();
+                    ref.invalidate(diveLogsProvider);
+                  },
                   color: scheme.onSurface,
                   child: StaggeredListAnimation(
                     children: [
@@ -403,7 +409,11 @@ class _NoMatches extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.search_off, size: 28, color: scheme.onSurfaceVariant),
+            const BenthyoMascot(
+              mood: MascotMood.think,
+              width: 92,
+              showShadow: true,
+            ),
             const SizedBox(height: AppSpacing.sm),
             Text(
               'No dives match',

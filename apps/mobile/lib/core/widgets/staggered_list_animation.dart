@@ -24,30 +24,19 @@ class StaggeredListAnimation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final children = <Widget>[];
-    for (var i = 0; i < this.children.length; i++) {
-      final child = this.children[i];
-      final delayMs = baseDelayMs + (i.clamp(0, maxStaggeredItems) * staggerMs);
-      children.add(
-        _StaggeredItem(
-          delayMs: delayMs,
-          durationMs: durationMs,
-          child: child,
-        ),
-      );
-      if (spacing != null && i < this.children.length - 1) {
-        children.add(SizedBox(height: spacing));
-      }
-    }
     return ListView.builder(
-      itemCount: this.children.length,
+      itemCount: children.length,
       itemBuilder: (context, i) {
-        final child = this.children[i];
         final delayMs = baseDelayMs + (i.clamp(0, maxStaggeredItems) * staggerMs);
-        return _StaggeredItem(
+        final item = _StaggeredItem(
           delayMs: delayMs,
           durationMs: durationMs,
-          child: child,
+          child: children[i],
+        );
+        if (spacing == null || i == children.length - 1) return item;
+        return Padding(
+          padding: EdgeInsets.only(bottom: spacing!),
+          child: item,
         );
       },
     );
@@ -74,6 +63,7 @@ class _StaggeredItemState extends State<_StaggeredItem>
   late final AnimationController _controller;
   late final Animation<double> _opacity;
   late final Animation<Offset> _offset;
+  bool _scheduled = false;
 
   @override
   void initState() {
@@ -87,7 +77,16 @@ class _StaggeredItemState extends State<_StaggeredItem>
       begin: const Offset(0, 0.08),
       end: Offset.zero,
     ).animate(_opacity);
+  }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduced motion: nothing is scheduled, so no timer outlives the row. If
+    // the setting is turned off later, this runs again and the row animates.
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return;
+    if (_scheduled) return;
+    _scheduled = true;
     Future.delayed(Duration(milliseconds: widget.delayMs), () {
       if (mounted) _controller.forward();
     });

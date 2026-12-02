@@ -24,7 +24,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return value.when(
+    final child = value.when(
       loading: () =>
           loading ??
           Center(
@@ -74,5 +74,28 @@ class AsyncValueWidget<T> extends StatelessWidget {
         return data(d);
       },
     );
+
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return child;
+
+    // Content fades in when the state changes, so a finished load never snaps.
+    // The key is the phase, not the payload: a refresh that keeps showing data
+    // must not re-fade. No crossfade on purpose - it would keep two scrollables
+    // alive for a moment, and both would attach to the primary controller.
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(_phase),
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 220),
+      curve: AppCurves.standard,
+      builder: (_, opacity, child) => Opacity(opacity: opacity, child: child),
+      child: child,
+    );
   }
+
+  /// Which of the four states is on screen. Data refreshes keep the key, so
+  /// only a real state change animates.
+  String get _phase => value.when(
+        loading: () => 'loading',
+        error: (_, __) => 'error',
+        data: (d) => isEmpty != null && isEmpty!(d) ? 'empty' : 'data',
+      );
 }

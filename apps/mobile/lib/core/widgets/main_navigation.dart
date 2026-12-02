@@ -201,7 +201,8 @@ class _NavItem extends StatelessWidget {
               AnimatedScale(
                 scale: selected ? 1.06 : 1,
                 duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
+                // A touch of overshoot: the tab lands rather than glides.
+                curve: AppCurves.spring,
                 child: BenthyoIcon(
                   glyph: tab.glyph,
                   size: 21,

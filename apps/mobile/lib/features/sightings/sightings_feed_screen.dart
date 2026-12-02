@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -118,6 +119,7 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
                     ),
               data: (items) => RefreshIndicator(
                 onRefresh: () async {
+                  HapticFeedback.selectionClick();
                   if (searching) {
                     ref.invalidate(sightingsSearchProvider(_query));
                     return;

@@ -13,6 +13,7 @@ import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/count_up.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/main_navigation.dart';
 import '../auth/auth_providers.dart';
@@ -536,13 +537,14 @@ class _StatsGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tiles = [
-      _StatTile(label: 'DIVES', value: '$totalDives'),
-      _StatTile(label: 'SPECIES', value: '$speciesCount'),
+      _StatTile(label: 'DIVES', value: totalDives),
+      _StatTile(label: 'SPECIES', value: speciesCount),
       _StatTile(
         label: 'MAX DEPTH',
-        value: '${units.displayDepth(maxDepthM)} ${units.depthUnit}',
+        value: units.displayDepth(maxDepthM),
+        suffix: ' ${units.depthUnit}',
       ),
-      _StatTile(label: 'HOURS', value: '${totalHours.toInt()}'),
+      _StatTile(label: 'HOURS', value: totalHours.toInt()),
     ];
 
     return Padding(
@@ -569,10 +571,15 @@ class _StatsGrid extends StatelessWidget {
 }
 
 class _StatTile extends StatelessWidget {
-  const _StatTile({required this.label, required this.value});
+  const _StatTile({
+    required this.label,
+    required this.value,
+    this.suffix = '',
+  });
 
   final String label;
-  final String value;
+  final int value;
+  final String suffix;
 
   @override
   Widget build(BuildContext context) {
@@ -586,10 +593,10 @@ class _StatTile extends StatelessWidget {
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              value,
+            child: CountUp(
+              value: value,
+              suffix: suffix,
               style: text.displayMedium,
-              maxLines: 1,
             ),
           ),
           const SizedBox(height: 4),
