@@ -299,7 +299,7 @@ class _PromisePage extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            '36,690 dive sites with depth, contours and conditions — '
+            'Dive sites with depth, contours and conditions — '
             'and the divers who know them.',
             style: text.bodyLarge?.copyWith(color: AppColors.ink2),
           ),
