@@ -23,6 +23,8 @@ class Species {
     this.typicalLengthCm,
     this.conservationStatus,
     this.imageUrl,
+    this.imageLicense,
+    this.imageAttribution,
     required this.metadata,
     this.critterGroupName,
     required this.createdAt,
@@ -49,6 +51,11 @@ class Species {
   final double? typicalLengthCm;
   final ConservationStatus? conservationStatus;
   final String? imageUrl;
+
+  /// CC credit for [imageUrl]: most catalogue photos are CC BY / CC BY-SA and
+  /// the licence requires naming the author, so it is shown under the image.
+  final String? imageLicense;
+  final String? imageAttribution;
   final Map<String, dynamic> metadata;
 
   /// Curated marine-life group name (e.g. "Sharks"), read from the embedded
@@ -89,6 +96,8 @@ class Species {
         conservationStatus:
             ConservationStatusX.fromDb(json['conservation_status'] as String?),
         imageUrl: json['image_url'] as String?,
+        imageLicense: json['image_license'] as String?,
+        imageAttribution: json['image_attribution'] as String?,
         metadata: parseMetadata(json['metadata']),
         critterGroupName:
             (json['critter_groups'] as Map<String, dynamic>?)?['name'] as String?,

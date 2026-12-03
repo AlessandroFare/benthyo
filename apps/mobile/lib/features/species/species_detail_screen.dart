@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/models/enums.dart';
+import '../../core/models/species.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -11,6 +12,22 @@ import '../../core/widgets/ocean_tag.dart';
 import '../discovery/widgets/seasonal_forecast_card.dart';
 import 'similar_species_carousel.dart';
 import 'species_providers.dart';
+
+/// "Photo: author · licence", dropping the licence when the author string
+/// already repeats it (species.blue writes "… / Wikimedia Commons (CC BY-SA 4.0)").
+/// CC BY / CC BY-SA require naming the author wherever the photo is shown.
+String? _imageCredit(Species species) {
+  final author = (species.imageAttribution ?? '').trim();
+  final license = (species.imageLicense ?? '').trim();
+  if (author.isEmpty && license.isEmpty) return null;
+  if (author.isEmpty) return license;
+  final squash = (String s) =>
+      s.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
+  if (license.isEmpty || squash(author).contains(squash(license))) {
+    return 'Photo: $author';
+  }
+  return 'Photo: $author · $license';
+}
 
 class SpeciesDetailScreen extends ConsumerWidget {
   const SpeciesDetailScreen({super.key, required this.speciesId});
@@ -31,6 +48,7 @@ class SpeciesDetailScreen extends ConsumerWidget {
           if (species == null) {
             return const Center(child: Text('Species not found'));
           }
+          final credit = _imageCredit(species);
           return Column(
             children: [
               Expanded(
@@ -42,7 +60,7 @@ class SpeciesDetailScreen extends ConsumerWidget {
                     AppSpacing.xl,
                   ),
                   children: [
-                    if (species.imageUrl != null)
+                    if (species.imageUrl != null) ...[
                       ClipRRect(
                         borderRadius: BorderRadius.circular(AppRadius.sm),
                         child: CachedNetworkImage(
@@ -65,6 +83,17 @@ class SpeciesDetailScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
+                      if (credit != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            credit,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: AppColors.ink3,
+                            ),
+                          ),
+                        ),
+                    ],
                     const SizedBox(height: AppSpacing.md),
                     Text(
                       species.displayName(),
