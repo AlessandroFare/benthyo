@@ -6,7 +6,6 @@ import { runDiveNumberEtl } from './divenumber/index';
 import { runGbifEtl } from './gbif/index';
 import { runInatObservationsEtl } from './inat-observations/index';
 import { runInatTaxonLookupEtl } from './inat-taxon-lookup/index';
-import { runInaturalistImageEtl } from './inaturalist-images/index';
 import { runObisEtl } from './obis/index';
 import { runSeamapEtl } from './seamap/index';
 import { runRlsEtl } from './rls/index';
@@ -30,7 +29,6 @@ import { runSpeciesSeedEtl } from './species-seed/index';
 import { runSpeciesWikipediaEtl } from './species-wikipedia/index';
 import { runSpeciesEnrichEtl } from './species-enrich/index';
 import { runSpeciesBlueEtl } from './species-blue/index';
-import { runTavilySpeciesEtl } from './tavily-species/index';
 import { runWormsEtl } from './worms/index';
 import { runFishbaseEtl } from './fishbase/index';
 import { isMainModule } from './shared/cli';
@@ -262,15 +260,15 @@ export async function runAllDataEtl(): Promise<void> {
   // curated seed or WoRMS names.
   await step('fishbase', runFishbaseEtl);
 
-  // 8. Resolve iNaturalist taxon IDs for species missing one. MUST run
-  // before the image backfills, because inaturalist-images uses inat_taxon_id.
+  // 8. Resolve iNaturalist taxon IDs for species missing one. MUST run before
+  // species-enrich, which resolves licensed photos by inat_taxon_id.
   await step('inat:taxon-lookup', runInatTaxonLookupEtl);
 
-  // 9. Image backfills, in increasing cost / decreasing quality. Commons comes
-  //    from `etl/species-photos` (node, run separately); the retired
-  //    `wikimedia-images` job wrote hotlinks and dropped CC BY files.
-  await step('inaturalist:images', runInaturalistImageEtl);
-  await step('tavily:species', runTavilySpeciesEtl);
+  // 9. Species photographs come from `etl/species-photos` (node), run on its own
+  //    weekly cron in `etl-species-images.yml`: measured best source, mirrored
+  //    into Storage with licence + attribution per row. The old
+  //    `inaturalist-images` (hotlinks) and `tavily-species` (no licence logic)
+  //    backfills were retired — they were the source of unattributed images.
 
   // 10. Species descriptions + English common names from Wikipedia, after every
   //     other enrichment so it only fills what is still empty. CC BY-SA, each

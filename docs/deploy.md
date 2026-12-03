@@ -19,10 +19,13 @@ already rotated the secrets listed in `docs/runbook.md`.
 # 1.1 Link the project (once per machine)
 supabase link --project-ref <project-ref>
 
-# 1.2 Push the migrations. ALWAYS check the diff first.
+# 1.2 Apply the migrations OUT OF BAND. Never `supabase db push`: it cannot see
+#     the objects created outside our migration files and drifts the remote.
+#     Apply each new file with psql against the pooler and record it:
+#       psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/<n>.sql
+#       INSERT INTO supabase_migrations.schema_migrations (version) VALUES ('<n>');
+#     Check first:
 supabase db diff --schema public
-# If the diff matches your new migration files, push:
-supabase db push --include-all
 
 # 1.3 Apply the pg_cron jobs from migration 034 if pg_cron is enabled.
 #    Inside the Supabase SQL editor:

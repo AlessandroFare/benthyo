@@ -1,0 +1,18 @@
+name: Keep API warm
+
+# Render's free instance sleeps after ~15 minutes idle, so the first request to
+# the live app (booking, GDPR export, BLE import, reads behind the API) waits
+# 30-60 s for the cold start. A ping every 12 minutes keeps the process awake.
+on:
+  schedule:
+    - cron: '*/12 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS --max-time 90 --retry 2 https://benthyo-api.onrender.com/health

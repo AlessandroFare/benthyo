@@ -59,7 +59,7 @@ jobs:
           node-version: 20
       - run: pnpm install || npm install
       - run: pnpm typecheck
-      - run: pnpm test || npx jest gbif/gbif.test.ts --passWithNoTests
+      - run: pnpm test
 
   rls:
     # Applies every migration + seed against a real Postgres/PostGIS and
@@ -107,7 +107,7 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/ci_auth_bootstrap.sql
       - name: Apply migrations in order
         run: |
-          for f in supabase/migrations/0*.sql; do
+          for f in supabase/migrations/[0-9]*.sql; do
             echo "== applying $f"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
           done

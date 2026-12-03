@@ -53,10 +53,15 @@ const UA = 'BenthyoETL/1.0 (https://benthyo.com; contact@benthyo.com)';
 const MISS_FILE = path.join(process.cwd(), 'etl', 'species-photos', 'miss.csv');
 
 // ---- env -------------------------------------------------------------------
-const env = {};
-for (const line of fs.readFileSync(path.join(process.cwd(), '.env'), 'utf8').split(/\r?\n/)) {
-  const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
-  if (m) env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+// process.env wins so the same script runs from a GitHub Action (no .env there);
+// a local .env fills the rest.
+const env = { ...process.env };
+const ENV_FILE = path.join(process.cwd(), '.env');
+if (fs.existsSync(ENV_FILE)) {
+  for (const line of fs.readFileSync(ENV_FILE, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+    if (m && env[m[1]] === undefined) env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
 }
 const SB = env.SUPABASE_URL;
 const KEY = env.SUPABASE_SERVICE_ROLE_KEY;

@@ -78,8 +78,9 @@ git clone <repo-url> && cd benthyo
 pnpm install
 cp .env.example .env                # hosted Supabase URL + keys, R2, Groq
 npx supabase link --project-ref <ref>
-npx supabase db push                # migrations 001-069
-# then run supabase/seed.sql in the SQL editor
+# Apply supabase/migrations/*.sql OUT OF BAND (psql on the pooler, recording each
+# in supabase_migrations.schema_migrations). Never `supabase db push` — see
+# docs/deploy.md. Then run supabase/seed.sql in the SQL editor.
 pnpm build
 pnpm dev:api                         # http://localhost:3000
 pnpm dev:dashboard                   # http://localhost:5173
@@ -148,7 +149,7 @@ benthyo/
 ├── packages/
 │   └── types/          # @benthyo/types — shared DTOs
 ├── supabase/
-│   ├── migrations/     # 000..030 in order
+│   ├── migrations/     # every migration, in numeric order
 │   ├── functions/      # Edge Functions (Deno)
 │   ├── seed.sql        # 50 Mediterranean sites, 200 species, 5 operators
 │   └── config.toml     # Supabase local stack config
@@ -217,8 +218,8 @@ rationale.
 7. reconcile_unmatched_occurrences    ─ open-water placeholder sites per source
 8. worms                              ─ canonical taxonomy (EN/IT/ES vernaculars) for the imported species
 9. fishbase                           ─ FishBase/SeaLifeBase enrichment: depth range, habitat, max length, missing names (fill-when-empty)
-10. inat:taxon-lookup                 ─ resolve inat_taxon_id; MUST precede the image backfills
-11. images (sequential):              ─ wikimedia:images → inaturalist:images → tavily:species
+10. inat:taxon-lookup                 ─ resolve inat_taxon_id; MUST precede species-enrich
+11. species-photos (own weekly cron)  ─ Commons categories → Storage, licence + attribution per row, illustration fallback
 12. species-wikipedia                 ─ descriptions + English common names (CC BY-SA, fill-when-empty)
 13. species-enrich                    ─ iNaturalist names (en/it/es) + licensed photos, GBIF vernaculars + descriptions
 ```
@@ -380,14 +381,15 @@ Deploys are triggered by the GitHub Actions workflows in
 `.github/workflows/`:
 
 - `ci.yml` — lint + typecheck + tests on PR
-- `deploy-api.yml` — Railway deploy on push to `main` (apps/api/** paths)
+- `render.yaml` — API on Render (deploy on push to `main`)
 - `deploy-dashboard.yml` — Cloudflare Pages deploy on push to `main`
+- `etl-species-images.yml` — weekly species-photo refresh (Commons → Storage)
 - `etl-gbif.yml` / `etl-obis.yml` — daily cron
 - `etl-all-data.yml` — weekly full refresh
-- `flutter-build.yml` — mobile builds on tag
+- `flutter-build.yml` — mobile build check on PR
 
 Required GitHub Actions secrets: `SUPABASE_URL`,
-`SUPABASE_SERVICE_ROLE_KEY`, `RAILWAY_TOKEN`, `CLOUDFLARE_API_TOKEN`,
+`SUPABASE_SERVICE_ROLE_KEY`, `CLOUDFLARE_API_TOKEN`,
 `CLOUDFLARE_ACCOUNT_ID`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
 `RESEND_API_KEY`, `SENTRY_DSN`, `APIFY_TOKEN`, `TAVILY_API_KEY`,
 `DIVENUMBER_API_KEY`, `CRON_SHARED_SECRET`, `MEDICAL_ENCRYPTION_MASTER_KEY`.
