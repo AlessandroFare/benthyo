@@ -26,7 +26,8 @@ function normalizeWebsite(value: unknown): unknown {
   return /^https?:\/\//i.test(v) ? v : `https://${v}`;
 }
 
-export class ListOperatorsDto extends PaginationDto {  @ApiPropertyOptional()
+export class ListOperatorsDto extends PaginationDto {
+  @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   country_code?: string;

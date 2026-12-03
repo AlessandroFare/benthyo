@@ -9,6 +9,8 @@ import { ToastProvider } from "@/components/shared/Toast";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageSkeleton } from "@/components/shared/LoadingSkeleton";
 import { useOperator } from "@/hooks/useOperator";
+import { ApiClientError } from "@/lib/api-client";
+import { OperatorOnboarding } from "@/components/onboarding/OperatorOnboarding";
 
 interface DashboardLayoutProps {
   user: AuthUser | null;
@@ -22,6 +24,11 @@ export function DashboardLayout({ user }: DashboardLayoutProps) {
   // Every page below reads the operator; when it does not load, the pages would
   // otherwise describe an empty dive center instead of an unreachable one.
   const operator = useOperator();
+
+  // A 404 means the account has no dive centre yet — offer the way in. Any
+  // other error (offline, 5xx) is a real failure, so it keeps the Retry.
+  const noOperator =
+    operator.error instanceof ApiClientError && operator.error.statusCode === 404;
 
   return (
     <ToastProvider>
@@ -41,13 +48,17 @@ export function DashboardLayout({ user }: DashboardLayoutProps) {
               className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8"
             >
               {operator.isError ? (
-                <EmptyState
-                  icon={Anchor}
-                  title="Couldn't load your dive center"
-                  description="The operator details did not load, so there is nothing to show here yet."
-                  actionLabel="Retry"
-                  onAction={() => operator.refetch()}
-                />
+                noOperator ? (
+                  <OperatorOnboarding user={user} />
+                ) : (
+                  <EmptyState
+                    icon={Anchor}
+                    title="Couldn't load your dive center"
+                    description="The operator details did not load, so there is nothing to show here yet."
+                    actionLabel="Retry"
+                    onAction={() => operator.refetch()}
+                  />
+                )
               ) : operator.isPending ? (
                 <PageSkeleton />
               ) : (
