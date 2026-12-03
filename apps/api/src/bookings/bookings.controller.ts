@@ -10,6 +10,7 @@ import {
   Query,
   UnauthorizedException,
 } from '@nestjs/common';
+import { timingSafeEqual } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, AccessToken } from '../common/decorators/current-user.decorator';
@@ -54,7 +55,12 @@ export class BookingsController {
   @ApiOperation({ summary: 'Confirm paid, cancel expired pending Checkout holds' })
   reconcilePending(@Headers('x-benthyo-service-key') key: string) {
     const expected = this.config.get<string>('SUPABASE_SERVICE_ROLE_KEY');
-    if (!expected || key !== expected) {
+    if (!expected || typeof key !== 'string') {
+      throw new UnauthorizedException('Invalid service key');
+    }
+    const a = Buffer.from(key);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
       throw new UnauthorizedException('Invalid service key');
     }
     return this.bookings.reconcilePendingCheckouts();

@@ -36,9 +36,11 @@ export function EmbedBookingPage() {
           ? `Dive with us in ${data.region}.`
           : "Book your next dive with us."}
       </p>
-      {data.website && (
+      {data.website && /^https?:\/\//i.test(data.website) && (
         <a
           href={data.website}
+          target="_blank"
+          rel="noopener noreferrer"
           className="mt-3 inline-block text-[13px] text-primary underline underline-offset-4 hover:text-foreground"
         >
           Visit website

@@ -39,8 +39,8 @@ jobs:
         with:
           node-version: 20
           cache: pnpm
-          cache-dependency-path: etl/package.json
-      - run: pnpm install --frozen-lockfile || pnpm install
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
         working-directory: etl
       # all-data already runs the full chain, including inat:taxon-lookup
       # followed by wikimedia:images -> inaturalist:images -> tavily:species

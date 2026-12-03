@@ -1,0 +1,7 @@
+# Reviewers for the parts that decide security, data and deploys.
+# Enforced only when branch protection requires code owner review.
+/.github/workflows/   @AlessandroFare
+/.github/dependabot.yml @AlessandroFare
+/apps/api/src/         @AlessandroFare
+/supabase/migrations/  @AlessandroFare
+/supabase/functions/   @AlessandroFare

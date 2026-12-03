@@ -109,13 +109,17 @@ function toDarwinCore(row: SightingExportRow) {
     maximumDepthInMeters: row.depth_m ?? undefined,
     eventDate: row.observed_at,
     individualCount: row.count,
-    recordedBy: row.user?.full_name ?? row.user?.username,
-    identifiedBy: row.verifier?.full_name ?? row.verifier?.username,
+    // Public datasets carry the username, never the legal name, and no free-text
+    // notes (they can hold location/PII the diver kept private).
+    recordedBy: row.user?.username ?? undefined,
+    identifiedBy: row.verifier?.username ?? undefined,
     dateIdentified: row.verified_at ?? undefined,
     identificationVerificationStatus: row.verified_at ? "verified by expert" : "unverified",
     associatedMedia: row.photo_urls?.length ? row.photo_urls.join("|") : undefined,
-    occurrenceRemarks: row.notes ?? undefined,
-    license: row.species.image_license ?? "https://creativecommons.org/licenses/by/4.0/",
+    // The occurrence's data licence is the contributor's (CC BY 4.0, per the
+    // Terms). The species photo's licence is a separate matter and must not be
+    // copied onto the observation.
+    license: "https://creativecommons.org/licenses/by/4.0/",
     institutionCode: "BENTHYO",
     collectionCode: "SIGHTINGS",
     catalogNumber: row.id,

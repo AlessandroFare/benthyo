@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { api } from "@/lib/api-client";
-import { formatDate, formatNumber } from "@/lib/utils";
+import { formatDate, formatNumber, escapeHtml } from "@/lib/utils";
 
 /** The app's public dive-site page. There is no per-site page on the landing
  * or the dashboard, so "View full site" opens the app route (hash routing). */
@@ -65,7 +65,7 @@ function SiteCardShell({
   const [copied, setCopied] = useState(false);
 
   const snippet = embedUrl
-    ? `<iframe\n  src="${embedUrl}"\n  width="380"\n  height="300"\n  frameborder="0"\n  style="border:none;"\n  title="${data.name} — Benthyo dive site"\n></iframe>`
+    ? `<iframe\n  src="${escapeHtml(embedUrl)}"\n  width="380"\n  height="300"\n  frameborder="0"\n  style="border:none;"\n  title="${escapeHtml(data.name)} — Benthyo dive site"\n></iframe>`
     : null;
 
   function copySnippet() {

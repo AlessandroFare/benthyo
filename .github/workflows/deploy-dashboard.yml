@@ -8,9 +8,14 @@ on:
       - '.github/workflows/deploy-dashboard.yml'
   workflow_dispatch:
 
+concurrency:
+  group: deploy-dashboard-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       deployments: write
@@ -21,7 +26,7 @@ jobs:
         with:
           node-version: 20
           cache: pnpm
-      - run: pnpm install --frozen-lockfile || pnpm install
+      - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @benthyo/dashboard build
         env:
           VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

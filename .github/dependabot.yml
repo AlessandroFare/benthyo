@@ -1,0 +1,17 @@
+version: 2
+updates:
+  # pnpm workspace root covers the API, dashboard and ETL packages.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+  - package-ecosystem: pub
+    directory: /apps/mobile
+    schedule:
+      interval: weekly
+  # Keep the workflows' actions current so SHA pinning can be maintained.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

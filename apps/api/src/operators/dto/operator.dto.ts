@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsEmail,
@@ -17,8 +17,16 @@ import {
 import { OperatorRole, OperatorType } from '../../database/database.types';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 
-export class ListOperatorsDto extends PaginationDto {
-  @ApiPropertyOptional()
+/** Trim a website and give a bare domain an https:// scheme. Anything that is
+ *  not http(s) (e.g. javascript:, data:) is left as-is so @Matches rejects it. */
+function normalizeWebsite(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const v = value.trim();
+  if (!v) return null;
+  return /^https?:\/\//i.test(v) ? v : `https://${v}`;
+}
+
+export class ListOperatorsDto extends PaginationDto {  @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   country_code?: string;
@@ -44,9 +52,11 @@ export class CreateOperatorDto {
   @IsString()
   description?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'https:// URL (a bare domain gets https://)' })
   @IsOptional()
+  @Transform(({ value }) => normalizeWebsite(value))
   @IsString()
+  @Matches(/^https?:\/\/[^\s]+$/i, { message: 'website must be an http(s) URL' })
   website?: string;
 
   @ApiPropertyOptional()
@@ -97,9 +107,11 @@ export class UpdateOperatorDto {
   @IsString()
   description?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'https:// URL (a bare domain gets https://)' })
   @IsOptional()
+  @Transform(({ value }) => normalizeWebsite(value))
   @IsString()
+  @Matches(/^https?:\/\/[^\s]+$/i, { message: 'website must be an http(s) URL' })
   website?: string;
 
   @ApiPropertyOptional()
