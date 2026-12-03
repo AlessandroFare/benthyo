@@ -64,7 +64,7 @@ class OperatorDetailScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               _MessageCentre(operatorId: operatorId, operatorName: op.name),
-              if (op.description != null) ...[
+              if (op.description?.trim().isNotEmpty ?? false) ...[
                 const SizedBox(height: AppSpacing.md),
                 Text(
                   op.description!,

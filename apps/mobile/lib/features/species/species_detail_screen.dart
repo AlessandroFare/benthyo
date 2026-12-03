@@ -138,7 +138,7 @@ class SpeciesDetailScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    if (species.description != null) ...[
+                    if (species.description?.trim().isNotEmpty ?? false) ...[
                       const SizedBox(height: AppSpacing.lg),
                       _ChartSection(
                         title: 'Description',

@@ -300,7 +300,7 @@ class _AboutTab extends ConsumerWidget {
       key: const PageStorageKey('site-about'),
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
-        if (site.description != null) ...[
+        if (site.description?.trim().isNotEmpty ?? false) ...[
           Text(
             site.description!,
             style: textTheme.bodyMedium?.copyWith(height: 1.5),
