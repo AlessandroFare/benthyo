@@ -20,7 +20,7 @@ class SplashScreen extends ConsumerStatefulWidget {
 class _SplashScreenState extends ConsumerState<SplashScreen>
     with SingleTickerProviderStateMixin {
   @visibleForTesting
-  static Duration navigationDelay = const Duration(milliseconds: 1800);
+  static Duration navigationDelay = const Duration(milliseconds: 900);
 
   late final AnimationController _logoController;
   late final Animation<double> _logoScale;

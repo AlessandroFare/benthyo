@@ -1,0 +1,29 @@
+name: Retention
+
+# Keeps the free-tier database from refilling with operational logs. Deletes
+# old notifications, dead-letter payloads, the Supabase webhook log and the
+# pg_net response cache, and prunes rows soft-deleted more than 30 days ago.
+# It never touches user content (dives, sightings, messages, photos).
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prune operational data
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          curl -fsS --max-time 120 \
+            -X POST "$SUPABASE_URL/rest/v1/rpc/prune_operational_data" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}'
