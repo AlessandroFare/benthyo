@@ -2,9 +2,9 @@
 ///
 /// On **native** (iOS, Android, desktop) we back the queue with [sqflite],
 /// so the same data survives app restarts. On **web** sqflite is not
-/// available, so we use an in-memory queue — which is fine because a web
-/// tab is always online, so anything enqueued is going to be drained
-/// immediately by the auto-sync coordinator anyway.
+/// available, so the queue is in memory and a refresh of the tab loses it.
+/// Enqueue therefore attempts an immediate drain when the radio is online,
+/// and the coordinator retries periodically while items are pending.
 ///
 /// This file intentionally exposes a `SyncManager` facade. Callers
 /// (the providers in `features/*/..._providers.dart`) talk to the facade
@@ -325,9 +325,9 @@ class SyncManager {
   /// device does not inherit the previous user's queued items.
   Future<void> resetForNewUser() async {
     await _backend.init();
-    // Drain everything in the queue and the dead letter. We do not try
-    // to delete the in-memory backend's state by reaching into private
-    // fields; we re-create the singleton instead.
+    // A sign-out must not throw away a dive that could still reach the server:
+    // try once, then clear (the next user must not inherit this queue).
+    await syncPending().catchError((_) => 0);
     final pending = await _backend.pendingItems();
     for (final item in pending) {
       await _backend.deleteById(item.id);
@@ -364,6 +364,14 @@ class SyncManager {
         createdAt: DateTime.now(),
       ),
     );
+
+    // The item is already safe in the queue, so this is fire-and-forget: when
+    // the radio says online, try to send it now instead of waiting for a
+    // connectivity flap or a manual "Sync now" (the web queue is in memory and
+    // has no other trigger).
+    if (_accessToken != null && await isOnline()) {
+      unawaited(syncPending());
+    }
   }
 
   Future<List<SyncQueueItem>> pendingItems() async {
@@ -555,9 +563,15 @@ class SyncManager {
       final uri = Uri.parse(url);
       final encoded = body == null ? null : jsonEncode(body);
       final response = switch (method) {
-        'PATCH' => await http.patch(uri, headers: headers, body: encoded),
-        'DELETE' => await http.delete(uri, headers: headers),
-        _ => await http.post(uri, headers: headers, body: encoded),
+        'PATCH' => await http
+            .patch(uri, headers: headers, body: encoded)
+            .timeout(const Duration(seconds: 15)),
+        'DELETE' => await http
+            .delete(uri, headers: headers)
+            .timeout(const Duration(seconds: 15)),
+        _ => await http
+            .post(uri, headers: headers, body: encoded)
+            .timeout(const Duration(seconds: 15)),
       };
       if (response.statusCode != 401 || attempt == 1) {
         return response;

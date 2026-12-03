@@ -16,6 +16,7 @@ import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/count_up.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/main_navigation.dart';
+import '../../core/supabase/supabase_client.dart';
 import '../auth/auth_providers.dart';
 import '../dive_logs/dive_logs_providers.dart';
 import '../life_list/life_list_providers.dart';
@@ -322,6 +323,35 @@ class ProfileScreen extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 child: OutlinedButton.icon(
                   onPressed: () async {
+                    // A sign-out wipes the offline queue. Warn when that would
+                    // throw away dives the user cannot get back.
+                    final pending =
+                        await ref.read(syncManagerProvider).pendingCount();
+                    if (!context.mounted) return;
+                    if (pending > 0) {
+                      final leave = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Sign out now?'),
+                          content: Text(
+                            '$pending dive${pending == 1 ? '' : 's'} not synced yet '
+                            'will be discarded. Connect to the internet and use '
+                            'Sync now in Settings to keep them.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(false),
+                              child: const Text('Keep me signed in'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.of(ctx).pop(true),
+                              child: const Text('Sign out anyway'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (leave != true) return;
+                    }
                     await ref.read(authRepositoryProvider).signOut();
                     if (context.mounted) context.go('/login');
                   },

@@ -13,6 +13,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
@@ -208,50 +209,57 @@ final pendingSyncItemsProvider = FutureProvider<List<SyncQueueItem>>((ref) async
 ///
 /// so the subscription is created and torn down with the app's lifetime.
 final autoSyncCoordinatorProvider = Provider<void>((ref) {
-  if (kIsWeb) {
-    // Web: nothing to do. The user is always online; everything goes
-    // straight to the API via the repositories' `isOnline` path.
-    return;
+  var wasOnline = false;
+  StreamSubscription<List<ConnectivityResult>>? connectivitySub;
+  Timer? timer;
+
+  Future<void> drain() async {
+    await ref.read(syncManagerProvider).syncPending();
+    ref.invalidate(pendingSyncCountProvider);
+    // After the drain, so the refetch sees the server's rows.
+    ref.read(syncEpochProvider.notifier).state++;
   }
 
-  var wasOnline = false;
+  // Native only: a browser reports "online" behind a captive portal, so on
+  // web the periodic retry below is the real safety net.
+  if (!kIsWeb) {
+    connectivitySub = Connectivity().onConnectivityChanged.listen(
+      (results) {
+        final online = results.any((r) => r != ConnectivityResult.none);
+        if (!online) {
+          wasOnline = false;
+          return;
+        }
+        if (!wasOnline) {
+          wasOnline = true;
+          if (ref.read(currentUserProvider) == null) return;
+          unawaited(drain());
+        }
+      },
+    );
+  }
 
-  // Listen to raw connectivity transitions. We use a Stream subscription
-  // rather than `ref.listen` because we want the *previous* value too.
-  final connectivitySub = Connectivity().onConnectivityChanged.listen(
-    (results) {
-      final isOnline = results.any((r) => r != ConnectivityResult.none);
-      if (!isOnline) {
-        wasOnline = false;
-        return;
-      }
-      if (!wasOnline) {
-        wasOnline = true;
-        final user = ref.read(currentUserProvider);
-        if (user == null) return;
-        // Fire-and-forget; failures bump retryCount in SyncManager.
-        ref.read(syncManagerProvider).syncPending().then((_) {
-          ref.invalidate(pendingSyncCountProvider);
-          // After the drain, so the refetch sees the server's rows.
-          ref.read(syncEpochProvider.notifier).state++;
-        });
-      }
-    },
-  );
-
-  // When the user signs in, also drain the queue immediately (covers the
-  // "user installed the app, used it offline, came back online, then
-  // signed in" path).
+  // Sign-in drains on every platform, web included: the web queue is in memory,
+  // so this is its only reliable flush point.
   ref.listen(currentUserProvider, (prev, next) {
-    if (prev == null && next != null) {
-      ref.read(syncManagerProvider).syncPending().then((_) {
-        ref.invalidate(pendingSyncCountProvider);
-        ref.read(syncEpochProvider.notifier).state++;
-      });
-    }
+    if (prev == null && next != null) unawaited(drain());
   });
 
-  ref.onDispose(connectivitySub.cancel);
+  // A 5xx while the radio says "online" leaves an item queued with no
+  // connectivity change to wake it. Retry periodically while anything is
+  // pending; jitter the start so clients do not hit the API together.
+  timer = Timer(Duration(seconds: 20 + Random().nextInt(40)), () {
+    timer = Timer.periodic(const Duration(minutes: 5), (_) async {
+      if (await ref.read(syncManagerProvider).pendingCount() > 0) {
+        await drain();
+      }
+    });
+  });
+
+  ref.onDispose(() {
+    connectivitySub?.cancel();
+    timer?.cancel();
+  });
 });
 
 /// Debug helper – logs every Supabase auth change to the console.
