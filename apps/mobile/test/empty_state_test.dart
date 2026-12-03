@@ -23,7 +23,7 @@ void main() {
     await tester.pumpWidget(phone(const SizedBox()));
     final context = tester.element(find.byType(SizedBox));
     // Not awaited: the sounding closes itself when the count-up ends.
-    showSounding(context, depthM: 27, units: Units(UnitSystem.metric));
+    showSounding(context, depthM: 27, units: const Units(UnitSystem.metric));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 

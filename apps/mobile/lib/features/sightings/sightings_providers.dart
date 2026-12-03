@@ -142,7 +142,7 @@ class SightingsRepository {
         params: {'p_user_id': userId},
       );
       return CitizenScienceImpact.fromJson(
-          Map<String, dynamic>.from(data as Map));
+          Map<String, dynamic>.from(data as Map),);
     } catch (_) {
       return const CitizenScienceImpact(
         totalSightings: 0,

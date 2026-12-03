@@ -175,7 +175,7 @@ class _ScannerView extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const Icon(Icons.error_outline,
-                    size: 40, color: AppColors.signal),
+                    size: 40, color: AppColors.signal,),
                 const SizedBox(height: AppSpacing.md),
                 Text(
                   error!,
@@ -262,7 +262,7 @@ class _PreviewViewState extends State<_PreviewView> {
                       ? Icons.check_circle
                       : Icons.radio_button_unchecked,
                   size: 18,
-                  color: s.completed ? AppColors.deep : AppColors.ink3,
+                  color: s.completed ? AppColors.deep : ink3On(context),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(child: Text(s.name, style: text.bodyMedium)),
@@ -297,7 +297,7 @@ class _PreviewViewState extends State<_PreviewView> {
               if (_alreadyResolved)
                 Text(
                   'This dive has already been verified.',
-                  style: text.bodySmall?.copyWith(color: AppColors.ink2),
+                  style: text.bodySmall?.copyWith(color: ink2On(context)),
                 )
               else ...[
                 SizedBox(
@@ -402,7 +402,7 @@ class _Row extends StatelessWidget {
             child: Text(
               label.toUpperCase(),
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: AppColors.ink3,
+                    color: ink3On(context),
                     letterSpacing: 1.2,
                   ),
             ),

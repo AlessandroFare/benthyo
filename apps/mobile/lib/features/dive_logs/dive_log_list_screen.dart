@@ -72,7 +72,7 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
           _LogSort.oldest => a.diveDate.compareTo(b.diveDate),
           _LogSort.deepest => b.maxDepthM.compareTo(a.maxDepthM),
           _LogSort.longest => b.durationMin.compareTo(a.durationMin),
-        });
+        },);
     return visible;
   }
 
@@ -112,6 +112,11 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
           icon: const Icon(Icons.upload_file_outlined),
           tooltip: 'Import dives',
           onPressed: () => context.push('/dive-logs/import'),
+        ),
+        IconButton(
+          icon: const Icon(Icons.watch_outlined),
+          tooltip: 'From dive computer',
+          onPressed: () => context.push('/dive-logs/ble'),
         ),
         IconButton(
           icon: const Icon(Icons.download_outlined),
@@ -428,7 +433,7 @@ class _NoMatches extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             OutlinedButton(
-                onPressed: onClear, child: const Text('Clear search')),
+                onPressed: onClear, child: const Text('Clear search'),),
           ],
         ),
       ),
@@ -482,13 +487,13 @@ class _LogbookHeader extends StatelessWidget {
                     Text(
                       'DIVE LOG',
                       style: text.labelMedium?.copyWith(
-                        color: AppColors.ink3,
+                        color: ink3On(context),
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       countLabel,
-                      style: text.titleSmall?.copyWith(color: AppColors.ink2),
+                      style: text.titleSmall?.copyWith(color: ink2On(context)),
                     ),
                     if (priorDives > 0 || priorMinutes > 0)
                       Padding(
@@ -496,7 +501,7 @@ class _LogbookHeader extends StatelessWidget {
                         child: Text(
                           'Lifetime · $lifetimeDives dives · $lifetimeHours h',
                           style: text.labelSmall?.copyWith(
-                            color: AppColors.ink3,
+                            color: ink3On(context),
                           ),
                         ),
                       ),
@@ -596,7 +601,7 @@ class _DiveLogRow extends StatelessWidget {
                     Text(
                       date.toUpperCase(),
                       style: text.labelSmall?.copyWith(
-                        color: AppColors.ink3,
+                        color: ink3On(context),
                         letterSpacing: 1,
                       ),
                     ),
@@ -610,7 +615,7 @@ class _DiveLogRow extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       meta.join('  ·  '),
-                      style: text.labelSmall?.copyWith(color: AppColors.ink2),
+                      style: text.labelSmall?.copyWith(color: ink2On(context)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -639,17 +644,17 @@ class _DiveLogRow extends StatelessWidget {
                   Text(
                     units.isMetric ? 'M' : 'FT',
                     style: text.labelSmall?.copyWith(
-                      color: AppColors.ink3,
+                      color: ink3On(context),
                       letterSpacing: 1.2,
                     ),
                   ),
                 ],
               ),
               const SizedBox(width: 2),
-              const Icon(
+              Icon(
                 Icons.chevron_right,
                 size: 18,
-                color: AppColors.ink3,
+                color: ink3On(context),
               ),
             ],
           ),

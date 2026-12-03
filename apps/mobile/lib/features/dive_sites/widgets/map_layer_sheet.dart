@@ -198,7 +198,7 @@ class _MapLayerSheetState extends State<MapLayerSheet> {
               const SizedBox(height: AppSpacing.lg),
 
               // ── Basemap section ──────────────────────────────────────────
-              _SectionHeader(label: 'Basemap'),
+              const _SectionHeader(label: 'Basemap'),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.sm,
@@ -241,7 +241,7 @@ class _MapLayerSheetState extends State<MapLayerSheet> {
               const SizedBox(height: AppSpacing.lg),
 
               // ── Overlays section ─────────────────────────────────────────
-              _SectionHeader(label: 'Overlays'),
+              const _SectionHeader(label: 'Overlays'),
               const SizedBox(height: AppSpacing.xs),
 
               _OverlayTile(
@@ -316,7 +316,7 @@ class _MapLayerSheetState extends State<MapLayerSheet> {
               const SizedBox(height: AppSpacing.md),
 
               // ── Cache section ────────────────────────────────────────────
-              _SectionHeader(label: 'Offline cache'),
+              const _SectionHeader(label: 'Offline cache'),
               const SizedBox(height: AppSpacing.xs),
 
               _OverlayTile(

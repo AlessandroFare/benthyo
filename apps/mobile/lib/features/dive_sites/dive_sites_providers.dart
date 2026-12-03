@@ -574,7 +574,7 @@ final siteBriefingProvider =
     final site = await client
         .from('dive_sites')
         .select(
-            'entry_lat, entry_lng, exit_lat, exit_lng, mooring_lat, mooring_lng')
+            'entry_lat, entry_lng, exit_lat, exit_lng, mooring_lat, mooring_lng',)
         .eq('id', siteId)
         .maybeSingle();
     if (site == null) return null;

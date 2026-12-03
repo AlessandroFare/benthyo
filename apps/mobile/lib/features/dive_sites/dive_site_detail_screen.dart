@@ -172,6 +172,12 @@ class _DivesTab extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         OutlinedButton.icon(
+          onPressed: () => context.push('/slots?siteId=${site.id}'),
+          icon: const Icon(Icons.event_available_outlined),
+          label: const Text('See departures here'),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        OutlinedButton.icon(
           onPressed: () => context.push('/sightings/add?siteId=${site.id}'),
           icon: const Icon(Icons.visibility_outlined),
           label: const Text('Report sighting'),

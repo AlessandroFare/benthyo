@@ -94,7 +94,7 @@ Future<void> joinWaitlist(String slotId) async {
   await client.rpc<dynamic>('join_waitlist', params: {
     'p_slot_id': slotId,
     'p_user_id': me,
-  });
+  },);
 }
 
 Future<void> leaveWaitlist(String slotId) async {
@@ -104,7 +104,7 @@ Future<void> leaveWaitlist(String slotId) async {
   await client.rpc<dynamic>('leave_waitlist', params: {
     'p_slot_id': slotId,
     'p_user_id': me,
-  });
+  },);
 }
 
 /// The diver's own documents (nitrox/insurance/medical) that this departure

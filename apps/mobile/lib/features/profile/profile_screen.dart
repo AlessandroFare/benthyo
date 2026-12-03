@@ -31,7 +31,7 @@ final _profileDiveStatsProvider = Provider((ref) {
   final logsAsync = ref.watch(diveLogsProvider);
   return logsAsync.whenData((logs) {
     if (logs.isEmpty) {
-      return _DiveStats(
+      return const _DiveStats(
         maxDepthM: 0,
         totalMinutes: 0,
         streakDays: 0,
@@ -603,7 +603,7 @@ class _StatTile extends StatelessWidget {
           Text(
             label,
             style: text.labelSmall?.copyWith(
-              color: AppColors.ink3,
+              color: ink3On(context),
               letterSpacing: 0.8,
             ),
             textAlign: TextAlign.center,
@@ -644,7 +644,7 @@ class _RecentDiveCard extends StatelessWidget {
           Text(
             date,
             style: textTheme.labelSmall?.copyWith(
-              color: AppColors.ink3,
+              color: ink3On(context),
               letterSpacing: 0.4,
             ),
           ),
@@ -658,7 +658,7 @@ class _RecentDiveCard extends StatelessWidget {
               Text(
                 '${log.durationMin} min',
                 style: textTheme.labelSmall?.copyWith(
-                  color: AppColors.ink2,
+                  color: ink2On(context),
                 ),
               ),
               const SizedBox(height: 6),
@@ -722,7 +722,7 @@ class _NavItem extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(icon, size: 20, color: AppColors.ink3),
+              Icon(icon, size: 20, color: ink3On(context)),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
@@ -734,16 +734,16 @@ class _NavItem extends StatelessWidget {
                       Text(
                         subtitle!,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: AppColors.ink3,
+                              color: ink3On(context),
                             ),
                       ),
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right,
                 size: 18,
-                color: AppColors.ink3,
+                color: ink3On(context),
               ),
             ],
           ),

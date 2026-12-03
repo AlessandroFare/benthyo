@@ -301,7 +301,7 @@ class _PromisePage extends StatelessWidget {
           Text(
             'Dive sites with depth, contours and conditions — '
             'and the divers who know them.',
-            style: text.bodyLarge?.copyWith(color: AppColors.ink2),
+            style: text.bodyLarge?.copyWith(color: ink2On(context)),
           ),
         ],
       ),
@@ -353,7 +353,7 @@ class _LevelPage extends StatelessWidget {
           Text(
             'It only sets which sites the chart opens on. You can change it '
             'any time.',
-            style: text.bodyLarge?.copyWith(color: AppColors.ink2),
+            style: text.bodyLarge?.copyWith(color: ink2On(context)),
           ),
           const SizedBox(height: AppSpacing.lg),
           for (final level in DiverLevel.values)
@@ -393,7 +393,7 @@ class _IntentPage extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Text(
             'You can do all three later. This just decides where we start.',
-            style: text.bodyLarge?.copyWith(color: AppColors.ink2),
+            style: text.bodyLarge?.copyWith(color: ink2On(context)),
           ),
           const SizedBox(height: AppSpacing.lg),
           _OptionCard(
@@ -486,7 +486,7 @@ class _ResultPage extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Text(
             body,
-            style: text.bodyLarge?.copyWith(color: AppColors.ink2),
+            style: text.bodyLarge?.copyWith(color: ink2On(context)),
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
@@ -511,11 +511,11 @@ class _ResultPage extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Text(
             footnote,
-            style: text.bodySmall?.copyWith(color: AppColors.ink2),
+            style: text.bodySmall?.copyWith(color: ink2On(context)),
           ),
           Text(
             'Sound effects are on. Turn them off any time in Settings → Sounds.',
-            style: text.bodySmall?.copyWith(color: AppColors.ink2),
+            style: text.bodySmall?.copyWith(color: ink2On(context)),
           ),
           TextButton(
             onPressed: onSecondary,
@@ -569,7 +569,7 @@ class _OptionCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   blurb,
-                  style: text.bodySmall?.copyWith(color: AppColors.ink2),
+                  style: text.bodySmall?.copyWith(color: ink2On(context)),
                 ),
               ],
             ),
@@ -579,12 +579,12 @@ class _OptionCard extends StatelessWidget {
             Text(
               trailing!,
               style: text.labelSmall?.copyWith(
-                color: AppColors.ink3,
+                color: ink3On(context),
                 fontWeight: FontWeight.w600,
               ),
             ),
           ],
-          const Icon(Icons.chevron_right, size: 20, color: AppColors.ink3),
+          Icon(Icons.chevron_right, size: 20, color: ink3On(context)),
         ],
       ),
     );

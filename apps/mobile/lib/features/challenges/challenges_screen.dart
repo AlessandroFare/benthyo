@@ -280,7 +280,7 @@ class _PodiumEntry extends StatelessWidget {
           ),
           if (isMe) ...[
             const SizedBox(height: 4),
-            _YouStamp(),
+            const _YouStamp(),
           ],
         ],
       ),
@@ -390,7 +390,7 @@ class _LeaderboardRow extends StatelessWidget {
           ),
           if (isCurrentUser) ...[
             const SizedBox(width: AppSpacing.xs),
-            _YouStamp(),
+            const _YouStamp(),
           ],
         ],
       ),

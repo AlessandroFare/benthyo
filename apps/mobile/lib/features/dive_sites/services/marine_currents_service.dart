@@ -339,7 +339,7 @@ class MarineCurrentsService {
     if (latStep.abs() < 0.01 || lngStep.abs() < 0.01) {
       return [
         LatLng(
-            (bounds.north + bounds.south) / 2, (bounds.east + bounds.west) / 2)
+            (bounds.north + bounds.south) / 2, (bounds.east + bounds.west) / 2,),
       ];
     }
 

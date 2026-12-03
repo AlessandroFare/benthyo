@@ -155,7 +155,7 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
                               Text(
                                 'DIVE DATE',
                                 style: textTheme.labelSmall?.copyWith(
-                                  color: AppColors.ink3,
+                                  color: ink3On(context),
                                   letterSpacing: 0.8,
                                 ),
                               ),
@@ -167,10 +167,10 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
                             ],
                           ),
                         ),
-                        const Icon(
+                        Icon(
                           Icons.calendar_today_outlined,
                           size: 18,
-                          color: AppColors.ink3,
+                          color: ink3On(context),
                         ),
                       ],
                     ),
@@ -200,7 +200,7 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
                               Text(
                                 'DIVE SITE',
                                 style: textTheme.labelSmall?.copyWith(
-                                  color: AppColors.ink3,
+                                  color: ink3On(context),
                                   letterSpacing: 0.8,
                                 ),
                               ),
@@ -214,10 +214,10 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
                             ],
                           ),
                         ),
-                        const Icon(
+                        Icon(
                           Icons.place_outlined,
                           size: 18,
-                          color: AppColors.ink3,
+                          color: ink3On(context),
                         ),
                       ],
                     ),
@@ -304,7 +304,7 @@ class _DiveTypeRow extends StatelessWidget {
         Text(
           'DIVE TYPE',
           style: textTheme.labelSmall?.copyWith(
-            color: AppColors.ink3,
+            color: ink3On(context),
             letterSpacing: 0.8,
           ),
         ),
@@ -342,7 +342,7 @@ class _TypeSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.ink : AppColors.ink2;
+    final color = selected ? AppColors.ink : ink2On(context);
 
     return Semantics(
       button: true,
@@ -398,7 +398,7 @@ class _Metric extends StatelessWidget {
               child: Text(
                 label,
                 style: textTheme.labelSmall?.copyWith(
-                  color: AppColors.ink3,
+                  color: ink3On(context),
                   letterSpacing: 0.8,
                 ),
               ),

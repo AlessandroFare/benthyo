@@ -81,7 +81,7 @@ class BookingListScreen extends ConsumerWidget {
   }
 
   Future<void> _cancelBooking(
-      BuildContext context, WidgetRef ref, String bookingId) async {
+      BuildContext context, WidgetRef ref, String bookingId,) async {
     final token =
         ref.read(supabaseClientProvider).auth.currentSession?.accessToken;
     if (token == null) return;
@@ -98,6 +98,15 @@ class BookingListScreen extends ConsumerWidget {
           const SnackBar(content: Text('Booking cancelled')),
         );
       }
+    } else if (context.mounted) {
+      // Silence here made a failed cancel look like it worked.
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Cancellation didn't go through. Check your connection and try again.",
+          ),
+        ),
+      );
     }
   }
 }

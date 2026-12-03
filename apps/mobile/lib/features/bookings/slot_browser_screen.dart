@@ -11,7 +11,11 @@ import 'slot_rows.dart';
 
 /// Every centre's upcoming departures, the widest door into a trip.
 class SlotBrowserScreen extends ConsumerWidget {
-  const SlotBrowserScreen({super.key});
+  const SlotBrowserScreen({super.key, this.siteId});
+
+  /// When set, only departures at this dive site are listed. The site screen
+  /// passes it so booking is reachable from the chart, not just the profile.
+  final String? siteId;
 
   Future<void> _join(BuildContext context, WidgetRef ref, String slotId) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -20,7 +24,7 @@ class SlotBrowserScreen extends ConsumerWidget {
       ref.invalidate(myWaitlistProvider);
       messenger.showSnackBar(const SnackBar(
         content: Text('On the waitlist. A seat opens, you get a notice.'),
-      ));
+      ),);
     } catch (error) {
       messenger.showSnackBar(SnackBar(content: Text('$error')));
     }
@@ -48,61 +52,79 @@ class SlotBrowserScreen extends ConsumerWidget {
     );
     final nearAsync = ref.watch(nearbySlotsProvider(60));
 
+    bool matches(Map<String, dynamic> slot) {
+      if (siteId == null) return true;
+      final site = slot['dive_site'];
+      final id = slot['dive_site_id'] ?? (site is Map ? site['id'] : null);
+      return id == siteId;
+    }
+
     return AppScaffold(
-      title: 'Upcoming departures',
+      title: siteId == null ? 'Upcoming departures' : 'Departures here',
       body: AsyncValueWidget(
         value: slotsAsync,
-        isEmpty: (slots) => slots.isEmpty,
-        empty: const EmptyState(
+        isEmpty: (slots) => slots.where(matches).isEmpty,
+        empty: EmptyState(
           icon: Icons.event_busy_outlined,
-          title: 'No departures published',
-          subtitle: 'Trips appear here as dive centres publish them. You can '
-              'also open a centre from Dive operators and see its page.',
+          title: siteId == null ? 'No departures published' : 'No departures here yet',
+          subtitle: siteId == null
+              ? 'Trips appear here as dive centres publish them. You can also '
+                  'open a centre from Dive operators and see its page.'
+              : 'No centre has published a departure at this site yet. Check '
+                  'Upcoming departures for other sites.',
         ),
-        data: (slots) => ListView(
-          children: [
-            // Day trips a diver can actually reach today: the nearest
-            // departures first, before the whole catalogue.
-            ...switch (nearAsync) {
-              AsyncData(:final value) when value.isNotEmpty => [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.sm,
-                      AppSpacing.md,
-                      0,
+        data: (allSlots) {
+          final slots = allSlots.where(matches).toList();
+          return ListView(
+            children: [
+              // Day trips a diver can actually reach today: the nearest
+              // departures first, before the whole catalogue.
+              ...switch (nearAsync) {
+                AsyncData(:final value)
+                    when value.any((near) => matches(near.slot)) =>
+                  [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.sm,
+                        AppSpacing.md,
+                        0,
+                      ),
+                      child: Text(
+                        'WITHIN AN HOUR OF YOU',
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                              color:
+                                  Theme.of(context).colorScheme.onSurfaceVariant,
+                              letterSpacing: 1.2,
+                            ),
+                      ),
                     ),
-                    child: Text(
-                      'WITHIN AN HOUR OF YOU',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
-                            letterSpacing: 1.2,
-                          ),
+                    SlotRows(
+                      slots: [
+                        for (final near in value)
+                          if (matches(near.slot)) near.slot,
+                      ],
+                      bookedSlotIds: bookedIds,
+                      waitlistedSlotIds: waitlisted,
+                      onBook: (slotId) => context.push('/book/$slotId'),
+                      onWaitlist: (slotId) => _join(context, ref, slotId),
+                      onLeaveWaitlist: (slotId) => _leave(context, ref, slotId),
                     ),
-                  ),
-                  SlotRows(
-                    slots: [for (final near in value) near.slot],
-                    bookedSlotIds: bookedIds,
-                    waitlistedSlotIds: waitlisted,
-                    onBook: (slotId) => context.push('/book/$slotId'),
-                    onWaitlist: (slotId) => _join(context, ref, slotId),
-                    onLeaveWaitlist: (slotId) => _leave(context, ref, slotId),
-                  ),
-                  const Divider(height: 1),
-                ],
-              _ => const <Widget>[],
-            },
-            SlotRows(
-              slots: slots,
-              bookedSlotIds: bookedIds,
-              waitlistedSlotIds: waitlisted,
-              onBook: (slotId) => context.push('/book/$slotId'),
-              onWaitlist: (slotId) => _join(context, ref, slotId),
-              onLeaveWaitlist: (slotId) => _leave(context, ref, slotId),
-            ),
-          ],
-        ),
+                    const Divider(height: 1),
+                  ],
+                _ => const <Widget>[],
+              },
+              SlotRows(
+                slots: slots,
+                bookedSlotIds: bookedIds,
+                waitlistedSlotIds: waitlisted,
+                onBook: (slotId) => context.push('/book/$slotId'),
+                onWaitlist: (slotId) => _join(context, ref, slotId),
+                onLeaveWaitlist: (slotId) => _leave(context, ref, slotId),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

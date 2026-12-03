@@ -120,7 +120,7 @@ class OperatorsRepository {
           id: row['id'] as String,
           name: row['name'] as String,
           location: location,
-        ));
+        ),);
       }
       if (rows.length < page) break;
     }

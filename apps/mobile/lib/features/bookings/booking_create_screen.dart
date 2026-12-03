@@ -245,7 +245,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
         ? null
         : ref
             .watch(departureSeaProvider(
-                DepartureSeaRequest(siteLat, siteLng, tripDate)))
+                DepartureSeaRequest(siteLat, siteLng, tripDate),),)
             .valueOrNull;
 
     return AppScaffold(
@@ -533,7 +533,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                         const SizedBox(height: AppSpacing.xs),
                         for (final warning in warnings)
                           Text(
-                            '• ${warning['message'] ?? warning['code']}',
+                            '• ${warning['message'] ?? _warningFallback(warning['code'])}',
                             style: textTheme.bodySmall?.copyWith(
                               color: scheme.onSecondaryContainer,
                             ),
@@ -582,5 +582,24 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
         ),
       ),
     );
+  }
+}
+
+
+/// Human copy for a readiness warning when the server omits its message.
+String _warningFallback(Object? code) {
+  switch (code) {
+    case 'nitrox':
+      return 'Nitrox certification is not on file.';
+    case 'insurance':
+      return 'Dive insurance is missing or expired.';
+    case 'medical':
+      return 'Medical statement is missing or older than 12 months.';
+    case 'certification':
+      return 'Your certification is below what this site requires.';
+    case 'rusty':
+      return 'No logged dive in the last 180 days.';
+    default:
+      return 'One requirement needs checking.';
   }
 }

@@ -67,7 +67,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
               index: i + 1,
               point: LatLng(site.latitude!, site.longitude!),
               site: site,
-            ));
+            ),);
           }
 
           return ListView(
@@ -86,7 +86,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                     Text(
                       'TRIP',
                       style: text.labelMedium?.copyWith(
-                        color: AppColors.ink3,
+                        color: ink3On(context),
                         letterSpacing: 1.2,
                       ),
                     ),
@@ -97,7 +97,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                       '${dateFormat.format(trip.startDate)} – '
                       '${dateFormat.format(trip.endDate)}'
                       '${trip.region != null ? ' · ${trip.region}' : ''}',
-                      style: text.bodySmall?.copyWith(color: AppColors.ink2),
+                      style: text.bodySmall?.copyWith(color: ink2On(context)),
                     ),
                     if (buddies.isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.xs),
@@ -153,7 +153,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                 trailing: Text(
                   '${trip.members.length}',
                   style: text.labelMedium?.copyWith(
-                    color: AppColors.ink3,
+                    color: ink3On(context),
                     letterSpacing: 0,
                   ),
                 ),
@@ -166,7 +166,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                   ),
                   child: Text(
                     'No divers added yet.',
-                    style: text.bodySmall?.copyWith(color: AppColors.ink3),
+                    style: text.bodySmall?.copyWith(color: ink3On(context)),
                   ),
                 ),
               for (final m in trip.members)
@@ -478,7 +478,7 @@ class _PlanTab extends StatelessWidget {
                   '${trip.sites.length} '
                   '${trip.sites.length == 1 ? 'site' : 'sites'}',
                   style: text.labelMedium?.copyWith(
-                    color: AppColors.ink3,
+                    color: ink3On(context),
                     letterSpacing: 0,
                   ),
                 ),
@@ -491,7 +491,7 @@ class _PlanTab extends StatelessWidget {
             ),
             child: Text(
               'No sites added yet.',
-              style: text.bodySmall?.copyWith(color: AppColors.ink3),
+              style: text.bodySmall?.copyWith(color: ink3On(context)),
             ),
           ),
         for (var i = 0; i < trip.sites.length; i++)
@@ -539,7 +539,7 @@ class _TimelineTab extends ConsumerWidget {
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Text(
           'No dives logged in this window yet. Log one and it lands here.',
-          style: text.bodySmall?.copyWith(color: AppColors.ink3),
+          style: text.bodySmall?.copyWith(color: ink3On(context)),
         ),
       );
     }
@@ -600,7 +600,7 @@ class _TimelineRow extends StatelessWidget {
                       Text(
                         'with $buddy',
                         style: text.labelSmall?.copyWith(
-                          color: AppColors.ink3,
+                          color: ink3On(context),
                         ),
                       ),
                   ],
@@ -610,9 +610,9 @@ class _TimelineRow extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               Text(
                 '$minutes min',
-                style: text.labelSmall?.copyWith(color: AppColors.ink3),
+                style: text.labelSmall?.copyWith(color: ink3On(context)),
               ),
-              const Icon(Icons.chevron_right, size: 18, color: AppColors.ink3),
+              Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
             ],
           ),
         ),
@@ -661,7 +661,7 @@ class _StopRow extends StatelessWidget {
                   '$index',
                   style: text.displaySmall?.copyWith(
                     fontSize: 20,
-                    color: AppColors.ink3,
+                    color: ink3On(context),
                   ),
                 ),
               ),
@@ -673,7 +673,7 @@ class _StopRow extends StatelessWidget {
                     if (subtitle != null)
                       Text(
                         subtitle!,
-                        style: text.labelSmall?.copyWith(color: AppColors.ink3),
+                        style: text.labelSmall?.copyWith(color: ink3On(context)),
                       ),
                   ],
                 ),
@@ -684,7 +684,7 @@ class _StopRow extends StatelessWidget {
                   icon: const Icon(Icons.close, size: 18),
                   onPressed: onRemove,
                 ),
-              const Icon(Icons.chevron_right, size: 18, color: AppColors.ink3),
+              Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
             ],
           ),
         ),
@@ -759,7 +759,7 @@ class _CrewRow extends StatelessWidget {
             'Medical ${member.medicalComplete ? '✓' : '—'}',
             style: text.labelSmall?.copyWith(
               fontSize: 11,
-              color: AppColors.ink3,
+              color: ink3On(context),
             ),
           ),
         ],

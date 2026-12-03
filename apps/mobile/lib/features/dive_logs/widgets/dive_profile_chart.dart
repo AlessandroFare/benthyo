@@ -278,7 +278,7 @@ class _LegendChip extends StatelessWidget {
         Text(
           label,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: AppColors.ink3,
+                color: ink3On(context),
                 letterSpacing: 0.8,
               ),
         ),

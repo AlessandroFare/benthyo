@@ -92,7 +92,7 @@ class SpeciesDetailScreen extends ConsumerWidget {
                           child: Text(
                             credit,
                             style: textTheme.labelSmall?.copyWith(
-                              color: AppColors.ink3,
+                              color: ink3On(context),
                             ),
                           ),
                         ),

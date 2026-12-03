@@ -294,7 +294,7 @@ class _Stat extends StatelessWidget {
         Text(value, style: textTheme.titleMedium),
         Text(
           label,
-          style: textTheme.labelSmall?.copyWith(color: AppColors.ink3),
+          style: textTheme.labelSmall?.copyWith(color: ink3On(context)),
         ),
       ],
     );
@@ -373,10 +373,10 @@ class _DivesTab extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     if (!isPublic || dives.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
         child: Center(
-          child: Text('No public dives', style: TextStyle(color: AppColors.ink3)),
+          child: Text('No public dives', style: TextStyle(color: ink3On(context))),
         ),
       );
     }
@@ -424,10 +424,10 @@ class _PostsTab extends StatelessWidget {
     return AsyncValueWidget(
       value: posts,
       isEmpty: (items) => items.isEmpty,
-      empty: const Padding(
-        padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+      empty: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
         child: Center(
-          child: Text('No posts yet', style: TextStyle(color: AppColors.ink3)),
+          child: Text('No posts yet', style: TextStyle(color: ink3On(context))),
         ),
       ),
       data: (items) => Column(
@@ -445,7 +445,7 @@ class _PostsTab extends StatelessWidget {
                           DateTime(2000),
                     ),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: AppColors.ink3,
+                          color: ink3On(context),
                         ),
                   ),
                   const SizedBox(height: 4),
@@ -475,10 +475,10 @@ class _PhotosTab extends StatelessWidget {
     return AsyncValueWidget(
       value: photos,
       isEmpty: (items) => items.isEmpty,
-      empty: const Padding(
-        padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+      empty: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
         child: Center(
-          child: Text('No photos yet', style: TextStyle(color: AppColors.ink3)),
+          child: Text('No photos yet', style: TextStyle(color: ink3On(context))),
         ),
       ),
       data: (urls) => GridView.builder(
@@ -496,7 +496,7 @@ class _PhotosTab extends StatelessWidget {
           webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
           errorBuilder: (_, __, ___) => Container(
             color: AppColors.water,
-            child: const Icon(Icons.broken_image_outlined, color: AppColors.ink3),
+            child: Icon(Icons.broken_image_outlined, color: ink3On(context)),
           ),
         ),
       ),
@@ -519,17 +519,17 @@ class _AboutTab extends StatelessWidget {
         Text(
           'LIFE LIST (${lifeList.length})',
           style: textTheme.labelMedium?.copyWith(
-            color: AppColors.ink3,
+            color: ink3On(context),
             letterSpacing: 1.2,
           ),
         ),
         const SizedBox(height: 6),
         Container(height: 1, color: AppColors.rule),
         if (lifeList.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
             child: Text('No species logged yet',
-                style: TextStyle(color: AppColors.ink3)),
+                style: TextStyle(color: ink3On(context)),),
           ),
         for (final e in lifeList.take(10))
           Container(
@@ -548,7 +548,7 @@ class _AboutTab extends StatelessWidget {
                   Text(
                     e.scientificName,
                     style: textTheme.labelSmall?.copyWith(
-                      color: AppColors.ink3,
+                      color: ink3On(context),
                       fontStyle: FontStyle.italic,
                     ),
                   ),

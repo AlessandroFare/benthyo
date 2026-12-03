@@ -433,7 +433,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
               name: s.skillName,
               completed: s.completed,
             ),
-          ));
+          ),);
       });
     } catch (_) {
       // Offline: the checklist will fill in when the providers refresh.
@@ -469,7 +469,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
         ..clear()
         ..addAll(catalogue.map(
           (s) => DiveLogSkillInput(skillId: s.id, name: s.name),
-        ));
+        ),);
     });
   }
 
@@ -832,7 +832,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     );
     if (picked == null) return;
     setState(() => _swellM =
-        picked == 0 ? null : (units.isMetric ? picked : picked / 3.28084));
+        picked == 0 ? null : (units.isMetric ? picked : picked / 3.28084),);
   }
 
   Future<void> _pickTime({required bool entry}) async {
@@ -1031,7 +1031,12 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
       );
     } catch (e) {
       AppSound.play(SoundMoment.error);
-      setState(() => _errors = {'general': e.toString()});
+      // Keep the raw exception out of the diver's face; the entry is not lost.
+      debugPrint('dive log submit failed: $e');
+      setState(() => _errors = {
+            'general': "Couldn't save this dive. Your entries are still here — "
+                'check your connection and try again.',
+          },);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1115,6 +1120,32 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     );
   }
 
+  /// True once the diver has moved past the first step of a new log: closing
+  /// now would silently discard everything typed. Editing is exempt.
+  bool get _hasUnsavedInput => !widget.isEditing && _step > 0;
+
+  Future<void> _onPopInvoked(bool didPop, Object? result) async {
+    if (didPop) return;
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Discard this dive?'),
+        content: const Text('The fields you filled in will be lost.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Keep editing'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (discard == true && mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final isGuest = ref.watch(currentUserProvider) == null;
@@ -1128,7 +1159,10 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    return AppScaffold(
+    return PopScope(
+      canPop: !_hasUnsavedInput,
+      onPopInvokedWithResult: _onPopInvoked,
+      child: AppScaffold(
       title: widget.isEditing ? 'Edit Dive' : 'Add Dive',
       body: _logKind == LogKind.training && !_trainingIntroSeen
           ? SingleChildScrollView(
@@ -1643,7 +1677,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                             onChanged: (v) => setState(() => _tankEndBar = v),
                           ),
                         ),
-                      ], columns: 2),
+                      ], columns: 2,),
                     ],
                     _valueCards([
                       ValueCardOption(
@@ -1684,7 +1718,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                               setState(() => _waterTempBottomC = v),
                         ),
                       ),
-                    ], columns: 2),
+                    ], columns: 2,),
                     const SectionHeader(title: 'Exposure & gear'),
                     _cards<SuitType>(
                       title: 'Suit',
@@ -1714,7 +1748,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                           onChanged: (v) => setState(() => _weightKg = v),
                         ),
                       ),
-                    ], columns: 2),
+                    ], columns: 2,),
                     _cards<WeightFeel>(
                       title: 'Weight feel',
                       noneLabel: 'Not recorded',
@@ -1891,6 +1925,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

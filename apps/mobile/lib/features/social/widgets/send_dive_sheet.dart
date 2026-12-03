@@ -59,13 +59,13 @@ class _SendDiveSheet extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('SEND TO A BUDDY', style: text.labelMedium?.copyWith(
-                    color: AppColors.ink3,
+                    color: ink3On(context),
                     letterSpacing: 1.2,
-                  )),
+                  ),),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     'They get the details of your dive at $title.',
-                    style: text.bodySmall?.copyWith(color: AppColors.ink2),
+                    style: text.bodySmall?.copyWith(color: ink2On(context)),
                   ),
                 ],
               ),
@@ -80,10 +80,10 @@ class _SendDiveSheet extends ConsumerWidget {
               child: AsyncValueWidget(
                 value: threadsAsync,
                 isEmpty: (items) => items.isEmpty,
-                empty: const Center(
+                empty: Center(
                   child: Text(
                     'No buddies yet',
-                    style: TextStyle(color: AppColors.ink3),
+                    style: TextStyle(color: ink3On(context)),
                   ),
                 ),
                 data: (threads) => ListView.builder(

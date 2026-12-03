@@ -290,7 +290,7 @@ class _Departures extends ConsumerWidget {
                       ref.invalidate(myWaitlistProvider);
                       messenger.showSnackBar(const SnackBar(
                         content: Text('On the waitlist for this trip.'),
-                      ));
+                      ),);
                     } catch (error) {
                       messenger.showSnackBar(SnackBar(content: Text('$error')));
                     }
@@ -418,7 +418,7 @@ class _UpdateTile extends StatelessWidget {
                 if (author != null && author.isNotEmpty) '@$author',
                 if (createdAt != null) _agoShort(createdAt),
               ].join(' · '),
-              style: textTheme.labelSmall?.copyWith(color: AppColors.ink3),
+              style: textTheme.labelSmall?.copyWith(color: ink3On(context)),
             ),
           ],
         ),

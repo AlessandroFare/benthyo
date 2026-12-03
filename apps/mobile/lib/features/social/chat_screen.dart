@@ -51,6 +51,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   late String _title = widget.title;
   RealtimeChannel? _channel;
   bool _loading = true;
+  /// True when the first read failed (offline, schema error). Kept apart from
+  /// an empty thread so the diver does not think their messages were deleted.
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -65,10 +68,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       await _resolveConversationId();
       await _loadMessages();
       _subscribeRealtime();
+      if (mounted) setState(() => _loadFailed = false);
     } catch (_) {
       // A failed read (offline, or a schema the server does not have yet) must
-      // still drop the spinner: the composer stays usable and sending retries.
-      if (mounted) setState(() => _loading = false);
+      // be distinguishable from an empty thread: an empty state here would read
+      // as "your messages are gone".
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadFailed = true;
+        });
+      }
     }
   }
 
@@ -202,7 +212,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 _reactions.any((r) =>
                     r['message_id'] == id &&
                     r['user_id'] == record['user_id'] &&
-                    r['emoji'] == record['emoji'])) {
+                    r['emoji'] == record['emoji'],)) {
               return;
             }
             setState(() {
@@ -220,7 +230,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               _reactions = _reactions
                   .where((r) => !(r['message_id'] == old['message_id'] &&
                       r['user_id'] == old['user_id'] &&
-                      r['emoji'] == old['emoji']))
+                      r['emoji'] == old['emoji']),)
                   .toList();
             });
           },
@@ -289,14 +299,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final mine = _reactions.any((r) =>
         r['message_id'] == messageId &&
         r['user_id'] == me &&
-        r['emoji'] == emoji);
+        r['emoji'] == emoji,);
     // Optimistic: the realtime event confirms it shortly.
     setState(() {
       if (mine) {
         _reactions = _reactions
             .where((r) => !(r['message_id'] == messageId &&
                 r['user_id'] == me &&
-                r['emoji'] == emoji))
+                r['emoji'] == emoji),)
             .toList();
       } else {
         _reactions = [
@@ -391,14 +401,52 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : _messages.isEmpty
-                    ? const EmptyState(
-                        icon: Icons.chat_bubble_outline,
-                        title: 'No messages yet',
-                        subtitle: 'Say hello — messages sync in real time.\n'
-                            'Long-press a message to react.',
+                : _loadFailed
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.cloud_off_outlined, size: 44),
+                              const SizedBox(height: AppSpacing.md),
+                              Text(
+                                "Can't reach your messages",
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(
+                                'Check your connection and try again.',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: ink3On(context)),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  setState(() {
+                                    _loading = true;
+                                    _loadFailed = false;
+                                  });
+                                  _bootstrap();
+                                },
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Try again'),
+                              ),
+                            ],
+                          ),
+                        ),
                       )
-                    : ListView.builder(
+                    : _messages.isEmpty
+                        ? const EmptyState(
+                            icon: Icons.chat_bubble_outline,
+                            title: 'No messages yet',
+                            subtitle: 'Say hello — messages sync in real time.\n'
+                                'Long-press a message to react.',
+                          )
+                        : ListView.builder(
                         controller: _scrollController,
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.lg,

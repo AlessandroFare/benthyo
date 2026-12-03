@@ -258,9 +258,9 @@ class _SpeciesRow extends StatelessWidget {
                             ),
                             errorWidget: (_, __, ___) => Container(
                               color: AppColors.water,
-                              child: const Icon(
+                              child: Icon(
                                 Icons.image_not_supported_outlined,
-                                color: AppColors.ink3,
+                                color: ink3On(context),
                               ),
                             ),
                           ),
@@ -287,7 +287,7 @@ class _SpeciesRow extends StatelessWidget {
                       scientificName,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                             fontStyle: FontStyle.italic,
-                            color: AppColors.ink2,
+                            color: ink2On(context),
                           ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -296,9 +296,9 @@ class _SpeciesRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              const Icon(
+              Icon(
                 Icons.chevron_right,
-                color: AppColors.ink3,
+                color: ink3On(context),
                 size: 18,
               ),
             ],

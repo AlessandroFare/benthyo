@@ -61,7 +61,7 @@ class SocialFeedScreen extends ConsumerWidget {
             padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
             itemCount: items.length,
             separatorBuilder: (_, __) =>
-                Divider(height: 1, color: AppColors.rule),
+                const Divider(height: 1, color: AppColors.rule),
             itemBuilder: (context, index) => FeedCard(
               post: items[index],
               interactions: interactions,
@@ -143,7 +143,7 @@ class FeedCard extends ConsumerWidget {
                           meta,
                           style:
                               Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: AppColors.ink3,
+                                    color: ink3On(context),
                                   ),
                         ),
                     ],
@@ -206,9 +206,9 @@ class FeedCard extends ConsumerWidget {
                   errorBuilder: (_, __, ___) => Container(
                     height: 220,
                     color: AppColors.water,
-                    child: const Icon(
+                    child: Icon(
                       Icons.broken_image_outlined,
-                      color: AppColors.ink3,
+                      color: ink3On(context),
                     ),
                   ),
                 ),
@@ -334,7 +334,7 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = active ? AppColors.signal : AppColors.ink2;
+    final color = active ? AppColors.signal : ink2On(context);
     return Expanded(
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -370,10 +370,10 @@ void _openPhoto(BuildContext context, String url) {
           url,
           fit: BoxFit.contain,
           webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-          errorBuilder: (_, __, ___) => const SizedBox(
+          errorBuilder: (_, __, ___) => SizedBox(
             height: 200,
             child: Center(
-              child: Icon(Icons.broken_image_outlined, color: AppColors.ink3),
+              child: Icon(Icons.broken_image_outlined, color: ink3On(context)),
             ),
           ),
         ),
@@ -479,10 +479,10 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
             const SizedBox(height: AppSpacing.sm),
             Expanded(
               child: threads.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
                         'No comments yet. Be the first.',
-                        style: TextStyle(color: AppColors.ink3),
+                        style: TextStyle(color: ink3On(context)),
                       ),
                     )
                   : ListView(
@@ -653,7 +653,7 @@ class _CommentTile extends StatelessWidget {
                     Text(
                       _ago(comment.createdAt),
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: AppColors.ink3,
+                            color: ink3On(context),
                           ),
                     ),
                   ],
@@ -735,7 +735,7 @@ Future<void> _showComposeSheet(BuildContext context, WidgetRef ref) async {
               Text(
                 'POST AS',
                 style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
-                      color: AppColors.ink3,
+                      color: ink3On(context),
                       letterSpacing: 1,
                     ),
               ),
@@ -784,7 +784,7 @@ Future<void> _showComposeSheet(BuildContext context, WidgetRef ref) async {
                 child: Row(
                   children: [
                     const Icon(Icons.photo_outlined,
-                        size: 18, color: AppColors.deep),
+                        size: 18, color: AppColors.deep,),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(

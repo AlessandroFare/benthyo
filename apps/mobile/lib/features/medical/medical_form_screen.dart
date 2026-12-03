@@ -77,9 +77,15 @@ class _MedicalFormScreenState extends ConsumerState<MedicalFormScreen> {
         Navigator.pop(context);
       }
     } catch (e) {
+      debugPrint('medical submit failed: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$e')),
+          const SnackBar(
+            content: Text(
+              "The form didn't go through. Your answers are still here — "
+              'check your connection and try again.',
+            ),
+          ),
         );
       }
     } finally {
@@ -95,9 +101,15 @@ class _MedicalFormScreenState extends ConsumerState<MedicalFormScreen> {
       title: 'Medical statement',
       body: AsyncValueWidget(
         value: templateAsync,
+        onRetry: () => ref.invalidate(medicalTemplateProvider),
         data: (template) {
           if (template == null) {
-            return const Center(child: Text('Template unavailable'));
+            return const Center(
+              child: Text(
+                'The medical form is not available right now. Try again later.',
+                textAlign: TextAlign.center,
+              ),
+            );
           }
           final questions = template['schema'] as List<dynamic>? ?? [];
           final hasYes = _answers.values.any((v) => v);
@@ -119,6 +131,9 @@ class _MedicalFormScreenState extends ConsumerState<MedicalFormScreen> {
               const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: _nameController,
+                // The submit button reads the controller text in build; without
+                // this the button stays disabled until some other setState runs.
+                onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(labelText: 'Full name'),
               ),
               ...questions.map((q) {

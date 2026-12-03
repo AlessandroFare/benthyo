@@ -160,9 +160,9 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
                                   WebHtmlElementStrategy.fallback,
                               errorBuilder: (_, __, ___) => Container(
                                 color: AppColors.water,
-                                child: const Icon(
+                                child: Icon(
                                   Icons.broken_image_outlined,
-                                  color: AppColors.ink3,
+                                  color: ink3On(context),
                                 ),
                               ),
                             ),
@@ -268,7 +268,7 @@ Future<void> showTripAlbumQrSheet(
               Text(
                 'TRIP ALBUM',
                 style: text.labelMedium?.copyWith(
-                  color: AppColors.ink3,
+                  color: ink3On(context),
                   letterSpacing: 1.2,
                 ),
               ),
@@ -295,7 +295,7 @@ Future<void> showTripAlbumQrSheet(
               const SizedBox(height: AppSpacing.sm),
               Text(
                 url,
-                style: text.labelSmall?.copyWith(color: AppColors.ink3),
+                style: text.labelSmall?.copyWith(color: ink3On(context)),
               ),
               const SizedBox(height: AppSpacing.md),
               SizedBox(

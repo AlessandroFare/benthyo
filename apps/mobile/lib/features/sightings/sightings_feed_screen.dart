@@ -260,7 +260,7 @@ class _SightingsHeader extends StatelessWidget {
                     Text(
                       label,
                       style: text.labelMedium?.copyWith(
-                        color: AppColors.ink3,
+                        color: ink3On(context),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -269,7 +269,7 @@ class _SightingsHeader extends StatelessWidget {
                           ? 'Sightings'
                           : '${NumberFormat.decimalPattern().format(count)} '
                               '${count == 1 ? 'sighting' : 'sightings'}',
-                      style: text.titleSmall?.copyWith(color: AppColors.ink2),
+                      style: text.titleSmall?.copyWith(color: ink2On(context)),
                     ),
                   ],
                 ),
@@ -368,7 +368,7 @@ class _DayHeader extends StatelessWidget {
           Text(
             _label,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: AppColors.ink3,
+                  color: ink3On(context),
                   letterSpacing: 0.8,
                 ),
           ),
@@ -540,7 +540,7 @@ class _SightingCardContent extends StatelessWidget {
                       Text(
                         meta,
                         style: textTheme.labelSmall?.copyWith(
-                          color: AppColors.ink2,
+                          color: ink2On(context),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -571,7 +571,7 @@ class _ConfidenceStamp extends StatelessWidget {
     final (label, filled, color) = switch (confidence) {
       ConfidenceLevel.certain => ('CERTAIN', true, AppColors.deep),
       ConfidenceLevel.likely => ('LIKELY', false, AppColors.deep),
-      ConfidenceLevel.uncertain => ('UNCERTAIN', false, AppColors.ink3),
+      ConfidenceLevel.uncertain => ('UNCERTAIN', false, ink3On(context)),
     };
 
     return Semantics(

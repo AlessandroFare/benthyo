@@ -62,10 +62,10 @@ void showDiveMedia(BuildContext context, String url) {
           url,
           fit: BoxFit.contain,
           webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-          errorBuilder: (_, __, ___) => const SizedBox(
+          errorBuilder: (_, __, ___) => SizedBox(
             height: 200,
             child: Center(
-              child: Icon(Icons.broken_image_outlined, color: AppColors.ink3),
+              child: Icon(Icons.broken_image_outlined, color: ink3On(context)),
             ),
           ),
         ),
@@ -193,7 +193,7 @@ class DiveLogDetailScreen extends ConsumerWidget {
                               child: Text(
                                 site.name,
                                 style: textTheme.bodyMedium?.copyWith(
-                                  color: AppColors.ink2,
+                                  color: ink2On(context),
                                 ),
                               ),
                             ),
@@ -201,7 +201,7 @@ class DiveLogDetailScreen extends ConsumerWidget {
                             Text(
                               'DIVE #${log.diveNumber}',
                               style: textTheme.labelMedium?.copyWith(
-                                color: AppColors.ink3,
+                                color: ink3On(context),
                                 letterSpacing: 1.2,
                               ),
                             ),
@@ -221,7 +221,7 @@ class DiveLogDetailScreen extends ConsumerWidget {
                                   Text(
                                     'Entered by the centre',
                                     style: textTheme.labelSmall?.copyWith(
-                                      color: AppColors.ink3,
+                                      color: ink3On(context),
                                     ),
                                   ),
                                 ],
@@ -243,7 +243,7 @@ class DiveLogDetailScreen extends ConsumerWidget {
                                   Text(
                                     'Verified by the centre',
                                     style: textTheme.labelSmall?.copyWith(
-                                      color: AppColors.ink3,
+                                      color: ink3On(context),
                                     ),
                                   ),
                                 ],
@@ -262,7 +262,7 @@ class DiveLogDetailScreen extends ConsumerWidget {
                         Text(
                           units.isMetric ? 'M MAX' : 'FT MAX',
                           style: textTheme.labelSmall?.copyWith(
-                            color: AppColors.ink3,
+                            color: ink3On(context),
                             letterSpacing: 1.2,
                           ),
                         ),
@@ -634,7 +634,7 @@ class _DetailRow extends StatelessWidget {
             child: Text(
               label.toUpperCase(),
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: AppColors.ink3,
+                    color: ink3On(context),
                     letterSpacing: 1.2,
                   ),
             ),
@@ -699,7 +699,7 @@ class _MarineLifeSection extends ConsumerWidget {
             ),
             child: Text(
               'Nothing spotted yet. Add the species you saw on this dive.',
-              style: textTheme.bodySmall?.copyWith(color: AppColors.ink3),
+              style: textTheme.bodySmall?.copyWith(color: ink3On(context)),
             ),
           ),
           data: (items) => Column(
@@ -729,7 +729,7 @@ class _MarineLifeRow extends StatelessWidget {
         switch (sighting.confidenceLevel) {
       ConfidenceLevel.certain => ('CERTAIN', AppColors.deep),
       ConfidenceLevel.likely => ('LIKELY', AppColors.deep),
-      ConfidenceLevel.uncertain => ('UNCERTAIN', AppColors.ink3),
+      ConfidenceLevel.uncertain => ('UNCERTAIN', ink3On(context)),
     };
     final verified = sighting.verifiedBy != null;
 
@@ -776,7 +776,7 @@ class _MarineLifeRow extends StatelessWidget {
                   Text(
                     sighting.speciesScientificName!,
                     style: textTheme.labelSmall?.copyWith(
-                      color: AppColors.ink3,
+                      color: ink3On(context),
                       fontStyle: FontStyle.italic,
                     ),
                     maxLines: 1,
@@ -913,6 +913,8 @@ class _MediaTile extends StatelessWidget {
         width: 104,
         height: 104,
         color: AppColors.rule,
+        // No BuildContext inside errorBuilder; the tile background is the fixed
+        // light `rule`, so the fixed ink3 is the correct contrast here.
         child: const Icon(Icons.broken_image_outlined, color: AppColors.ink3),
       ),
     );
@@ -1083,7 +1085,7 @@ class _MediaSectionState extends ConsumerState<_MediaSection> {
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
-                  ?.copyWith(color: AppColors.ink3),
+                  ?.copyWith(color: ink3On(context)),
             ),
           )
         else
@@ -1216,7 +1218,7 @@ class _TrainingSection extends ConsumerWidget {
                       ? Icons.check_circle
                       : Icons.radio_button_unchecked,
                   size: 18,
-                  color: s.completed ? AppColors.deep : AppColors.ink3,
+                  color: s.completed ? AppColors.deep : ink3On(context),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
@@ -1294,7 +1296,7 @@ class _VerificationCardState extends ConsumerState<_VerificationCard> {
     final (label, colour, body) = switch (v?.status) {
       null => (
           'NOT SUBMITTED',
-          AppColors.ink3,
+          ink3On(context),
           'Send this dive to an instructor to have it verified.',
         ),
       VerificationStatus.pending => (
@@ -1353,7 +1355,7 @@ class _VerificationCardState extends ConsumerState<_VerificationCard> {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          Text(body, style: text.bodySmall?.copyWith(color: AppColors.ink2)),
+          Text(body, style: text.bodySmall?.copyWith(color: ink2On(context))),
           const SizedBox(height: AppSpacing.md),
           if (v == null)
             SizedBox(
@@ -1430,7 +1432,7 @@ class _VerificationQrSheet extends StatelessWidget {
             Text(
               'DIVE VERIFICATION',
               style: text.labelMedium?.copyWith(
-                color: AppColors.ink3,
+                color: ink3On(context),
                 letterSpacing: 1.2,
               ),
             ),
@@ -1478,7 +1480,7 @@ class _VerificationQrSheet extends StatelessWidget {
               'Show this to your instructor. They open Profile → Verify a '
               'dive and scan it.',
               textAlign: TextAlign.center,
-              style: text.bodySmall?.copyWith(color: AppColors.ink2),
+              style: text.bodySmall?.copyWith(color: ink2On(context)),
             ),
             const SizedBox(height: AppSpacing.md),
             SizedBox(

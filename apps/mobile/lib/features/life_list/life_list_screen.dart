@@ -105,6 +105,7 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
           Expanded(
             child: AsyncValueWidget(
               value: lifeListAsync,
+              onRetry: () => ref.invalidate(lifeListProvider),
               isEmpty: (entries) => entries.isEmpty,
               empty: EmptyState(
                 mascot: MascotMood.idle,

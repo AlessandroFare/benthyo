@@ -123,19 +123,19 @@ class DiveExportService {
     );
     buf.writeln('  <metadata>');
     buf.writeln(
-        '    <name>Dive #${log.diveNumber ?? "?"} — ${_safeDate(log.diveDate)}</name>');
+        '    <name>Dive #${log.diveNumber ?? "?"} — ${_safeDate(log.diveDate)}</name>',);
     buf.writeln('    <time>${ts.toUtc().toIso8601String()}</time>');
     buf.writeln('  </metadata>');
     buf.writeln('  <trk>');
     buf.writeln(
-        '    <name>Dive ${log.diveNumber ?? log.id.substring(0, 8)}</name>');
+        '    <name>Dive ${log.diveNumber ?? log.id.substring(0, 8)}</name>',);
     buf.writeln('    <type>diving</type>');
 
     if (!hasCoords) {
       // GPX requires lat/lon on every trkpt. Without site coordinates a
       // depth-only track would be invalid, so ship metadata only.
       buf.writeln(
-          '    <!-- No dive-site coordinates; depth track omitted. -->');
+          '    <!-- No dive-site coordinates; depth track omitted. -->',);
     } else if (samples.isEmpty) {
       // No profile data — write a single summary waypoint.
       buf.writeln('    <trkseg>');
@@ -195,7 +195,7 @@ class DiveExportService {
     buf.writeln('    <name>Benthyo</name>');
     buf.writeln('    <version>1.0</version>');
     buf.writeln(
-        '    <datetime>${DateTime.now().toUtc().toIso8601String()}</datetime>');
+        '    <datetime>${DateTime.now().toUtc().toIso8601String()}</datetime>',);
     buf.writeln('  </generator>');
 
     // Diver block
@@ -224,10 +224,10 @@ class DiveExportService {
       buf.writeln('          <divenumber>${log.diveNumber}</divenumber>');
     }
     buf.writeln(
-        '          <datetime>${ts.toUtc().toIso8601String()}</datetime>');
+        '          <datetime>${ts.toUtc().toIso8601String()}</datetime>',);
     if (log.tankStartBar != null) {
       buf.writeln(
-          '          <tankpressurebegin>${_barToPa(log.tankStartBar!)}</tankpressurebegin>');
+          '          <tankpressurebegin>${_barToPa(log.tankStartBar!)}</tankpressurebegin>',);
     }
     buf.writeln('        </informationbeforedive>');
 
@@ -237,7 +237,7 @@ class DiveExportService {
       buf.writeln('          <link ref="mix1"/>');
       if (log.tankSizeL != null) {
         buf.writeln(
-            '          <tankvolume>${(log.tankSizeL! / 1000.0).toStringAsFixed(4)}</tankvolume>');
+            '          <tankvolume>${(log.tankSizeL! / 1000.0).toStringAsFixed(4)}</tankvolume>',);
       }
       buf.writeln('        </tankdata>');
     }
@@ -254,7 +254,7 @@ class DiveExportService {
       buf.writeln('          <waypoint>');
       buf.writeln('            <divetime>${(durSec / 2).round()}</divetime>');
       buf.writeln(
-          '            <depth>${log.maxDepthM.toStringAsFixed(2)}</depth>');
+          '            <depth>${log.maxDepthM.toStringAsFixed(2)}</depth>',);
       buf.writeln('          </waypoint>');
       buf.writeln('          <waypoint>');
       buf.writeln('            <divetime>${durSec.round()}</divetime>');
@@ -265,7 +265,7 @@ class DiveExportService {
         buf.writeln('          <waypoint>');
         buf.writeln('            <divetime>${s.timeSec.round()}</divetime>');
         buf.writeln(
-            '            <depth>${s.depthM.toStringAsFixed(2)}</depth>');
+            '            <depth>${s.depthM.toStringAsFixed(2)}</depth>',);
         buf.writeln('          </waypoint>');
       }
     }
@@ -274,20 +274,20 @@ class DiveExportService {
     // Post-dive information
     buf.writeln('        <informationafterdive>');
     buf.writeln(
-        '          <greatestdepth>${log.maxDepthM.toStringAsFixed(2)}</greatestdepth>');
+        '          <greatestdepth>${log.maxDepthM.toStringAsFixed(2)}</greatestdepth>',);
     buf.writeln(
-        '          <diveduration>${log.durationMin * 60}</diveduration>');
+        '          <diveduration>${log.durationMin * 60}</diveduration>',);
     if (log.avgDepthM != null) {
       buf.writeln(
-          '          <averagedepth>${log.avgDepthM!.toStringAsFixed(2)}</averagedepth>');
+          '          <averagedepth>${log.avgDepthM!.toStringAsFixed(2)}</averagedepth>',);
     }
     if (log.waterTempBottomC != null) {
       buf.writeln(
-          '          <lowesttemperature>${_celsiusToKelvin(log.waterTempBottomC!)}</lowesttemperature>');
+          '          <lowesttemperature>${_celsiusToKelvin(log.waterTempBottomC!)}</lowesttemperature>',);
     }
     if (log.tankEndBar != null) {
       buf.writeln(
-          '          <tankpressureend>${_barToPa(log.tankEndBar!)}</tankpressureend>');
+          '          <tankpressureend>${_barToPa(log.tankEndBar!)}</tankpressureend>',);
     }
     buf.writeln('        </informationafterdive>');
 

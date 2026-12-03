@@ -49,13 +49,13 @@ class SiteMapPanel extends ConsumerWidget {
       ),
       if (briefing?.entryLat != null && briefing?.entryLng != null)
         _pointMarker(briefing!.entryLat!, briefing.entryLng!, Icons.login,
-            'Entry', const Color(0xFF17706E)),
+            'Entry', const Color(0xFF17706E),),
       if (briefing?.exitLat != null && briefing?.exitLng != null)
         _pointMarker(briefing!.exitLat!, briefing.exitLng!, Icons.logout,
-            'Exit', const Color(0xFF2E6F9E)),
+            'Exit', const Color(0xFF2E6F9E),),
       if (briefing?.mooringLat != null && briefing?.mooringLng != null)
         _pointMarker(briefing!.mooringLat!, briefing.mooringLng!, Icons.anchor,
-            'Mooring', const Color(0xFF9E6B2E)),
+            'Mooring', const Color(0xFF9E6B2E),),
     ];
 
     return ClipRRect(

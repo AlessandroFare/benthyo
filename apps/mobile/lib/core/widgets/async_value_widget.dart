@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,6 +14,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
     this.error,
     this.empty,
     this.isEmpty,
+    this.onRetry,
   });
 
   final AsyncValue<T> value;
@@ -21,6 +23,10 @@ class AsyncValueWidget<T> extends StatelessWidget {
   final Widget Function(Object error, StackTrace stack)? error;
   final Widget? empty;
   final bool Function(T data)? isEmpty;
+
+  /// Shown as a "Try again" action in the default error state. Callers pass a
+  /// provider refresh (e.g. `() => ref.invalidate(p)`).
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -41,23 +47,42 @@ class AsyncValueWidget<T> extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    Icons.error_outline,
+                    Icons.cloud_off_outlined,
                     size: 48,
                     color: Theme.of(context).colorScheme.error,
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Text(
-                    'Something went wrong',
+                    "Couldn't load this",
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
-                    err.toString(),
+                    'Check your connection and try again.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                   ),
+                  // The raw exception helps a developer, never the diver.
+                  if (kDebugMode) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      err.toString(),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ],
+                  if (onRetry != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    OutlinedButton.icon(
+                      onPressed: onRetry,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Try again'),
+                    ),
+                  ],
                 ],
               ),
             ),

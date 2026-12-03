@@ -50,7 +50,7 @@ class _ProfileQrSheet extends ConsumerWidget {
                 Text(
                   'DIVER CARD',
                   style: text.labelMedium?.copyWith(
-                    color: AppColors.ink3,
+                    color: ink3On(context),
                     letterSpacing: 1.2,
                   ),
                 ),

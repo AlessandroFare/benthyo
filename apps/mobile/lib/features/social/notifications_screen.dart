@@ -127,7 +127,7 @@ class _NotificationTile extends ConsumerWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: textTheme.labelSmall
-                            ?.copyWith(color: AppColors.ink3),
+                            ?.copyWith(color: ink3On(context)),
                       ),
                     ),
                   if (item.createdAt != null)
@@ -136,7 +136,7 @@ class _NotificationTile extends ConsumerWidget {
                       child: Text(
                         _ago(item.createdAt!),
                         style:
-                            textTheme.labelSmall?.copyWith(color: AppColors.ink3),
+                            textTheme.labelSmall?.copyWith(color: ink3On(context)),
                       ),
                     ),
                 ],

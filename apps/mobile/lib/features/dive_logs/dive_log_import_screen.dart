@@ -380,7 +380,7 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
                     .map((e) => '.$e')
                     .toSet()
                     .join(' '),
-                style: textTheme.labelSmall?.copyWith(color: AppColors.ink3),
+                style: textTheme.labelSmall?.copyWith(color: ink3On(context)),
               ),
             ],
           ),
@@ -411,7 +411,7 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
           Row(
             children: [
               const Icon(Icons.check_circle_outline,
-                  size: 18, color: AppColors.deep),
+                  size: 18, color: AppColors.deep,),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(

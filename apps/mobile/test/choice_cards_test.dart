@@ -27,7 +27,7 @@ void main() {
         ChoiceCardOption(value: 'strong', label: 'Strong', glyph: BenthyoGlyph.currentStrong),
       ],
       onSelected: (value) => picked = value,
-    )));
+    ),),);
 
     await tester.tap(find.text('STRONG'));
     expect(picked, 'strong');
@@ -49,7 +49,7 @@ void main() {
         glyph: BenthyoGlyph.eye,
         onTap: () => taps++,
       ),
-    ])));
+    ],),),);
 
     expect(find.text('15 m'), findsOneWidget);
     await tester.tap(find.text('VISIBILITY'));

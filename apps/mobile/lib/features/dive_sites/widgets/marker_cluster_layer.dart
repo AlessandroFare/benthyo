@@ -96,7 +96,7 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer> {
     if (cached != null) return cached;
     final groups = <_Group>[
       for (final cell in bucketByWorldCell(_x, _y, zoom,
-          cellSize: widget.cellSize))
+          cellSize: widget.cellSize,))
         _Group.fromMercator(cell.x, cell.y, cell.ids),
     ];
     if (_levels.length >= 3) _levels.remove(_levels.keys.first);
@@ -168,7 +168,7 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer> {
   }
 
   Marker _markerFor(List<ClusterMarker> items, LatLng point,
-      {bool showLabel = false}) {
+      {bool showLabel = false,}) {
     final count = items.length;
     if (count > 1) {
       final size = count >= 200 ? 48.0 : 44.0;

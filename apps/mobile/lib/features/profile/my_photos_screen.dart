@@ -178,9 +178,9 @@ class _MyPhotosScreenState extends ConsumerState<MyPhotosScreen> {
                                       WebHtmlElementStrategy.fallback,
                                   errorBuilder: (_, __, ___) => Container(
                                     color: AppColors.water,
-                                    child: const Icon(
+                                    child: Icon(
                                       Icons.broken_image_outlined,
-                                      color: AppColors.ink3,
+                                      color: ink3On(context),
                                     ),
                                   ),
                                 ),

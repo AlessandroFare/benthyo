@@ -53,7 +53,7 @@ class TripListScreen extends ConsumerWidget {
                               Text(
                                 'DIVE TRIPS',
                                 style: text.labelMedium?.copyWith(
-                                  color: AppColors.ink3,
+                                  color: ink3On(context),
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -61,7 +61,7 @@ class TripListScreen extends ConsumerWidget {
                                 '${trips.length} '
                                 '${trips.length == 1 ? 'trip' : 'trips'} planned',
                                 style: text.titleSmall?.copyWith(
-                                  color: AppColors.ink2,
+                                  color: ink2On(context),
                                 ),
                               ),
                             ],
@@ -292,14 +292,14 @@ class _TripRow extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       dates,
-                      style: text.labelSmall?.copyWith(color: AppColors.ink2),
+                      style: text.labelSmall?.copyWith(color: ink2On(context)),
                     ),
                     if (trip.region != null) ...[
                       const SizedBox(height: 4),
                       Text(
                         trip.region!.toUpperCase(),
                         style: text.labelSmall?.copyWith(
-                          color: AppColors.ink3,
+                          color: ink3On(context),
                           letterSpacing: 1.2,
                         ),
                       ),
@@ -308,7 +308,7 @@ class _TripRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              const Icon(Icons.chevron_right, size: 18, color: AppColors.ink3),
+              Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
             ],
           ),
         ),

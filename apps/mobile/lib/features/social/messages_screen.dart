@@ -61,7 +61,7 @@ final conversationsProvider = FutureProvider<List<BuddyThread>>((ref) async {
       .where((c) => c['operator_id'] == null)
       .map((c) => c['participant_a'] == me.id
           ? c['participant_b'] as String
-          : c['participant_a'] as String)
+          : c['participant_a'] as String,)
       .toSet()
       .toList();
   final operatorIds = conversations

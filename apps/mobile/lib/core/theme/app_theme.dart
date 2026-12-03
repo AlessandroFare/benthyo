@@ -109,6 +109,38 @@ class AppColors {
   }
 }
 
+/// Theme-aware secondary inks. The app started with fixed light-theme tokens;
+/// on a dark surface `ink2` (#42646A) falls to ~2.5:1 and `ink3` to ~4.4:1.
+/// These resolve per theme (including sunlight) so text stays readable in dark.
+@immutable
+class BenthyoInk extends ThemeExtension<BenthyoInk> {
+  const BenthyoInk({required this.ink2, required this.ink3});
+
+  final Color ink2;
+  final Color ink3;
+
+  @override
+  BenthyoInk copyWith({Color? ink2, Color? ink3}) =>
+      BenthyoInk(ink2: ink2 ?? this.ink2, ink3: ink3 ?? this.ink3);
+
+  @override
+  BenthyoInk lerp(ThemeExtension<BenthyoInk>? other, double t) {
+    if (other is! BenthyoInk) return this;
+    return BenthyoInk(
+      ink2: Color.lerp(ink2, other.ink2, t) ?? ink2,
+      ink3: Color.lerp(ink3, other.ink3, t) ?? ink3,
+    );
+  }
+}
+
+/// Secondary text colour for the current theme. Use these instead of the fixed
+/// [AppColors.ink2]/[AppColors.ink3] constants in widgets.
+Color ink2On(BuildContext context) =>
+    Theme.of(context).extension<BenthyoInk>()?.ink2 ?? AppColors.ink2;
+
+Color ink3On(BuildContext context) =>
+    Theme.of(context).extension<BenthyoInk>()?.ink3 ?? AppColors.ink3;
+
 class AppSpacing {
   static const minTapTarget = 48.0;
   static const xxs = 4.0;
@@ -299,6 +331,9 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
+      // ink2/ink3 resolved per theme, so widgets can read them from context
+      // instead of the fixed light tokens (see [BenthyoInk]).
+      extensions: [BenthyoInk(ink2: ink2, ink3: ink3)],
       scaffoldBackgroundColor: ground,
       canvasColor: ground,
       textTheme: textTheme,
@@ -355,7 +390,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          minimumSize: const Size(AppSpacing.minTapTarget, 44),
+          minimumSize: const Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget),
           foregroundColor: textButtonColor,
           textStyle: textTheme.labelLarge,
           shape: RoundedRectangleBorder(
@@ -365,7 +400,7 @@ class AppTheme {
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
-          minimumSize: const Size(44, 44),
+          minimumSize: const Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget),
           foregroundColor: ink,
         ),
       ),

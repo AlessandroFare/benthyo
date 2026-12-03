@@ -720,7 +720,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       _mapController.fitCamera(
                         CameraFit.bounds(
                           bounds: LatLngBounds.fromPoints(
-                              items.map((m) => m.point).toList()),
+                              items.map((m) => m.point).toList(),),
                           padding: const EdgeInsets.all(72),
                           maxZoom: 15,
                         ),
@@ -961,7 +961,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                           colors: [
                             Colors.white,
                             Colors.white,
-                            Colors.transparent
+                            Colors.transparent,
                           ],
                           stops: [0.0, 0.92, 1.0],
                         ).createShader(rect),

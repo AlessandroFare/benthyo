@@ -364,7 +364,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/slots',
-        builder: (context, state) => const SlotBrowserScreen(),
+        builder: (context, state) =>
+            SlotBrowserScreen(siteId: state.uri.queryParameters['siteId']),
       ),
       GoRoute(
         path: '/book/:slotId',
