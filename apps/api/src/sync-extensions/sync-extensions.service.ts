@@ -87,6 +87,7 @@ export class SyncExtensionsService {
     dto: { sighting_id: string; photo_url: string; sha256: string; species_id?: string },
   ) {
     const client = this.supabase.createClient(token);
+    await this.assertOwnSighting(client, userId, dto.sighting_id);
     return assertNoError(
       await client.from('sighting_photo_fingerprints').insert({
         sighting_id: dto.sighting_id,
@@ -96,6 +97,28 @@ export class SyncExtensionsService {
         user_id: userId,
       }),
     );
+  }
+
+  /**
+   * The insert policy only pins `user_id`, so a caller could point a
+   * fingerprint at someone else's sighting and pollute the public
+   * reverse-search. Refuse before the insert.
+   */
+  private async assertOwnSighting(
+    client: ReturnType<SupabaseService['createClient']>,
+    userId: string,
+    sightingId: string,
+  ): Promise<void> {
+    const sighting = assertNoError(
+      await client
+        .from('sightings')
+        .select('id, user_id')
+        .eq('id', sightingId)
+        .maybeSingle(),
+    );
+    if (!sighting || (sighting as { user_id: string }).user_id !== userId) {
+      throw new ForbiddenException('Sighting not found');
+    }
   }
 
   async searchByPhotoHash(sha256: string, userId?: string) {
@@ -142,6 +165,8 @@ export class SyncExtensionsService {
 
     const existing = assertNoError(await updateOwn()) as unknown[] | null;
     if (existing && existing.length > 0) return existing[0];
+
+    await this.assertOwnSighting(client, userId, dto.sighting_id);
 
     const inserted = await client
       .from('sighting_photo_fingerprints')

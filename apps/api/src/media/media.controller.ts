@@ -6,6 +6,7 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+import { timingSafeEqual } from 'node:crypto';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { Throttle } from '@nestjs/throttler';
@@ -36,6 +37,16 @@ export class MediaController {
    * caller's user_id segment before issuing the DeleteObjectCommand.
    * An admin (taxonomy_expert) can delete any key by passing X-Admin-Key.
    */
+  private isAdminKey(provided: string | string[] | undefined): boolean {
+    const expected = process.env['ADMIN_API_KEY'];
+    // No configured key means no admin path. Comparing against an undefined
+    // env would otherwise make a missing header count as a match.
+    if (!expected || typeof provided !== 'string') return false;
+    const a = Buffer.from(provided);
+    const b = Buffer.from(expected);
+    return a.length === b.length && timingSafeEqual(a, b);
+  }
+
   @Delete('objects/:userId/*filename')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({ summary: 'Delete a user-owned R2 object (right-to-erasure)' })
@@ -46,7 +57,7 @@ export class MediaController {
     @Req() req: Request,
     @AccessToken() _token: string,
   ) {
-    const isAdmin = req.headers['x-admin-key'] === process.env['ADMIN_API_KEY'];
+    const isAdmin = this.isAdminKey(req.headers['x-admin-key']);
     return this.mediaService.deleteObject(userId, filename, user.id, isAdmin);
   }
 }

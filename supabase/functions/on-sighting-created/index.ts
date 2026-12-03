@@ -2,9 +2,60 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.47.10";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-cron-secret",
 };
+
+/**
+ * Constant-time string comparison (length mismatch short-circuits, which only
+ * leaks length, not content).
+ */
+function safeEqual(a: string, b: string): boolean {
+  const ab = new TextEncoder().encode(a);
+  const bb = new TextEncoder().encode(b);
+  if (ab.length !== bb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ab.length; i++) diff |= ab[i] ^ bb[i];
+  return diff === 0;
+}
+
+/**
+ * The role claim of a Supabase JWT, if the bearer looks like one. The edge
+ * runtime already verifies the signature (verify_jwt is on by default), so
+ * reading the claim is enough to tell a service-role caller from an anon or
+ * authenticated one.
+ */
+function jwtRole(auth: string): string | null {
+  const token = auth.replace(/^Bearer\s+/i, "");
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const padded = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(padded));
+    return typeof payload.role === "string" ? payload.role : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Only the database webhook may call this. The committed trigger sends the
+ * project's service-role key as a bearer, so accept either that exact key or
+ * (after verify_jwt) a token whose role claim is service_role. A CRON_SHARED_SECRET
+ * header is the third accepted credential.
+ */
+function isAuthorized(req: Request): boolean {
+  const auth = req.headers.get("authorization") ?? "";
+
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (serviceKey && safeEqual(auth, `Bearer ${serviceKey}`)) return true;
+  if (jwtRole(auth) === "service_role") return true;
+
+  const cron = Deno.env.get("CRON_SHARED_SECRET");
+  const provided = req.headers.get("x-cron-secret");
+  return !!cron && !!provided && safeEqual(provided, cron);
+}
 
 interface BadgeRow {
   id: string;
@@ -18,6 +69,13 @@ interface BadgeRow {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
+  }
+
+  if (!isAuthorized(req)) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 
   try {

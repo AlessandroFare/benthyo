@@ -1,4 +1,5 @@
 import { Body, Controller, Headers, Post, UnauthorizedException } from '@nestjs/common';
+import { timingSafeEqual } from 'node:crypto';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '../common/decorators/public.decorator';
 import { SendEmailDto, SendTemplateEmailDto } from './dto/notification.dto';
@@ -11,7 +12,12 @@ export class NotificationsController {
 
   private assertInternalKey(key: string | undefined): void {
     const expected = process.env['INTERNAL_API_KEY'] ?? '';
-    if (!expected || key !== expected) {
+    if (!expected || typeof key !== 'string') {
+      throw new UnauthorizedException('Invalid internal API key');
+    }
+    const a = Buffer.from(key);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
       throw new UnauthorizedException('Invalid internal API key');
     }
   }

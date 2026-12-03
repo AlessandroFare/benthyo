@@ -170,11 +170,12 @@ export class SpeciesService {
     );
   }
 
-  async identify(dto: IdentifySpeciesDto): Promise<InatIdentification[]> {
-    // SSRF guard (H-1). We only allow URLs on our own public media hosts.
-    // The previous implementation forwarded arbitrary client-supplied URLs
-    // to iNaturalist's /identifications endpoint, which performed a
-    // server-side fetch — a classic SSRF chain.
+  /**
+   * SSRF guard (H-1). Only URLs on our own public media hosts may be handed to
+   * a provider that fetches them server-side. Shared by every vision path so a
+   * new one cannot quietly skip it.
+   */
+  private assertAllowedImageUrl(imageUrl: string): void {
     const supabaseUrl = process.env['SUPABASE_URL'];
     const allowedPrefixes = [
       process.env['R2_PUBLIC_URL'],
@@ -186,14 +187,14 @@ export class SpeciesService {
       'http://localhost:54321',
     ].filter(Boolean) as string[];
 
-    const isAllowed = allowedPrefixes.some(
-      (prefix) => dto.image_url.startsWith(prefix),
-    );
+    const isAllowed = allowedPrefixes.some((prefix) => imageUrl.startsWith(prefix));
     if (!isAllowed) {
-      throw new BadRequestException(
-        'image_url must be hosted on Benthyo storage',
-      );
+      throw new BadRequestException('image_url must be hosted on Benthyo storage');
     }
+  }
+
+  async identify(dto: IdentifySpeciesDto): Promise<InatIdentification[]> {
+    this.assertAllowedImageUrl(dto.image_url);
 
     const imageHash = createHash('sha256').update(dto.image_url).digest('hex');
     const admin = this.supabase.serviceRole();
@@ -275,6 +276,8 @@ export class SpeciesService {
    * it can assemble so the diver still gets an answer.
    */
   async identifyAi(dto: IdentifySpeciesDto): Promise<AiIdentifyResult> {
+    // The Groq vision call fetches the URL too; guard before anything egresses.
+    this.assertAllowedImageUrl(dto.image_url);
     const [inatSettled, aiSettled] = await Promise.allSettled([
       this.identify(dto),
       this.aiVision.identify(dto.image_url),

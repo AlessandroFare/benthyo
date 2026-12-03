@@ -7,6 +7,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Public } from '../common/decorators/public.decorator';
 import { StripeService } from './stripe.service';
 import { Request } from 'express';
@@ -33,6 +34,7 @@ export class StripeWebhookController {
   @Public()
   @Post('stripe/webhook')
   @HttpCode(200)
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
   @ApiOperation({ summary: 'Stripe webhook receiver' })
   async webhook(
     @Req() req: RawBodyRequest<Request>,

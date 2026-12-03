@@ -40,8 +40,14 @@ async function bootstrap(): Promise<void> {
   // its own inline scripts.
   const expressApp = app.getHttpAdapter().getInstance() as {
     disable(setting: string): void;
+    set(setting: string, value: unknown): void;
   };
   expressApp.disable('x-powered-by');
+  // Render terminates TLS and forwards the real client IP in X-Forwarded-For.
+  // Without this the throttler sees the proxy's IP for every request, so one
+  // busy client rate-limits the whole API (including Stripe webhooks) and the
+  // waiver IP evidence records the proxy for every signer.
+  expressApp.set('trust proxy', 1);
   app.use((_req: IncomingMessage, res: ServerResponse, next: () => void) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');

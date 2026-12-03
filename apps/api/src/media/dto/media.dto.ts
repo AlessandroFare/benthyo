@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class PresignedUploadDto {
   @ApiProperty({ example: 'sightings' })
@@ -15,7 +16,11 @@ export class PresignedUploadDto {
   @IsString()
   content_type!: string;
 
-  @ApiPropertyOptional({ default: 300 })
+  @ApiPropertyOptional({ default: 300, maximum: 600 })
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(60)
+  @Max(600)
   expires_in?: number;
 }

@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
+import { Controller, Delete, Get, Param, Post, Query, UseGuards, BadRequestException } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -8,8 +8,20 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser, AccessToken } from '../common/decorators/current-user.decorator';
 import { AuthUser } from '../common/types/auth-user.interface';
+import { AppAdminGuard } from '../common/guards/app-admin.guard';
 import { SupabaseService } from '../database/supabase.service';
 import { assertNoError } from '../common/utils/supabase-error.util';
+
+/** Tables the purge routes may touch. Everything else is refused before the
+ *  service-role client sees it. */
+const PURGEABLE_TABLES = [
+  'dive_sites',
+  'species',
+  'operators',
+  'sightings',
+  'dive_logs',
+  'users',
+];
 
 /**
  * Admin / owner soft-delete + restore + list.
@@ -23,11 +35,14 @@ import { assertNoError } from '../common/utils/supabase-error.util';
  *
  * The RLS policies on the underlying tables will not let the caller's
  * JWT touch deleted_at, so all writes go through the SECURITY DEFINER
- * functions defined in migration 033.
+ * functions defined in migration 033. The hard-delete and moderation
+ * routes run with the service role, so the whole controller is gated by
+ * `AppAdminGuard` (`is_app_admin()`).
  */
 @ApiTags('admin')
 @ApiBearerAuth()
 @Controller('admin')
+@UseGuards(AppAdminGuard)
 @Throttle({ default: { limit: 20, ttl: 60_000 } })
 export class AdminController {
   constructor(private readonly supabase: SupabaseService) {}
@@ -93,6 +108,9 @@ export class AdminController {
     @Param('table') table: string,
     @Param('id') id: string,
   ) {
+    if (!PURGEABLE_TABLES.includes(table)) {
+      throw new BadRequestException(`Cannot purge ${table}`);
+    }
     const admin = this.supabase.serviceRole();
     const { error } = await admin
       .from(table)

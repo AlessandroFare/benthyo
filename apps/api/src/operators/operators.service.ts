@@ -782,7 +782,11 @@ export class OperatorsService {
     const admin = this.supabase.serviceRole();
 
     // A centre may only write into the logbook of someone who actually dived
-    // with it, or already appears in its customer list.
+    // with it, or already appears in its customer list. A booking is the direct
+    // proof; otherwise the diver must already have a logged dive at one of the
+    // centre's sites (the same definition `operator_customers` uses). Without
+    // either, any centre could write a "verified" dive into any user's logbook
+    // just by naming one of its own sites.
     const booking = assertNoError(
       await admin
         .from('bookings')
@@ -792,6 +796,30 @@ export class OperatorsService {
         .limit(1)
         .maybeSingle(),
     );
+
+    let isCustomer = !!booking;
+    if (!isCustomer) {
+      const sites = assertNoError(
+        await admin
+          .from('operator_dive_sites')
+          .select('dive_site_id')
+          .eq('operator_id', operatorId),
+      ) as Array<{ dive_site_id: string }> | null;
+      const siteIds = (sites ?? []).map((s) => s.dive_site_id);
+      if (siteIds.length > 0) {
+        const prior = assertNoError(
+          await admin
+            .from('dive_logs')
+            .select('id')
+            .eq('user_id', customerId)
+            .in('dive_site_id', siteIds)
+            .limit(1)
+            .maybeSingle(),
+        );
+        isCustomer = !!prior;
+      }
+    }
+
     const linkedSite = dto.dive_site_id
       ? assertNoError(
           await admin
@@ -802,7 +830,7 @@ export class OperatorsService {
             .maybeSingle(),
         )
       : { dive_site_id: dto.dive_site_id };
-    if (!booking && !dto.dive_site_id) {
+    if (!isCustomer) {
       throw new NotFoundException('This diver has no booking with you');
     }
     if (dto.dive_site_id && !linkedSite) {

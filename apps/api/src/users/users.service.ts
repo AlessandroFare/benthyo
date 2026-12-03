@@ -37,10 +37,17 @@ export class UsersService {
       ? this.supabase.createClient(token)
       : this.supabase.anonClient();
 
+    // Public projection: never `select('*')` here. The row carries internal
+    // flags (taxonomy_expert, notification opt-ins, medical/insurance expiry,
+    // deleted_*) that a public profile endpoint must not expose, and any new
+    // column would leak by default.
     const profile = assertNoError(
       await client
         .from('users')
-        .select('*')
+        .select(
+          'id, username, full_name, avatar_url, bio, certification_level, ' +
+            'certification_agency, total_dives, public_logbook, created_at',
+        )
         .eq('username', username)
         .maybeSingle(),
     );
@@ -49,7 +56,7 @@ export class UsersService {
       throw new NotFoundException(`User "${username}" not found`);
     }
 
-    return profile as UserProfile;
+    return profile as unknown as UserProfile;
   }
 
   async getLifeList(token: string, userId: string): Promise<UserLifeList[]> {
