@@ -19,14 +19,17 @@ import 'species_providers.dart';
 String? _imageCredit(Species species) {
   final author = (species.imageAttribution ?? '').trim();
   final license = (species.imageLicense ?? '').trim();
+  final noun = species.imageSource == 'wikimedia_illustration'
+      ? 'Illustration'
+      : 'Photo';
   if (author.isEmpty && license.isEmpty) return null;
   if (author.isEmpty) return license;
   final squash = (String s) =>
       s.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
   if (license.isEmpty || squash(author).contains(squash(license))) {
-    return 'Photo: $author';
+    return '$noun: $author';
   }
-  return 'Photo: $author · $license';
+  return '$noun: $author · $license';
 }
 
 class SpeciesDetailScreen extends ConsumerWidget {

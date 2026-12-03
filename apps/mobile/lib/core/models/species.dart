@@ -25,6 +25,7 @@ class Species {
     this.imageUrl,
     this.imageLicense,
     this.imageAttribution,
+    this.imageSource,
     required this.metadata,
     this.critterGroupName,
     required this.createdAt,
@@ -56,6 +57,10 @@ class Species {
   /// the licence requires naming the author, so it is shown under the image.
   final String? imageLicense;
   final String? imageAttribution;
+
+  /// Where [imageUrl] came from. `wikimedia_illustration` means a drawing
+  /// stands in for a missing photograph, so the credit must not call it a photo.
+  final String? imageSource;
   final Map<String, dynamic> metadata;
 
   /// Curated marine-life group name (e.g. "Sharks"), read from the embedded
@@ -98,6 +103,7 @@ class Species {
         imageUrl: json['image_url'] as String?,
         imageLicense: json['image_license'] as String?,
         imageAttribution: json['image_attribution'] as String?,
+        imageSource: json['image_source'] as String?,
         metadata: parseMetadata(json['metadata']),
         critterGroupName:
             (json['critter_groups'] as Map<String, dynamic>?)?['name'] as String?,

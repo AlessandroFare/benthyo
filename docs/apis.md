@@ -280,6 +280,15 @@ data export, not the app itself).
 `etl/wikivoyage/index.ts` (`WIKIVOYAGE_API_URL`, `WIKIVOYAGE_MAX_PAGES`),
 `etl/species-photos/index.mjs` (Commons categories, `COMMONS_API_URL`).
 
+The photo ETL reads `Category:<binomial>` only (not full-text search), mirrors
+the file into our Storage bucket and refuses maps, museum labels, scanned book
+pages, comparative plates (three or more taxa named in the caption) and NC/ND
+licences. A photograph always beats a drawing; with `--illustration` a drawing
+is accepted as a stand-in when the category holds no photo, named after the
+taxon (or its synonym) in the caption. Those rows carry
+`image_source = wikimedia_illustration` so the app credits them as
+"Illustration:" instead of "Photo:".
+
 **Documented limits.** WDQS: hard 60 s per query, one client ≤60 s of processing
 per 60 s, ≤30 error queries/min, anonymous ≈4 qps / ≤240 req/min, 429 carries
 `Retry-After`, a missing/generic User-Agent gets blocked. POST for long queries.

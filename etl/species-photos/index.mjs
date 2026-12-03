@@ -16,6 +16,12 @@
 //   node etl/species-photos/index.mjs --recheck         # re-score rows already filled
 //   node etl/species-photos/index.mjs --ids bad.json    # re-pick a fixed list of ids
 //   node etl/species-photos/index.mjs --existing        # move upload.wikimedia.org links
+//   node etl/species-photos/index.mjs --illustration     # no photo? accept a drawing
+//
+// Without --illustration a drawing, a plate or a book scan is never used. With
+// it, a drawing is accepted only when the category holds no photograph at all,
+// it is stored with image_source = wikimedia_illustration, and the app credits
+// it as an illustration.
 //
 // Rows that yield no usable file are appended to miss.csv and skipped next time;
 // delete a line there to retry it.
@@ -38,6 +44,10 @@ const DELAY_MS = Number(opt('delay', 450));
 const RECHECK = flag('recheck');
 // Re-pick a fixed list: --ids path/to/ids.json (a JSON array of species ids).
 const IDS = opt('ids', '') ? JSON.parse(fs.readFileSync(opt('ids', ''), 'utf8')) : null;
+// Accept an illustration of the taxon when no photograph exists. Ignoring the
+// skip list is the point: those rows were skipped precisely because the only
+// files were drawings.
+const ILLUSTRATIONS = flag('illustration');
 const BUCKET = 'species-media';
 const UA = 'BenthyoETL/1.0 (https://benthyo.com; contact@benthyo.com)';
 const MISS_FILE = path.join(process.cwd(), 'etl', 'species-photos', 'miss.csv');
@@ -71,24 +81,35 @@ function normaliseLicence(raw) {
 }
 
 // ---- junk filter -----------------------------------------------------------
-// Never usable: a map, an engraving, a diagram or a museum label sheet is not a
-// photo of the animal. Rejecting outright beats a fallback tier nobody can see.
-// FMIB/BHL/PZSL are scanned books (engravings), not specimen photographs, so
-// they belong here and not in SPECIMEN. "plate"/"drawing"/"pzsl" match as
-// prefixes because the files are named "PZSL1848PlateMollusca1" and
-// "Mactra_solidissima_(8_drawings)".
+// Never usable: a map, a diagram or a museum label sheet is not the animal at
+// all, illustration or not.
+// A drawing or a plate is a different case: rejected for a photograph slot,
+// accepted by --illustration when the category has no photo.
+// `\b` does not fire next to an underscore, and Commons filenames are full of
+// them ("..._Figure_8.png", "..._orig_0023"), so every rule anchors with
+// `(?<![a-z])term(?![a-z])`: it still refuses "Maprounea" but accepts "_map_".
 const JUNK =
-  /\b(map|distribution|range map|fossil|extinct|skeleton|skull|stamp|logo|coa|diagram|sketch|engraving|lithograph|etching|tab|fig|figs|figure|figures|chart|label|labels|jar|slide|micrograph|silhouette|taxidermy)\b|\bpl-?\d|plates?|drawings?|illustrations?|pzsl|fmib|bhl|planches?|atlas|orig[ _]\d|\btaf/i;
+  /(?<![a-z])(map|distribution|range map|fossil|extinct|skeleton|skull|stamp|logo|coa|diagram|silhouette|taxidermy|label|labels|jar|slide|micrograph|chart)(?![a-z])/i;
+// Drawn, not photographed. FMIB/BHL/PZSL are scanned books; "plate" and
+// "drawing" match as prefixes because the files are named
+// "PZSL1848PlateMollusca1" and "Mactra_solidissima_(8_drawings)".
+const DRAWN =
+  /(?<![a-z])(sketch|engraving|lithograph|etching|tab|fig|figs|figure|figures|print|iconographia)(?![a-z])|(?<![a-z])pl-?\d|(?<![a-z])plates?|(?<![a-z])drawings?|(?<![a-z])illustrations?|pzsl|fmib|bhl|(?<![a-z])planches?|(?<![a-z])atlas|(?<![a-z])orig[ _]\d|(?<![a-z])taf/i;
+// A page of a book, not a plate on its own: caption text everywhere, and it
+// reads as a document rather than a picture of the animal. Refused even when
+// the file also carries a plate number ("Page 199, Pfeffer (1912)").
+const PAGE_SCAN =
+  /\(pages? \d+[^)]*\)|pages from|internet archive|(?<![a-z])page[ _]\d|(?<![a-z])orig[ _]\d/i;
 // A real record of the taxon, but photographed as a museum specimen. Used only
 // when the category has nothing living; tagged "specimen fallback" in the log.
 // shortcut: a Naturalis scan can be the label card instead of the shell; there
 // is no text signal that separates the two, so ~4% of specimens are label
 // photos. Upgrade when a vision pass or an OCR check is affordable.
-const SPECIMEN = /\b(shell|specimen|museum|naturalis|rmnh|usnm|mcz|preserved|collection|holotype|syntype|lectotype|herbarium|ethanol)\b/i;
+const SPECIMEN = /(?<![a-z])(shell|specimen|museum|naturalis|rmnh|usnm|mcz|preserved|collection|holotype|syntype|lectotype|herbarium|ethanol)(?![a-z])/i;
 // Also second tier, but matched on the file's own text only: a category such as
 // "Cuisine of Isla Margarita" is an auto-tag that also sits on good studio
 // photos of the animal, so it must not disqualify them.
-const SCENE = /\b(fisherman|fishermen|pescador|fishing|fishery|catch|landed|dead|market|seafood|cuisine|dish|cooked|fried|grilled|eaten|eating|food|preparing|preparando|aquarium|aquaria|captive|harvest|farmed|held in a hand)\b/i;
+const SCENE = /(?<![a-z])(fisherman|fishermen|pescador|fishing|fishery|catch|landed|dead|market|seafood|cuisine|dish|cooked|fried|grilled|eaten|eating|food|preparing|preparando|aquarium|aquaria|captive|harvest|farmed|held in a hand)(?![a-z])/i;
 // Scientific plates are almost always 19th century; a title carrying such a
 // year is an illustration even when no other marker is present.
 const PLATE_YEAR = /\b1[5-9]\d{2}\b/;
@@ -118,6 +139,35 @@ async function api(params) {
   throw new Error('commons 429 after 3 tries');
 }
 
+// Commons italicises scientific names. A caption carrying three or more of
+// them is a comparative figure or a whole-plate key, not a portrait of one
+// animal: the taxon is merely one line in a list. Two are fine (the taxon and
+// its synonym, "Gammarella fucicola syn. Pherusa fucicola").
+const italicTaxa = (html) =>
+  new Set(
+    (String(html || '').match(/<i>\s*([A-Z][a-z]{2,}(?: [a-z]{2,})?)\s*<\/i>/g) || [])
+      .map((s) => s.replace(/<\/?i>/g, '').trim().toLowerCase()),
+  );
+// Many plates skip the italics ("Hyoid elements of <b>Olympicetus thalassodon</b>
+// ... (E) Phocoenoides dalli"), so count plain "Genus species" pairs too. The
+// stop list is what keeps ordinary prose ("Dorsal views", "Mollusc shell") out.
+const NOT_EPITHET = new Set([
+  'elements', 'views', 'view', 'side', 'below', 'above', 'joints', 'species', 'nov', 'from', 'with',
+  'without', 'plate', 'plates', 'figure', 'figures', 'photographs', 'photograph', 'closeup', 'right',
+  'left', 'dorsal', 'ventral', 'anterior', 'posterior', 'lateral', 'adult', 'juvenile', 'male', 'female',
+  'specimen', 'specimens', 'record', 'records', 'distribution', 'habitat', 'map', 'maps', 'shell', 'shells',
+  'museum', 'naturalis', 'collection', 'collections', 'university', 'amsterdam', 'print', 'iconographia',
+  'zoologica', 'special', 'biodiversity', 'center', 'centre', 'island', 'coast', 'region', 'station',
+  'year', 'authors', 'title', 'subject', 'three', 'four', 'five', 'type', 'spp',
+]);
+const textTaxa = (text) => {
+  const out = new Set();
+  for (const m of String(text || '').matchAll(/(?<![A-Za-z])([A-Z][a-z]{2,}) ([a-z]{4,})(?![A-Za-z])/g)) {
+    if (!NOT_EPITHET.has(m[2])) out.add(`${m[1]} ${m[2]}`.toLowerCase());
+  }
+  return out;
+};
+
 function scoreFile(info, binomial) {
   const meta = info.extmetadata || {};
   const cats = stripHtml(meta.Categories?.value);
@@ -127,14 +177,25 @@ function scoreFile(info, binomial) {
   const text = `${title} ${object} ${desc}`;
 
   if (JUNK.test(`${cats} ${text}`)) return null;
+  if (PAGE_SCAN.test(`${cats} ${text}`)) return null;
+  const descHtml = meta.ImageDescription?.value;
+  const taxa = new Set([...italicTaxa(descHtml), ...textTaxa(stripHtml(descHtml))]);
+  if (taxa.size >= 3) return null;
+  const drawn = DRAWN.test(`${cats} ${text}`);
+  if (drawn && (!ILLUSTRATIONS || PAGE_SCAN.test(`${cats} ${text}`))) return null;
+  // A plate named "Plate XII (Author, 1899)" tells us nothing about which
+  // animal it shows, and a paper figure can sit in the wrong category: the
+  // drawing must name the taxon somewhere before we will show it.
+  if (drawn && !text.toLowerCase().includes(binomial.toLowerCase())) return null;
   const fallback =
-    SPECIMEN.test(`${cats} ${title} ${object} ${desc}`) ||
-    SCENE.test(`${title} ${object} ${desc}`) ||
+    SPECIMEN.test(`${cats} ${title} ${object}`) ||
+    SCENE.test(`${title} ${object}`) ||
     PLATE_YEAR.test(title);
 
   const assessment = stripHtml(meta.Assessments?.value);
   let score = 0;
   if (/\b(featured|quality|valued)\b/i.test(assessment)) score += 50;
+  // An engraving carries no reef, so the underwater bonus would be noise.
   if (/\b(underwater|marine life|in situ|scuba)\b/i.test(cats)) score += 25;
   // A file named after the taxon is nearly always a portrait of it; a scene
   // that merely happens to sit in the category (a fisherman, a market) is not.
@@ -143,8 +204,9 @@ function scoreFile(info, binomial) {
   if (ratio >= 1.2 && ratio <= 1.85 && info.width >= 1000) score += 15;
   if (/^(cc0|pd)/i.test(normaliseLicence(stripHtml(meta.LicenseShortName?.value)) || '')) score += 10;
   if (fallback) score -= 100;
+  if (drawn) score -= 60;
   if (/^image\/(jpeg|webp)$/.test(info.mime)) score += 5;
-  return { score, fallback };
+  return { score, fallback, drawn };
 }
 
 async function pickFromCommons(scientificName) {
@@ -167,21 +229,26 @@ async function pickFromCommons(scientificName) {
 
   let living = null;
   let specimen = null;
+  let drawnFile = null;
   for (const page of pages) {
     const info = page.imageinfo?.[0];
     if (!info) continue;
-    if (!/^image\/(jpeg|png|webp)$/.test(info.mime || '')) continue;
+    // A TIFF is fine for an illustration: the API hands back a JPEG thumb and
+    // that is what gets mirrored, never the original.
+    if (!/^image\/(jpeg|png|webp)$/.test(info.mime || '') && !(ILLUSTRATIONS && /^image\/tiff$/.test(info.mime || ''))) continue;
     if (info.width < 600 || info.height < 400) continue;
     const licence = normaliseLicence(stripHtml(info.extmetadata?.LicenseShortName?.value));
     if (!licence) continue;
     const scored = scoreFile(info, binomial);
     if (scored === null) continue;
     const candidate = { score: scored.score, licence, info, specimen: scored.fallback };
-    const slot = scored.fallback ? 'specimen' : 'living';
+    const slot = scored.fallback ? 'specimen' : scored.drawn ? 'drawn' : 'living';
     if (slot === 'living' && (!living || candidate.score > living.score)) living = candidate;
     if (slot === 'specimen' && (!specimen || candidate.score > specimen.score)) specimen = candidate;
+    if (slot === 'drawn' && (!drawnFile || candidate.score > drawnFile.score)) drawnFile = candidate;
   }
-  const best = living || specimen;
+  // A photograph always wins; the drawing is the stand-in for when there is none.
+  const best = living || specimen || drawnFile;
   if (!best) return null;
   // Museum files often carry the taxon author in Artist ("Linnaeus, 1767"),
   // which reads as nonsense under the photo; CC0/PD need no credit anyway.
@@ -199,7 +266,10 @@ async function pickFromCommons(scientificName) {
     title: best.info.descriptionurl ? decodeURIComponent(best.info.descriptionurl.split('/wiki/')[1] || '') : '',
     score: best.score,
     specimen: best.specimen,
-    source: `commons category${best.specimen ? ' (specimen fallback)' : ''}`,
+    illustration: !best.specimen && best.info === drawnFile?.info,
+    source: !best.specimen && best.info === drawnFile?.info
+      ? 'commons illustration'
+      : `commons category${best.specimen ? ' (specimen fallback)' : ''}`,
   };
 }
 
@@ -230,18 +300,22 @@ async function mirror(speciesId, pick) {
     await sleep(2000 * (i + 1));
   }
   if (!img.ok) throw new Error(`download ${img.status}`);
+  // Use what the server actually sent: a TIFF source arrives as a JPEG thumb,
+  // and the bucket only accepts jpeg, png and webp.
+  const got = (img.headers.get('content-type') || '').split(';')[0];
+  const served = /^image\/(jpeg|png|webp)$/.test(got) ? got : 'image/jpeg';
   const bytes = Buffer.from(await img.arrayBuffer());
   if (bytes.length < 5000) throw new Error(`tiny ${bytes.length}b`);
   // The source is part of the name so a replaced photo gets a new URL instead
   // of being hidden behind a one-year cache at the old one.
   const tag = crypto.createHash('md5').update(pick.thumbUrl).digest('hex').slice(0, 6);
-  const objectPath = `${speciesId}-${tag}.${extFor(pick.mime)}`;
+  const objectPath = `${speciesId}-${tag}.${extFor(served)}`;
   const up = await fetch(`${SB}/storage/v1/object/${BUCKET}/${objectPath}`, {
     method: 'POST',
     headers: {
       apikey: KEY,
       Authorization: `Bearer ${KEY}`,
-      'content-type': pick.mime,
+      'content-type': served,
       'cache-control': '31536000',
       'x-upsert': 'true',
     },
@@ -344,13 +418,15 @@ if (IDS) {
     targets.push(...page);
   }
 } else {
-  const where = RECHECK ? 'image_source=eq.wikimedia_commons' : 'image_url=is.null';
+  const where = RECHECK
+    ? 'image_source=in.(wikimedia_commons,wikimedia_illustration)'
+    : 'image_url=is.null';
   for (let off = OFFSET; targets.length < LIMIT; off += 500) {
     const page = await (await fetch(
       `${SB}/rest/v1/species?select=id,scientific_name,class_name&${where}&deleted_at=is.null&order=id&limit=${Math.min(500, LIMIT - targets.length)}&offset=${off}`,
       { headers: REST },
     )).json();
-    targets.push(...page.filter((t) => !skip.has(t.id)));
+    targets.push(...page.filter((t) => ILLUSTRATIONS || !skip.has(t.id)));
     if (page.length < 500) break;
   }
 }
@@ -393,7 +469,7 @@ async function worker() {
         await patch(t.id, {
           image_url: url,
           image_license: pick.licence,
-          image_source: 'wikimedia_commons',
+          image_source: pick.illustration ? 'wikimedia_illustration' : 'wikimedia_commons',
           // CC0/PD often has no author; never invent a copyright holder.
           image_attribution: pick.artist
             ? `© ${pick.artist} / Wikimedia Commons (${pick.licence})`
@@ -408,7 +484,7 @@ async function worker() {
     }
     hits.push({ ...t, pick, url });
     console.log(
-      `${String(++done).padStart(4)}/${targets.length} ${pick.specimen ? 'SPEC' : 'live'} ${pick.licence.padEnd(12)} ${t.scientific_name.padEnd(30)} ${pick.width}x${pick.height} ${path.basename(pick.title || '')}`.slice(0, 180),
+      `${String(++done).padStart(4)}/${targets.length} ${pick.illustration ? 'ILLU' : pick.specimen ? 'SPEC' : 'live'} ${pick.licence.padEnd(12)} ${t.scientific_name.padEnd(30)} ${pick.width}x${pick.height} ${path.basename(pick.title || '')}`.slice(0, 180),
     );
     await sleep(DELAY_MS);
   }
@@ -425,9 +501,12 @@ if (RECHECK) console.log('dropped (only a plate or label sheet):', cleared);
 const dir = path.join(process.cwd(), 'etl', 'species-photos');
 fs.mkdirSync(dir, { recursive: true });
 if (!DRY && misses.length) {
+  // --illustration re-reads rows that are already on the skip list, so only
+  // append the ones that are new.
+  const fresh = misses.filter((m) => !skip.has(m.id));
   const header = fs.existsSync(MISS_FILE) ? '' : 'species_id,scientific_name,class_name\n';
-  const lines = misses.map((m) => `${m.id},"${m.scientific_name.replace(/"/g, '""')}",${m.class_name || ''}`);
-  fs.appendFileSync(MISS_FILE, header + lines.join('\n') + '\n');
+  const lines = fresh.map((m) => `${m.id},"${m.scientific_name.replace(/"/g, '""')}",${m.class_name || ''}`);
+  if (fresh.length) fs.appendFileSync(MISS_FILE, header + lines.join('\n') + '\n');
 }
 fs.writeFileSync(path.join(dir, 'last-run.json'), JSON.stringify({ dry: DRY, hits, misses: misses.map((m) => m.scientific_name) }, null, 1));
 console.log('wrote etl/species-photos/last-run.json');
