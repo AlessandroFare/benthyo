@@ -171,6 +171,7 @@ The app is meant to take money (Stripe), so "free to use" is not the test;
 | Esri World Street Map / World Imagery tiles | Esri Master Agreement | ✅ display only | display (mobile) |
 | **FishBase (parquet)** | **CC BY-NC 4.0** | ❌ **non-commercial** | **no — never run (0 rows)** |
 | **Open-Meteo free API** | free tier = non-commercial | ❌ **subscriptions/ads need the paid plan** | **yes (sea state)** |
+| Copernicus Marine (KD490, Med L4 gap-free 1 km) | Copernicus Marine licence / CC BY 4.0 | ✅ free, commercial allowed, attribution + DOI | no — probed 2026-12-03, not adopted (see below) |
 | iNaturalist | per observation/photo, CC0–CC-BY-NC | ⚠️ must filter `license_code` | yes |
 | Apify → Google Maps | Google ToS + Apify pay-per-result | ⚠️ scraped third-party content | yes (316 unclaimed operators) |
 | Tavily (species text) | no storage/redistribution grant found | ⚠️ treat as unverified | yes (species descriptions) |
@@ -179,6 +180,21 @@ Three real exposures: **Open-Meteo is the only source of sea state in the app** 
 its free tier forbids commercial use; **FishBase is NC** and its ETL is one
 command away from running; **Tavily** grants no right to store the text we already
 put into species descriptions. All three need a decision before launch, not after.
+
+**Copernicus Marine — probed, not adopted (2026-12-03).** The path works with no
+account: the ARCO Zarr store on `s3.waw3-1.cloudferro.com` is public, and reading a
+blosc/lz4 chunk gives `KD490` for any Mediterranean point. The L4 gap-free 1 km
+daily product (`OCEANCOLOUR_MED_BGC_L4_NRT_009_142`, dataset
+`cmems_obs-oc_med_bgc-transp_nrt_l4-gapfree-multi-1km_P1D-m`, DOI
+`10.48670/moi-00298`) returned a Secchi estimate of 14–17 m (Portofino), 30–35 m
+(Ustica) and 34–42 m (Gozo) in late November 2026. It is not shipped because the
+app has **no ground truth**: the 18 `dive_logs.visibility_m` rows in production are
+the demo seed (a linear 10→24 m sequence), and the only real row (Ustica,
+2026-12-01, 15 m) is half the satellite estimate. Without 50+ real rows across
+several sites the correction cannot be fitted, and a 2× error is worse than no
+number. Attribution if it is ever shipped: `Generated using E.U. Copernicus Marine
+Service Information` plus the product DOI, and an explicit "estimate" label —
+Secchi is not a diver's horizontal visibility. Probe: `etl/probe-cmems-kd490.py`.
 
 ---
 
