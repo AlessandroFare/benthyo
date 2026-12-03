@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 
@@ -13,12 +14,15 @@ Future<T?> showWheelPickerSheet<T>({
   var selectedIndex = values.indexOf(initialValue);
   if (selectedIndex < 0) selectedIndex = 0;
   final scheme = Theme.of(context).colorScheme;
+  final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
   return showModalBottomSheet<T>(
     context: context,
     backgroundColor: scheme.surfaceContainerHighest,
     isScrollControlled: true,
     showDragHandle: true,
+    sheetAnimationStyle:
+        reduceMotion ? AnimationStyle.noAnimation : null,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
         top: Radius.circular(AppRadius.lg),
@@ -84,8 +88,12 @@ Future<T?> showWheelPickerSheet<T>({
                       itemExtent: 64,
                       perspective: 0.003,
                       diameterRatio: 1.4,
-                      onSelectedItemChanged: (index) =>
-                          setState(() => selectedIndex = index),
+                      // A tick per detent: the wheel is read with one thumb on
+                      // a boat, where the text under it is not always visible.
+                      onSelectedItemChanged: (index) {
+                        HapticFeedback.selectionClick();
+                        setState(() => selectedIndex = index);
+                      },
                       controller: FixedExtentScrollController(
                         initialItem: selectedIndex,
                       ),
@@ -126,12 +134,15 @@ Future<T?> showOptionSheet<T>({
   T? selected,
 }) {
   final scheme = Theme.of(context).colorScheme;
+  final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
   return showModalBottomSheet<T>(
     context: context,
     backgroundColor: scheme.surfaceContainerHighest,
     isScrollControlled: true,
     showDragHandle: true,
+    sheetAnimationStyle:
+        reduceMotion ? AnimationStyle.noAnimation : null,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
         top: Radius.circular(AppRadius.lg),
