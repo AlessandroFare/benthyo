@@ -9,8 +9,12 @@ import { ToastProvider } from "@/components/shared/Toast";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageSkeleton } from "@/components/shared/LoadingSkeleton";
 import { useOperator } from "@/hooks/useOperator";
+import { useIsModerator } from "@/hooks/useIsModerator";
 import { ApiClientError } from "@/lib/api-client";
 import { OperatorOnboarding } from "@/components/onboarding/OperatorOnboarding";
+
+/** Pages a moderator can use without owning a centre. */
+const MODERATION_PATHS = ["/listing-claims", "/corrections", "/site-suggestions"];
 
 interface DashboardLayoutProps {
   user: AuthUser | null;
@@ -29,6 +33,13 @@ export function DashboardLayout({ user }: DashboardLayoutProps) {
   // other error (offline, 5xx) is a real failure, so it keeps the Retry.
   const noOperator =
     operator.error instanceof ApiClientError && operator.error.statusCode === 404;
+
+  // A moderator reviews claims/corrections without owning a centre, so those
+  // few pages stay reachable; everything else still offers the onboarding.
+  const isModerator = useIsModerator(user?.id);
+  const onModerationRoute = MODERATION_PATHS.some((p) =>
+    location.pathname.startsWith(p),
+  );
 
   return (
     <ToastProvider>
@@ -49,7 +60,11 @@ export function DashboardLayout({ user }: DashboardLayoutProps) {
             >
               {operator.isError ? (
                 noOperator ? (
-                  <OperatorOnboarding user={user} />
+                  isModerator.data && onModerationRoute ? (
+                    <Outlet />
+                  ) : (
+                    <OperatorOnboarding user={user} isModerator={isModerator.data} />
+                  )
                 ) : (
                   <EmptyState
                     icon={Anchor}

@@ -42,7 +42,13 @@ function slugify(value: string): string {
     .slice(0, 60);
 }
 
-export function OperatorOnboarding({ user }: { user: AuthUser | null }) {
+export function OperatorOnboarding({
+  user,
+  isModerator = false,
+}: {
+  user: AuthUser | null;
+  isModerator?: boolean;
+}) {
   const [mode, setMode] = useState<Mode>("create");
 
   const claims = useQuery({
@@ -80,6 +86,16 @@ export function OperatorOnboarding({ user }: { user: AuthUser | null }) {
           Claim a listed centre
         </ModeTab>
       </div>
+
+      {isModerator && (
+        <p className="text-center text-[13px] text-muted-foreground">
+          You are a moderator.{" "}
+          <a href="/listing-claims" className="text-primary underline underline-offset-4">
+            Open Listing claims
+          </a>{" "}
+          to review centres waiting to be claimed.
+        </p>
+      )}
 
       {claims.data && claims.data.length > 0 && (
         <div className="border border-border bg-card p-4">
