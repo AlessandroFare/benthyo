@@ -19,9 +19,26 @@ const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z
 const outDir = path.join(here, '..', 'assets', 'explore');
 const envPath = path.join(here, '..', '..', '..', '.env');
 
-const env = fs.readFileSync(envPath, 'utf8');
-const url = env.match(/^SUPABASE_URL=(.*)$/m)[1].trim();
-const key = env.match(/^SUPABASE_ANON_KEY=(.*)$/m)[1].trim();
+// process.env wins so the same script runs from a GitHub Action (no .env there);
+// a local .env fills the rest. The snapshot is already-public rows, so any key
+// works: anon, publishable, or the service role in CI.
+const fileEnv = {};
+if (fs.existsSync(envPath)) {
+  for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+    if (m) fileEnv[m[1]] = m[2].trim().replace(/^["']|["']$/g, '');
+  }
+}
+const url = process.env.SUPABASE_URL ?? fileEnv.SUPABASE_URL;
+const key =
+  process.env.SUPABASE_ANON_KEY ??
+  process.env.SUPABASE_PUBLISHABLE_KEY ??
+  process.env.SUPABASE_SERVICE_ROLE_KEY ??
+  fileEnv.SUPABASE_ANON_KEY;
+if (!url || !key) {
+  console.error('explore-data: SUPABASE_URL and a key are required');
+  process.exit(1);
+}
 const headers = { apikey: key, Authorization: `Bearer ${key}` };
 
 const PAGE = 1000;

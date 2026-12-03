@@ -1,0 +1,39 @@
+name: Explore snapshot
+
+# The landing catalogue is a build-time snapshot of the public rows, generated
+# by `node apps/landing/scripts/explore-data.mjs`. It used to be refreshed by
+# hand, so the counts on the site drifted from the database after every ETL run.
+# This job regenerates it weekly and commits the change; the landing deploy
+# picks it up on its next publish.
+on:
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Regenerate the catalogue snapshot
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node apps/landing/scripts/explore-data.mjs
+      - name: Commit when it changed
+        run: |
+          if [ -z "$(git status --porcelain apps/landing/assets/explore)" ]; then
+            echo "snapshot unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add apps/landing/assets/explore
+          git commit -m "chore(landing): refresh the explore catalogue snapshot"
+          git push
