@@ -69,6 +69,19 @@ if (fs.existsSync(exploreSrc)) {
   fs.cpSync(exploreSrc, path.join(out, 'assets', 'explore'), { recursive: true });
 }
 
+// The home hero draws a zoomed-out cluster map; it does not need 50k points.
+// Ship a spread sample so the first paint is not waiting on the full 6 MB.
+const sitesOut = path.join(out, 'assets', 'explore', 'sites.json');
+if (fs.existsSync(sitesOut)) {
+  const rows = JSON.parse(fs.readFileSync(sitesOut, 'utf8'));
+  const step = Math.max(1, Math.ceil(rows.length / 2500));
+  const sample = rows.filter((_, i) => i % step === 0);
+  fs.writeFileSync(
+    path.join(out, 'assets', 'explore', 'sites-demo.json'),
+    JSON.stringify(sample),
+  );
+}
+
 // -------------------------------------------------------- substitute + report
 function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -91,6 +104,41 @@ function walk(dir) {
 }
 walk(out);
 
+// ------------------------------------------------------------ sitemap + robots
+// The catalogue is ~37k records behind JS shells; at least every staged page
+// must be discoverable. Generated from the files we actually shipped, so it
+// cannot list a page that does not exist.
+function writeSitemap() {
+  const urls = [];
+  (function scan(dir, prefix) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) {
+        scan(full, `${prefix}/${e.name}`);
+        continue;
+      }
+      if (!e.name.endsWith('.html') || e.name === '404.html') continue;
+      const rel = `${prefix}/${e.name}`;
+      urls.push(rel === '/index.html' ? '/' : rel.replace(/\/index\.html$/, '/'));
+    }
+  })(out, '');
+  const body = urls
+    .sort()
+    .map((u) => `  <url><loc>https://benthyo.pages.dev${u}</loc></url>`)
+    .join('\n');
+  fs.writeFileSync(
+    path.join(out, 'sitemap.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`,
+  );
+  const robots = path.join(out, 'robots.txt');
+  const text = fs.readFileSync(robots, 'utf8').trimEnd();
+  if (!text.includes('Sitemap:')) {
+    fs.writeFileSync(robots, `${text}\nSitemap: https://benthyo.pages.dev/sitemap.xml\n`);
+  }
+  return urls.length;
+}
+const urlCount = writeSitemap();
+
 const count = (dir) => fs.readdirSync(dir, { withFileTypes: true })
   .reduce((n, e) => n + (e.isDirectory() ? count(path.join(dir, e.name)) : 1), 0);
 const bytes = (dir) => fs.readdirSync(dir, { withFileTypes: true })
@@ -99,5 +147,5 @@ const bytes = (dir) => fs.readdirSync(dir, { withFileTypes: true })
 console.log(
   `dist/ staged: ${count(out)} files, ${bytes(out) / 1024 / 1024 >= 1
     ? (bytes(out) / 1024 / 1024).toFixed(1) + ' MB'
-    : (bytes(out) / 1024).toFixed(0) + ' KB'} (${generated} generated pages)`,
+    : (bytes(out) / 1024).toFixed(0) + ' KB'} (${generated} generated pages, ${urlCount} urls in sitemap)`,
 );

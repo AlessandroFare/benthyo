@@ -342,7 +342,7 @@
   function loadSites() {
     if (state.sites) return Promise.resolve(state.sites);
     if (!state.sitesPromise) {
-      state.sitesPromise = fetchJson('sites.json').then(function (rows) {
+      state.sitesPromise = fetchJson('sites-demo.json').then(function (rows) {
         state.sites = rows.filter(usable);
         return state.sites;
       });
