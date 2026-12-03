@@ -5,7 +5,7 @@ import 'package:benthyo/core/sound/tap_sound_region.dart';
 import 'package:benthyo/core/widgets/choice_cards.dart';
 import 'package:benthyo/core/widgets/ocean_card.dart';
 import 'package:benthyo/core/widgets/sound_toggles.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Audio and haptics cannot be heard in a widget test, so these assert the

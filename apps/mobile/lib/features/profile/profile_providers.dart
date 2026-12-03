@@ -1,7 +1,7 @@
 // Flutter's Material library exports a `Badge` widget; the project also
 // defines a domain `Badge` model in core/models/life_list.dart. We hide
 // Material's `Badge` here and import our own model under the `Badge` name.
-import 'package:flutter/material.dart' hide Badge;
+import 'package:material_ui/material_ui.dart' hide Badge;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';

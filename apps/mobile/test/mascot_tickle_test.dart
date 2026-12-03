@@ -1,5 +1,5 @@
 import 'package:benthyo/core/mascot/benthyo_mascot.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Poking Nudi is an Easter egg: it must answer, and it must land back on its

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Chart linework: a sounding over nested depth contours. No stock art,
 /// no generated imagery — the brand's own visual language.

@@ -63,9 +63,11 @@ class DiveExportService {
     final file = File('${tempDir.path}/$filename');
     await file.writeAsString(content, flush: true);
 
-    await Share.shareXFiles(
-      [XFile(file.path, mimeType: mimeType)],
-      subject: filename,
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path, mimeType: mimeType)],
+        subject: filename,
+      ),
     );
   }
 
@@ -86,9 +88,11 @@ class DiveExportService {
     final tempDir = await getTemporaryDirectory();
     final file = File('${tempDir.path}/$filename');
     await file.writeAsString(content, flush: true);
-    await Share.shareXFiles(
-      [XFile(file.path, mimeType: 'text/csv')],
-      subject: filename,
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path, mimeType: 'text/csv')],
+        subject: filename,
+      ),
     );
   }
 

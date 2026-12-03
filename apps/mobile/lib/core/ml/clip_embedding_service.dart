@@ -29,6 +29,19 @@ class ClipEmbeddingService {
     return embedImage(decoded);
   }
 
+  /// The real MobileCLIP embedding, or null when the model asset is absent.
+  ///
+  /// Callers that write to the vector index must use this, never the colour
+  /// fallback: the fallback lives in a different space, so mixing the two in
+  /// one HNSW index makes similarity meaningless. Without the model, similarity
+  /// search stays off rather than returning colour matches.
+  Future<List<double>?> embedBytesOrNull(Uint8List bytes) async {
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null) return null;
+    if (!await _tflite.ensureLoaded(_modelAsset)) return null;
+    return _tflite.run(decoded);
+  }
+
   Future<List<double>> embedImage(img.Image source) async {
     if (await _tflite.ensureLoaded(_modelAsset)) {
       final vector = _tflite.run(source);

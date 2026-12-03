@@ -2,7 +2,7 @@ import 'package:benthyo/core/mascot/benthyo_mascot.dart';
 import 'package:benthyo/core/settings/units.dart';
 import 'package:benthyo/core/widgets/empty_state.dart';
 import 'package:benthyo/core/widgets/sounding.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Nudi now speaks on the quiet screens, plus the one loud one. These check he

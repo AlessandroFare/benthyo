@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Stand-in art for a marine species with no photograph yet. A deep-water
 /// gradient with a bubble mark reads as a deliberate "no photo yet" tile; the

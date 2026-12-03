@@ -20,7 +20,8 @@ class PhotoEmbeddingRepository {
     required String photoUrl,
     String? speciesId,
   }) async {
-    final embedding = await _clip.embedBytes(bytes);
+    // The hash + fingerprint is exact and needs no model: keep the duplicate
+    // detection even when the CLIP asset is missing.
     final hash = _clip.sha256Hex(bytes);
 
     await http.post(
@@ -36,6 +37,11 @@ class PhotoEmbeddingRepository {
         if (speciesId != null) 'species_id': speciesId,
       }),
     );
+
+    // Only a real CLIP vector goes into the index; the colour fallback would
+    // make every later similarity search meaningless.
+    final embedding = await _clip.embedBytesOrNull(bytes);
+    if (embedding == null) return;
 
     await http.post(
       Uri.parse('${ApiConfig.baseUrl}/sightings/photo-embedding'),
@@ -57,7 +63,10 @@ class PhotoEmbeddingRepository {
     required Uint8List bytes,
     int limit = 10,
   }) async {
-    final embedding = await _clip.embedBytes(bytes);
+    // No model, no similarity: return empty so the caller hides the carousel
+    // instead of showing colour matches.
+    final embedding = await _clip.embedBytesOrNull(bytes);
+    if (embedding == null) return const [];
     final res = await http.post(
       Uri.parse('${ApiConfig.baseUrl}/sightings/vector-search'),
       headers: {'Content-Type': 'application/json'},

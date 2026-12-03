@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
@@ -582,9 +582,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         final dir = await getTemporaryDirectory();
         final file = File('${dir.path}/benthyo_export.json');
         await file.writeAsString(res.body, flush: true);
-        await Share.shareXFiles(
-          [XFile(file.path, mimeType: 'application/json')],
-          subject: 'benthyo_export.json',
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path, mimeType: 'application/json')],
+            subject: 'benthyo_export.json',
+          ),
         );
       } else {
         messenger.showSnackBar(

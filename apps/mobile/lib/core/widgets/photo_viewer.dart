@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Full-screen swipeable photo viewer: the shared viewer for the gallery and
 /// the departure album.

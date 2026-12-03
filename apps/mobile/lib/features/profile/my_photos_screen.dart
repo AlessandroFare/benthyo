@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/sound/app_sound.dart';
@@ -173,6 +173,7 @@ class _MyPhotosScreenState extends ConsumerState<MyPhotosScreen> {
                                 )
                               : Image.network(
                                   shown[i],
+                                  cacheWidth: 600,
                                   fit: BoxFit.cover,
                                   webHtmlElementStrategy:
                                       WebHtmlElementStrategy.fallback,

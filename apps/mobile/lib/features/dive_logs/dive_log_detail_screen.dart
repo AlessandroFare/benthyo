@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -60,6 +60,7 @@ void showDiveMedia(BuildContext context, String url) {
       child: InteractiveViewer(
         child: Image.network(
           url,
+          cacheWidth: 1200,
           fit: BoxFit.contain,
           webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
           errorBuilder: (_, __, ___) => SizedBox(
@@ -903,6 +904,7 @@ class _MediaTile extends StatelessWidget {
   Widget _photo() {
     return Image.network(
       url,
+      cacheWidth: 240,
       width: 104,
       height: 104,
       fit: BoxFit.cover,

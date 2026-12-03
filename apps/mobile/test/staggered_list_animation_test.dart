@@ -1,5 +1,5 @@
 import 'package:benthyo/core/widgets/staggered_list_animation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The list's two promises: a spacing that is a real gap, and reduced motion

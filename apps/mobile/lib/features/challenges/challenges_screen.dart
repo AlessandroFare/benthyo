@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -433,6 +433,7 @@ class _Avatar extends StatelessWidget {
         child: url != null
             ? Image.network(
                 url!,
+                cacheWidth: 160,
                 width: size,
                 height: size,
                 fit: BoxFit.cover,

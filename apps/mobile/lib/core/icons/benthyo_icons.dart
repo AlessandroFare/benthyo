@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Benthyo's own icon set: charts, water and dive gear drawn on one 24-unit
 /// grid with one stroke weight and round caps, so a tab and a log answer read

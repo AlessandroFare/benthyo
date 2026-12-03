@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -199,6 +199,7 @@ class FeedCard extends ConsumerWidget {
                 onTap: () => _openPhoto(context, photoUrl),
                 child: Image.network(
                   photoUrl,
+                  cacheWidth: 900,
                   height: 220,
                   width: double.infinity,
                   fit: BoxFit.cover,
@@ -368,6 +369,7 @@ void _openPhoto(BuildContext context, String url) {
       child: InteractiveViewer(
         child: Image.network(
           url,
+          cacheWidth: 1200,
           fit: BoxFit.contain,
           webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
           errorBuilder: (_, __, ___) => SizedBox(
@@ -485,42 +487,51 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                         style: TextStyle(color: ink3On(context)),
                       ),
                     )
-                  : ListView(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                      ),
-                      children: [
-                        for (final thread in threads) ...[
-                          _CommentTile(
-                            comment: thread.comment,
-                            isMine: me != null && thread.comment.userId == me.id,
-                            onReply: () => _setReply(
-                              thread.comment.id,
-                              thread.comment.displayName,
-                            ),
-                            onDelete: () => ref
-                                .read(feedRepositoryProvider)
-                                .deleteComment(thread.comment.id),
-                          ),
-                          for (final reply in thread.replies)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                left: AppSpacing.lg,
+                  : Builder(
+                      builder: (context) {
+                        final tiles = <Widget>[
+                          for (final thread in threads) ...[
+                            _CommentTile(
+                              comment: thread.comment,
+                              isMine:
+                                  me != null && thread.comment.userId == me.id,
+                              onReply: () => _setReply(
+                                thread.comment.id,
+                                thread.comment.displayName,
                               ),
-                              child: _CommentTile(
-                                comment: reply,
-                                isMine: me != null && reply.userId == me.id,
-                                onReply: () => _setReply(
-                                  thread.comment.id,
-                                  reply.displayName,
+                              onDelete: () => ref
+                                  .read(feedRepositoryProvider)
+                                  .deleteComment(thread.comment.id),
+                            ),
+                            for (final reply in thread.replies)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: AppSpacing.lg,
                                 ),
-                                onDelete: () => ref
-                                    .read(feedRepositoryProvider)
-                                    .deleteComment(reply.id),
+                                child: _CommentTile(
+                                  comment: reply,
+                                  isMine: me != null && reply.userId == me.id,
+                                  onReply: () => _setReply(
+                                    thread.comment.id,
+                                    reply.displayName,
+                                  ),
+                                  onDelete: () => ref
+                                      .read(feedRepositoryProvider)
+                                      .deleteComment(reply.id),
+                                ),
                               ),
-                            ),
-                        ],
-                      ],
+                          ],
+                        ];
+                        // Build on demand: a long thread no longer lays out
+                        // every comment before the first frame.
+                        return ListView.builder(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                          ),
+                          itemCount: tiles.length,
+                          itemBuilder: (_, i) => tiles[i],
+                        );
+                      },
                     ),
             ),
             const Divider(height: 1, color: AppColors.rule),

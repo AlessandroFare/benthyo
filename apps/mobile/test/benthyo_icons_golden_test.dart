@@ -1,5 +1,5 @@
 import 'package:benthyo/core/icons/benthyo_icons.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Every glyph on one sheet, in enum order, so a drawing change is visible in

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -111,7 +111,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               ),
               const SizedBox(height: AppSpacing.md),
               DropdownButtonFormField<CertLevel>(
-                value: _level,
+                initialValue: _level,
                 decoration:
                     const InputDecoration(labelText: 'Certification level'),
                 items: CertLevel.values
@@ -127,7 +127,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               if (_level != CertLevel.none) ...[
                 const SizedBox(height: AppSpacing.md),
                 DropdownButtonFormField<CertAgency>(
-                  value: _agency,
+                  initialValue: _agency,
                   decoration: const InputDecoration(labelText: 'Agency'),
                   items: CertAgency.values
                       .where((a) => a != CertAgency.none)

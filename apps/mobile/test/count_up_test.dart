@@ -1,5 +1,5 @@
 import 'package:benthyo/core/widgets/count_up.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The stat count is a one-shot entrance, not a loop: it must start at zero,

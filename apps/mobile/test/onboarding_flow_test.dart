@@ -2,7 +2,7 @@ import 'package:benthyo/core/models/enums.dart';
 import 'package:benthyo/features/dive_sites/dive_sites_providers.dart';
 import 'package:benthyo/features/onboarding/onboarding_providers.dart';
 import 'package:benthyo/features/onboarding/onboarding_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Smooth, performant staggered list animation. Children animate from
 /// `y: 16, opacity: 0` to `y: 0, opacity: 1` with a 50 ms per-item

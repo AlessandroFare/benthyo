@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -176,97 +176,113 @@ class AppCurves {
 }
 
 class AppTheme {
-  static TextTheme _textTheme(Brightness brightness, Color ink) {
+static TextTheme _textTheme(Brightness brightness, Color ink) {
     final base = brightness == Brightness.dark
         ? ThemeData.dark(useMaterial3: true).textTheme
         : ThemeData.light(useMaterial3: true).textTheme;
 
     // Condensed carries numerals and names; Barlow carries the interface.
-    final display = GoogleFonts.barlowCondensedTextTheme(base);
-    final body = GoogleFonts.barlowTextTheme(base);
+    // getFont also registers the family with google_fonts so it is loaded.
+    final displayFont = GoogleFonts.getFont('Barlow Condensed').fontFamily;
+    final bodyFont = GoogleFonts.getFont('Barlow').fontFamily;
 
-    final text = body.copyWith(
-      displayLarge: display.displayLarge?.copyWith(
+    final text = base.copyWith(
+      displayLarge: base.displayLarge?.copyWith(
+        fontFamily: displayFont,
         fontSize: 38,
         fontWeight: FontWeight.w600,
         height: 0.92,
         letterSpacing: -1.2,
       ),
-      displayMedium: display.displayMedium?.copyWith(
+      displayMedium: base.displayMedium?.copyWith(
+        fontFamily: displayFont,
         fontSize: 30,
         fontWeight: FontWeight.w600,
         height: 1.02,
         letterSpacing: -0.8,
       ),
-      displaySmall: display.displaySmall?.copyWith(
+      displaySmall: base.displaySmall?.copyWith(
+        fontFamily: displayFont,
         fontSize: 30,
         fontWeight: FontWeight.w600,
         height: 1.02,
         letterSpacing: -0.8,
       ),
-      headlineLarge: display.headlineLarge?.copyWith(
+      headlineLarge: base.headlineLarge?.copyWith(
+        fontFamily: displayFont,
         fontSize: 30,
         fontWeight: FontWeight.w600,
         height: 1.02,
         letterSpacing: -0.8,
       ),
-      headlineMedium: body.headlineMedium?.copyWith(
+      headlineMedium: base.headlineMedium?.copyWith(
+        fontFamily: bodyFont,
         fontSize: 20,
         fontWeight: FontWeight.w700,
         height: 1.25,
         letterSpacing: -0.3,
       ),
-      headlineSmall: body.headlineSmall?.copyWith(
+      headlineSmall: base.headlineSmall?.copyWith(
+        fontFamily: bodyFont,
         fontSize: 20,
         fontWeight: FontWeight.w700,
         height: 1.25,
         letterSpacing: -0.3,
       ),
-      titleLarge: body.titleLarge?.copyWith(
+      titleLarge: base.titleLarge?.copyWith(
+        fontFamily: bodyFont,
         fontSize: 20,
         fontWeight: FontWeight.w700,
         height: 1.25,
         letterSpacing: -0.3,
       ),
-      titleMedium: body.titleMedium?.copyWith(
+      titleMedium: base.titleMedium?.copyWith(
+        fontFamily: bodyFont,
         fontSize: 17,
         fontWeight: FontWeight.w600,
         height: 1.3,
         letterSpacing: -0.2,
       ),
-      titleSmall: body.titleSmall?.copyWith(
+      titleSmall: base.titleSmall?.copyWith(
+        fontFamily: bodyFont,
         fontSize: 15,
         fontWeight: FontWeight.w600,
         height: 1.3,
       ),
-      bodyLarge: body.bodyLarge?.copyWith(
+      bodyLarge: base.bodyLarge?.copyWith(
+        fontFamily: bodyFont,
         fontSize: 17,
         fontWeight: FontWeight.w400,
         height: 1.4,
       ),
-      bodyMedium: body.bodyMedium?.copyWith(
+      bodyMedium: base.bodyMedium?.copyWith(
+        fontFamily: bodyFont,
         fontSize: 15,
         fontWeight: FontWeight.w400,
         height: 1.45,
       ),
-      bodySmall: body.bodySmall?.copyWith(
+      bodySmall: base.bodySmall?.copyWith(
+        fontFamily: bodyFont,
         fontSize: 13,
         fontWeight: FontWeight.w400,
         height: 1.4,
       ),
-      labelLarge: body.labelLarge?.copyWith(
+      labelLarge: base.labelLarge?.copyWith(
+        fontFamily: bodyFont,
         fontSize: 17,
         fontWeight: FontWeight.w600,
         height: 1.25,
         letterSpacing: -0.1,
       ),
-      labelMedium: body.labelMedium?.copyWith(
+      labelMedium: base.labelMedium?.copyWith(
+        fontFamily: bodyFont,
         fontSize: 11,
         fontWeight: FontWeight.w600,
         height: 1.25,
         letterSpacing: 0.9,
       ),
-      labelSmall: body.labelSmall?.copyWith(
+      labelSmall: base.labelSmall?.copyWith(
+        fontFamily: bodyFont,
         fontSize: 11,
         fontWeight: FontWeight.w500,
         height: 1.25,
@@ -601,7 +617,7 @@ class AppTheme {
       disabledColor: ink3.withValues(alpha: 0.5),
       hintColor: ink3,
       unselectedWidgetColor: ink2,
-      indicatorColor: controlColor,
+      tabBarTheme: TabBarThemeData(indicatorColor: controlColor),
       secondaryHeaderColor: water,
     );
   }
