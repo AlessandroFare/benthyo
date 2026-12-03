@@ -64,6 +64,7 @@ logs/
 # ETL transient
 etl/.cache/
 etl/tiles/
+etl/species-photos/last-run.json
 # Local override with live keys — never commit (it was tracked once).
 etl/.env.no-limits
 .quota-state.json

@@ -30,7 +30,7 @@
     "species:blue": "tsx species-blue/index.ts",
     "species:export": "tsx species-csv/index.ts export",
     "species:import": "tsx species-csv/index.ts import",
-    "wikimedia:images": "tsx wikimedia-images/index.ts",
+    "species:photos": "node species-photos/index.mjs",
     "inat:observations": "tsx inat-observations/index.ts",
     "inat:taxon-lookup": "tsx inat-taxon-lookup/index.ts",
     "dive-site-discovery": "tsx dive-site-discovery/index.ts",

@@ -278,7 +278,7 @@ data export, not the app itself).
 
 **What we call.** `etl/wikidata/index.ts` (SPARQL, `WIKIDATA_SPARQL_URL`),
 `etl/wikivoyage/index.ts` (`WIKIVOYAGE_API_URL`, `WIKIVOYAGE_MAX_PAGES`),
-`etl/wikimedia-images/index.ts` (`COMMONS_API_URL`).
+`etl/species-photos/index.mjs` (Commons categories, `COMMONS_API_URL`).
 
 **Documented limits.** WDQS: hard 60 s per query, one client ≤60 s of processing
 per 60 s, ≤30 error queries/min, anonymous ≈4 qps / ≤240 req/min, 429 carries

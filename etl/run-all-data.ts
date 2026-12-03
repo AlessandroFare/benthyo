@@ -31,7 +31,6 @@ import { runSpeciesWikipediaEtl } from './species-wikipedia/index';
 import { runSpeciesEnrichEtl } from './species-enrich/index';
 import { runSpeciesBlueEtl } from './species-blue/index';
 import { runTavilySpeciesEtl } from './tavily-species/index';
-import { runWikimediaImagesEtl } from './wikimedia-images/index';
 import { runWormsEtl } from './worms/index';
 import { runFishbaseEtl } from './fishbase/index';
 import { isMainModule } from './shared/cli';
@@ -267,8 +266,9 @@ export async function runAllDataEtl(): Promise<void> {
   // before the image backfills, because inaturalist-images uses inat_taxon_id.
   await step('inat:taxon-lookup', runInatTaxonLookupEtl);
 
-  // 9. Image backfills, in increasing cost / decreasing quality.
-  await step('wikimedia:images', runWikimediaImagesEtl);
+  // 9. Image backfills, in increasing cost / decreasing quality. Commons comes
+  //    from `etl/species-photos` (node, run separately); the retired
+  //    `wikimedia-images` job wrote hotlinks and dropped CC BY files.
   await step('inaturalist:images', runInaturalistImageEtl);
   await step('tavily:species', runTavilySpeciesEtl);
 
