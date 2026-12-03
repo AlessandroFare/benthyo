@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/models/enums.dart';
+import '../../core/models/sighting.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/paging.dart';
@@ -58,8 +59,8 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
     final feedAsync = searching
         ? ref.watch(sightingsSearchProvider(_query))
         : ref.watch(sightingsFeedProvider);
+    final total = ref.watch(sightingsTotalProvider).valueOrNull;
     final currentUser = ref.watch(currentUserProvider);
-    final dateFormat = DateFormat.yMMMd().add_jm();
     final scheme = Theme.of(context).colorScheme;
 
     return AppScaffold(
@@ -69,7 +70,8 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
       body: Column(
         children: [
           _SightingsHeader(
-            count: feedAsync.valueOrNull?.length,
+            label: searching ? 'SEARCH' : 'WORLDWIDE',
+            count: searching ? feedAsync.valueOrNull?.length : total,
             onReport: () => context.push('/sightings/add'),
           ),
           Padding(
@@ -111,94 +113,113 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
                     )
                   : EmptyState(
                       mascot: MascotMood.hello,
-                      title: 'No sightings yet',
+                      title: 'No sightings logged',
                       subtitle:
-                          'Log your first underwater observation\nto start your life list.',
-                      actionLabel: 'Report first sighting',
+                          'The record is empty.\nLog the first underwater observation.',
+                      actionLabel: 'Report a sighting',
                       onAction: () => context.push('/sightings/add'),
                     ),
-              data: (items) => RefreshIndicator(
-                onRefresh: () async {
-                  HapticFeedback.selectionClick();
-                  if (searching) {
-                    ref.invalidate(sightingsSearchProvider(_query));
-                    return;
-                  }
-                  ref.read(sightingsFeedPagesProvider.notifier).state = 1;
-                  ref.invalidate(sightingsFeedProvider);
-                },
-                color: scheme.onSurface,
-                child: NotificationListener<ScrollNotification>(
-                  onNotification: (notification) {
-                    // A search is one query, not a paged feed.
-                    if (searching) return false;
-                    // Load the next page of 50 as the end comes into view. The
-                    // feed used to stop at the first page; a diver who scrolls
-                    // now sees the whole table, a page at a time.
-                    final pages = ref.read(sightingsFeedPagesProvider);
-                    if (!feedAsync.isLoading &&
-                        shouldLoadNextPage(
-                          loaded: items.length,
-                          pages: pages,
-                          pageSize: sightingsPageSize,
-                          extentAfter: notification.metrics.extentAfter,
-                          maxPages: 40,
-                        )) {
-                      ref.read(sightingsFeedPagesProvider.notifier).state =
-                          pages + 1;
+              data: (items) {
+                final lines = _linesByDay(items);
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    HapticFeedback.selectionClick();
+                    if (searching) {
+                      ref.invalidate(sightingsSearchProvider(_query));
+                      return;
                     }
-                    return false;
+                    ref.read(sightingsFeedPagesProvider.notifier).state = 1;
+                    ref.invalidate(sightingsFeedProvider);
+                    ref.invalidate(sightingsTotalProvider);
                   },
-                  child: ListView.separated(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      0,
-                      AppSpacing.md,
-                      AppSpacing.xl * 2,
-                    ),
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) => const SizedBox.shrink(),
-                    itemBuilder: (context, index) {
-                      final s = items[index];
-                      final canCorrect =
-                          currentUser != null && s.userId != currentUser.id;
-                      return _AnimatedSightingCard(
-                        index: index,
-                        child: s.isRemoved
-                            ? const _RemovedSightingCard()
-                            : _SightingCardContent(
-                                id: s.id,
-                                imageUrl: s.speciesImageUrl,
-                                title: s.speciesName ??
-                                    s.speciesScientificName ??
-                                    'Unknown',
-                                subtitle:
-                                    '${s.siteName ?? 'Unknown site'}  ·  ${dateFormat.format(s.observedAt)}',
-                                confidence: s.confidenceLevel,
-                                onTap: () =>
-                                    context.push('/species/${s.speciesId}'),
-                                onLongPress: canCorrect
-                                    ? () async {
-                                        final species =
-                                            await SpeciesPickerSheet.pick(
-                                                context);
-                                        if (species != null && context.mounted) {
-                                          await showSuggestCorrectionSheet(
-                                            context,
-                                            ref,
-                                            sightingId: s.id,
-                                            proposedSpeciesId: species.id,
-                                          );
-                                        }
-                                      }
-                                    : null,
-                              ),
-                      );
+                  color: scheme.onSurface,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (notification) {
+                      // A search is one query, not a paged feed.
+                      if (searching) return false;
+                      // Load the next page of 50 as the end comes into view. The
+                      // feed used to stop at the first page; a diver who scrolls
+                      // now sees the whole table, a page at a time.
+                      final pages = ref.read(sightingsFeedPagesProvider);
+                      if (!feedAsync.isLoading &&
+                          shouldLoadNextPage(
+                            loaded: items.length,
+                            pages: pages,
+                            pageSize: sightingsPageSize,
+                            extentAfter: notification.metrics.extentAfter,
+                            maxPages: 40,
+                          )) {
+                        ref.read(sightingsFeedPagesProvider.notifier).state =
+                            pages + 1;
+                      }
+                      return false;
                     },
+                    child: ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        0,
+                        AppSpacing.md,
+                        AppSpacing.xl * 2,
+                      ),
+                      itemCount: lines.length,
+                      itemBuilder: (context, index) {
+                        final line = lines[index];
+                        return switch (line) {
+                          _DayLine() => _DayHeader(day: line.day),
+                          _SightingLine() => _AnimatedSightingCard(
+                              index: line.position,
+                              child: line.sighting.isRemoved
+                                  ? const _RemovedSightingCard()
+                                  : _SightingCardContent(
+                                      id: line.sighting.id,
+                                      imageUrl: line.sighting.speciesImageUrl,
+                                      title: line.sighting.speciesName ??
+                                          line.sighting
+                                              .speciesScientificName ??
+                                          'Unknown',
+                                      site: line.sighting.siteName,
+                                      count: line.sighting.count,
+                                      // Bulk imports carry a default `likely`
+                                      // on every row; a stamp that never changes
+                                      // is noise. Human records keep it.
+                                      confidence: line.sighting.source ==
+                                                  SightingSource.user ||
+                                              line.sighting.source ==
+                                                  SightingSource.manual
+                                          ? line.sighting.confidenceLevel
+                                          : null,
+                                      onTap: () => context.push(
+                                        '/species/${line.sighting.speciesId}',
+                                      ),
+                                      onLongPress: currentUser != null &&
+                                              line.sighting.userId !=
+                                                  currentUser.id
+                                          ? () async {
+                                              final species =
+                                                  await SpeciesPickerSheet.pick(
+                                                context,
+                                              );
+                                              if (species != null &&
+                                                  context.mounted) {
+                                                await showSuggestCorrectionSheet(
+                                                  context,
+                                                  ref,
+                                                  sightingId: line.sighting.id,
+                                                  proposedSpeciesId:
+                                                      species.id,
+                                                );
+                                              }
+                                            }
+                                          : null,
+                                    ),
+                            ),
+                        };
+                      },
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
         ],
@@ -208,8 +229,13 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
 }
 
 class _SightingsHeader extends StatelessWidget {
-  const _SightingsHeader({required this.count, required this.onReport});
+  const _SightingsHeader({
+    required this.label,
+    required this.count,
+    required this.onReport,
+  });
 
+  final String label;
   final int? count;
   final VoidCallback onReport;
 
@@ -232,7 +258,7 @@ class _SightingsHeader extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'LIFE LIST',
+                      label,
                       style: text.labelMedium?.copyWith(
                         color: AppColors.ink3,
                       ),
@@ -241,7 +267,8 @@ class _SightingsHeader extends StatelessWidget {
                     Text(
                       count == null
                           ? 'Sightings'
-                          : '$count ${count == 1 ? 'sighting' : 'sightings'}',
+                          : '${NumberFormat.decimalPattern().format(count)} '
+                              '${count == 1 ? 'sighting' : 'sightings'}',
                       style: text.titleSmall?.copyWith(color: AppColors.ink2),
                     ),
                   ],
@@ -275,6 +302,78 @@ class _SightingsHeader extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Container(height: 1, color: AppColors.rule),
+        ],
+      ),
+    );
+  }
+}
+
+/// One line of the feed: a day label or a sighting.
+sealed class _FeedLine {
+  const _FeedLine();
+}
+
+class _DayLine extends _FeedLine {
+  const _DayLine(this.day);
+
+  final DateTime day;
+}
+
+class _SightingLine extends _FeedLine {
+  const _SightingLine(this.sighting, this.position);
+
+  final SightingWithDetails sighting;
+
+  /// Position among sightings only, for the staggered entrance.
+  final int position;
+}
+
+/// The table dates back to 1758 and consecutive rows can be days apart, so a
+/// flat list of species reads like the catalogue. Grouping by day makes it the
+/// log it is, and no query has to change.
+List<_FeedLine> _linesByDay(List<SightingWithDetails> items) {
+  final lines = <_FeedLine>[];
+  DateTime? day;
+  var position = 0;
+  for (final sighting in items) {
+    final observed = DateUtils.dateOnly(sighting.observedAt.toLocal());
+    if (observed != day) {
+      lines.add(_DayLine(observed));
+      day = observed;
+    }
+    lines.add(_SightingLine(sighting, position++));
+  }
+  return lines;
+}
+
+class _DayHeader extends StatelessWidget {
+  const _DayHeader({required this.day});
+
+  final DateTime day;
+
+  String get _label {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (day == today) return 'TODAY';
+    if (day == DateTime(now.year, now.month, now.day - 1)) return 'YESTERDAY';
+    return DateFormat('d MMM yyyy').format(day).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: 2),
+      child: Row(
+        children: [
+          Text(
+            _label,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: AppColors.ink3,
+                  letterSpacing: 0.8,
+                ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(child: Container(height: 1, color: AppColors.rule)),
         ],
       ),
     );
@@ -347,7 +446,8 @@ class _SightingCardContent extends StatelessWidget {
     required this.id,
     required this.imageUrl,
     required this.title,
-    required this.subtitle,
+    required this.site,
+    required this.count,
     required this.confidence,
     this.onTap,
     this.onLongPress,
@@ -356,8 +456,12 @@ class _SightingCardContent extends StatelessWidget {
   final String id;
   final String? imageUrl;
   final String title;
-  final String subtitle;
-  final ConfidenceLevel confidence;
+  final String? site;
+  final int count;
+
+  /// Null on bulk imports, whose default `likely` would be the same on every
+  /// row; only a human-entered record carries a stamp.
+  final ConfidenceLevel? confidence;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -365,6 +469,10 @@ class _SightingCardContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final meta = [
+      if (site != null) site!,
+      if (count > 1) '×$count',
+    ].join('  ·  ');
 
     return Material(
       color: Colors.transparent,
@@ -427,20 +535,24 @@ class _SightingCardContent extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: textTheme.labelSmall?.copyWith(
-                        color: AppColors.ink2,
+                    if (meta.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        meta,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: AppColors.ink2,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    ],
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              _ConfidenceStamp(confidence: confidence),
+              if (confidence != null) ...[
+                const SizedBox(width: AppSpacing.sm),
+                _ConfidenceStamp(confidence: confidence!),
+              ],
             ],
           ),
         ),

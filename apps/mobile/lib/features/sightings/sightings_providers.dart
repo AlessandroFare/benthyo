@@ -57,6 +57,22 @@ class SightingsRepository {
     return items;
   }
 
+  /// Total rows in `sightings`, for the feed header. `estimated` reads the
+  /// planner's statistics (~200 ms); `exact` runs COUNT(*) over 180k rows and
+  /// took ~2 s, sometimes timing out, so the figure can trail the newest row.
+  Future<int?> fetchTotalCount() async {
+    try {
+      final response = await _client
+          .from('sightings')
+          .select('id')
+          .limit(1)
+          .count(CountOption.estimated);
+      return response.count;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Sightings whose species or dive site matches [query], newest first.
   ///
   /// Names are resolved to ids first: filtering `sightings` through the
@@ -295,6 +311,11 @@ final sightingsFeedProvider = FutureProvider<List<SightingWithDetails>>((ref) {
   return ref
       .watch(sightingsRepositoryProvider)
       .fetchFeed(limit: pages * sightingsPageSize);
+});
+
+/// The header count is the whole table, so it does not grow page by page.
+final sightingsTotalProvider = FutureProvider<int?>((ref) {
+  return ref.watch(sightingsRepositoryProvider).fetchTotalCount();
 });
 
 /// Sightings matching a species or dive-site name. Backs the feed's search

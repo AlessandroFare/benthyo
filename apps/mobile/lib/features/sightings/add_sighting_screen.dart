@@ -196,6 +196,7 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
         }
       }
       ref.invalidate(sightingsFeedProvider);
+      ref.invalidate(sightingsTotalProvider);
       ref.invalidate(userSightingsProvider);
       if (!mounted) return;
       AppSound.play(SoundMoment.success);
