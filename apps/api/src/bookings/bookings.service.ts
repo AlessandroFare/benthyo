@@ -37,7 +37,11 @@ export class BookingsService {
     if (query.from_date) q = q.gte('trip_date', query.from_date);
     if (query.to_date) q = q.lte('trip_date', query.to_date);
 
-    const slots = assertNoError(await q.order('trip_date', { ascending: true }));
+    const slots = assertNoError(
+      await q
+        .order('trip_date', { ascending: true })
+        .limit(query.limit ?? 200),
+    );
     const rows = (slots ?? []) as unknown as Array<Record<string, unknown>>;
     if (rows.length === 0) return rows;
 
@@ -59,6 +63,9 @@ export class BookingsService {
   async createSlot(token: string, userId: string, operatorId: string, dto: CreateBookingSlotDto) {
     if (!dto.dive_site_id && !dto.site_label) {
       throw new BadRequestException('Give a dive_site_id or a site_label');
+    }
+    if (dto.trip_date < new Date().toISOString().slice(0, 10)) {
+      throw new BadRequestException('The departure date is in the past');
     }
     const client = this.supabase.createClient(token);
     return assertNoError(
@@ -267,7 +274,8 @@ export class BookingsService {
             'dive_site:dive_sites(id, name, slug), operator:operators(id, slug, name))',
         )
         .eq('user_id', userId)
-        .order('created_at', { ascending: false }),
+        .order('created_at', { ascending: false })
+        .limit(500),
     );
     return rows ?? [];
   }
@@ -295,7 +303,10 @@ export class BookingsService {
     }
 
     return assertNoError(
-      await q.order('trip_date', { ascending: true }).order('depart_at', { ascending: true }),
+      await q
+        .order('trip_date', { ascending: true })
+        .order('depart_at', { ascending: true })
+        .limit(query.limit ?? 200),
     );
   }
 
@@ -468,7 +479,8 @@ export class BookingsService {
             'operator:operators(id, slug, name)',
         )
         .eq('user_id', userId)
-        .order('created_at', { ascending: false }),
+        .order('created_at', { ascending: false })
+        .limit(500),
     );
   }
 
@@ -502,6 +514,18 @@ export class BookingsService {
 
   async cancelBooking(token: string, userId: string, bookingId: string) {
     const client = this.supabase.createClient(token);
+    const existing = assertNoError(
+      await client
+        .from('bookings')
+        .select('id, status')
+        .eq('id', bookingId)
+        .maybeSingle(),
+    ) as { id: string; status: string } | null;
+    // Idempotent: cancelling an already-cancelled booking succeeds instead of
+    // returning a 400 that the client reads as a failure.
+    if (existing?.status === 'cancelled') {
+      return { success: true };
+    }
     const { data, error } = await client.rpc('cancel_booking', {
       p_booking_id: bookingId,
     });
@@ -509,5 +533,85 @@ export class BookingsService {
     const result = data as { error?: string };
     if (result.error) throw new BadRequestException(result.error);
     return { success: true };
+  }
+
+  /**
+   * Reconciles stale Checkout holds against the centre's own Stripe account.
+   *
+   * A centre's Checkout sessions carry no webhook we can verify (each centre
+   * has its own signing secret), so a diver who pays and then closes the app
+   * before the redirect comes back would have the seat cancelled by the
+   * expiry job even though the money was taken. This runs first: a paid
+   * session is confirmed, an expired one is cancelled, and anything still
+   * open is left for `expire_unpaid_bookings`. Service-role only.
+   */
+  async reconcilePendingCheckouts(
+    maxAgeMinutes = 30,
+  ): Promise<{ checked: number; confirmed: number; cancelled: number }> {
+    const admin = this.supabase.serviceRole();
+    const cutoff = new Date(Date.now() - maxAgeMinutes * 60_000).toISOString();
+    const rows = assertNoError(
+      await admin
+        .from('bookings')
+        .select('id, operator_id, price_cents, stripe_checkout_session_id')
+        .eq('status', 'pending_payment')
+        .not('stripe_checkout_session_id', 'is', null)
+        .lt('created_at', cutoff),
+    ) as Array<{
+      id: string;
+      operator_id: string;
+      price_cents: number;
+      stripe_checkout_session_id: string;
+    }>;
+
+    let checked = 0;
+    let confirmed = 0;
+    let cancelled = 0;
+
+    for (const row of rows ?? []) {
+      checked += 1;
+      const stripe = await this.payments.stripeFor(row.operator_id);
+      if (!stripe) continue;
+      try {
+        const session = await stripe.checkout.sessions.retrieve(
+          row.stripe_checkout_session_id,
+        );
+        if (
+          session.payment_status === 'paid' &&
+          session.amount_total === row.price_cents
+        ) {
+          const res = await admin
+            .from('bookings')
+            .update({
+              status: 'confirmed',
+              payment_mode: 'stripe',
+              paid_at: new Date().toISOString(),
+              stripe_checkout_session_id: null,
+            })
+            .eq('id', row.id)
+            .eq('status', 'pending_payment')
+            .select('id');
+          if (!res.error && ((res.data as unknown[] | null)?.length ?? 0) > 0) {
+            confirmed += 1;
+          }
+        } else if (session.status === 'expired') {
+          const { data } = await admin.rpc('cancel_booking', {
+            p_booking_id: row.id,
+          });
+          if (!(data as { error?: string } | null)?.error) cancelled += 1;
+        }
+      } catch (err) {
+        this.logger.warn(
+          `Checkout reconcile: booking ${row.id} could not be checked: ${(err as Error).message}`,
+        );
+      }
+    }
+
+    if (checked > 0) {
+      this.logger.log(
+        `Checkout reconcile: checked ${checked}, confirmed ${confirmed}, cancelled ${cancelled}`,
+      );
+    }
+    return { checked, confirmed, cancelled };
   }
 }

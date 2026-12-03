@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
+  IsEmail,
   IsIn,
   IsInt,
   IsOptional,
@@ -13,9 +14,8 @@ import {
   Max,
   MaxLength,
   Min,
-  MinLength,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 
 const TIME_OF_DAY = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 
@@ -82,8 +82,8 @@ export class CreateBookingSlotDto {
   @ApiPropertyOptional({ default: 'eur' })
   @IsOptional()
   @IsString()
-  @MinLength(3)
-  @MaxLength(3)
+  @Transform(({ value }) => (typeof value === 'string' ? value.toLowerCase() : value))
+  @Matches(/^[a-z]{3}$/, { message: 'currency must be a 3-letter ISO code' })
   currency?: string;
 
   @ApiProperty({ example: 8 })
@@ -193,7 +193,7 @@ export class CreateBookingDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
+  @IsEmail()
   diver_email?: string;
 
   @ApiPropertyOptional()
@@ -265,4 +265,14 @@ export class SlotQueryDto {
   @IsOptional()
   @Type(() => Number)
   radius_km?: number;
+
+  // PostgREST caps a response at 1000 rows with no error. This makes the cap
+  // explicit and lower, so a list cannot silently truncate or ship everything.
+  @ApiPropertyOptional({ default: 200, minimum: 1, maximum: 500 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(500)
+  limit = 200;
 }

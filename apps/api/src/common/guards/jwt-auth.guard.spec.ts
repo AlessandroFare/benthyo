@@ -89,6 +89,16 @@ describe('JwtAuthGuard', () => {
     await expect(guard.canActivate(context)).rejects.toThrow(UnauthorizedException);
   });
 
+  it('rejects an API key on a user-scoped route', async () => {
+    // API keys cannot mint the user JWT the RLS-aware client needs, so they are
+    // refused up front instead of failing later with a 500.
+    apiKeys.validateRawKey.mockResolvedValue({ userId: 'user-1', keyId: 'key-1' });
+
+    await expect(guard.canActivate(mockContext({ 'x-api-key': 'ol_abc' }))).rejects.toThrow(
+      UnauthorizedException,
+    );
+  });
+
   it('reads public metadata key', async () => {
     reflector.getAllAndOverride.mockImplementation((key) => key === IS_PUBLIC_KEY);
     await expect(guard.canActivate(mockContext())).resolves.toBe(true);

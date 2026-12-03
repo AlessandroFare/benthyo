@@ -15,6 +15,25 @@ jobs:
   expire-bookings:
     runs-on: ubuntu-latest
     steps:
+      # Before expiring, confirm any Checkout session the diver actually paid
+      # for. A centre's Checkout has no webhook we can verify, so a diver who
+      # paid and closed the app would otherwise have the seat cancelled as
+      # unpaid. Set API_BASE_URL as a repo secret (the Render URL) to enable it.
+      - name: Reconcile paid / expired Checkout holds
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$API_BASE_URL" ]; then
+            echo "API_BASE_URL not set; skipping checkout reconciliation"
+            exit 0
+          fi
+          curl -fsS --max-time 90 \
+            -X POST "$API_BASE_URL/api/v1/billing/reconcile-pending" \
+            -H "x-benthyo-service-key: $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" \
+            || echo "reconcile did not complete; expiry still runs"
+
       - name: Expire unpaid bookings older than 24h
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

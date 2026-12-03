@@ -188,6 +188,13 @@ export class SightingsService {
       throw new ForbiddenException('You cannot verify your own sightings');
     }
     if (existing.verified_by) {
+      // Idempotent: a retried verification by the same expert returns the row
+      // instead of a 403, so the client does not treat a success as a failure.
+      if (existing.verified_by === verifierId) {
+        return assertNoError(
+          await client.from('sightings').select('*').eq('id', id).single(),
+        ) as Sighting;
+      }
       throw new ForbiddenException('Sighting is already verified');
     }
 

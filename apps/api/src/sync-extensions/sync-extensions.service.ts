@@ -58,6 +58,19 @@ export class SyncExtensionsService {
     );
 
     const ids = (sightings ?? []).map((s) => s.id as string);
+
+    // Record the batch first: if the mark-as-exported update fails afterwards
+    // the sightings are simply re-exported next time. The reverse order marked
+    // sightings as exported even when the batch insert failed, so they were
+    // never exported at all.
+    const batch = assertNoError(
+      await client
+        .from('gbif_export_batches')
+        .insert({ user_id: userId, sighting_count: ids.length })
+        .select('*')
+        .single(),
+    );
+
     if (ids.length > 0) {
       await client
         .from('sightings')
@@ -65,13 +78,7 @@ export class SyncExtensionsService {
         .in('id', ids);
     }
 
-    return assertNoError(
-      await client
-        .from('gbif_export_batches')
-        .insert({ user_id: userId, sighting_count: ids.length })
-        .select('*')
-        .single(),
-    );
+    return batch;
   }
 
   async registerPhotoFingerprint(
@@ -95,7 +102,11 @@ export class SyncExtensionsService {
     const client = this.supabase.anonClient();
     let query = client
       .from('sighting_photo_fingerprints')
-      .select('*, sighting:sightings(id, observed_at), species:species(scientific_name, common_name)')
+      .select(
+        'id, sighting_id, photo_url, sha256, species_id, user_id, created_at, ' +
+          'sighting:sightings(id, observed_at), ' +
+          'species:species(scientific_name, common_name)',
+      )
       .eq('sha256', sha256);
     if (userId) query = query.eq('user_id', userId);
     return assertNoError(await query.limit(10));
@@ -118,38 +129,40 @@ export class SyncExtensionsService {
     const client = this.supabase.createClient(token);
     const vectorLiteral = `[${dto.embedding.join(',')}]`;
 
-    const existing = assertNoError(
-      await client
+    const updateOwn = () =>
+      client
         .from('sighting_photo_fingerprints')
-        .select('id')
+        .update({
+          clip_embedding: vectorLiteral,
+          species_id: dto.species_id ?? null,
+        })
         .eq('sha256', dto.sha256)
-        .maybeSingle(),
-    );
+        .eq('user_id', userId)
+        .select('*');
 
-    if (existing) {
-      return assertNoError(
-        await client
-          .from('sighting_photo_fingerprints')
-          .update({
-            clip_embedding: vectorLiteral,
-            species_id: dto.species_id ?? null,
-          })
-          .eq('id', existing.id)
-          .select('*')
-          .single(),
-      );
-    }
+    const existing = assertNoError(await updateOwn()) as unknown[] | null;
+    if (existing && existing.length > 0) return existing[0];
 
-    return assertNoError(
-      await client.from('sighting_photo_fingerprints').insert({
+    const inserted = await client
+      .from('sighting_photo_fingerprints')
+      .insert({
         sighting_id: dto.sighting_id,
         photo_url: dto.photo_url,
         sha256: dto.sha256,
         species_id: dto.species_id ?? null,
         user_id: userId,
         clip_embedding: vectorLiteral,
-      }).select('*').single(),
-    );
+      })
+      .select('*')
+      .single();
+
+    // Two concurrent uploads of the same photo hash: the loser updates the row
+    // the winner inserted instead of failing with 23505.
+    if (inserted.error?.code === '23505') {
+      const retry = assertNoError(await updateOwn()) as unknown[] | null;
+      if (retry && retry.length > 0) return retry[0];
+    }
+    return assertNoError(inserted);
   }
 
   async searchByClipEmbedding(embedding: number[], limit = 10) {

@@ -81,7 +81,18 @@ export class SpeciesService {
 
     let builder = client
       .from('species')
-      .select('*', { count: 'exact' })
+      // Everything but `embedding` (384 floats per row), `search_tsv` and the
+      // soft-delete bookkeeping. A list of 100 species otherwise ships ~150 KB
+      // of vectors the client never reads.
+      .select(
+        'id, scientific_name, common_name, common_name_it, common_name_es, ' +
+          'family, genus, order_name, class_name, phylum, kingdom, ' +
+          'inat_taxon_id, worms_id, gbif_taxon_key, description, max_depth_m, ' +
+          'min_depth_m, typical_length_cm, conservation_status, image_url, ' +
+          'image_license, image_source, image_attribution, metadata, ' +
+          'critter_group_id, is_published, created_at, updated_at',
+        { count: 'exact' },
+      )
       // AI-created rows stay out of the catalogue until enriched (migration 140).
       .eq('is_published', true);
 
@@ -103,7 +114,7 @@ export class SpeciesService {
     if (result.error) assertNoError(result);
 
     return paginated(
-      (result.data ?? []) as Species[],
+      (result.data ?? []) as unknown as Species[],
       result.count ?? 0,
       query.page,
       query.limit,

@@ -21,9 +21,9 @@ describe('DiveLogsService offline sync', () => {
   });
 
   it('uses client_request_id as the row id and does not insert it', async () => {
-    const insert = jest.fn().mockReturnThis();
+    const upsert = jest.fn().mockReturnThis();
     const builder = {
-      insert,
+      upsert,
       select: jest.fn().mockReturnThis(),
       single: jest.fn().mockResolvedValue({ data: { id: clientId }, error: null }),
     };
@@ -33,10 +33,11 @@ describe('DiveLogsService offline sync', () => {
 
     await service.create('token', 'user-1', baseDto);
 
-    expect(insert).toHaveBeenCalledWith(
+    expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({ id: clientId, user_id: 'user-1' }),
+      { onConflict: 'id' },
     );
-    expect(insert.mock.calls[0][0]).not.toHaveProperty('client_request_id');
+    expect(upsert.mock.calls[0][0]).not.toHaveProperty('client_request_id');
   });
 
   it('does not write client_request_id on update', async () => {

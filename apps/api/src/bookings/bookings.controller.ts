@@ -3,11 +3,14 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   Patch,
   Post,
   Query,
+  UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, AccessToken } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
@@ -30,6 +33,7 @@ export class BookingsController {
   constructor(
     private readonly bookings: BookingsService,
     private readonly operators: OperatorsService,
+    private readonly config: ConfigService,
   ) {}
 
   @Public()
@@ -37,6 +41,23 @@ export class BookingsController {
   @ApiOperation({ summary: 'Browse available booking slots (public)' })
   browseSlots(@Query() query: SlotQueryDto) {
     return this.bookings.browseSlots(null, query);
+  }
+
+  /**
+   * Called by the housekeeping job before it expires stale holds. A centre's
+   * Checkout sessions have no verifiable webhook, so paid-but-abandoned
+   * bookings are confirmed here instead of being cancelled as unpaid. Guarded
+   * by the service-role key, which the job already holds.
+   */
+  @Public()
+  @Post('billing/reconcile-pending')
+  @ApiOperation({ summary: 'Confirm paid, cancel expired pending Checkout holds' })
+  reconcilePending(@Headers('x-benthyo-service-key') key: string) {
+    const expected = this.config.get<string>('SUPABASE_SERVICE_ROLE_KEY');
+    if (!expected || key !== expected) {
+      throw new UnauthorizedException('Invalid service key');
+    }
+    return this.bookings.reconcilePendingCheckouts();
   }
 
   @Get('operators/me/slots')

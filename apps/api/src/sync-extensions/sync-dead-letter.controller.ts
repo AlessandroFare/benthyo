@@ -1,7 +1,9 @@
 import {
+  BadRequestException,
   Controller,
   Delete,
   Get,
+  NotFoundException,
   Param,
   ParseUUIDPipe,
   Post,
@@ -33,6 +35,8 @@ import { assertNoError } from '../common/utils/supabase-error.util';
  *   POST   /v1/sync/dead-letter/retry-all  — retry every parked item
  *   DELETE /v1/sync/dead-letter       — dismiss everything
  */
+const INTERNAL_ENDPOINT = /^\/(dive-logs|sightings)(\/[0-9a-fA-F-]{36})?$/;
+
 @ApiTags('sync')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
@@ -85,12 +89,17 @@ export class SyncDeadLetterController {
     const { error } = await client.rpc('sync_retry_dead_letter', {
       p_id: id,
     });
-    // If the RPC doesn't exist, fall through to a direct fetch via
-    // the service role client (the API server makes the call itself
-    // when the RPC is missing).
+    // Fallback when the RPC is missing: re-send the payload to our own API.
+    // `endpoint` comes from a client-writable row, so it is allowlisted against
+    // our internal routes before it is ever fetched with the user's token — an
+    // arbitrary value must not turn the server into a token-forwarding proxy.
     if (error && error.code === '42883') {
+      const base = process.env['API_BASE_URL'];
+      if (!base || !INTERNAL_ENDPOINT.test(url)) {
+        throw new BadRequestException('This item cannot be retried automatically');
+      }
       const admin = this.supabase.serviceRole();
-      const res = await fetch(`${process.env['API_BASE_URL'] ?? ''}${url}`, {
+      const res = await fetch(`${base}${url}`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -119,13 +128,17 @@ export class SyncDeadLetterController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
     const client = this.supabase.createClient(token);
-    assertNoError(
+    const dismissed = assertNoError(
       await client
         .from('dead_letter')
         .update({ dismissed_at: new Date().toISOString() })
         .eq('id', id)
-        .eq('user_id', user.id),
-    );
+        .eq('user_id', user.id)
+        .select('id'),
+    ) as Array<{ id: string }>;
+    if (!dismissed || dismissed.length === 0) {
+      throw new NotFoundException('Item not found');
+    }
     return { dismissed: true, id };
   }
 

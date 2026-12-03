@@ -7,7 +7,7 @@ describe('BookingsService.browseSlots', () => {
 
   const chain = (result: unknown) => {
     const builder: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'gte', 'lte', 'not', 'order']) {
+    for (const method of ['select', 'eq', 'gte', 'lte', 'not', 'order', 'limit']) {
       builder[method] = jest.fn().mockReturnValue(builder);
     }
     Object.assign(builder, {

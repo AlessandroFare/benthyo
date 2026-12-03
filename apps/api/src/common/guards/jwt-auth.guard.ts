@@ -59,9 +59,13 @@ export class JwtAuthGuard implements CanActivate {
       if (!validated) {
         throw new UnauthorizedException('Invalid API key');
       }
-      request.user = { id: validated.userId, email: undefined, role: 'authenticated' };
-      request.accessToken = '';
-      return true;
+      // Every route is user-scoped and runs under RLS as the caller's JWT.
+      // An API key cannot mint that JWT, so accepting it would only produce a
+      // 500 downstream (createClient('') has no token). Refuse it explicitly
+      // until a scoped token exchange exists.
+      throw new UnauthorizedException(
+        'API keys cannot authenticate user-scoped routes yet',
+      );
     }
 
     throw new UnauthorizedException('Missing Authorization header or X-Api-Key');

@@ -47,6 +47,7 @@ describe('BookingsService', () => {
       lte: jest.fn().mockReturnThis(),
       not: jest.fn().mockReturnThis(),
       order: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
       maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
       single: jest.fn().mockResolvedValue(singleResult),
     };
@@ -184,6 +185,53 @@ describe('BookingsService', () => {
       expect(client.rpc).toHaveBeenCalledWith('cancel_booking', {
         p_booking_id: 'b-1',
       });
+    });
+  });
+
+  describe('reconcilePendingCheckouts', () => {
+    it('confirms a paid session and cancels an expired one', async () => {
+      const rows = [
+        { id: 'b-paid', operator_id: mockOperator, price_cents: 500, stripe_checkout_session_id: 'cs_paid' },
+        { id: 'b-exp', operator_id: mockOperator, price_cents: 500, stripe_checkout_session_id: 'cs_exp' },
+      ];
+      const builder: Record<string, unknown> = {
+        select: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockReturnThis(),
+        not: jest.fn().mockReturnThis(),
+        lt: jest.fn().mockResolvedValue({ data: rows, error: null }),
+        update: jest.fn(() => ({
+          eq: jest.fn(() => ({
+            eq: jest.fn(() => ({
+              select: jest.fn().mockResolvedValue({ data: [{ id: 'b-paid' }], error: null }),
+            })),
+          })),
+        })),
+      };
+      const admin = {
+        from: jest.fn(() => builder),
+        rpc: jest.fn().mockResolvedValue({ data: {}, error: null }),
+      };
+      (supabase.serviceRole as jest.Mock).mockReturnValue(admin);
+      payments.stripeFor.mockResolvedValue({
+        checkout: {
+          sessions: {
+            retrieve: jest.fn((id: string) =>
+              Promise.resolve(
+                id === 'cs_paid'
+                  ? { payment_status: 'paid', amount_total: 500, status: 'complete' }
+                  : { payment_status: 'unpaid', amount_total: 500, status: 'expired' },
+              ),
+            ),
+          },
+        },
+      } as never);
+
+      await expect(service.reconcilePendingCheckouts()).resolves.toEqual({
+        checked: 2,
+        confirmed: 1,
+        cancelled: 1,
+      });
+      expect(admin.rpc).toHaveBeenCalledWith('cancel_booking', { p_booking_id: 'b-exp' });
     });
   });
 

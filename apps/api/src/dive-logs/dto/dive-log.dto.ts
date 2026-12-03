@@ -77,20 +77,20 @@ export class CreateDiveLogDto {
   @IsNumber()
   exit_lng?: number;
 
-  @ApiPropertyOptional()
-  @IsOptional()
+  @ApiProperty({ description: 'Maximum depth in metres (NOT NULL in the schema)' })
   @IsNumber()
-  max_depth_m?: number;
+  @Min(0)
+  max_depth_m!: number;
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsNumber()
   avg_depth_m?: number;
 
-  @ApiPropertyOptional()
-  @IsOptional()
+  @ApiProperty({ description: 'Duration in minutes (NOT NULL, > 0 in the schema)' })
   @IsInt()
-  duration_min?: number;
+  @Min(1)
+  duration_min!: number;
 
   @ApiPropertyOptional()
   @IsOptional()
