@@ -106,13 +106,16 @@ async function api(params) {
   for (const [k, v] of Object.entries({ format: 'json', formatversion: '2', ...params })) {
     url.searchParams.set(k, String(v));
   }
+  // A request that never got an answer must not look like "this taxon has no
+  // photo": in --recheck and --ids a null clears the row. Throw instead, so
+  // the caller counts it as a failure and leaves the old image alone.
   for (let attempt = 0; attempt < 3; attempt++) {
     const r = await fetch(url, { headers: { 'User-Agent': UA, 'Api-User-Agent': UA } });
     if (r.status === 429) { await sleep(3000 * (attempt + 1)); continue; }
-    if (!r.ok) return null;
+    if (!r.ok) throw new Error(`commons ${r.status}`);
     return await r.json();
   }
-  return null;
+  throw new Error('commons 429 after 3 tries');
 }
 
 function scoreFile(info, binomial) {
@@ -329,18 +332,27 @@ if (fs.existsSync(MISS_FILE)) {
 }
 
 const targets = [];
-const where = IDS
-  ? `id=in.(${IDS.join(',')})`
-  : RECHECK
-    ? 'image_source=eq.wikimedia_commons'
-    : 'image_url=is.null';
-for (let off = OFFSET; targets.length < LIMIT; off += 500) {
-  const page = await (await fetch(
-    `${SB}/rest/v1/species?select=id,scientific_name,class_name&${where}&deleted_at=is.null&order=id&limit=${Math.min(500, LIMIT - targets.length)}&offset=${off}`,
-    { headers: REST },
-  )).json();
-  targets.push(...page.filter((t) => IDS || !skip.has(t.id)));
-  if (page.length < 500) break;
+if (IDS) {
+  // A long id list cannot go in one query string: PostgREST answers with a
+  // header the client refuses. Ask for them in blocks.
+  for (let i = 0; i < IDS.length; i += 100) {
+    const block = IDS.slice(i, i + 100);
+    const page = await (await fetch(
+      `${SB}/rest/v1/species?select=id,scientific_name,class_name&id=in.(${block.join(',')})&deleted_at=is.null&order=id&limit=100`,
+      { headers: REST },
+    )).json();
+    targets.push(...page);
+  }
+} else {
+  const where = RECHECK ? 'image_source=eq.wikimedia_commons' : 'image_url=is.null';
+  for (let off = OFFSET; targets.length < LIMIT; off += 500) {
+    const page = await (await fetch(
+      `${SB}/rest/v1/species?select=id,scientific_name,class_name&${where}&deleted_at=is.null&order=id&limit=${Math.min(500, LIMIT - targets.length)}&offset=${off}`,
+      { headers: REST },
+    )).json();
+    targets.push(...page.filter((t) => !skip.has(t.id)));
+    if (page.length < 500) break;
+  }
 }
 console.log(`targets: ${targets.length}${DRY ? ' (dry run: nothing is written)' : ''}`);
 
