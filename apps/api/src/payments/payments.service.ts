@@ -20,6 +20,7 @@ export class PaymentsService {
    */
   async stripeFor(operatorId: string): Promise<Stripe | null> {
     const master = this.config.get<string>('MEDICAL_ENCRYPTION_MASTER_KEY') ?? '';
+    const seal = this.config.get<string>('STRIPE_SEAL_KEY') ?? '';
     const row = assertNoError(
       await this.supabase
         .serviceRole()
@@ -28,9 +29,9 @@ export class PaymentsService {
         .eq('operator_id', operatorId)
         .maybeSingle(),
     ) as { stripe_secret_key: string } | null;
-    if (!row || !master) return null;
+    if (!row || (!master && !seal)) return null;
     try {
-      return new Stripe(decryptStripeKey(row.stripe_secret_key, master), {
+      return new Stripe(decryptStripeKey(row.stripe_secret_key, master, seal || undefined), {
         apiVersion: '2025-02-24.acacia',
       });
     } catch {
@@ -82,7 +83,8 @@ export class PaymentsService {
     }
 
     const master = this.config.get<string>('MEDICAL_ENCRYPTION_MASTER_KEY') ?? '';
-    if (!master) throw new BadRequestException('Server encryption key is not configured');
+    const seal = this.config.get<string>('STRIPE_SEAL_KEY') ?? '';
+    if (!master && !seal) throw new BadRequestException('Server encryption key is not configured');
 
     assertNoError(
       await this.supabase
@@ -90,7 +92,7 @@ export class PaymentsService {
         .from('operator_payment_settings')
         .upsert({
           operator_id: operatorId,
-          stripe_secret_key: encryptStripeKey(key, master),
+          stripe_secret_key: encryptStripeKey(key, master, seal || undefined),
           stripe_publishable_key: publishableKey?.trim() || null,
           updated_by: userId,
           updated_at: new Date().toISOString(),

@@ -54,6 +54,8 @@ class SpeciesRepository {
     final data = await _client
         .from('species')
         .select('*, critter_groups(name)')
+        // AI-created rows stay out of the catalogue until enriched (migration 140).
+        .eq('is_published', true)
         // postgrest's order() defaults to descending; the catalogue is A→Z.
         .order('scientific_name', ascending: true)
         // id breaks ties so a page boundary can never repeat or skip a row.
@@ -81,6 +83,7 @@ class SpeciesRepository {
     final data = await _client
         .from('species')
         .select('*, critter_groups(name)')
+        .eq('is_published', true)
         .or(
           'scientific_name.ilike.%$safe%,common_name.ilike.%$safe%,common_name_it.ilike.%$safe%,family.ilike.%$safe%',
         )

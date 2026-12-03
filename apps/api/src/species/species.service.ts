@@ -79,7 +79,11 @@ export class SpeciesService {
       ? this.supabase.createClient(token)
       : this.supabase.anonClient();
 
-    let builder = client.from('species').select('*', { count: 'exact' });
+    let builder = client
+      .from('species')
+      .select('*', { count: 'exact' })
+      // AI-created rows stay out of the catalogue until enriched (migration 140).
+      .eq('is_published', true);
 
     if (query.family) builder = builder.eq('family', query.family);
     if (query.conservation_status) {
@@ -387,6 +391,9 @@ export class SpeciesService {
       common_name_es: ai.common_name_es,
       family: ai.family,
       genus: ai.genus ?? ai.scientific_name.split(' ')[0],
+      // Hidden from the public catalogue until an enrichment pass proves it is a
+      // real taxon (migration 140). Still readable by id for the identifying user.
+      is_published: false,
       metadata: {
         source: 'ai_identify',
         ai_model: ai.source,
@@ -395,9 +402,11 @@ export class SpeciesService {
       },
     };
 
+    // ignoreDuplicates: never overwrite (or unpublish) an existing catalogue row
+    // because a photo identification happened to name it.
     const { data, error } = await admin
       .from('species')
-      .upsert(row, { onConflict: 'scientific_name' })
+      .upsert(row, { onConflict: 'scientific_name', ignoreDuplicates: true })
       .select('*')
       .maybeSingle();
 
@@ -407,7 +416,15 @@ export class SpeciesService {
       );
       return null;
     }
-    return (data as Species) ?? null;
+    if (data) return data as Species;
+
+    // The row already existed; return it untouched.
+    const existing = await admin
+      .from('species')
+      .select('*')
+      .eq('scientific_name', ai.scientific_name)
+      .maybeSingle();
+    return (existing.data as Species) ?? null;
   }
 
   /**
