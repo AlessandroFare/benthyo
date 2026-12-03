@@ -12,6 +12,7 @@ import {
   useUpdateOperator,
 } from "@/hooks/useSettings";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { useToast } from "@/components/shared/Toast";
 import { PageSkeleton } from "@/components/shared/LoadingSkeleton";
 import { QrPoster } from "@/components/shared/QrPoster";
 import { OperatorPayments } from "@/components/shared/OperatorPayments";
@@ -78,6 +79,7 @@ const statusVariants: Record<string, "success" | "warning" | "destructive" | "se
 
 export function SettingsPage() {
   const { data, isLoading, isError, refetch } = useSettings();
+  const { toast } = useToast();
   const updateOperator = useUpdateOperator();
   const inviteMember = useInviteTeamMember();
   const waiverQuery = useOperatorWaiver();
@@ -131,21 +133,40 @@ export function SettingsPage() {
   }
 
   async function handleSaveProfile() {
-    await updateOperator.mutateAsync({
-      name,
-      website: website || null,
-      region,
-    });
+    try {
+      await updateOperator.mutateAsync({
+        name,
+        website: website || null,
+        region,
+      });
+      toast({ title: "Profile saved", variant: "success" });
+    } catch (err) {
+      toast({
+        title: "Could not save your profile",
+        description: (err as Error).message,
+        variant: "error",
+      });
+    }
   }
 
   async function handleInvite() {
     if (!inviteUserId.trim()) return;
-    await inviteMember.mutateAsync({
-      user_id: inviteUserId.trim(),
-      role: inviteRole,
-    });
-    setInviteUserId("");
-    setInviteOpen(false);
+    try {
+      await inviteMember.mutateAsync({
+        user_id: inviteUserId.trim(),
+        role: inviteRole,
+      });
+      toast({ title: "Invitation sent", variant: "success" });
+      setInviteUserId("");
+      setInviteOpen(false);
+    } catch (err) {
+      // Keep the dialog open so the operator can fix the ID and retry.
+      toast({
+        title: "Could not invite that user",
+        description: (err as Error).message,
+        variant: "error",
+      });
+    }
   }
 
   return (

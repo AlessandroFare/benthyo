@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { resendSignupConfirmation, signInWithEmail, signInWithGoogle } from "@/lib/auth";
 import { useAuth } from "@/contexts/AuthContext";
@@ -105,6 +105,7 @@ function MobileContour() {
 export function LoginPage() {
   const { session } = useAuth();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const reduceMotion = useReducedMotion();
   const from =
     (location.state as { from?: { pathname: string } })?.from?.pathname ?? "/";
@@ -112,7 +113,11 @@ export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(
+    searchParams.get("expired") === "1"
+      ? "Your session expired. Sign in again to continue."
+      : null,
+  );
   const [loading, setLoading] = useState(false);
   const [showResend, setShowResend] = useState(false);
 

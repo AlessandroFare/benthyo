@@ -2,6 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { api } from "@/lib/api-client";
 
+// The links point at the diver app, not the dashboard. The old code rewrote the
+// port to :5173, so a real centre's embedded widget sent divers to a dev host.
+const PUBLIC_WEB_URL =
+  (import.meta.env.VITE_PUBLIC_WEB_URL as string | undefined) ??
+  "https://benthyo-app.pages.dev";
+
 type Briefing = {
   operator: { name: string; slug: string; email: string | null; website: string | null };
   waiver: { title: string; excerpt: string } | null;
@@ -32,7 +38,7 @@ export function EmbedBriefingPage() {
     );
   }
 
-  const base = window.location.origin.replace(/:\d+$/, ":5173");
+  const base = PUBLIC_WEB_URL;
 
   return (
     <div className="mx-auto max-w-[420px] bg-background p-6 font-sans text-foreground">
@@ -68,11 +74,6 @@ export function EmbedBriefingPage() {
       </div>
 
       <p className="mt-5 text-[11px] text-muted-foreground">Powered by Benthyo</p>
-      <p className="mt-1 text-[11px] text-muted-foreground">
-        <code className="rounded-sm border border-border bg-card px-1 py-0.5 font-mono text-[11px]">
-          {`<iframe src="${window.location.origin}/embed/briefing/${slug}" width="420" height="360" />`}
-        </code>
-      </p>
     </div>
   );
 }

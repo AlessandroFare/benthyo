@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BookOpen, Code2, MapPin, Plus, Trash2 } from "lucide-react";
-import { useAddSite, useRemoveSite, useSites } from "@/hooks/useSites";
+import { useAddSite, useRemoveSite, useSiteSearch, useSites } from "@/hooks/useSites";
 import { SiteBriefingDialog } from "@/components/sites/SiteBriefingDialog";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { AnimatedPage, AnimatedItem } from "@/components/shared/AnimatedPage";
@@ -39,17 +39,20 @@ export function SitesPage() {
   const { toast } = useToast();
 
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [siteId, setSiteId] = useState("");
+  const [siteQuery, setSiteQuery] = useState("");
+  const [selectedSite, setSelectedSite] = useState<{ id: string; name: string } | null>(null);
+  const siteResults = useSiteSearch(siteQuery);
   const [removeId, setRemoveId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [briefingSite, setBriefingSite] = useState<Site | null>(null);
 
   async function handleAdd() {
-    if (!siteId.trim()) return;
+    if (!selectedSite) return;
     try {
-      await addSite.mutateAsync(siteId.trim());
+      await addSite.mutateAsync(selectedSite.id);
       toast({ title: "Site added", description: "Linked to your operator account.", variant: "success" });
-      setSiteId("");
+      setSelectedSite(null);
+      setSiteQuery("");
       setDialogOpen(false);
     } catch (err) {
       toast({ title: "Could not add site", description: (err as Error).message, variant: "error" });
@@ -197,7 +200,13 @@ export function SitesPage() {
                 in your portfolio
               </CardDescription>
             </div>
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <Dialog open={dialogOpen} onOpenChange={(open) => {
+                setDialogOpen(open);
+                if (!open) {
+                  setSelectedSite(null);
+                  setSiteQuery("");
+                }
+              }}>
               <DialogTrigger asChild>
                 <ShimmerButton>
                   <Plus className="h-4 w-4" />
@@ -208,23 +217,62 @@ export function SitesPage() {
                 <DialogHeader>
                   <DialogTitle>Add dive site</DialogTitle>
                   <DialogDescription>
-                    Enter the dive site ID to link it to your operator account.
+                    Search the catalogue by name and pick the site to link.
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-2">
-                  <Label htmlFor="site-id">Dive site ID</Label>
+                  <Label htmlFor="site-search">Dive site</Label>
                   <Input
-                    id="site-id"
-                    placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
-                    value={siteId}
-                    onChange={(e) => setSiteId(e.target.value)}
+                    id="site-search"
+                    placeholder="Start typing a name, e.g. Secca del Bue"
+                    value={selectedSite ? selectedSite.name : siteQuery}
+                    onChange={(e) => {
+                      setSelectedSite(null);
+                      setSiteQuery(e.target.value);
+                    }}
+                    autoFocus
                   />
+                  {selectedSite && (
+                    <p className="text-[12px] text-muted-foreground">
+                      Selected: <span className="text-foreground">{selectedSite.name}</span>
+                    </p>
+                  )}
+                  {!selectedSite && siteQuery.trim().length >= 2 && (
+                    <div className="max-h-56 overflow-y-auto rounded-sm border border-border">
+                      {siteResults.isLoading && (
+                        <p className="px-3 py-2 text-[12px] text-muted-foreground">Searching…</p>
+                      )}
+                      {siteResults.isError && (
+                        <p className="px-3 py-2 text-[12px] text-signal">
+                          Search failed. Check your connection and try again.
+                        </p>
+                      )}
+                      {siteResults.data?.length === 0 && (
+                        <p className="px-3 py-2 text-[12px] text-muted-foreground">
+                          No site matches “{siteQuery.trim()}”.
+                        </p>
+                      )}
+                      {siteResults.data?.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => setSelectedSite({ id: s.id, name: s.name })}
+                          className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-[13px] hover:bg-muted"
+                        >
+                          <span className="truncate text-foreground">{s.name}</span>
+                          <span className="shrink-0 text-[11px] text-muted-foreground">
+                            {[s.region, s.country_code].filter(Boolean).join(", ")}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <DialogFooter>
                   <Button
                     variant="signal"
                     onClick={handleAdd}
-                    disabled={addSite.isPending || !siteId.trim()}
+                    disabled={addSite.isPending || !selectedSite}
                   >
                     {addSite.isPending ? "Adding…" : "Add site"}
                   </Button>

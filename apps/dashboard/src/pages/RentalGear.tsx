@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { TableSkeleton } from "@/components/shared/LoadingSkeleton";
 import { AnimatedPage, AnimatedItem } from "@/components/shared/AnimatedPage";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { useToast } from "@/components/shared/Toast";
 import { ApiClientError } from "@/lib/api-client";
 import { Lock, Package } from "lucide-react";
 
@@ -34,6 +35,7 @@ function overdueCylinderFlags(item: RentalGearRow): string[] {
 export function RentalGearPage() {
   const { data, isLoading, isError, error, refetch } = useRentalGear();
   const createGear = useCreateRentalGear();
+  const { toast } = useToast();
   const checkin = useCheckinRentalGear();
   const [label, setLabel] = useState("");
   const [gearType, setGearType] = useState("bcd");
@@ -84,25 +86,39 @@ export function RentalGearPage() {
           <div className="flex items-end">
             <Button
               disabled={!label.trim() || createGear.isPending}
-              onClick={() => {
-                createGear.mutate({
-                  gear_type: gearType.trim() || "bcd",
-                  label: label.trim(),
-                  ...(isCylinder
-                    ? {
-                        tank_size_l: size.trim() ? Number(size) : undefined,
-                        cylinder_material: material.trim() || undefined,
-                        last_hydro_date: hydro || undefined,
-                        last_vip_date: vip || undefined,
-                      }
-                    : {}),
-                });
-                setLabel("");
-                setSize("");
-                setMaterial("");
-                setHydro("");
-                setVip("");
-              }}
+              onClick={() =>
+                createGear.mutate(
+                  {
+                    gear_type: gearType.trim() || "bcd",
+                    label: label.trim(),
+                    ...(isCylinder
+                      ? {
+                          tank_size_l: size.trim() ? Number(size) : undefined,
+                          cylinder_material: material.trim() || undefined,
+                          last_hydro_date: hydro || undefined,
+                          last_vip_date: vip || undefined,
+                        }
+                      : {}),
+                  },
+                  {
+                    // Clear only once the row is really saved: a failed
+                    // register used to wipe the typed dates with no message.
+                    onSuccess: () => {
+                      setLabel("");
+                      setSize("");
+                      setMaterial("");
+                      setHydro("");
+                      setVip("");
+                    },
+                    onError: (err) =>
+                      toast({
+                        title: "Could not register this gear",
+                        description: (err as Error).message,
+                        variant: "error",
+                      }),
+                  },
+                )
+              }
             >
               Register
             </Button>

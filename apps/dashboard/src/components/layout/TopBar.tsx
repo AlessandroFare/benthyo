@@ -19,6 +19,10 @@ const pageTitles: Record<string, string> = {
   "/marketplace": "Marketplace",
   "/corrections": "Corrections",
   "/settings": "Settings",
+  "/messages": "Messages",
+  "/packages": "Packages",
+  "/site-suggestions": "Site suggestions",
+  "/listing-claims": "Listing claims",
 };
 
 function getPageTitle(pathname: string): string {

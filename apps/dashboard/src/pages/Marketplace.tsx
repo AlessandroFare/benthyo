@@ -8,6 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { TableSkeleton } from "@/components/shared/LoadingSkeleton";
 import { AnimatedPage, AnimatedItem } from "@/components/shared/AnimatedPage";
@@ -45,7 +52,18 @@ export function MarketplacePage() {
             </div>
             <div>
               <Label htmlFor="type">Type</Label>
-              <Input id="type" value={listingType} onChange={(e) => setListingType(e.target.value)} />
+              <Select value={listingType} onValueChange={setListingType}>
+                <SelectTrigger id="type">
+                  <SelectValue placeholder="Choose a type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="fun_dive">Fun dive</SelectItem>
+                  <SelectItem value="course">Course</SelectItem>
+                  <SelectItem value="liveaboard">Liveaboard</SelectItem>
+                  <SelectItem value="gear_rental">Gear rental</SelectItem>
+                  <SelectItem value="certification">Certification</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <div>

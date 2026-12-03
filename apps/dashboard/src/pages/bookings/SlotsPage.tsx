@@ -104,14 +104,24 @@ export function SlotsPage() {
   }
 
   const publish = () => {
+    const priceEuros = Number.parseFloat(price || '0');
+    const capacityValue = Number.parseInt(capacity || '8', 10);
+    if (!Number.isFinite(priceEuros) || priceEuros < 0) {
+      toast({ title: 'Price must be a number (0 or more)', variant: 'error' });
+      return;
+    }
+    if (!Number.isFinite(capacityValue) || capacityValue < 1) {
+      toast({ title: 'Capacity must be at least 1', variant: 'error' });
+      return;
+    }
     createSlot.mutate(
       {
         dive_site_id: siteId === NONE ? null : siteId,
         site_label: siteId === NONE ? siteLabel || null : null,
         trip_date: date,
         depart_at: departTime ? `${date}T${departTime}:00` : null,
-        price_cents: Math.round(Number.parseFloat(price || '0') * 100),
-        max_capacity: Number.parseInt(capacity || '8', 10),
+        price_cents: Math.round(priceEuros * 100),
+        max_capacity: capacityValue,
         meeting_point: meetingPoint || null,
         meeting_time: meetingTime || null,
         return_time: returnTime || null,

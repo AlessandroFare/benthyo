@@ -53,13 +53,6 @@ export function EmbedBookingPage() {
       </div>
 
       <p className="mt-4 text-[11px] text-muted-foreground">Powered by Benthyo</p>
-
-      <p className="mt-6 text-[11px] text-muted-foreground">
-        Embed:{" "}
-        <code className="rounded-sm border border-border bg-card px-1 py-0.5 font-mono text-[11px]">
-          {`<iframe src="${window.location.origin}/embed/${slug}/book" width="400" height="500" />`}
-        </code>
-      </p>
     </div>
   );
 }

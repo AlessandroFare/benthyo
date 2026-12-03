@@ -1,4 +1,4 @@
-import { getAccessToken } from "@/lib/auth";
+import { getAccessToken, signOut } from "@/lib/auth";
 import type { ApiError } from "@/lib/types";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "/api/v1";
@@ -75,6 +75,16 @@ export async function apiClient<T>(
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+
+  if (response.status === 401) {
+    // A revoked or expired session used to surface as "Failed to load …" with a
+    // Retry loop on every page. Send the operator back to login once instead.
+    await signOut().catch(() => undefined);
+    if (!window.location.pathname.startsWith("/login")) {
+      window.location.assign("/login?expired=1");
+    }
+    throw await parseError(response);
+  }
 
   if (!response.ok) {
     throw await parseError(response);
