@@ -1,0 +1,28 @@
+name: Housekeeping
+
+# Expires stale `pending_payment` bookings so an abandoned Stripe redirect does
+# not hold a seat forever. pg_cron is not installed on the project, so the RPC is
+# called here with the service-role key that the ETL workflows already use.
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  expire-bookings:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Expire unpaid bookings older than 24h
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          curl -fsS --max-time 60 \
+            -X POST "$SUPABASE_URL/rest/v1/rpc/expire_unpaid_bookings" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"p_hours":24}'
