@@ -57,6 +57,26 @@ export class CreateDiveLogDto {
   @IsDateString()
   exit_time?: string;
 
+  @ApiPropertyOptional({ description: 'GPS position at entry (migration 109)' })
+  @IsOptional()
+  @IsNumber()
+  entry_lat?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  entry_lng?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  exit_lat?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  exit_lng?: number;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsNumber()
@@ -204,6 +224,12 @@ export class CreateDiveLogDto {
   @IsNumber()
   tank_size_l?: number;
 
+  @ApiPropertyOptional({ description: 'Gear items used (migration 077: uuid[])' })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('all', { each: true })
+  gear_item_ids?: string[];
+
   @ApiPropertyOptional({
     enum: [
       'air',
@@ -261,6 +287,20 @@ export class CreateDiveLogDto {
   @IsArray()
   @IsString({ each: true })
   media_urls?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'Stable hash of the source row for an imported dive; the unique index ' +
+      '(user_id, import_fingerprint) in migration 109 makes a re-import idempotent',
+  })
+  @IsOptional()
+  @IsString()
+  import_fingerprint?: string;
+
+  @ApiPropertyOptional({ description: "Where the dive came from, e.g. 'uddf', 'fit', 'ble'" })
+  @IsOptional()
+  @IsString()
+  import_source?: string;
 
   @ApiPropertyOptional({
     description: 'Depth/time samples [{t_sec, depth_m}] from dive computer',

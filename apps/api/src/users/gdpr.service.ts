@@ -86,9 +86,11 @@ export class GdprService {
   ): Promise<{
     ok: true;
     deleted_r2_objects: number;
+    deleted_storage_objects: number;
     auth_deleted: boolean;
     inat_observations: number[];
     r2_partial_failure: boolean;
+    storage_partial_failure: boolean;
   }> {
     if (confirmation !== 'DELETE MY ACCOUNT') {
       throw new BadRequestException(
@@ -164,6 +166,19 @@ export class GdprService {
         return 0;
       });
 
+    // 3b. Media the API fell back to storing in Supabase (`dive-media/{uid}/`)
+    //     while R2 was not wired. The bucket is public-read, so leaving these
+    //     behind would keep a deleted diver's photos public: erasure must clear
+    //     them too.
+    let storagePartialFailure = false;
+    const diveMediaDeleted = await this.deleteStoragePrefix(admin, 'dive-media', targetUserId).catch(
+      (err) => {
+        this.logger.error(`Storage dive-media delete failed for ${targetUserId}`, err as Error);
+        storagePartialFailure = true;
+        return 0;
+      },
+    );
+
     // 4. Remove the auth user. This cascades to public.users and every
     //    FK that points at it (operator_users, dive_logs, sightings,
     //    corrections, user_life_list, user_badges, ...). This is the
@@ -182,9 +197,38 @@ export class GdprService {
     return {
       ok: true,
       deleted_r2_objects: sightingsDeleted + avatarsDeleted,
+      deleted_storage_objects: diveMediaDeleted,
       auth_deleted: true,
       inat_observations: inatObservations,
       r2_partial_failure: r2PartialFailure,
+      storage_partial_failure: storagePartialFailure,
     };
+  }
+
+  /**
+   * Delete every object under a Supabase Storage prefix, recursing into
+   * "folders" (entries with no id). Returns the number removed. Best effort:
+   * the caller records a partial failure rather than aborting the erasure.
+   */
+  private async deleteStoragePrefix(
+    client: ReturnType<SupabaseService['serviceRole']>,
+    bucket: string,
+    prefix: string,
+  ): Promise<number> {
+    const { data, error } = await client.storage.from(bucket).list(prefix, { limit: 1000 });
+    if (error || !data?.length) return 0;
+
+    let deleted = 0;
+    const files: string[] = [];
+    for (const entry of data) {
+      const path = `${prefix}/${entry.name}`;
+      if (!entry.id) deleted += await this.deleteStoragePrefix(client, bucket, path);
+      else files.push(path);
+    }
+    if (files.length) {
+      const { error: rmError } = await client.storage.from(bucket).remove(files);
+      if (!rmError) deleted += files.length;
+    }
+    return deleted;
   }
 }

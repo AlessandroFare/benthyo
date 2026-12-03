@@ -110,4 +110,40 @@ describe('CreateDiveLogDto offline payload', () => {
     const errors = await validate(dto, { whitelist: true });
     expect(errors.map((e) => e.property)).toContain('log_kind');
   });
+
+  it('accepts the full offline queue payload (GPS, gear, import fields)', async () => {
+    // Regression: the mobile queue sends these seven fields on every offline
+    // write (dive_logs_providers.dart toPayload), but the DTO did not declare
+    // them, so forbidNonWhitelisted returned 400 and the item burned its five
+    // retries into the dead-letter queue instead of syncing.
+    const dto = plainToInstance(CreateDiveLogDto, {
+      dive_site_id: '22222222-2222-4222-8222-222222222222',
+      operator_id: null,
+      dive_date: '2026-12-03',
+      dive_type: 'scuba',
+      entry_time: '2026-12-03T09:00:00.000Z',
+      exit_time: '2026-12-03T09:45:00.000Z',
+      entry_lat: 38.1157,
+      entry_lng: 13.3615,
+      exit_lat: null,
+      exit_lng: null,
+      max_depth_m: 18.4,
+      avg_depth_m: 12.1,
+      duration_min: 45,
+      gear_item_ids: ['33333333-3333-4333-8333-333333333333'],
+      gas_mix: 'air',
+      import_fingerprint: 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6',
+      import_source: 'ble',
+      profile_samples: [
+        { t_sec: 0, depth_m: 0 },
+        { t_sec: 60, depth_m: 18.4 },
+      ],
+    });
+
+    const errors = await validate(dto, {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
+    expect(errors).toEqual([]);
+  });
 });
