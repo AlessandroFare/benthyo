@@ -170,14 +170,14 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
                 // Load the next page as the end comes into view, so the whole
                 // catalogue is reachable rather than the first 100 rows.
                 onNotification: (notification) {
-                  final pages = ref.read(speciesPagesProvider);
+                  final catalogue = ref.read(speciesListProvider.notifier);
                   if (shouldLoadNextPage(
                     loaded: species.length,
-                    pages: pages,
+                    pages: catalogue.pages,
                     pageSize: speciesPageSize,
                     extentAfter: notification.metrics.extentAfter,
                   )) {
-                    ref.read(speciesPagesProvider.notifier).state = pages + 1;
+                    catalogue.loadMore();
                   }
                   return false;
                 },

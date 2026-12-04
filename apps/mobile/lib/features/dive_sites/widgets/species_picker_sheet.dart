@@ -87,15 +87,14 @@ class _SpeciesPickerSheetState extends ConsumerState<SpeciesPickerSheet> {
                   // as the species browser.
                   return NotificationListener<ScrollNotification>(
                     onNotification: (notification) {
-                      final pages = ref.read(speciesPagesProvider);
+                      final catalogue = ref.read(speciesListProvider.notifier);
                       if (shouldLoadNextPage(
                         loaded: species.length,
-                        pages: pages,
+                        pages: catalogue.pages,
                         pageSize: speciesPageSize,
                         extentAfter: notification.metrics.extentAfter,
                       )) {
-                        ref.read(speciesPagesProvider.notifier).state =
-                            pages + 1;
+                        catalogue.loadMore();
                       }
                       return false;
                     },

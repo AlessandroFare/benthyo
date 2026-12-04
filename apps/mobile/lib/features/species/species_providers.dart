@@ -103,15 +103,60 @@ final speciesRepositoryProvider = Provider<SpeciesRepository>((ref) {
 /// 100 species with no way to reach the rest.
 const speciesPageSize = 50;
 
-/// How many pages of the catalogue are loaded.
-final speciesPagesProvider = StateProvider<int>((ref) => 1);
+/// The A→Z catalogue, one page at a time. Pages are appended instead of
+/// re-fetched: growing the list from 50 to 100 rows used to download the first
+/// 100 again, so scrolling to the end was quadratic.
+class SpeciesCatalogue extends AsyncNotifier<List<Species>> {
+  int _pages = 0;
+  bool _loadingMore = false;
+  bool _disposed = false;
 
-final speciesListProvider = FutureProvider<List<Species>>((ref) {
-  final pages = ref.watch(speciesPagesProvider);
-  return ref
-      .watch(speciesRepositoryProvider)
-      .fetchAll(limit: pages * speciesPageSize);
-});
+  /// Pages requested so far, for `shouldLoadNextPage`.
+  int get pages => _pages;
+
+  @override
+  Future<List<Species>> build() async {
+    _pages = 0;
+    _loadingMore = false;
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
+    return _nextPage();
+  }
+
+  Future<List<Species>> _nextPage() async {
+    final rows = await ref.read(speciesRepositoryProvider).fetchAll(
+          limit: speciesPageSize,
+          offset: _pages * speciesPageSize,
+        );
+    _pages++;
+    return rows;
+  }
+
+  /// Appends the next page. A failure keeps the rows already on screen; the
+  /// next scroll asks again.
+  Future<void> loadMore() async {
+    if (_loadingMore) return;
+    final current = state.valueOrNull;
+    if (current == null) return;
+    // A short page was the last one.
+    if (current.length < _pages * speciesPageSize) return;
+    _loadingMore = true;
+    try {
+      final next = await _nextPage();
+      if (_disposed) return;
+      state = AsyncData([...current, ...next]);
+    } catch (_) {
+      // Keep the list; the next scroll retries.
+    } finally {
+      _loadingMore = false;
+    }
+  }
+}
+
+final speciesListProvider =
+    AsyncNotifierProvider<SpeciesCatalogue, List<Species>>(
+  SpeciesCatalogue.new,
+);
 
 final speciesProvider = FutureProvider.family<Species?, String>((ref, id) {
   return ref.watch(speciesRepositoryProvider).fetchById(id);

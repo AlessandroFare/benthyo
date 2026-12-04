@@ -40,7 +40,10 @@ class _SitePickerSheetState extends ConsumerState<SitePickerSheet> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final results = ref.watch(diveSiteSearchProvider(_query));
+    // An empty query used to fetch the whole catalogue and then discard it;
+    // the sheet only searches once there is something to search for.
+    final results =
+        _query.isEmpty ? null : ref.watch(diveSiteSearchProvider(_query));
 
     return SafeArea(
       child: Padding(
@@ -87,7 +90,7 @@ class _SitePickerSheetState extends ConsumerState<SitePickerSheet> {
                         ),
                       ),
                     )
-                  : results.when(
+                  : results!.when(
                       loading: () => const Padding(
                         padding: EdgeInsets.all(AppSpacing.lg),
                         child: Center(child: CircularProgressIndicator()),

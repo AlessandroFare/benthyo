@@ -28,31 +28,22 @@ class AppSound {
   static const _prefKey = 'sound_enabled';
 
   bool _enabled = true;
+  bool _initialized = false;
+  bool _audioReady = false;
   final _players = <SoundMoment, AudioPlayer>{};
   final _lastTake = <SoundMoment, int>{};
   final _random = Random();
 
   bool get enabled => _enabled;
 
-  /// Reads the saved preference and warms one player per moment, so the first
-  /// tap is not late. Called once from main() with the binding ready.
+  /// Reads the saved preference. The audio session and the players are set up
+  /// on the first sound: a cold start used to fetch seven audio files before
+  /// the first frame, which on the web is most of the boot traffic after the
+  /// engine.
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _enabled = prefs.getBool(_prefKey) ?? true;
-
-    // Ambient: mixes with the diver's music and obeys the Ring/Silent switch.
-    await AudioPlayer.global.setAudioContext(
-      AudioContext(iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient)),
-    );
-
-    for (final moment in SoundMoment.values) {
-      final player = _makePlayer();
-      _players[moment] = player;
-      // Warm the first take in the background; the rest load on first use.
-      unawaited(
-        player.setSource(AssetSource(_path(moment, 0))).catchError((Object _) {}),
-      );
-    }
+    _initialized = true;
   }
 
   /// Test-only hook: records the moment a call would play. Audio and haptics
@@ -61,7 +52,7 @@ class AppSound {
   static void Function(SoundMoment moment)? debugOnPlay;
 
   /// Plays the sound for [moment] and its matching haptic. Safe to call before
-  /// [init] (it just does nothing) and synchronous, so taps stay on time.
+  /// [init] (it does nothing) and synchronous, so taps stay on time.
   static void play(SoundMoment moment) {
     debugOnPlay?.call(moment);
     instance._play(moment);
@@ -71,14 +62,32 @@ class AppSound {
 
   void _play(SoundMoment moment) {
     _haptic(moment);
-    if (!_enabled) return;
-    final player = _players[moment];
-    if (player == null) return; // not initialised (hot restart, tests)
-    unawaited(
-      player
-          .play(AssetSource(_path(moment, _nextTake(moment))))
-          .catchError((Object _) {}),
-    );
+    if (!_enabled || !_initialized) return;
+    unawaited(_playAsync(moment));
+  }
+
+  /// Builds the player on first use. The one-off audio session call is retried
+  /// only once: a blocked session must not silence every later tap.
+  Future<void> _playAsync(SoundMoment moment) async {
+    if (!_audioReady) {
+      _audioReady = true;
+      try {
+        // Ambient: mixes with the diver's music and obeys the Ring/Silent switch.
+        await AudioPlayer.global.setAudioContext(
+          AudioContext(
+            iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
+          ),
+        );
+      } catch (_) {
+        // A blocked audio session must not stop the haptic or the tap.
+      }
+    }
+    try {
+      final player = _players[moment] ??= _makePlayer();
+      await player.play(AssetSource(_path(moment, _nextTake(moment))));
+    } catch (_) {
+      // A missing or blocked asset stays silent.
+    }
   }
 
   Future<void> _setEnabled(bool value) async {
@@ -89,11 +98,11 @@ class AppSound {
 
   AudioPlayer _makePlayer() {
     final player = AudioPlayer();
-    player.setReleaseMode(ReleaseMode.stop);
-    player.setVolume(_volume);
+    unawaited(player.setReleaseMode(ReleaseMode.stop).catchError((Object _) {}));
+    unawaited(player.setVolume(_volume).catchError((Object _) {}));
     // SoundPool on Android: no decode gap on rapid taps. Web and iOS ignore it.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      player.setPlayerMode(PlayerMode.lowLatency);
+      unawaited(player.setPlayerMode(PlayerMode.lowLatency).catchError((Object _) {}));
     }
     return player;
   }

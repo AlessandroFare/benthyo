@@ -70,12 +70,13 @@ class DiveSitesRepository {
 
   /// Every filtered point in one answer, clustered on the device from then on.
   /// The landing works the same way: one load, then zoom and pan are local.
-  /// `dive_site_map_points_all` (migration 104) keeps the payload to one
-  /// [lat, lng, id, site_type, depth_max] array per point (~1.5 MB gzipped).
-  Future<({int total, List<DiveSiteMapPoint> points, bool offline})>
-      fetchAllMapPoints(DiveSiteFilters filters) async {
+  /// `dive_site_map_points_all` (migrations 119/145) keeps the payload to one
+  /// [lat, lng, id, site_type, depth_max, name, region] array per point and
+  /// carries the catalogue version, so the chart searches and refreshes on the
+  /// device instead of downloading the answer again.
+  Future<MapPointsAnswer> fetchAllMapPoints(DiveSiteFilters filters) async {
     // The map can ask twice while the shell settles; both callers get the same
-    // 1.5 MB answer instead of two of them.
+    // answer instead of two of them.
     final inFlight = _allPointsInFlight;
     if (inFlight != null && _allPointsFilters == filters) return inFlight;
     _allPointsFilters = filters;
@@ -91,12 +92,10 @@ class DiveSitesRepository {
     }
   }
 
-  Future<({int total, List<DiveSiteMapPoint> points, bool offline})>?
-      _allPointsInFlight;
+  Future<MapPointsAnswer>? _allPointsInFlight;
   DiveSiteFilters? _allPointsFilters;
 
-  Future<({int total, List<DiveSiteMapPoint> points, bool offline})>
-      _fetchAllMapPoints(DiveSiteFilters filters) async {
+  Future<MapPointsAnswer> _fetchAllMapPoints(DiveSiteFilters filters) async {
     try {
       final data = await _client.rpc<Map<String, dynamic>>(
         'dive_site_map_points_all',
@@ -113,29 +112,26 @@ class DiveSitesRepository {
           'p_critter_group': filters.critterGroupId,
         },
       );
-      unawaited(SiteCatalogCache.saveMapPoints(data));
-      return _pointsFrom(data, offline: false);
+      unawaited(SiteCatalogCache.saveMapPoints(filters.mapCacheKey, data));
+      return parseMapPointsAnswer(data, offline: false);
     } catch (_) {
       // No signal: the last chart answer opens instead of an empty map.
-      final cached = await SiteCatalogCache.readMapPoints();
+      final cached = await SiteCatalogCache.readMapPoints(filters.mapCacheKey);
       if (cached == null) rethrow;
-      return _pointsFrom(cached, offline: true);
+      return parseMapPointsAnswer(cached, offline: true);
     }
   }
 
-  ({int total, List<DiveSiteMapPoint> points, bool offline}) _pointsFrom(
-    Map<String, dynamic> data, {
-    required bool offline,
-  }) {
-    final points = (data['points'] as List? ?? const [])
-        .cast<List<dynamic>>()
-        .map(DiveSiteMapPoint.fromArray)
-        .toList();
-    return (
-      total: (data['total'] as num?)?.toInt() ?? points.length,
-      points: points,
-      offline: offline,
-    );
+  /// The catalogue fingerprint the chart compares with its cached answer before
+  /// downloading again. Null when the check itself fails: the caller then
+  /// downloads, which is the safe direction.
+  Future<String?> fetchCatalogVersion() async {
+    try {
+      final data = await _client.rpc<dynamic>('dive_site_catalog_version');
+      return data?.toString();
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<List<DiveSite>> search(String query) async {
@@ -356,6 +352,7 @@ class DiveSiteMapPoint {
     this.id,
     this.name,
     this.depthMax,
+    this.region,
   });
 
   final String? id;
@@ -363,10 +360,12 @@ class DiveSiteMapPoint {
   final LatLng location;
   final SiteType siteType;
   final int? depthMax;
+  final String? region;
 
   /// `dive_site_map_points_all` rows are arrays to keep 50k of them small:
-  /// `[lat, lng, id, site_type, depth_max, name]`. The name arrived later
-  /// (migration 119), so a cached answer from before it simply has no label.
+  /// `[lat, lng, id, site_type, depth_max, name, region]`. Name arrived in
+  /// migration 119 and region in 145, so an older cached answer simply has
+  /// neither; its missing version makes the chart refresh it.
   factory DiveSiteMapPoint.fromArray(List<dynamic> row) {
     return DiveSiteMapPoint(
       location: LatLng(
@@ -377,8 +376,35 @@ class DiveSiteMapPoint {
       siteType: SiteTypeX.fromDb(row[3] as String? ?? 'other'),
       depthMax: (row[4] as num?)?.toInt(),
       name: row.length > 5 ? row[5] as String? : null,
+      region: row.length > 6 ? row[6] as String? : null,
     );
   }
+}
+
+/// The chart's answer, from the network or from the cache.
+typedef MapPointsAnswer = ({
+  int total,
+  List<DiveSiteMapPoint> points,
+  bool offline,
+  String? version,
+});
+
+/// Parses a `dive_site_map_points_all` answer. A cached answer written before
+/// migration 145 has no version and no region; it still parses.
+MapPointsAnswer parseMapPointsAnswer(
+  Map<String, dynamic> data, {
+  required bool offline,
+}) {
+  final points = (data['points'] as List? ?? const [])
+      .cast<List<dynamic>>()
+      .map(DiveSiteMapPoint.fromArray)
+      .toList();
+  return (
+    total: (data['total'] as num?)?.toInt() ?? points.length,
+    points: points,
+    offline: offline,
+    version: data['version'] as String?,
+  );
 }
 
 class SpeciesHeatmapRow {
@@ -409,10 +435,6 @@ class SpeciesHeatmapRow {
 
 final diveSitesRepositoryProvider = Provider<DiveSitesRepository>((ref) {
   return DiveSitesRepository(ref.watch(supabaseClientProvider));
-});
-
-final diveSitesProvider = FutureProvider<List<DiveSite>>((ref) {
-  return ref.watch(diveSitesRepositoryProvider).fetchAll();
 });
 
 /// The current map filter state. Persisted to SharedPreferences by the

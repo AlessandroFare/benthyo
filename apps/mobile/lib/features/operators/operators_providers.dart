@@ -4,7 +4,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/models/operator.dart';
 import '../../core/supabase/supabase_client.dart';
-import '../../core/utils/geo_utils.dart';
 
 /// The Explore map needs only a pin's coordinates and a name. Loading the
 /// whole `Operator` (description, billing fields) for eight thousand rows would
@@ -99,32 +98,24 @@ class OperatorsRepository {
     return Operator.fromJson(data);
   }
 
-  /// Every listed centre that has coordinates, paged past the 1000-row REST
-  /// cap. Unclaimed imports are included: the Explore chart is how a diver
-  /// discovers a centre, and hiding them would leave five pins on a world map.
+  /// Every listed centre that has coordinates, in one answer. Unclaimed imports
+  /// are included: the Explore chart is how a diver discovers a centre, and
+  /// hiding them would leave five pins on a world map. `operator_map_points`
+  /// (migration 145) returns [lat, lng, id, name].
   Future<List<OperatorMapPoint>> fetchMapPoints() async {
-    const page = 1000;
-    final points = <OperatorMapPoint>[];
-    for (var from = 0;; from += page) {
-      final data = await _client
-          .from('operators')
-          .select('id,name,location')
-          .isFilter('deleted_at', null)
-          .order('id')
-          .range(from, from + page - 1);
-      final rows = (data as List).cast<Map<String, dynamic>>();
-      for (final row in rows) {
-        final location = parseGeography(row['location']);
-        if (location == null) continue;
-        points.add(OperatorMapPoint(
-          id: row['id'] as String,
-          name: row['name'] as String,
-          location: location,
-        ),);
-      }
-      if (rows.length < page) break;
-    }
-    return points;
+    final data = await _client.rpc<Map<String, dynamic>>('operator_map_points');
+    final rows = (data['points'] as List? ?? const []).cast<List<dynamic>>();
+    return [
+      for (final row in rows)
+        OperatorMapPoint(
+          id: row[2] as String,
+          name: row[3] as String,
+          location: LatLng(
+            (row[0] as num).toDouble(),
+            (row[1] as num).toDouble(),
+          ),
+        ),
+    ];
   }
 }
 

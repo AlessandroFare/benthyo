@@ -55,12 +55,17 @@ class SiteCatalogCache {
 
   // ------------------------------------------------------------- map chart
 
-  /// The last chart answer, so the map opens on the last filter set offline.
-  static Future<Map<String, dynamic>?> readMapPoints() =>
-      _read('map_points.json.gz');
+  /// The last chart answer for a filter set, so the map paints before the
+  /// network and re-downloads only when the catalogue version changed.
+  static Future<Map<String, dynamic>?> readMapPoints(String key) async {
+    final all = await _read('map_points.json.gz');
+    if (all == null || all['key'] != key) return null;
+    final answer = all['answer'];
+    return answer is Map<String, dynamic> ? answer : null;
+  }
 
-  static Future<void> saveMapPoints(Map<String, dynamic> answer) =>
-      _write('map_points.json.gz', answer);
+  static Future<void> saveMapPoints(String key, Map<String, dynamic> answer) =>
+      _write('map_points.json.gz', {'key': key, 'answer': answer});
 
   // ------------------------------------------------------------- site rows
 

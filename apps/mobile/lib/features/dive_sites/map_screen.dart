@@ -18,6 +18,7 @@ import '../../core/models/dive_site_filters.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/nearby_site.dart';
 import '../../core/models/species.dart';
+import '../../core/offline/site_catalog_cache.dart';
 import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -90,6 +91,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   /// and clustered on the device, so only a filter change asks again.
   DiveSiteFilters? _loadedFilters;
   DiveSiteFilters? _loadingFilters;
+
+  /// The whole answer behind the chart, with the search applied per frame.
+  /// A settled search reads this instead of downloading the catalogue again.
+  List<DiveSiteMapPoint>? _catalogue;
+  DiveSiteFilters? _catalogueFilters;
   int _loadSeq = 0;
   String _query = '';
   List<String> _recentSearches = const [];
@@ -281,57 +287,61 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     _selectSite(site);
   }
 
-  /// One request per filter set: every point comes back, then zoom and pan are
-  /// local (the landing chart's behaviour). No viewport argument, so a gesture
-  /// can never queue a request.
+  /// One request per filter set: every point comes back, then zoom, pan and
+  /// search are local (the landing chart's behaviour). A cached answer paints
+  /// first and the catalogue version decides whether the network is needed.
   Future<void> _loadPoints() async {
     if (!mounted) return;
     final filters = ref.read(diveSiteFiltersProvider);
-    // The map can announce itself more than once while the shell settles, and
-    // a rebuilt filter instance can carry the same values: one answer per
+    // A rebuilt filter instance can carry the same values: one answer per
     // filter set is enough, and this is a multi-megabyte answer.
     if (_loadedFilters == filters && _pointsError == null) return;
     if (_loadingFilters == filters) return;
     _loadingFilters = filters;
     final seq = ++_loadSeq;
+    // The catalogue is fetched without the free-text query; the search runs on
+    // the device over every point already in memory.
+    final base = filters.copyWith(clearQuery: true);
     setState(() {
       _pointsLoading = true;
       _pointsError = null;
     });
     try {
       final repository = ref.read(diveSitesRepositoryProvider);
-      late final ({int total, List<DiveSiteMapPoint> points, bool offline})
-          result;
+
+      if (_catalogue != null && _catalogueFilters == base) {
+        _showPoints(filters);
+        return;
+      }
+
+      // The offline copy opens the chart before the network answers, on every
+      // platform that keeps one.
+      final cached = await SiteCatalogCache.readMapPoints(base.mapCacheKey);
+      if (!mounted || seq != _loadSeq) return;
+      if (cached != null) {
+        final answer = parseMapPointsAnswer(cached, offline: false);
+        _catalogue = answer.points;
+        _catalogueFilters = base;
+        _showPoints(filters);
+        final version = await repository.fetchCatalogVersion();
+        if (!mounted || seq != _loadSeq) return;
+        if (version != null && version == answer.version) return;
+      }
+
+      late final MapPointsAnswer result;
       try {
-        result = await repository.fetchAllMapPoints(filters);
+        result = await repository.fetchAllMapPoints(base);
       } catch (_) {
         // A cold catalogue can hit the database's statement timeout; one quiet
         // retry makes the first open of the chart a wait, not an error screen.
         await Future<void>.delayed(const Duration(milliseconds: 900));
         if (!mounted || seq != _loadSeq) return;
-        result = await repository.fetchAllMapPoints(filters);
+        result = await repository.fetchAllMapPoints(base);
       }
       if (!mounted || seq != _loadSeq) return;
-      final markers = [
-        for (final point in result.points)
-          ClusterMarker(
-            id: point.id ?? '',
-            point: point.location,
-            label: point.name,
-            siteType: point.siteType,
-            depthM: point.depthMax?.toDouble(),
-          ),
-      ];
-      setState(() {
-        _points = result.points;
-        // Built once per load: the layer indexes it and must not see a new
-        // list on every frame, or it would re-project 50k points each build.
-        _markers = markers;
-        _total = result.total;
-        _pointsOffline = result.offline;
-        _pointsLoading = false;
-        _loadedFilters = filters;
-      });
+      _catalogue = result.points;
+      _catalogueFilters = base;
+      _showPoints(filters, offline: result.offline);
     } catch (error) {
       if (!mounted || seq != _loadSeq) return;
       setState(() {
@@ -342,6 +352,45 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       // A failed or superseded load must not block the next attempt.
       if (seq == _loadSeq) _loadingFilters = null;
     }
+  }
+
+  /// Paints the visible slice of the in-memory catalogue. The search runs here,
+  /// over name and region, so a settled query never downloads the answer again.
+  void _showPoints(
+    DiveSiteFilters filters, {
+    bool? offline,
+  }) {
+    final catalogue = _catalogue;
+    if (catalogue == null) return;
+    final q = filters.query.trim().toLowerCase();
+    final points = q.isEmpty
+        ? catalogue
+        : [
+            for (final point in catalogue)
+              if ((point.name ?? '').toLowerCase().contains(q) ||
+                  (point.region ?? '').toLowerCase().contains(q))
+                point,
+          ];
+    final markers = [
+      for (final point in points)
+        ClusterMarker(
+          id: point.id ?? '',
+          point: point.location,
+          label: point.name,
+          siteType: point.siteType,
+          depthM: point.depthMax?.toDouble(),
+        ),
+    ];
+    setState(() {
+      _points = points;
+      // Built once per load: the layer indexes it and must not see a new
+      // list on every frame, or it would re-project 50k points each build.
+      _markers = markers;
+      _total = points.length;
+      _pointsLoading = false;
+      if (offline != null) _pointsOffline = offline;
+      _loadedFilters = filters;
+    });
   }
 
   /// A filter is a place the diver asked to see: once its points land, move the

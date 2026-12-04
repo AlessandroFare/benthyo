@@ -17,7 +17,6 @@ import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
-import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/choice_cards.dart';
 import '../../core/widgets/sounding.dart';
 import '../../core/widgets/sound_toggles.dart';
@@ -312,9 +311,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
 
     _diveDate = dateOnly(log.diveDate);
     _siteId = log.diveSiteId;
-    // The capped site catalogue may not contain this site, so carry its name
-    // from the log itself; otherwise the step reads "Optional" for a log that
-    // does have a site.
+    // The log carries the site's name, so the field never waits for a lookup.
     _siteName = log.siteName;
     _diveType = log.diveType;
     _gasMix = log.gasMix;
@@ -1150,7 +1147,6 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
   @override
   Widget build(BuildContext context) {
     final isGuest = ref.watch(currentUserProvider) == null;
-    final sitesAsync = ref.watch(diveSitesProvider);
     final units = ref.watch(unitsProvider);
     final paper =
         ref.watch(paperLogbookProvider).valueOrNull ?? PaperLogbook.empty;
@@ -1209,18 +1205,10 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                           '${_diveDate.year}-${_diveDate.month.toString().padLeft(2, '0')}-${_diveDate.day.toString().padLeft(2, '0')}',
                       onTap: _pickDate,
                     ),
-                    AsyncValueWidget(
-                      value: sitesAsync,
-                      data: (sites) {
-                        final selected = _siteId == null
-                            ? null
-                            : sites.where((s) => s.id == _siteId).firstOrNull;
-                        return _FormRow(
-                          label: 'Site',
-                          value: _siteName ?? selected?.name ?? 'Optional',
-                          onTap: () => _pickSite(),
-                        );
-                      },
+                    _FormRow(
+                      label: 'Site',
+                      value: _siteName ?? 'Optional',
+                      onTap: () => _pickSite(),
                     ),
                     // The dive centre is who took the diver out, which is not
                     // the same as the site. PADI's form has it; the column was

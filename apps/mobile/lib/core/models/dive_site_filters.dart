@@ -54,6 +54,20 @@ class DiveSiteFilters {
       !verifiedOnly &&
       query.isEmpty;
 
+  /// Identifies the chart answer this filter set needs, ignoring the free-text
+  /// query: the chart downloads the catalogue once and searches it on device.
+  String get mapCacheKey => [
+        countryCode ?? '',
+        region ?? '',
+        difficulty?.name ?? '',
+        siteType?.name ?? '',
+        accessType?.name ?? '',
+        minDepth?.toString() ?? '',
+        maxDepth?.toString() ?? '',
+        verifiedOnly ? '1' : '0',
+        critterGroupId ?? '',
+      ].join('|');
+
   int get activeCount {
     var n = 0;
     if (countryCode != null) n++;
