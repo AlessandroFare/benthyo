@@ -4,10 +4,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/date_time_x.dart';
 import '../../core/utils/num_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import 'import/import_parsers.dart';
@@ -393,10 +393,10 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
   Widget _preview(BuildContext context, List<ParsedDive> dives) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final dateFormat = DateFormat.yMMMd();
+    final languageCode = Localizations.localeOf(context).languageCode;
     final sorted = [...dives]..sort((a, b) => a.diveDate.compareTo(b.diveDate));
-    final first = dateFormat.format(sorted.first.diveDate);
-    final last = dateFormat.format(sorted.last.diveDate);
+    final first = sorted.first.diveDate.formattedDate(languageCode);
+    final last = sorted.last.diveDate.formattedDate(languageCode);
     final withProfile = dives.where((d) => d.profileSamples.length >= 2).length;
 
     return Container(

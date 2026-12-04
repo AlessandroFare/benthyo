@@ -1,10 +1,10 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/models/enums.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import 'profile_providers.dart';
@@ -18,7 +18,7 @@ class BadgeDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final badgeAsync = ref.watch(badgeProvider(badgeId));
     final userBadgesAsync = ref.watch(userBadgesProvider);
-    final dateFormat = DateFormat.yMMMMd();
+    final languageCode = Localizations.localeOf(context).languageCode;
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
@@ -138,7 +138,7 @@ class BadgeDetailScreen extends ConsumerWidget {
                           ),
                           if (earned != null)
                             Text(
-                              dateFormat.format(earned.earnedAt),
+                              earned.earnedAt.formattedDate(languageCode),
                               style: textTheme.labelSmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),

@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -15,7 +15,7 @@ class CertificationsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cardsAsync = ref.watch(certCardsProvider);
-    final dateFormat = DateFormat.yMMMd();
+    final languageCode = Localizations.localeOf(context).languageCode;
 
     return AppScaffold(
       title: 'Certifications',
@@ -56,7 +56,7 @@ class CertificationsScreen extends ConsumerWidget {
                   onScan: () => context.push('/cert-card'),
                 ),
               for (final card in cards)
-                _CertCardRow(card: card, dateFormat: dateFormat),
+                _CertCardRow(card: card, languageCode: languageCode),
             ],
           );
         },
@@ -103,10 +103,10 @@ class _ExpiryNotice extends StatelessWidget {
 }
 
 class _CertCardRow extends StatelessWidget {
-  const _CertCardRow({required this.card, required this.dateFormat});
+  const _CertCardRow({required this.card, required this.languageCode});
 
   final CertCardRecord card;
-  final DateFormat dateFormat;
+  final String languageCode;
 
   @override
   Widget build(BuildContext context) {
@@ -119,9 +119,9 @@ class _CertCardRow extends StatelessWidget {
 
     final (status, statusColor) = switch (days) {
       null => ('No expiry recorded', scheme.onSurfaceVariant),
-      < 0 => ('Expired ${dateFormat.format(expiry!)}', scheme.error),
+      < 0 => ('Expired ${expiry!.formattedDate(languageCode)}', scheme.error),
       <= 60 => ('Expires in $days days', scheme.onSurface),
-      _ => ('Valid to ${dateFormat.format(expiry!)}', scheme.onSurfaceVariant),
+      _ => ('Valid to ${expiry!.formattedDate(languageCode)}', scheme.onSurfaceVariant),
     };
 
     return Container(
