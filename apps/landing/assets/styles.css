@@ -542,6 +542,8 @@ section[id] { scroll-margin-top: 80px; }
 .brief-card b { font-size: 16px; color: #0a2229; }
 .brief-card span { font-size: 14px; line-height: 1.5; color: #3a5a5e; }
 .operator-note { margin: 0 0 4px; font-size: 14px; color: #3a5a5e; max-width: 60ch; }
+.operator-cta { margin: 26px 0 0; }
+.operator-cta + .quiet-link { margin-top: 14px; }
 .operator {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
