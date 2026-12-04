@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/animated_fab.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -38,7 +39,7 @@ class GearListScreen extends ConsumerWidget {
     final dueAsync = ref.watch(gearServiceDueProvider);
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final dateFormat = DateFormat.yMMMd();
+    final languageCode = Localizations.localeOf(context).languageCode;
 
     return AppScaffold(
       title: 'Gear',
@@ -146,7 +147,7 @@ class GearListScreen extends ConsumerWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                _metaFor(item, dateFormat),
+                                _metaFor(item, languageCode),
                                 style: textTheme.labelSmall?.copyWith(
                                   color: scheme.onSurfaceVariant,
                                 ),
@@ -177,7 +178,7 @@ class GearListScreen extends ConsumerWidget {
     );
   }
 
-  String _metaFor(GearItem item, DateFormat dateFormat) {
+  String _metaFor(GearItem item, String languageCode) {
     final type = _gearTypes[item.gearType] ?? item.gearType;
     final parts = <String>[
       type,
@@ -185,9 +186,11 @@ class GearListScreen extends ConsumerWidget {
     ];
     final due = item.dueDate;
     if (due != null) {
-      parts.add('next ${dateFormat.format(due)}');
+      parts.add('next ${due.formattedDate(languageCode)}');
     } else if (item.lastServiceDate != null) {
-      parts.add('serviced ${dateFormat.format(item.lastServiceDate!)}');
+      parts.add(
+        'serviced ${item.lastServiceDate!.formattedDate(languageCode)}',
+      );
     }
     final cylinder = _cylinderMeta(item);
     if (cylinder != null) parts.add(cylinder);
