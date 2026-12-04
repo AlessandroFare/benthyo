@@ -303,7 +303,7 @@ class _Stat extends StatelessWidget {
   }
 }
 
-class _TabStrip extends StatelessWidget {
+class _TabStrip extends StatefulWidget {
   const _TabStrip({
     required this.tabs,
     required this.selected,
@@ -315,6 +315,41 @@ class _TabStrip extends StatelessWidget {
   final ValueChanged<int> onSelected;
 
   @override
+  State<_TabStrip> createState() => _TabStripState();
+}
+
+class _TabStripState extends State<_TabStrip> {
+  late final List<GlobalKey> _keys = List.generate(
+    widget.tabs.length,
+    (_) => GlobalKey(),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollTo(widget.selected);
+    });
+  }
+
+  @override
+  void didUpdateWidget(_TabStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected) _scrollTo(widget.selected);
+  }
+
+  void _scrollTo(int index) {
+    final context = _keys[index].currentContext;
+    if (context == null) return;
+    Scrollable.ensureVisible(
+      context,
+      alignment: 0.5,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeInOut,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return SizedBox(
@@ -322,15 +357,16 @@ class _TabStrip extends StatelessWidget {
       child: EdgeFade(
         child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: tabs.length,
+        itemCount: widget.tabs.length,
         separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
         itemBuilder: (context, i) {
-          final active = i == selected;
+          final active = i == widget.selected;
           return SoundToggleRegion(
+            key: _keys[i],
             child: GestureDetector(
               onTap: () {
                 AppSound.play(SoundMoment.toggle);
-                onSelected(i);
+                widget.onSelected(i);
               },
               child: Container(
                 alignment: Alignment.center,
@@ -343,7 +379,7 @@ class _TabStrip extends StatelessWidget {
                   ),
                 ),
                 child: Text(
-                  tabs[i],
+                  widget.tabs[i],
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: active ? scheme.onPrimary : scheme.onSurface,
                       ),

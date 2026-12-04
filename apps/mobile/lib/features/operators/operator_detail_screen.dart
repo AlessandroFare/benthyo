@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/models/enums.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/string_x.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -65,7 +66,7 @@ class OperatorDetailScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               _MessageCentre(operatorId: operatorId, operatorName: op.name),
-              if (op.description?.trim().isNotEmpty ?? false) ...[
+              if ((op.description?.trim()).isUsable) ...[
                 const SizedBox(height: AppSpacing.md),
                 Text(
                   op.description!,
@@ -74,10 +75,10 @@ class OperatorDetailScreen extends ConsumerWidget {
               ],
               const SizedBox(height: AppSpacing.lg),
               _Departures(operatorId: operatorId),
-              if (op.address != null ||
-                  op.email != null ||
-                  op.phone != null ||
-                  op.website != null) ...[
+              if (op.address.isUsable ||
+                  op.email.isUsable ||
+                  op.phone.isUsable ||
+                  op.website.isUsable) ...[
                 const SizedBox(height: AppSpacing.lg),
                 Text(
                   'CONTACT',
@@ -89,7 +90,7 @@ class OperatorDetailScreen extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Container(height: 1, color: scheme.outline),
               ],
-              if (op.address != null)
+              if (op.address.isUsable)
                 _ContactRow(
                   icon: Icons.location_on_outlined,
                   text: op.address!,
@@ -98,13 +99,13 @@ class OperatorDetailScreen extends ConsumerWidget {
                     'query': op.address!,
                   }),
                 ),
-              if (op.email != null)
+              if (op.email.isUsable)
                 _ContactRow(
                   icon: Icons.email_outlined,
                   text: op.email!,
                   uri: Uri(scheme: 'mailto', path: op.email!),
                 ),
-              if (op.phone != null)
+              if (op.phone.isUsable)
                 _ContactRow(
                   icon: Icons.phone_outlined,
                   text: op.phone!,
@@ -113,7 +114,7 @@ class OperatorDetailScreen extends ConsumerWidget {
                     path: op.phone!.replaceAll(RegExp(r'[^+0-9]'), ''),
                   ),
                 ),
-              if (op.website != null)
+              if (op.website.isUsable)
                 _ContactRow(
                   icon: Icons.language_outlined,
                   text: op.website!,

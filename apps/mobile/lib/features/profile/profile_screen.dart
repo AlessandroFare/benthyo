@@ -12,6 +12,7 @@ import '../../core/models/user_profile.dart';
 import '../../core/settings/units.dart';
 import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/string_x.dart';
 import '../../core/widgets/edge_fade.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -497,7 +498,7 @@ class _ProfileHeader extends StatelessWidget {
               ),
             ],
           ),
-          if (profile.bio != null) ...[
+          if (profile.bio.isUsable) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(
               profile.bio!,

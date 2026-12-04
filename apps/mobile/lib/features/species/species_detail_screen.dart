@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/species.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/string_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/ocean_tag.dart';
@@ -130,13 +131,13 @@ class SpeciesDetailScreen extends ConsumerWidget {
                       title: 'Taxonomy',
                       child: Column(
                         children: [
-                          if (species.genus != null)
+                          if (species.genus.isUsable)
                             _TaxonomyRow('Genus', species.genus!),
                           _TaxonomyRow(
                             'Scientific name',
                             species.scientificName,
                           ),
-                          if (species.commonName != null)
+                          if (species.commonName.isUsable)
                             _TaxonomyRow('Common names', species.commonName!),
                         ],
                       ),

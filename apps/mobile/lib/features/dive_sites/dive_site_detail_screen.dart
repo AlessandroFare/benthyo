@@ -9,6 +9,7 @@ import '../../core/settings/saved_sites.dart';
 import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/num_x.dart';
+import '../../core/utils/string_x.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -333,7 +334,7 @@ class _AboutTab extends ConsumerWidget {
         _InfoRow(
           icon: Icons.public,
           label:
-              '${site.region ?? 'Unknown'} · ${countryName(site.countryCode)}',
+              '${site.region.orPlaceholder('Unknown')} · ${countryName(site.countryCode)}',
         ),
         _InfoRow(
           icon: Icons.place_outlined,

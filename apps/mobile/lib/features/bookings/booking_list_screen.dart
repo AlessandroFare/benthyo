@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/sound/app_sound.dart';
+import '../../core/utils/string_x.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -38,7 +39,8 @@ class BookingListScreen extends ConsumerWidget {
             final b = bookings[index];
             final slot = b['slot'] as Map<String, dynamic>? ?? {};
             final operator = b['operator'] as Map<String, dynamic>? ?? {};
-            final status = b['status'] as String? ?? 'unknown';
+            final status =
+                (b['status'] as String?).orPlaceholder('unknown');
             final tripDate = slot['trip_date'] as String? ?? '';
             final price = (b['price_cents'] as num?)?.toInt() ?? 0;
             final slotId = b['slot_id'] as String?;
