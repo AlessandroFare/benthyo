@@ -2,6 +2,7 @@ import { useState } from "react";
 import { BookOpen, Code2, MapPin, Plus, Trash2 } from "lucide-react";
 import { useAddSite, useRemoveSite, useSiteSearch, useSites } from "@/hooks/useSites";
 import { SiteBriefingDialog } from "@/components/sites/SiteBriefingDialog";
+import { MySiteSuggestions, SuggestSiteDialog } from "@/components/sites/SiteSuggestions";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { AnimatedPage, AnimatedItem } from "@/components/shared/AnimatedPage";
 import { DataTable, type DataTableColumn } from "@/components/shared/DataTable";
@@ -39,6 +40,7 @@ export function SitesPage() {
   const { toast } = useToast();
 
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [suggestOpen, setSuggestOpen] = useState(false);
   const [siteQuery, setSiteQuery] = useState("");
   const [selectedSite, setSelectedSite] = useState<{ id: string; name: string } | null>(null);
   const siteResults = useSiteSearch(siteQuery);
@@ -70,6 +72,17 @@ export function SitesPage() {
       toast({ title: "Could not remove site", description: (err as Error).message, variant: "error" });
     }
   }
+
+  async function handleLinkSuggestion(diveSiteId: string) {
+    try {
+      await addSite.mutateAsync(diveSiteId);
+      toast({ title: "Site linked", description: "Now in your portfolio.", variant: "success" });
+    } catch (err) {
+      toast({ title: "Could not link site", description: (err as Error).message, variant: "error" });
+    }
+  }
+
+  const linkedSiteIds = new Set((sites ?? []).map((s) => s.dive_site_id));
 
   if (isLoading) {
     return (
@@ -200,7 +213,12 @@ export function SitesPage() {
                 in your portfolio
               </CardDescription>
             </div>
-            <Dialog open={dialogOpen} onOpenChange={(open) => {
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={() => setSuggestOpen(true)}>
+                <Plus className="h-4 w-4" />
+                Suggest a site
+              </Button>
+              <Dialog open={dialogOpen} onOpenChange={(open) => {
                 setDialogOpen(open);
                 if (!open) {
                   setSelectedSite(null);
@@ -279,6 +297,7 @@ export function SitesPage() {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
+            </div>
           </CardHeader>
           <CardContent>
             {isError ? (
@@ -392,6 +411,10 @@ export function SitesPage() {
             )}
           </CardContent>
         </Card>
+        <MySiteSuggestions
+          linkedSiteIds={linkedSiteIds}
+          onLink={handleLinkSuggestion}
+        />
       </AnimatedItem>
 
       <Dialog open={Boolean(removeId)} onOpenChange={() => setRemoveId(null)}>
@@ -423,6 +446,8 @@ export function SitesPage() {
         siteName={briefingSite?.name ?? ""}
         onClose={() => setBriefingSite(null)}
       />
+
+      <SuggestSiteDialog open={suggestOpen} onOpenChange={setSuggestOpen} />
     </AnimatedPage>
   );
 }
