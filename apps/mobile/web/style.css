@@ -1,0 +1,34 @@
+body {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  margin: 0;
+  background-color: #041820;
+}
+
+#boot-splash {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+#boot-splash img {
+  border-radius: 16px;
+}
+
+.progress-container {
+  width: 120px;
+  height: 6px;
+  background-color: #07242f;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.progress-bar {
+  height: 100%;
+  width: 0;
+  background-color: #ff7a55;
+  transition: width 0.4s ease;
+}

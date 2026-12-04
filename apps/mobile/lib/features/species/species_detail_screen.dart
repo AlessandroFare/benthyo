@@ -57,13 +57,18 @@ class SpeciesDetailScreen extends ConsumerWidget {
             children: [
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.xl,
+                  padding: const EdgeInsets.only(
+                    top: AppSpacing.md,
+                    bottom: AppSpacing.xl,
                   ),
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                     if (species.imageUrl != null) ...[
                       ClipRRect(
                         borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -154,6 +159,9 @@ class SpeciesDetailScreen extends ConsumerWidget {
                     ],
                     const SizedBox(height: AppSpacing.lg),
                     SeasonalForecastCard(speciesId: speciesId),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.md),
                     SimilarSpeciesCarousel(speciesId: speciesId),
                   ],

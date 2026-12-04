@@ -125,28 +125,35 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
               Expanded(
                 child: ListView(
                   controller: scroll,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  padding: EdgeInsets.zero,
                   children: [
-                    _SearchField(
-                      initial: _draft.query,
-                      onChanged: (v) => setState(
-                        () => _draft = _draft.copyWith(query: v),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: _SearchField(
+                        initial: _draft.query,
+                        onChanged: (v) => setState(
+                          () => _draft = _draft.copyWith(query: v),
+                        ),
                       ),
                     ),
                     // Matches under the field as it is typed: the diver picks a
                     // named site instead of typing a term and hoping the chart
                     // has one. Tapping applies that name and closes the sheet.
-                    _SearchFieldResults(
-                      query: _draft.query,
-                      onPick: (site) {
-                        ref.read(diveSiteFiltersProvider.notifier).state =
-                            _draft.copyWith(query: site.name);
-                        Navigator.of(ctx).pop();
-                      },
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: _SearchFieldResults(
+                        query: _draft.query,
+                        onPick: (site) {
+                          ref.read(diveSiteFiltersProvider.notifier).state =
+                              _draft.copyWith(query: site.name);
+                          Navigator.of(ctx).pop();
+                        },
+                      ),
                     ),
                     const SizedBox(height: 16),
                     _Section(
                       title: 'Country',
+                      flushChild: true,
                       child: _CountryChips(
                         selected: _draft.countryCode,
                         onSelect: (c) => setState(() {
@@ -264,7 +271,9 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                         ],
                       ),
                     ),
-                    MetaData(
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: MetaData(
                       metaData: const SoundToggleMarker(),
                       child: SwitchListTile.adaptive(
                         contentPadding: EdgeInsets.zero,
@@ -286,6 +295,7 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                         },
                       ),
                     ),
+                    ),
                     const SizedBox(height: 96),
                   ],
                 ),
@@ -306,9 +316,16 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
 }
 
 class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.child});
+  const _Section({
+    required this.title,
+    required this.child,
+    this.flushChild = false,
+  });
+
   final String title;
   final Widget child;
+  final bool flushChild;
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -316,16 +333,28 @@ class _Section extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title.toUpperCase(),
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: AppColors.chartInk3,
-                ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text(
+              title.toUpperCase(),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: AppColors.chartInk3,
+                  ),
+            ),
           ),
           const SizedBox(height: 6),
-          Container(height: 1, color: AppColors.chartRule),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Container(height: 1, color: AppColors.chartRule),
+          ),
           const SizedBox(height: 10),
-          child,
+          if (flushChild)
+            child
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: child,
+            ),
         ],
       ),
     );
@@ -447,6 +476,7 @@ class _CountryChips extends ConsumerWidget {
         height: 44,
         child: EdgeFade(
           child: ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           scrollDirection: Axis.horizontal,
           itemCount: list.length,
           separatorBuilder: (_, __) => const SizedBox(width: 8),

@@ -10,6 +10,7 @@ import '../../../core/sound/app_sound.dart';
 import '../../../core/settings/units.dart';
 import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/spring_sheet.dart';
 
 Future<void> submitSiteReview({
   required WidgetRef ref,
@@ -60,16 +61,8 @@ Future<void> showSiteReviewSheet(
   final units = ref.read(unitsProvider);
   final scheme = Theme.of(context).colorScheme;
 
-  await showModalBottomSheet<void>(
+  await showSpringBottomSheet<void>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: scheme.surfaceContainerHighest,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppRadius.lg),
-      ),
-    ),
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(
         left: AppSpacing.md,

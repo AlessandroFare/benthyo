@@ -74,8 +74,13 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
           final isMe = me != null && profile.id == me.id;
 
           return ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
             children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
               Row(
                 children: [
                   Container(
@@ -227,6 +232,9 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                     ],
                   ),
                 ),
+                  ],
+                ),
+              ),
               const SizedBox(height: AppSpacing.lg),
               _TabStrip(
                 tabs: _tabs,
@@ -234,7 +242,9 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                 onSelected: (i) => setState(() => _index = i),
               ),
               const SizedBox(height: AppSpacing.md),
-              switch (_index) {
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: switch (_index) {
                 0 => _DivesTab(
                     dives: data.dives,
                     isPublic: data.isPublic,
@@ -248,6 +258,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                     username: _username,
                   ),
               },
+              ),
             ],
           );
         },
@@ -356,6 +367,7 @@ class _TabStripState extends State<_TabStrip> {
       height: 38,
       child: EdgeFade(
         child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         scrollDirection: Axis.horizontal,
         itemCount: widget.tabs.length,
         separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
