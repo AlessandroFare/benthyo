@@ -7,6 +7,7 @@ import '../../core/models/enums.dart';
 import '../../core/models/species.dart';
 import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -134,7 +135,9 @@ class _PhotoConsent extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.md).copyWith(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+      ),
       children: [
         Container(
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -239,7 +242,9 @@ class _SpeciesMatchView extends StatelessWidget {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.all(AppSpacing.md).copyWith(
+              bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+            ),
             children: [
               if (ai != null) ...[
                 _AiBanner(ai: ai!, created: created),
@@ -366,7 +371,9 @@ class _InatMatchView extends StatelessWidget {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.all(AppSpacing.md).copyWith(
+              bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+            ),
             children: [
               if (ai != null) ...[
                 _AiBanner(ai: ai!, created: false),
@@ -434,7 +441,9 @@ class _EmptyPhotoResult extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.md).copyWith(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+      ),
       child: Column(
         children: [
           if (imageUrl != null) _HeroImage(imageUrl: imageUrl, height: 180),

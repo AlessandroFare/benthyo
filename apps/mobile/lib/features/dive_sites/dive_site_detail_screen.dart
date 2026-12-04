@@ -10,6 +10,7 @@ import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/num_x.dart';
 import '../../core/utils/string_x.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -139,7 +140,9 @@ class _DivesTab extends ConsumerWidget {
 
     return ListView(
       key: const PageStorageKey('site-dives'),
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.md).copyWith(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+      ),
       children: [
         _ChartPanel(
           child: Column(
@@ -306,7 +309,9 @@ class _AboutTab extends ConsumerWidget {
 
     return ListView(
       key: const PageStorageKey('site-about'),
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.md).copyWith(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+      ),
       children: [
         if (site.description?.trim().isNotEmpty ?? false) ...[
           Text(
@@ -396,7 +401,9 @@ class _WeatherTab extends ConsumerWidget {
 
     return ListView(
       key: const PageStorageKey('site-weather'),
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.md).copyWith(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+      ),
       children: [
         Text('Today at ${site.name}', style: textTheme.titleMedium),
         const SizedBox(height: AppSpacing.xs),
@@ -516,7 +523,9 @@ class _NearbyTab extends ConsumerWidget {
 
     return ListView(
       key: const PageStorageKey('site-nearby'),
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.md).copyWith(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+      ),
       children: [
         _CentresSection(site: site),
         Text('Dive sites within 100 km', style: textTheme.titleMedium),
