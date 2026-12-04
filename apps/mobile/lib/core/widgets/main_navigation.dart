@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../icons/benthyo_icons.dart';
+import '../navigation/tab_scroll_registry.dart';
 import '../supabase/supabase_client.dart';
 import '../theme/app_theme.dart';
 
@@ -98,6 +99,10 @@ class MainNavigationBar extends ConsumerWidget {
 
   void _go(BuildContext context, _NavTab tab) {
     HapticFeedback.selectionClick();
+    if (tab.route == currentRoute) {
+      TabScrollRegistry.reselect(tab.route);
+      return;
+    }
     if (tab.route == '/login') {
       // Push, so the chart stays behind and back returns to it.
       context.push('/login?next=${Uri.encodeComponent(currentRoute)}');

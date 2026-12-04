@@ -10,7 +10,9 @@ import '../../core/models/dive_log.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/user_profile.dart';
 import '../../core/settings/units.dart';
+import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/edge_fade.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/count_up.dart';
@@ -118,6 +120,7 @@ class ProfileScreen extends ConsumerWidget {
 
     return AppScaffold(
       title: 'Profile',
+      scrollController: TabScrollRegistry.controllerFor('/profile'),
       showBack: false,
       bottomNavigationBar: const MainNavigationBar(currentRoute: '/profile'),
       actions: [
@@ -147,6 +150,7 @@ class ProfileScreen extends ConsumerWidget {
           final stats = statsAsync.whenOrNull(data: (s) => s);
 
           return ListView(
+            controller: TabScrollRegistry.controllerFor('/profile'),
             physics: const BouncingScrollPhysics(),
             // The nav floats; let the last action clear it.
             padding: const EdgeInsets.only(bottom: 104),
@@ -176,7 +180,8 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 SizedBox(
                   height: 112,
-                  child: ListView.separated(
+                  child: EdgeFade(
+                    child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
@@ -186,6 +191,7 @@ class ProfileScreen extends ConsumerWidget {
                         const SizedBox(width: AppSpacing.sm),
                     itemBuilder: (ctx, i) =>
                         _RecentDiveCard(log: stats.recentLogs[i], units: units),
+                  ),
                   ),
                 ),
               ],
@@ -308,6 +314,18 @@ class ProfileScreen extends ConsumerWidget {
                                   width: 20,
                                   height: 20,
                                   fit: BoxFit.cover,
+                                  placeholder: (_, __) => ColoredBox(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest,
+                                  ),
+                                  errorWidget: (_, __, ___) => Icon(
+                                    Icons.broken_image_outlined,
+                                    size: 16,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
                                 ),
                               )
                             : Icon(

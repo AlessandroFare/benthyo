@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/models/enums.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../bookings/bookings_providers.dart';
@@ -402,7 +403,7 @@ class _UpdateTile extends StatelessWidget {
               const SizedBox(height: AppSpacing.xs),
               ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: Image.network(
+                child: AppNetworkImage(
                   photoUrl,
                   cacheWidth: 900,
                   height: 160,

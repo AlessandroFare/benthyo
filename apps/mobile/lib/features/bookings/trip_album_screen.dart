@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/config/api_config.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -153,7 +154,7 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
                             onLongPress: signedIn
                                 ? () => _confirmDelete(photo)
                                 : null,
-                            child: Image.network(
+                            child: AppNetworkImage(
                               photo.url,
                               cacheWidth: 600,
                               fit: BoxFit.cover,

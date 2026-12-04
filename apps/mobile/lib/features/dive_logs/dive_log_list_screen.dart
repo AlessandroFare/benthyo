@@ -9,6 +9,7 @@ import '../../core/models/dive_log.dart';
 import '../../core/models/enums.dart';
 import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
+import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/num_x.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -101,6 +102,7 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
 
     return AppScaffold(
       title: 'My Dives',
+      scrollController: TabScrollRegistry.controllerFor('/dive-logs'),
       showBack: false,
       bottomNavigationBar: const MainNavigationBar(currentRoute: '/dive-logs'),
       actions: [
@@ -196,6 +198,7 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
                   },
                   color: scheme.onSurface,
                   child: StaggeredListAnimation(
+                    controller: TabScrollRegistry.controllerFor('/dive-logs'),
                     children: [
                       _LogbookHeader(
                         count: visible.length,

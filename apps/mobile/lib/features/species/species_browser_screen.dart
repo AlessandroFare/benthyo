@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/paging.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -182,6 +183,7 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
                   return false;
                 },
                 child: StaggeredListAnimation(
+                  controller: TabScrollRegistry.controllerFor('/species'),
                   children: [
                     ...species.map((s) {
                       return _SpeciesRow(

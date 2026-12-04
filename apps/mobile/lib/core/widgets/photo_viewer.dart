@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_network_image.dart';
+
 /// Full-screen swipeable photo viewer: the shared viewer for the gallery and
 /// the departure album.
 class PhotoViewer extends StatefulWidget {
@@ -38,7 +40,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
         onPageChanged: (i) => setState(() => _index = i),
         itemBuilder: (context, i) => InteractiveViewer(
           child: Center(
-            child: Image.network(
+            child: AppNetworkImage(
               widget.urls[i],
               fit: BoxFit.contain,
               webHtmlElementStrategy: WebHtmlElementStrategy.fallback,

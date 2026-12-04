@@ -15,6 +15,7 @@ import '../../core/models/training.dart';
 import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_network_image.dart';
 import '../../core/utils/num_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -59,7 +60,7 @@ void showDiveMedia(BuildContext context, String url) {
       insetPadding: const EdgeInsets.all(AppSpacing.md),
       backgroundColor: AppColors.chartGround,
       child: InteractiveViewer(
-        child: Image.network(
+        child: AppNetworkImage(
           url,
           cacheWidth: 1200,
           fit: BoxFit.contain,
@@ -756,6 +757,8 @@ class _MarineLifeRow extends StatelessWidget {
                       fit: BoxFit.cover,
                       // R2 has no CORS headers yet, so web needs the <img>
                       // fallback rather than a CanvasKit fetch.
+                      placeholder: (_, __) =>
+                          SpeciesThumb(width: 48, height: 48, variant: variant),
                       errorWidget: (_, __, ___) =>
                           SpeciesThumb(width: 48, height: 48, variant: variant),
                     )
@@ -903,7 +906,7 @@ class _MediaTile extends StatelessWidget {
   }
 
   Widget _photo() {
-    return Image.network(
+    return AppNetworkImage(
       url,
       cacheWidth: 240,
       width: 104,

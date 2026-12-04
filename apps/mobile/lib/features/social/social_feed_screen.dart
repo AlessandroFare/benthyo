@@ -10,6 +10,7 @@ import '../../core/sound/app_sound.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/animated_fab.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -197,7 +198,7 @@ class FeedCard extends ConsumerWidget {
               borderRadius: BorderRadius.circular(AppRadius.md),
               child: GestureDetector(
                 onTap: () => _openPhoto(context, photoUrl),
-                child: Image.network(
+                child: AppNetworkImage(
                   photoUrl,
                   cacheWidth: 900,
                   height: 220,
@@ -367,7 +368,7 @@ void _openPhoto(BuildContext context, String url) {
       insetPadding: const EdgeInsets.all(AppSpacing.md),
       backgroundColor: AppColors.chartGround,
       child: InteractiveViewer(
-        child: Image.network(
+        child: AppNetworkImage(
           url,
           cacheWidth: 1200,
           fit: BoxFit.contain,

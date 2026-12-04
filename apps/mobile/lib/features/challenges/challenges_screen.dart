@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_network_image.dart';
 import '../../core/utils/num_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/empty_state.dart';
@@ -429,7 +430,7 @@ class _Avatar extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppRadius.sm),
         child: url != null
-            ? Image.network(
+            ? AppNetworkImage(
                 url!,
                 cacheWidth: 160,
                 width: size,

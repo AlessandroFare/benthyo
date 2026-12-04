@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/sound/app_sound.dart';
+import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -21,6 +22,7 @@ class TripListScreen extends ConsumerWidget {
 
     return AppScaffold(
       title: 'Trips',
+      scrollController: TabScrollRegistry.controllerFor('/trips'),
       showBack: false,
       bottomNavigationBar: const MainNavigationBar(currentRoute: '/trips'),
       body: AsyncValueWidget(
@@ -37,6 +39,7 @@ class TripListScreen extends ConsumerWidget {
         data: (trips) {
           final text = Theme.of(context).textTheme;
           return ListView(
+            controller: TabScrollRegistry.controllerFor('/trips'),
             padding: const EdgeInsets.only(bottom: AppSpacing.xl),
             children: [
               Padding(

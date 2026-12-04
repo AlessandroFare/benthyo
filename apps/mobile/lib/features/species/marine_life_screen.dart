@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/main_navigation.dart';
@@ -28,6 +29,7 @@ class _MarineLifeScreenState extends State<MarineLifeScreen> {
   Widget build(BuildContext context) {
     return AppScaffold(
       title: 'Sea life',
+      scrollController: TabScrollRegistry.controllerFor('/species'),
       showBack: false,
       bottomNavigationBar: const MainNavigationBar(currentRoute: '/species'),
       body: Column(

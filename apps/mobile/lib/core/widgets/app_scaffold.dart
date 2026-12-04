@@ -13,6 +13,7 @@ class AppScaffold extends StatelessWidget {
     this.floatingActionButton,
     this.backgroundColor,
     this.bottomNavigationBar,
+    this.scrollController,
   });
 
   final Widget body;
@@ -22,12 +23,13 @@ class AppScaffold extends StatelessWidget {
   final Widget? floatingActionButton;
   final Color? backgroundColor;
   final Widget? bottomNavigationBar;
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
+    final scaffold = Scaffold(
       backgroundColor: backgroundColor,
       appBar: title == null
           ? null
@@ -78,6 +80,11 @@ class AppScaffold extends StatelessWidget {
       body: body,
       floatingActionButton: floatingActionButton,
       bottomNavigationBar: bottomNavigationBar,
+    );
+    if (scrollController == null) return scaffold;
+    return PrimaryScrollController(
+      controller: scrollController!,
+      child: scaffold,
     );
   }
 }

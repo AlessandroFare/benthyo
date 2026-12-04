@@ -10,6 +10,7 @@ import '../../core/sound/app_sound.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../social/widgets/moderation_sheet.dart';
@@ -490,7 +491,7 @@ class _PhotosTab extends StatelessWidget {
           mainAxisSpacing: 2,
         ),
         itemCount: urls.length,
-        itemBuilder: (context, i) => Image.network(
+        itemBuilder: (context, i) => AppNetworkImage(
           urls[i],
           cacheWidth: 600,
           fit: BoxFit.cover,

@@ -11,6 +11,7 @@ import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/sighting.dart';
 import '../../core/supabase/supabase_client.dart';
+import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/paging.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -155,6 +156,7 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
                       return false;
                     },
                     child: ListView.builder(
+            controller: TabScrollRegistry.controllerFor('/species'),
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.md,

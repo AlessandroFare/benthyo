@@ -13,6 +13,7 @@ class StaggeredListAnimation extends StatelessWidget {
     this.staggerMs = 50,
     this.durationMs = 360,
     this.spacing,
+    this.controller,
   });
 
   final List<Widget> children;
@@ -21,10 +22,12 @@ class StaggeredListAnimation extends StatelessWidget {
   final int staggerMs;
   final int durationMs;
   final double? spacing;
+  final ScrollController? controller;
 
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
+      controller: controller,
       itemCount: children.length,
       itemBuilder: (context, i) {
         final delayMs = baseDelayMs + (i.clamp(0, maxStaggeredItems) * staggerMs);
