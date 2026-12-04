@@ -10,6 +10,7 @@ import '../../core/sound/app_sound.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/edge_fade.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -318,7 +319,8 @@ class _TabStrip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return SizedBox(
       height: 38,
-      child: ListView.separated(
+      child: EdgeFade(
+        child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: tabs.length,
         separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
@@ -350,6 +352,7 @@ class _TabStrip extends StatelessWidget {
             ),
           );
         },
+      ),
       ),
     );
   }

@@ -11,6 +11,7 @@ import '../../core/settings/units.dart';
 import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/edge_fade.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../dive_sites/dive_sites_providers.dart';
 import '../dive_sites/widgets/site_picker_sheet.dart';
@@ -424,7 +425,8 @@ class _PhotoStrip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return SizedBox(
       height: 96,
-      child: ListView.separated(
+      child: EdgeFade(
+        child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: photos.length + 1,
         separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
@@ -489,6 +491,7 @@ class _PhotoStrip extends StatelessWidget {
             ],
           );
         },
+      ),
       ),
     );
   }

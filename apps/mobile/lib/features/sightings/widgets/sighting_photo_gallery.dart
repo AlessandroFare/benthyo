@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/sighting_photo.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/edge_fade.dart';
 import '../../../core/widgets/shimmer_skeleton.dart';
 import '../sightings_providers.dart';
 
@@ -84,7 +85,8 @@ class _Gallery extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 110,
-      child: ListView.separated(
+      child: EdgeFade(
+        child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.zero,
         itemCount: photos.length,
@@ -100,6 +102,7 @@ class _Gallery extends StatelessWidget {
                 onDelete != null ? () => onDelete!(photo.id) : null,
           );
         },
+      ),
       ),
     );
   }
@@ -120,7 +123,8 @@ class _FallbackGallery extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 110,
-      child: ListView.separated(
+      child: EdgeFade(
+        child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.zero,
         itemCount: urls.length,
@@ -133,6 +137,7 @@ class _FallbackGallery extends StatelessWidget {
             canDelete: false,
           );
         },
+      ),
       ),
     );
   }
@@ -307,7 +312,8 @@ class _GalleryShimmer extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 110,
-      child: ListView.separated(
+      child: EdgeFade(
+        child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.zero,
         itemCount: 3,
@@ -317,6 +323,7 @@ class _GalleryShimmer extends StatelessWidget {
           height: 110,
           radius: AppRadius.sm,
         ),
+      ),
       ),
     );
   }

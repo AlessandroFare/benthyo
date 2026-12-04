@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/edge_fade.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/species_thumb.dart';
 
@@ -152,7 +153,8 @@ class SimilarSpeciesCarousel extends ConsumerWidget {
               const SizedBox(height: AppSpacing.sm),
               SizedBox(
                 height: 156,
-                child: ListView.separated(
+                child: EdgeFade(
+                  child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.md,
@@ -164,6 +166,7 @@ class SimilarSpeciesCarousel extends ConsumerWidget {
                     final item = items[i];
                     return _SimilarSpeciesCard(item: item);
                   },
+                ),
                 ),
               ),
             ],

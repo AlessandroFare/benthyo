@@ -9,6 +9,7 @@ import '../../../core/sound/app_sound.dart';
 import '../../../core/sound/tap_sound_region.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/num_x.dart';
+import '../../../core/widgets/edge_fade.dart';
 import '../../../core/utils/country_names.dart';
 import '../dive_sites_providers.dart';
 
@@ -444,7 +445,8 @@ class _CountryChips extends ConsumerWidget {
     return countries.when(
       data: (list) => SizedBox(
         height: 44,
-        child: ListView.separated(
+        child: EdgeFade(
+          child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: list.length,
           separatorBuilder: (_, __) => const SizedBox(width: 8),
@@ -456,6 +458,7 @@ class _CountryChips extends ConsumerWidget {
               onTap: () => onSelect(selected == c.code ? null : c.code),
             );
           },
+        ),
         ),
       ),
       loading: () => const Center(
