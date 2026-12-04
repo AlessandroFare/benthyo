@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/phones/phone_input_formatter.dart';
 import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -154,6 +155,7 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
               controller: _phone,
               keyboardType: TextInputType.phone,
               autofillHints: const [AutofillHints.telephoneNumber],
+              inputFormatters: const [PhoneInputFormatter()],
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _submit(),
               decoration: const InputDecoration(labelText: 'Phone'),

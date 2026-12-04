@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/api_config.dart';
+import '../../core/phones/phone_input_formatter.dart';
 import '../../core/sound/app_sound.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
@@ -561,6 +562,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   autofillHints: const [AutofillHints.telephoneNumber],
+                  inputFormatters: const [PhoneInputFormatter()],
                   decoration: const InputDecoration(
                     labelText: 'Mobile for the centre (optional)',
                     helperText: 'So the centre can reach you if the boat changes.',

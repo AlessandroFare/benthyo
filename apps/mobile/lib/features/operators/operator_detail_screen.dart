@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/models/enums.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/phone_x.dart';
 import '../../core/utils/string_x.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -108,7 +109,7 @@ class OperatorDetailScreen extends ConsumerWidget {
               if (op.phone.isUsable)
                 _ContactRow(
                   icon: Icons.phone_outlined,
-                  text: op.phone!,
+                  text: formatPhoneForDisplay(op.phone!) ?? op.phone!,
                   uri: Uri(
                     scheme: 'tel',
                     path: op.phone!.replaceAll(RegExp(r'[^+0-9]'), ''),

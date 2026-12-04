@@ -8,6 +8,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 
 import 'core/assets/asset_prewarm.dart';
 import 'core/changelog/changelog_gate.dart';
+import 'core/errors/friendly_error_view.dart';
 import 'core/map/dive_map_tile_cache.dart';
 import 'core/router/app_router.dart';
 import 'core/router/page_transitions.dart';
@@ -25,6 +26,7 @@ const _sentryDsn = String.fromEnvironment('SENTRY_DSN', defaultValue: '');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  ErrorWidget.builder = (details) => FriendlyErrorView(details: details);
 
   if (_sentryDsn.isNotEmpty) {
     await SentryFlutter.init(
