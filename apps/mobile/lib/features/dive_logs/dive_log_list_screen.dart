@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/models/dive_log.dart';
@@ -11,6 +10,7 @@ import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/date_time_x.dart';
 import '../../core/utils/num_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -97,7 +97,7 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
         if (log.diveSiteId != null && log.siteName != null)
           log.diveSiteId!: log.siteName!,
     };
-    final dateFormat = DateFormat.yMMMd();
+    final languageCode = Localizations.localeOf(context).languageCode;
     final scheme = Theme.of(context).colorScheme;
 
     return AppScaffold(
@@ -215,7 +215,7 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
                         return _DiveLogRow(
                           key: ValueKey(log.id),
                           units: units,
-                          date: dateFormat.format(log.diveDate),
+                          date: log.diveDate.formattedDate(languageCode),
                           siteName: log.siteName,
                           depth: log.maxDepthM,
                           duration: log.durationMin,

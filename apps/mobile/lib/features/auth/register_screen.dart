@@ -176,7 +176,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                       border: Border.all(color: scheme.outline),
                     ),
-                    child: Form(
+                    child: AutofillGroup(
+                      onDisposeAction: AutofillContextAction.cancel,
+                      child: Form(
                       key: _formKey,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -302,6 +304,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                           const SizedBox(height: AppSpacing.md),
                           const SocialSignInButtons(),
                         ],
+                      ),
                       ),
                     ),
                   ),

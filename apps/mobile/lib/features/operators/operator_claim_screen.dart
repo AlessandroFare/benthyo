@@ -87,7 +87,9 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
 
     return AppScaffold(
       title: 'Claim this listing',
-      body: Form(
+      body: AutofillGroup(
+        onDisposeAction: AutofillContextAction.cancel,
+        child: Form(
         key: _formKey,
         child: ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -181,6 +183,7 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
             const SizedBox(height: AppSpacing.xl),
           ],
         ),
+      ),
       ),
     );
   }

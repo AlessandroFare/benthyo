@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../core/sound/app_sound.dart';
 import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -18,7 +19,7 @@ class TripListScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tripsAsync = ref.watch(tripsProvider);
-    final dateFormat = DateFormat.yMMMd();
+    final languageCode = Localizations.localeOf(context).languageCode;
 
     return AppScaffold(
       title: 'Trips',
@@ -113,8 +114,8 @@ class TripListScreen extends ConsumerWidget {
               for (final trip in trips)
                 _TripRow(
                   trip: trip,
-                  dates: '${dateFormat.format(trip.startDate)} – '
-                      '${dateFormat.format(trip.endDate)}',
+                  dates: '${trip.startDate.formattedDate(languageCode)} – '
+                      '${trip.endDate.formattedDate(languageCode)}',
                   onTap: () => context.push('/trips/${trip.id}'),
                 ),
             ],

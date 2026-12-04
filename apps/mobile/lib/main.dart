@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -47,6 +48,7 @@ Future<void> main() async {
 /// for ~0.7–0.9 s on every cold start (shader compile on the main isolate).
 Future<void> _boot() async {
   await Future.wait([
+    initializeDateFormatting(),
     initializeSupabase(),
     DiveMapTileCache.initialize(),
     AppSound.instance.init(),

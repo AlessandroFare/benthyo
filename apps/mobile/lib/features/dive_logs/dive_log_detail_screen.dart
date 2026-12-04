@@ -15,6 +15,7 @@ import '../../core/models/training.dart';
 import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/utils/num_x.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -86,7 +87,7 @@ class DiveLogDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final logAsync = ref.watch(diveLogProvider(logId));
     final units = ref.watch(unitsProvider);
-    final dateFormat = DateFormat.yMMMMd();
+    final languageCode = Localizations.localeOf(context).languageCode;
     final textTheme = Theme.of(context).textTheme;
 
     final me = ref.watch(currentUserProvider);
@@ -186,7 +187,7 @@ class DiveLogDetailScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            dateFormat.format(log.diveDate),
+                            log.diveDate.formattedDateTime(languageCode),
                             style: textTheme.displaySmall,
                           ),
                           if (site != null)

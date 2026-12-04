@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/sound/app_sound.dart';
+import '../../core/utils/date_time_x.dart';
 import '../../core/utils/string_x.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -74,7 +75,7 @@ class BookingListScreen extends ConsumerWidget {
                   : 'https://wa.me/$digits?text=${Uri.encodeComponent(
                       'Hi, about my Benthyo booking for '
                       '${slotSiteName(slot)} on '
-                      '${date != null ? DateFormat.yMMMd().format(date) : tripDate}',
+                      '${date != null ? date.formattedDate(Localizations.localeOf(context).languageCode) : tripDate}',
                     )}',
             );
           },

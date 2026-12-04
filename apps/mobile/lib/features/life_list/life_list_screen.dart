@@ -3,11 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/models/enums.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -44,7 +44,7 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
   @override
   Widget build(BuildContext context) {
     final lifeListAsync = ref.watch(lifeListProvider);
-    final dateFormat = DateFormat.yMMMd();
+    final languageCode = Localizations.localeOf(context).languageCode;
     final scheme = Theme.of(context).colorScheme;
 
     return AppScaffold(
@@ -151,7 +151,7 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
                         displayName: species.displayName(),
                         scientificName: species.scientificName,
                         meta:
-                            'First seen ${dateFormat.format(entry.firstSeenAt)} · '
+                            'First seen ${entry.firstSeenAt.formattedDate(languageCode)} · '
                             '${entry.totalSightings} '
                             '${entry.totalSightings == 1 ? 'sighting' : 'sightings'}',
                         onTap: () => context.push('/species/${species.id}'),
