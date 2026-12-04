@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/config/api_config.dart';
+import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_network_image.dart';
@@ -51,6 +52,7 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
       ref.invalidate(tripAlbumProvider(widget.slotId));
     } catch (error) {
       if (mounted) {
+        AppSound.play(SoundMoment.error);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not add photos: $error')),
         );
@@ -67,6 +69,7 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
       ref.invalidate(tripAlbumProvider(widget.slotId));
     } catch (error) {
       if (mounted) {
+        AppSound.play(SoundMoment.error);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not remove the photo: $error')),
         );

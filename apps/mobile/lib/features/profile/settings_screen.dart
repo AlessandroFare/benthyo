@@ -119,6 +119,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (field == 'notify_posts') _notifyPosts = !value;
       if (field == 'notify_reviews') _notifyReviews = !value;
     });
+    AppSound.play(SoundMoment.error);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Could not save preference')),
     );

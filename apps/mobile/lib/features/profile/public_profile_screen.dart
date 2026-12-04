@@ -273,6 +273,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
           .setFollowing(targetId, !follow.isFollowing);
     } catch (error) {
       if (mounted) {
+        AppSound.play(SoundMoment.error);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not update follow: $error')),
         );
