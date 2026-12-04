@@ -6,7 +6,6 @@ import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/empty_state.dart';
-import '../../core/widgets/main_navigation.dart';
 import 'challenges_providers.dart';
 
 class ChallengesScreen extends ConsumerWidget {
@@ -20,9 +19,7 @@ class ChallengesScreen extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
 
     return AppScaffold(
-      showBack: false,
       title: 'Challenges',
-      bottomNavigationBar: const MainNavigationBar(currentRoute: '/challenges'),
       body: leaderboardAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(

@@ -37,7 +37,7 @@ import '../../features/trips/trip_list_screen.dart';
 import '../../features/profile/settings_screen.dart';
 import '../../features/sightings/add_sighting_screen.dart';
 import '../../features/sightings/sightings_feed_screen.dart';
-import '../../features/species/species_browser_screen.dart';
+import '../../features/species/marine_life_screen.dart';
 import '../../features/species/species_detail_screen.dart';
 import '../../features/species/species_identify_screen.dart';
 import '../../features/dive_logs/quick_log_screen.dart';
@@ -194,7 +194,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/species',
-        builder: (context, state) => const SpeciesBrowserScreen(),
+        builder: (context, state) => const MarineLifeScreen(),
       ),
       GoRoute(
         path: '/species/quiz',

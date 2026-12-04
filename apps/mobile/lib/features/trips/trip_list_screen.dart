@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/main_navigation.dart';
 import 'trip_providers.dart';
 
 class TripListScreen extends ConsumerWidget {
@@ -19,6 +20,8 @@ class TripListScreen extends ConsumerWidget {
 
     return AppScaffold(
       title: 'Trips',
+      showBack: false,
+      bottomNavigationBar: const MainNavigationBar(currentRoute: '/trips'),
       body: AsyncValueWidget(
         value: tripsAsync,
         isEmpty: (trips) => trips.isEmpty,
@@ -66,6 +69,11 @@ class TripListScreen extends ConsumerWidget {
                               ),
                             ],
                           ),
+                        ),
+                        IconButton(
+                          onPressed: () => context.push('/bookings'),
+                          tooltip: 'My bookings',
+                          icon: const Icon(Icons.event_note_outlined),
                         ),
                         FilledButton(
                           onPressed: () => _createTrip(context, ref),

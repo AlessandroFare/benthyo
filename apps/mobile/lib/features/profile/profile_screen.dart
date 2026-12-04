@@ -238,6 +238,12 @@ class ProfileScreen extends ConsumerWidget {
                 onTap: () => context.push('/bookings'),
               ),
               _NavItem(
+                icon: Icons.emoji_events_outlined,
+                label: 'Challenges',
+                subtitle: 'Monthly leaderboards',
+                onTap: () => context.push('/challenges'),
+              ),
+              _NavItem(
                 icon: Icons.scuba_diving_outlined,
                 label: 'Gear & maintenance',
                 onTap: () => context.push('/gear'),

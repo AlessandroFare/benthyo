@@ -18,7 +18,11 @@ import '../../core/widgets/staggered_list_animation.dart';
 import 'species_providers.dart';
 
 class SpeciesBrowserScreen extends ConsumerStatefulWidget {
-  const SpeciesBrowserScreen({super.key});
+  const SpeciesBrowserScreen({super.key, this.embedded = false});
+
+  /// Rendered inside the "Sea life" tab, which supplies its own app bar and
+  /// navigation. Standalone, it keeps the camera/gallery actions in the bar.
+  final bool embedded;
 
   @override
   ConsumerState<SpeciesBrowserScreen> createState() =>
@@ -81,25 +85,32 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
         : ref.watch(speciesSearchProvider(_query));
     final scheme = Theme.of(context).colorScheme;
 
-    return AppScaffold(
-      title: 'Species',
-      showBack: false,
-      bottomNavigationBar: const MainNavigationBar(currentRoute: '/species'),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.photo_camera_outlined),
-          tooltip: 'Identify from camera',
-          onPressed: _identifyFromPhoto,
-        ),
-        IconButton(
-          icon: const Icon(Icons.photo_library_outlined),
-          tooltip: 'Identify from gallery',
-          onPressed: _identifyFromGallery,
-        ),
-      ],
-      floatingActionButton: null,
-      body: Column(
-        children: [
+    final body = Column(
+      children: [
+        if (widget.embedded)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              0,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.photo_camera_outlined),
+                  tooltip: 'Identify from camera',
+                  onPressed: _identifyFromPhoto,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.photo_library_outlined),
+                  tooltip: 'Identify from gallery',
+                  onPressed: _identifyFromGallery,
+                ),
+              ],
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
@@ -188,7 +199,27 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
             ),
           ),
         ],
-      ),
+      );
+
+    if (widget.embedded) return body;
+
+    return AppScaffold(
+      title: 'Species',
+      showBack: false,
+      bottomNavigationBar: const MainNavigationBar(currentRoute: '/species'),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.photo_camera_outlined),
+          tooltip: 'Identify from camera',
+          onPressed: _identifyFromPhoto,
+        ),
+        IconButton(
+          icon: const Icon(Icons.photo_library_outlined),
+          tooltip: 'Identify from gallery',
+          onPressed: _identifyFromGallery,
+        ),
+      ],
+      body: body,
     );
   }
 }

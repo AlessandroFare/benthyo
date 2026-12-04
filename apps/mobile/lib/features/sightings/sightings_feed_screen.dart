@@ -24,7 +24,11 @@ import 'suggest_correction_sheet.dart';
 /// Sightings feed as a ruled chart list: photo stamps, species names in
 /// Barlow Condensed, a tonal confidence stamp.
 class SightingsFeedScreen extends ConsumerStatefulWidget {
-  const SightingsFeedScreen({super.key});
+  const SightingsFeedScreen({super.key, this.embedded = false});
+
+  /// Rendered inside the "Sea life" tab, which supplies its own app bar and
+  /// navigation. Standalone, it keeps the bottom bar for deep links.
+  final bool embedded;
 
   @override
   ConsumerState<SightingsFeedScreen> createState() =>
@@ -63,11 +67,7 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
     final currentUser = ref.watch(currentUserProvider);
     final scheme = Theme.of(context).colorScheme;
 
-    return AppScaffold(
-      title: 'Sightings',
-      showBack: false,
-      bottomNavigationBar: const MainNavigationBar(currentRoute: '/sightings'),
-      body: Column(
+    final body = Column(
         children: [
           _SightingsHeader(
             label: searching ? 'SEARCH' : 'WORLDWIDE',
@@ -223,7 +223,15 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
             ),
           ),
         ],
-      ),
+      );
+
+    if (widget.embedded) return body;
+
+    return AppScaffold(
+      title: 'Sightings',
+      showBack: false,
+      bottomNavigationBar: const MainNavigationBar(currentRoute: '/species'),
+      body: body,
     );
   }
 }

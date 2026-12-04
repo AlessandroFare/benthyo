@@ -29,22 +29,16 @@ class MainNavigationBar extends ConsumerWidget {
       route: '/dive-logs',
     ),
     _NavTab(
-      glyph: BenthyoGlyph.fish,
-      label: 'Sightings',
-      tooltip: 'Marine life you have logged',
-      route: '/sightings',
+      glyph: BenthyoGlyph.entryBoat,
+      label: 'Trips',
+      tooltip: 'Your trips and bookings',
+      route: '/trips',
     ),
     _NavTab(
       glyph: BenthyoGlyph.shell,
-      label: 'Species',
-      tooltip: 'Species catalogue and life list',
+      label: 'Sea life',
+      tooltip: 'Species catalogue and sightings',
       route: '/species',
-    ),
-    _NavTab(
-      glyph: BenthyoGlyph.medal,
-      label: 'Challenges',
-      tooltip: 'Monthly leaderboards and challenges',
-      route: '/challenges',
     ),
     _NavTab(
       glyph: BenthyoGlyph.profile,
@@ -65,15 +59,9 @@ class MainNavigationBar extends ConsumerWidget {
       route: '/map',
     ),
     _NavTab(
-      glyph: BenthyoGlyph.fish,
-      label: 'Sightings',
-      tooltip: 'Marine life seen by divers',
-      route: '/sightings',
-    ),
-    _NavTab(
       glyph: BenthyoGlyph.shell,
-      label: 'Species',
-      tooltip: 'Species catalogue',
+      label: 'Sea life',
+      tooltip: 'Species catalogue and sightings',
       route: '/species',
     ),
     _NavTab(
@@ -134,9 +122,9 @@ class MainNavigationBar extends ConsumerWidget {
     // deliberate dark object instead of a second white surface.
     //
     // The current tab is marked the way iOS marks it — a filled icon and one
-    // accent colour — instead of a block parked behind it. Six tabs on a phone
-    // leave each item barely wider than the bar is tall, so a selection block
-    // reads as a ball, and the bar stops looking like a tab bar.
+    // accent colour — instead of a block parked behind it. Five tabs on a phone
+    // still leave each item narrow, so a selection block reads as a ball, and
+    // the bar stops looking like a tab bar.
     return SafeArea(
       top: false,
       child: Padding(
