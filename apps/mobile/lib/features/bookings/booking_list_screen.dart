@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/api_config.dart';
 import '../../core/sound/app_sound.dart';
 import '../../core/utils/date_time_x.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/string_x.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -35,6 +36,9 @@ class BookingListScreen extends ConsumerWidget {
           subtitle: 'Browse available dive slots to book your next trip.',
         ),
         data: (bookings) => ListView.builder(
+          padding: EdgeInsets.only(
+            bottom: BottomPadding.of(context),
+          ),
           itemCount: bookings.length,
           itemBuilder: (context, index) {
             final b = bookings[index];

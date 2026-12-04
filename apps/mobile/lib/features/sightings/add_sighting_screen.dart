@@ -11,6 +11,7 @@ import '../../core/settings/units.dart';
 import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/edge_fade.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../dive_sites/dive_sites_providers.dart';
@@ -227,7 +228,9 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
       title: 'Report Sighting',
       body: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.all(AppSpacing.lg).copyWith(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.lg),
+      ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

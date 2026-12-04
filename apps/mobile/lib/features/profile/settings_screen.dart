@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_info/app_version.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/config/api_config.dart';
 import '../../core/offline/sync_manager.dart';
 import '../../core/settings/units.dart';
@@ -181,6 +182,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return AppScaffold(
       title: 'Settings',
       body: ListView(
+        padding: EdgeInsets.only(bottom: BottomPadding.of(context)),
         children: [
           const DeadLetterBanner(),
           const SectionHeader(title: 'Appearance'),

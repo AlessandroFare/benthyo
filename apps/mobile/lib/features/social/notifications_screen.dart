@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
 import 'notifications_providers.dart';
@@ -42,6 +43,7 @@ class NotificationsScreen extends ConsumerWidget {
         data: (items) => RefreshIndicator(
           onRefresh: () async => ref.invalidate(notificationsProvider),
           child: ListView.separated(
+            padding: EdgeInsets.only(bottom: BottomPadding.of(context)),
             itemCount: items.length,
             separatorBuilder: (_, __) =>
                 const Divider(height: 1, color: AppColors.rule),

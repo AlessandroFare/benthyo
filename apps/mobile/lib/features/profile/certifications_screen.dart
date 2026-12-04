@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -48,7 +49,9 @@ class CertificationsScreen extends ConsumerWidget {
           }).length;
 
           return ListView(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+            padding: EdgeInsets.only(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.xl),
+      ),
             children: [
               if (attention > 0)
                 _ExpiryNotice(

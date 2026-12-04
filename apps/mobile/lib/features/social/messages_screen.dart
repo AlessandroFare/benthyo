@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -200,7 +201,10 @@ class MessagesScreen extends ConsumerWidget {
           final languageCode = Localizations.localeOf(context).languageCode;
 
           return ListView.separated(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            padding: EdgeInsets.only(
+        top: AppSpacing.sm,
+        bottom: BottomPadding.of(context, minimum: AppSpacing.sm),
+      ),
             itemCount: items.length,
             separatorBuilder: (_, __) => Divider(
               height: 1,

@@ -6,6 +6,7 @@ import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/settings/saved_sites.dart';
 import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -37,7 +38,9 @@ class SavedSitesScreen extends ConsumerWidget {
           }
 
           return ListView.builder(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+            padding: EdgeInsets.only(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.xl),
+      ),
             itemCount: list.length,
             itemBuilder: (context, index) {
               final site = list[index];

@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/api_config.dart';
 import '../../core/phones/phone_input_formatter.dart';
 import '../../core/sound/app_sound.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -256,7 +257,9 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
       body: Center(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(AppSpacing.md).copyWith(
+            bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -15,6 +15,7 @@ import '../../core/models/training.dart';
 import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/utils/num_x.dart';
@@ -170,7 +171,9 @@ class DiveLogDetailScreen extends ConsumerWidget {
               ? null
               : ref.watch(operatorProvider(log.operatorId!)).valueOrNull;
           return ListView(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+            padding: EdgeInsets.only(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.xl),
+      ),
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(

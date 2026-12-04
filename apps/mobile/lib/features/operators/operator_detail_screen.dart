@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/phone_x.dart';
 import '../../core/utils/string_x.dart';
 import '../../core/widgets/app_network_image.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../bookings/bookings_providers.dart';
@@ -38,7 +39,9 @@ class OperatorDetailScreen extends ConsumerWidget {
           final scheme = Theme.of(context).colorScheme;
           final textTheme = Theme.of(context).textTheme;
           return ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.all(AppSpacing.md).copyWith(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+      ),
             children: [
               Text(op.name, style: textTheme.headlineMedium),
               const SizedBox(height: AppSpacing.sm),

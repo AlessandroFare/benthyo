@@ -4,6 +4,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../core/models/training.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import 'training_providers.dart';
@@ -239,7 +240,9 @@ class _PreviewViewState extends State<_PreviewView> {
         ?.formattedDate(Localizations.localeOf(context).languageCode);
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+      padding: EdgeInsets.only(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.xl),
+      ),
       children: [
         const SectionHeader(title: 'Dive'),
         _Row('Diver', p.diverName ?? 'A diver'),

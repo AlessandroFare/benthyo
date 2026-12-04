@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/enums.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import 'profile_providers.dart';
@@ -38,7 +39,9 @@ class BadgeDetailScreen extends ConsumerWidget {
           );
 
           return ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.all(AppSpacing.md).copyWith(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+      ),
             children: [
               Center(
                 child: Container(

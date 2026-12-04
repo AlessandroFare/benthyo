@@ -6,6 +6,7 @@ import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/animated_fab.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -100,7 +101,10 @@ class GearListScreen extends ConsumerWidget {
                 onAction: () => _showAddGear(context, ref),
               ),
               data: (items) => ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                padding: EdgeInsets.only(
+        top: AppSpacing.sm,
+        bottom: BottomPadding.of(context, minimum: AppSpacing.sm),
+      ),
                 itemCount: items.length,
                 itemBuilder: (context, index) {
                   final item = items[index];

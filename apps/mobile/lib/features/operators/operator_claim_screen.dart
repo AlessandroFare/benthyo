@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/phones/phone_input_formatter.dart';
 import '../../core/sound/app_sound.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -93,7 +94,9 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
         key: _formKey,
         child: ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(AppSpacing.md).copyWith(
+              bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+            ),
           children: [
             Text(
               operatorName == null

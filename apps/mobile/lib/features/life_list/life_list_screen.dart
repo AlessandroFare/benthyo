@@ -8,6 +8,7 @@ import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/models/enums.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -140,6 +141,8 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
                       0,
                       AppSpacing.md,
                       AppSpacing.xl,
+                    ).copyWith(
+                      bottom: BottomPadding.of(context, minimum: AppSpacing.xl),
                     ),
                     itemCount: filtered.length,
                     itemBuilder: (context, index) {

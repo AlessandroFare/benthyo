@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/num_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import 'import/import_parsers.dart';
@@ -244,7 +245,9 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
     return AppScaffold(
       title: 'Import dives',
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(AppSpacing.md).copyWith(
+          bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

@@ -8,6 +8,7 @@ import '../../core/models/enums.dart';
 import '../../core/models/site_submission.dart';
 import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
 import 'site_submissions_providers.dart';
@@ -142,7 +143,9 @@ class _SuggestSiteScreenState extends ConsumerState<SuggestSiteScreen> {
         key: _formKey,
         child: ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(AppSpacing.md).copyWith(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+      ),
           children: [
             Text(
               'Know a site that is missing from the chart? Tell us where it '

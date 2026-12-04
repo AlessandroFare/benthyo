@@ -11,6 +11,7 @@ import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_network_image.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/animated_fab.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -59,7 +60,9 @@ class SocialFeedScreen extends ConsumerWidget {
             ref.invalidate(feedInteractionsProvider);
           },
           child: ListView.separated(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+            padding: const EdgeInsets.only(bottom: AppSpacing.xxl).copyWith(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.xxl),
+      ),
             itemCount: items.length,
             separatorBuilder: (_, __) =>
                 const Divider(height: 1, color: AppColors.rule),
@@ -277,7 +280,9 @@ class FeedPostScreen extends ConsumerWidget {
         data: (post) => post == null
             ? const Center(child: Text('Post not found'))
             : ListView(
-                padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+                padding: const EdgeInsets.only(bottom: AppSpacing.xxl).copyWith(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.xxl),
+      ),
                 children: [FeedCard(post: post, interactions: interactions)],
               ),
       ),

@@ -8,6 +8,7 @@ import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/sounding.dart';
 import '../dive_sites/dive_sites_providers.dart';
@@ -131,7 +132,9 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
+              padding: const EdgeInsets.all(AppSpacing.lg).copyWith(
+        bottom: BottomPadding.of(context, minimum: AppSpacing.lg),
+      ),
               keyboardDismissBehavior:
                   ScrollViewKeyboardDismissBehavior.onDrag,
               children: [

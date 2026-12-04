@@ -9,6 +9,7 @@ import '../../core/sound/app_sound.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/app_scaffold.dart';
 
 class WaiverSignScreen extends ConsumerStatefulWidget {
@@ -118,7 +119,9 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
               : ListView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  padding: const EdgeInsets.all(AppSpacing.lg).copyWith(
+                  bottom: BottomPadding.of(context, minimum: AppSpacing.lg),
+                ),
                   children: [
                     Text(
                       _operator?['name'] as String? ?? widget.operatorSlug,
