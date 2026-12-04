@@ -78,6 +78,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   Object? _pointsError;
   /// True when the points on screen came from the offline catalogue.
   bool _pointsOffline = false;
+  /// The off-by-default wreck layer: registry wrecks, not dive sites.
+  bool _showWrecks = false;
+  List<WreckPoint> _wrecks = const [];
 
   /// Explore charts either the dive sites or the dive centres. Only one
   /// dataset is on the map at a time, so the two never read as one layer.
@@ -380,6 +383,17 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           siteType: point.siteType,
           depthM: point.depthMax?.toDouble(),
         ),
+      if (_showWrecks)
+        for (final wreck in _wrecks)
+          if (q.isEmpty || wreck.name.toLowerCase().contains(q))
+            ClusterMarker(
+              id: wreck.id,
+              point: LatLng(wreck.lat, wreck.lng),
+              label: wreck.name,
+              siteType: SiteType.wreck,
+              depthM: wreck.depthMax,
+              isWreck: true,
+            ),
     ];
     setState(() {
       _points = points;
@@ -391,6 +405,68 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       if (offline != null) _pointsOffline = offline;
       _loadedFilters = filters;
     });
+  }
+
+  /// Turns the registry wreck layer on or off. Wrecks are fetched once, on
+  /// demand: they are not dive sites and never in the offline catalogue.
+  Future<void> _toggleWrecks() async {
+    if (_showWrecks) {
+      setState(() => _showWrecks = false);
+      _showPoints(ref.read(diveSiteFiltersProvider));
+      return;
+    }
+    try {
+      final wrecks = await ref.read(wreckMapPointsProvider.future);
+      if (!mounted) return;
+      setState(() {
+        _wrecks = wrecks;
+        _showWrecks = true;
+      });
+      _showPoints(ref.read(diveSiteFiltersProvider));
+    } catch (_) {
+      // No signal: leave the layer off rather than draw a wrong map.
+    }
+  }
+
+  void _showWreckSheet(ClusterMarker marker) {
+    final textTheme = Theme.of(context).textTheme;
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(marker.label ?? 'Wreck', style: textTheme.headlineSmall),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                [
+                  if (marker.depthM != null && marker.depthM! > 0)
+                    ref.read(unitsProvider).depth(marker.depthM!),
+                  'registry wreck, unverified',
+                ].join(' · '),
+                style: textTheme.bodySmall?.copyWith(color: muted),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'From the public wreck registry. It is not a Benthyo dive site; '
+                'nothing here has been dived or verified by us.',
+                style: textTheme.bodySmall?.copyWith(color: muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   /// A filter is a place the diver asked to see: once its points land, move the
@@ -776,6 +852,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       );
                     },
                     onMarkerTap: (marker) {
+                      if (marker.isWreck) {
+                        _showWreckSheet(marker);
+                        return;
+                      }
                       if (_showCentres) {
                         context.push('/operators/${marker.id}');
                         return;
@@ -1045,6 +1125,12 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                 },
                               ),
                             ],
+                            const SizedBox(width: 6),
+                            _MapChip(
+                              label: 'Wrecks',
+                              selected: _showWrecks,
+                              onTap: _toggleWrecks,
+                            ),
                             const SizedBox(width: AppSpacing.xl),
                           ],
                         ),

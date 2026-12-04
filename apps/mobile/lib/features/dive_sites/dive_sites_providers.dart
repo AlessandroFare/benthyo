@@ -182,6 +182,35 @@ class DiveSitesRepository {
         .toList();
   }
 
+  Future<List<WreckPoint>> fetchWreckMapPoints() async {
+    final data = await _client.rpc<Map<String, dynamic>>('wreck_map_points');
+    final points = data['points'] as List<dynamic>? ?? const [];
+    return points.map((raw) {
+      final a = (raw as List<dynamic>).cast<dynamic>();
+      return WreckPoint(
+        lat: (a[0] as num).toDouble(),
+        lng: (a[1] as num).toDouble(),
+        id: a[2] as String,
+        name: a[3] as String? ?? 'Wreck',
+        depthMax: (a[4] as num?)?.toDouble(),
+      );
+    }).toList();
+  }
+
+  Future<List<NearbyWreck>> fetchNearbyWrecks(
+    String siteId, {
+    int radiusM = 5000,
+  }) async {
+    final data = await _client.rpc<dynamic>(
+      'wreck_registry_nearby',
+      params: {'p_site_id': siteId, 'p_radius_m': radiusM},
+    );
+    return (data as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>()
+        .map(NearbyWreck.fromJson)
+        .toList();
+  }
+
   Future<List<RecentDiver>> fetchRecentDivers(String siteId) async {
     final data = await _client.rpc<List<Map<String, dynamic>>>(
       'recent_divers_at_site',
@@ -480,6 +509,64 @@ final nearbySitesProvider =
     FutureProvider.family<List<NearbySite>, LatLng>((ref, point) {
   return ref.watch(diveSitesRepositoryProvider).fetchNearbySites(point);
 });
+
+final nearbyWrecksProvider =
+    FutureProvider.family<List<NearbyWreck>, String>((ref, siteId) {
+  return ref.watch(diveSitesRepositoryProvider).fetchNearbyWrecks(siteId);
+});
+
+final wreckMapPointsProvider = FutureProvider<List<WreckPoint>>((ref) {
+  return ref.watch(diveSitesRepositoryProvider).fetchWreckMapPoints();
+});
+
+/// A point of the off-by-default wreck layer. Not a dive site.
+class WreckPoint {
+  const WreckPoint({
+    required this.lat,
+    required this.lng,
+    required this.id,
+    required this.name,
+    this.depthMax,
+  });
+
+  final double lat;
+  final double lng;
+  final String id;
+  final String name;
+  final double? depthMax;
+}
+
+/// A wreck from the chart registry (Wikidata shipwrecks, EMODnet charted
+/// wrecks) close to a dive site. Unverified: context, not a dive site.
+class NearbyWreck {
+  const NearbyWreck({
+    required this.id,
+    required this.name,
+    required this.distanceM,
+    this.depthMax,
+    this.countryCode,
+    this.source,
+    this.wikidataId,
+  });
+
+  final String id;
+  final String name;
+  final int distanceM;
+  final double? depthMax;
+  final String? countryCode;
+  final String? source;
+  final String? wikidataId;
+
+  factory NearbyWreck.fromJson(Map<String, dynamic> json) => NearbyWreck(
+        id: json['id'] as String,
+        name: json['name'] as String? ?? 'Wreck',
+        distanceM: (json['distance_m'] as num?)?.toInt() ?? 0,
+        depthMax: (json['depth_max'] as num?)?.toDouble(),
+        countryCode: json['country_code'] as String?,
+        source: json['source'] as String?,
+        wikidataId: json['wikidata_id'] as String?,
+      );
+}
 
 /// A dive centre that runs a given site.
 class SiteOperator {

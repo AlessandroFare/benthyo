@@ -96,7 +96,7 @@ async function main() {
   const started = Date.now();
 
   const sites = await fetchAll(
-    'id,name,slug,country_code,region,site_type,depth_min,depth_max,site_status,verified,location,src:metadata->>source',
+    'id,name,slug,country_code,region,site_type,depth_min,depth_max,site_status,verified,location,src:metadata->>source,kind:metadata->>registry_kind,dup:metadata->>duplicate_of',
     'dive_sites',
   );
   const siteRows = sites
@@ -104,7 +104,14 @@ async function main() {
       // Placeholder names from an open import ("a", "inland") are not places;
       // they would put a dot in the Sahara and a one-letter site in Albania.
       const name = String(s.name || '').trim();
-      return name.length > 1 && name.toLowerCase() !== 'inland';
+      if (name.length <= 1 || name.toLowerCase() === 'inland') return false;
+      // The registry mixes shipwrecks with reefs, cenotes and seamounts, and
+      // some wrecks duplicate a curated site. The chart shows dive sites plus
+      // real, non-duplicate wrecks only.
+      if (s.site_status === 'wreck_registry' && (s.kind !== 'wreck' || s.dup)) {
+        return false;
+      }
+      return true;
     })
     .map((s) => {
       const p = point(s.location);

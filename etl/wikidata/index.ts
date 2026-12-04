@@ -185,6 +185,9 @@ function mapBinding(
       wikidata_id: qid,
       wikidata_class: category.qid,
       category: category.label,
+      // Only shipwrecks are wrecks; reefs, cenotes and seamounts are features
+      // of the same registry and must not be counted as wrecks.
+      registry_kind: category.siteType === 'wreck' ? 'wreck' : category.siteType,
       name_it: binding.label_it?.value ?? null,
       name_es: binding.label_es?.value ?? null,
       depth_m: Number.isFinite(rawDepth) && rawDepth > 0 ? rawDepth : null,

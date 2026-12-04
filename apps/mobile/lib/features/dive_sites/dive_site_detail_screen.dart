@@ -560,8 +560,109 @@ class _NearbyTab extends ConsumerWidget {
           },
         ),
         const SizedBox(height: AppSpacing.lg),
+        _WrecksNearbySection(siteId: site.id),
         BuddyFinderSection(siteId: site.id),
       ],
+    );
+  }
+}
+
+/// Wrecks from the chart registry near this site. They are not dive sites:
+/// the list is context, marked unverified, and never navigates to a site page.
+class _WrecksNearbySection extends ConsumerWidget {
+  const _WrecksNearbySection({required this.siteId});
+
+  final String siteId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final wrecksAsync = ref.watch(nearbyWrecksProvider(siteId));
+    final units = ref.watch(unitsProvider);
+    final textTheme = Theme.of(context).textTheme;
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+
+    return wrecksAsync.maybeWhen(
+      data: (wrecks) {
+        if (wrecks.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Wrecks nearby', style: textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'From the wreck registry, unverified. They are charted wrecks, '
+              'not dive sites.',
+              style: textTheme.bodySmall?.copyWith(color: muted),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            for (final wreck in wrecks.take(8))
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.anchor),
+                title: Text(wreck.name),
+                subtitle: Text(
+                  [
+                    units.distanceKm(wreck.distanceM / 1000),
+                    if (wreck.depthMax != null && wreck.depthMax! > 0)
+                      units.depth(wreck.depthMax!),
+                    if (wreck.source != null)
+                      wreck.source == 'emodnet_wrecks'
+                          ? 'EMODnet'
+                          : 'Wikidata',
+                  ].join(' · '),
+                ),
+                trailing: const Icon(Icons.info_outline, size: 18),
+                onTap: () => _showWreck(context, wreck, units),
+              ),
+          ],
+        );
+      },
+      orElse: () => const SizedBox.shrink(),
+    );
+  }
+
+  void _showWreck(BuildContext context, NearbyWreck wreck, Units units) {
+    final textTheme = Theme.of(context).textTheme;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(wreck.name, style: textTheme.headlineSmall),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                [
+                  units.distanceKm(wreck.distanceM / 1000),
+                  if (wreck.depthMax != null && wreck.depthMax! > 0)
+                    units.depth(wreck.depthMax!),
+                  if (wreck.countryCode != null)
+                    countryName(wreck.countryCode),
+                ].join(' · '),
+                style: textTheme.bodyMedium,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'This is a charted wreck from the public registry, not a '
+                'Benthyo dive site. Depth and position are the registry\'s; '
+                'nothing here has been dived or verified by us.',
+                style: textTheme.bodySmall?.copyWith(
+                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

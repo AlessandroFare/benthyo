@@ -317,6 +317,7 @@ class ClusterMarker {
     this.siteType,
     this.depthM,
     this.isCentre = false,
+    this.isWreck = false,
   });
   final String id;
   final LatLng point;
@@ -327,6 +328,7 @@ class ClusterMarker {
   /// A dive centre pin: it has no site type or depth, and tapping it opens the
   /// centre page instead of the site preview sheet.
   final bool isCentre;
+  final bool isWreck;
 }
 
 class _Cluster {
@@ -383,7 +385,13 @@ class _ClusterBubbleState extends State<_ClusterBubble>
   Widget build(BuildContext context) {
     final c = widget.cluster;
     final first = c.items.first;
-    final kindPlural = first.isCentre ? 'dive centres' : 'dive sites';
+    final kindPlural = first.isCentre
+        ? 'dive centres'
+        : c.items.every((m) => m.isWreck)
+            ? 'wrecks'
+            : c.items.any((m) => m.isWreck)
+                ? 'records'
+                : 'dive sites';
     final label = '${c.count.humanizedCount()} $kindPlural. Tap to zoom in.';
 
     return Semantics(
