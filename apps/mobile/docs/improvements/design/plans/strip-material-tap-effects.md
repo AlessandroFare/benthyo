@@ -1,5 +1,9 @@
 # Fix: Material ripples clash with the chart language
 
+> **Decision (2026-12-04): not implemented, by the owner's call.** The app's
+> 8% ink splash is part of its press language; it stays. Close this finding as
+> "kept on purpose" and do not execute the plan below.
+
 > Follow the steps in order. Run every check. If anything in "STOP if"
 > happens, stop and report instead of improvising.
 
