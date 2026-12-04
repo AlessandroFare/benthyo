@@ -24,11 +24,15 @@ class CountUp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = '$value$suffix';
+    // The number counts up; without equal-width digits it visibly jitters.
+    final tabularStyle = (style ?? const TextStyle()).copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     final reduceMotion =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     if (reduceMotion) {
-      return Text(text, style: style, maxLines: 1);
+      return Text(text, style: tabularStyle, maxLines: 1);
     }
 
     return Semantics(
@@ -40,7 +44,7 @@ class CountUp extends StatelessWidget {
         curve: AppCurves.emphasized,
         builder: (_, current, __) => Text(
           '$current$suffix',
-          style: style,
+          style: tabularStyle,
           maxLines: 1,
         ),
       ),

@@ -102,6 +102,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
           child: SlideTransition(
             position: _slideIn,
             child: SingleChildScrollView(
+              keyboardDismissBehavior:
+                  ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

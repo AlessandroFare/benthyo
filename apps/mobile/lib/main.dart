@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -8,9 +9,11 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'core/map/dive_map_tile_cache.dart';
 import 'core/router/app_router.dart';
 import 'core/router/page_transitions.dart';
+import 'core/router/route_title.dart';
 import 'core/sound/app_sound.dart';
 import 'core/sound/tap_sound_region.dart';
 import 'core/supabase/supabase_client.dart';
+import 'core/theme/always_scrollbar_behavior.dart';
 import 'core/theme/app_theme.dart';
 import 'features/dive_logs/guest_draft_providers.dart';
 import 'features/profile/profile_providers.dart';
@@ -87,27 +90,36 @@ class BenthyoApp extends ConsumerWidget {
     final lightTheme = lightBase.copyWith(
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.iOS: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.android: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.macOS: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.windows: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.linux: FadeUpPageTransitionsBuilder(),
+          TargetPlatform.iOS: kIsWeb
+              ? NoPageTransitionsBuilder()
+              : FadeUpPageTransitionsBuilder(),
+          TargetPlatform.android: kIsWeb
+              ? NoPageTransitionsBuilder()
+              : FadeUpPageTransitionsBuilder(),
+          TargetPlatform.macOS: NoPageTransitionsBuilder(),
+          TargetPlatform.windows: NoPageTransitionsBuilder(),
+          TargetPlatform.linux: NoPageTransitionsBuilder(),
         },
       ),
     );
     final darkTheme = AppTheme.dark().copyWith(
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.iOS: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.android: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.macOS: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.windows: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.linux: FadeUpPageTransitionsBuilder(),
+          TargetPlatform.iOS: kIsWeb
+              ? NoPageTransitionsBuilder()
+              : FadeUpPageTransitionsBuilder(),
+          TargetPlatform.android: kIsWeb
+              ? NoPageTransitionsBuilder()
+              : FadeUpPageTransitionsBuilder(),
+          TargetPlatform.macOS: NoPageTransitionsBuilder(),
+          TargetPlatform.windows: NoPageTransitionsBuilder(),
+          TargetPlatform.linux: NoPageTransitionsBuilder(),
         },
       ),
     );
 
     return MaterialApp.router(
+      scrollBehavior: const AlwaysScrollbarBehavior(),
       title: 'Benthyo',
       debugShowCheckedModeBanner: false,
       theme: lightTheme,
@@ -116,8 +128,17 @@ class BenthyoApp extends ConsumerWidget {
       routerConfig: router,
       themeAnimationDuration: Duration.zero,
       // One place for the tap sound: every button, InkWell and nav item.
-      builder: (context, child) =>
-          TapSoundRegion(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: media.textScaler.clamp(maxScaleFactor: 1.1),
+          ),
+          child: RouteTitle(
+            child: TapSoundRegion(child: child ?? const SizedBox.shrink()),
+          ),
+        );
+      },
     );
   }
 }

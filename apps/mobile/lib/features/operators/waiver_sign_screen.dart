@@ -88,6 +88,7 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
       if (res.statusCode >= 400) {
         setState(() => _error = 'Could not sign waiver');
       } else if (mounted) {
+        AppSound.play(SoundMoment.success);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Waiver signed successfully')),
         );
@@ -115,6 +116,8 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
           : _waiver == null
               ? Center(child: Text(_error ?? 'No active waiver'))
               : ListView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   children: [
                     Text(

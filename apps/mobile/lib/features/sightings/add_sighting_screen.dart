@@ -225,6 +225,7 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
     return AppScaffold(
       title: 'Report Sighting',
       body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -334,6 +335,7 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
   }
 
   void _showPhotoSourceSheet() {
+    FocusManager.instance.primaryFocus?.unfocus();
     showModalBottomSheet<void>(
       context: context,
       builder: (sheetContext) => SafeArea(

@@ -83,6 +83,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       title: 'Set up profile',
       showBack: false,
       body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Form(
           key: _formKey,

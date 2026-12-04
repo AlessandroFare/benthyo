@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -61,6 +62,7 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
           );
       ref.invalidate(myOperatorClaimProvider(widget.operatorId));
       if (mounted) {
+        AppSound.play(SoundMoment.success);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Claim sent for review.')),
         );
@@ -69,6 +71,7 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
     } catch (e) {
       setState(() => _sending = false);
       if (mounted) {
+        AppSound.play(SoundMoment.error);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
       }
     }
@@ -85,6 +88,7 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(AppSpacing.md),
           children: [
             Text(

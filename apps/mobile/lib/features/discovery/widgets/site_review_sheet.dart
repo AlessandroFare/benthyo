@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/config/api_config.dart';
+import '../../../core/sound/app_sound.dart';
 import '../../../core/settings/units.dart';
 import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_theme.dart';
@@ -146,12 +147,14 @@ Future<void> showSiteReviewSheet(
                     );
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (context.mounted) {
+                      AppSound.play(SoundMoment.success);
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('Review submitted')),
                       );
                     }
                   } catch (e) {
                     if (context.mounted) {
+                      AppSound.play(SoundMoment.error);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text('$e')),
                       );

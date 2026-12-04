@@ -150,6 +150,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
   }
 
   Future<void> _redeemCode() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final controller = TextEditingController();
     final code = await showDialog<String>(
       context: context,
@@ -252,6 +253,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
       title: 'Join this dive',
       body: Center(
         child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
             mainAxisSize: MainAxisSize.min,

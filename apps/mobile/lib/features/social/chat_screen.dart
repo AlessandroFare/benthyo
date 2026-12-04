@@ -375,7 +375,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final textTheme = Theme.of(context).textTheme;
 
     final recipientId = widget.recipientId;
-    return AppScaffold(
+    return PrimaryScrollController(
+      controller: _scrollController,
+      child: AppScaffold(
       title: _title,
       actions: recipientId == null
           ? null
@@ -594,6 +596,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

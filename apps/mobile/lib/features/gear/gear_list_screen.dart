@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/animated_fab.dart';
@@ -225,6 +226,7 @@ class GearListScreen extends ConsumerWidget {
       ref.invalidate(gearServiceDueProvider);
     } catch (error) {
       if (context.mounted) {
+        AppSound.play(SoundMoment.error);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not update gear: $error')),
         );
@@ -242,6 +244,7 @@ class GearListScreen extends ConsumerWidget {
     DateTime? hydro;
     DateTime? vip;
 
+    FocusManager.instance.primaryFocus?.unfocus();
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -368,6 +371,7 @@ class GearListScreen extends ConsumerWidget {
       ref.invalidate(gearServiceDueProvider);
     } catch (error) {
       if (context.mounted) {
+        AppSound.play(SoundMoment.error);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not add gear: $error')),
         );
@@ -400,6 +404,7 @@ Widget _dateField(
         value == null ? label : '$label: ${DateFormat.yMMMd().format(value)}',
       ),
       onPressed: () async {
+        FocusManager.instance.primaryFocus?.unfocus();
         final picked = await showDatePicker(
           context: context,
           initialDate: value ?? DateTime.now(),

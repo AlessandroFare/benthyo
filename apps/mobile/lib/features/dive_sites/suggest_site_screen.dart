@@ -141,6 +141,7 @@ class _SuggestSiteScreenState extends ConsumerState<SuggestSiteScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(AppSpacing.md),
           children: [
             Text(

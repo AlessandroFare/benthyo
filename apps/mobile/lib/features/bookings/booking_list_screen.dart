@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/api_config.dart';
+import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -94,12 +95,14 @@ class BookingListScreen extends ConsumerWidget {
     if (res.statusCode >= 200 && res.statusCode < 300) {
       ref.invalidate(myBookingsProvider);
       if (context.mounted) {
+        AppSound.play(SoundMoment.success);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Booking cancelled')),
         );
       }
     } else if (context.mounted) {
       // Silence here made a failed cancel look like it worked.
+      AppSound.play(SoundMoment.error);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -235,6 +238,7 @@ class _BookingRow extends StatelessWidget {
                         priceLabel,
                         style: textTheme.labelMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
@@ -244,6 +248,7 @@ class _BookingRow extends StatelessWidget {
                         '×$seats seats',
                         style: textTheme.labelMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],

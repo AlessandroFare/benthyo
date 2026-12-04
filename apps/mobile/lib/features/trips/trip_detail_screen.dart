@@ -256,12 +256,14 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
     try {
       await ref.read(tripRepositoryProvider).invite(_tripId, username);
       if (mounted) {
+        AppSound.play(SoundMoment.success);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Invited @${username.replaceFirst('@', '')}')),
         );
       }
     } catch (error) {
       if (mounted) {
+        AppSound.play(SoundMoment.error);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not invite: $error')),
         );

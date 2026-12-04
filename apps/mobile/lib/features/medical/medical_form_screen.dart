@@ -71,6 +71,7 @@ class _MedicalFormScreenState extends ConsumerState<MedicalFormScreen> {
         throw Exception('Submit failed');
       }
       if (mounted) {
+        AppSound.play(SoundMoment.success);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Medical form signed')),
         );
@@ -79,6 +80,7 @@ class _MedicalFormScreenState extends ConsumerState<MedicalFormScreen> {
     } catch (e) {
       debugPrint('medical submit failed: $e');
       if (mounted) {
+        AppSound.play(SoundMoment.error);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -115,6 +117,7 @@ class _MedicalFormScreenState extends ConsumerState<MedicalFormScreen> {
           final hasYes = _answers.values.any((v) => v);
 
           return ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.all(AppSpacing.md),
             children: [
               Text(

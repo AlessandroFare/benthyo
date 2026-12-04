@@ -510,6 +510,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
   }
 
   Future<void> _pickDate() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final picked = await showDatePicker(
       context: context,
       initialDate: _diveDate,
@@ -520,6 +521,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
   }
 
   Future<void> _pickSite() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     // The catalogue is 36k sites, far past the 1000-row REST page: the old
     // capped dropdown only offered the alphabetical head. The shared sheet
     // searches the whole table.
@@ -637,6 +639,7 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     final lngController = TextEditingController(
       text: (entry ? _entryLng : _exitLng)?.toStringAsFixed(5) ?? '',
     );
+    FocusManager.instance.primaryFocus?.unfocus();
     final values = await showDialog<(double, double)>(
       context: context,
       builder: (ctx) {
