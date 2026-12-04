@@ -57,7 +57,7 @@
     "@benthyo/types": "workspace:*",
     "@huggingface/transformers": "^4.3.2",
     "@supabase/supabase-js": "^2.47.10",
-    "ai": "^7.0.15",
+    "ai": "^7.0.187",
     "dotenv": "^16.4.7",
     "hyparquet": "^1.26.2",
     "tesseract.js": "^7.0.0",
