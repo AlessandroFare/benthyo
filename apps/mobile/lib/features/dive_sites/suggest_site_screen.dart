@@ -154,6 +154,7 @@ class _SuggestSiteScreenState extends ConsumerState<SuggestSiteScreen> {
             TextFormField(
               controller: _name,
               textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
               decoration: const InputDecoration(labelText: 'Site name'),
               validator: (v) =>
                   (v == null || v.trim().length < 3) ? 'Name the site' : null,
@@ -166,6 +167,7 @@ class _SuggestSiteScreenState extends ConsumerState<SuggestSiteScreen> {
                   child: TextFormField(
                     controller: _region,
                     textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(labelText: 'Region'),
                   ),
                 ),
@@ -174,6 +176,7 @@ class _SuggestSiteScreenState extends ConsumerState<SuggestSiteScreen> {
                   child: TextFormField(
                     controller: _country,
                     textCapitalization: TextCapitalization.characters,
+                    textInputAction: TextInputAction.next,
                     maxLength: 2,
                     decoration: const InputDecoration(
                       labelText: 'Country',
@@ -194,6 +197,7 @@ class _SuggestSiteScreenState extends ConsumerState<SuggestSiteScreen> {
                   child: TextFormField(
                     controller: _depthMin,
                     keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.next,
                     decoration: InputDecoration(
                       labelText: 'Min depth (${units.depthUnit})',
                     ),
@@ -205,6 +209,8 @@ class _SuggestSiteScreenState extends ConsumerState<SuggestSiteScreen> {
                   child: TextFormField(
                     controller: _depthMax,
                     keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _submit(),
                     decoration: InputDecoration(
                       labelText: 'Max depth (${units.depthUnit})',
                     ),

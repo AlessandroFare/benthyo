@@ -110,6 +110,7 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
             TextFormField(
               controller: _role,
               textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
                 labelText: 'Your role at the centre',
                 hintText: 'Owner, manager, instructor...',
@@ -133,6 +134,7 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
               keyboardType: TextInputType.name,
               autofillHints: const [AutofillHints.name],
               autocorrect: false,
+              textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
                 labelText: 'Your full name',
                 counterText: '',
@@ -144,6 +146,7 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
               keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.email],
               autocorrect: false,
+              textInputAction: TextInputAction.next,
               decoration: const InputDecoration(labelText: 'Email'),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -151,6 +154,8 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
               controller: _phone,
               keyboardType: TextInputType.phone,
               autofillHints: const [AutofillHints.telephoneNumber],
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _submit(),
               decoration: const InputDecoration(labelText: 'Phone'),
             ),
             const SizedBox(height: AppSpacing.md),

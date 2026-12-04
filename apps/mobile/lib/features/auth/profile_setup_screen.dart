@@ -99,6 +99,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 controller: _usernameController,
                 autofillHints: const [AutofillHints.username],
                 autocorrect: false,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _submit(),
                 decoration: const InputDecoration(labelText: 'Username'),
                 validator: (v) {
                   if (v == null || v.length < 3) return 'Min 3 characters';

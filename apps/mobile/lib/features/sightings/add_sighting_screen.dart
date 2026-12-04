@@ -276,6 +276,7 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
             TextField(
               controller: _countController,
               keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.next,
               decoration: const InputDecoration(labelText: 'Count'),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -283,6 +284,8 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
               controller: _depthController,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _submit(),
               decoration: InputDecoration(
                 labelText: 'Depth (${units.depthUnit})',
               ),

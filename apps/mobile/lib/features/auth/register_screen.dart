@@ -183,6 +183,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                         children: [
                           TextFormField(
                             controller: _usernameController,
+                            textInputAction: TextInputAction.next,
                             decoration: const InputDecoration(
                               labelText: 'Username',
                               prefixIcon:
@@ -202,6 +203,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                           const SizedBox(height: AppSpacing.md),
                           TextFormField(
                             controller: _nameController,
+                            keyboardType: TextInputType.name,
+                            textInputAction: TextInputAction.next,
                             decoration: const InputDecoration(
                               labelText: 'Full name',
                               prefixIcon: Icon(Icons.person_outline),
@@ -213,6 +216,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                             keyboardType: TextInputType.emailAddress,
                             autocorrect: false,
                             autofillHints: const [AutofillHints.email],
+                            textInputAction: TextInputAction.next,
                             decoration: const InputDecoration(
                               labelText: 'Email',
                               prefixIcon: Icon(Icons.email_outlined),
@@ -226,6 +230,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                             controller: _passwordController,
                             obscureText: _obscurePassword,
                             autofillHints: const [AutofillHints.newPassword],
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _submit(),
                             decoration: InputDecoration(
                               labelText: 'Password',
                               prefixIcon: const Icon(Icons.lock_outline),

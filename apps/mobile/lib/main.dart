@@ -15,6 +15,7 @@ import 'core/sound/tap_sound_region.dart';
 import 'core/supabase/supabase_client.dart';
 import 'core/theme/always_scrollbar_behavior.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/font_preload.dart';
 import 'features/dive_logs/guest_draft_providers.dart';
 import 'features/profile/profile_providers.dart';
 
@@ -45,6 +46,7 @@ Future<void> _boot() async {
     initializeSupabase(),
     DiveMapTileCache.initialize(),
     AppSound.instance.init(),
+    preloadBenthyoFonts(),
   ]);
   runApp(_app());
   WidgetsBinding.instance.addPostFrameCallback((_) {
