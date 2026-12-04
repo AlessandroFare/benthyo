@@ -9,6 +9,7 @@ import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/photo_viewer.dart';
 import '../../core/widgets/video_player_screen.dart';
 
@@ -144,7 +145,9 @@ class _MyPhotosScreenState extends ConsumerState<MyPhotosScreen> {
                         subtitle: 'This filter has no media yet.',
                       )
                     : GridView.builder(
-                        padding: const EdgeInsets.all(2),
+                        padding: const EdgeInsets.all(2).copyWith(
+                          bottom: BottomPadding.of(context, minimum: 16),
+                        ),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 3,

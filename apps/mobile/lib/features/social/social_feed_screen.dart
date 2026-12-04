@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/config/api_config.dart';
+import '../../core/utils/date_time_x.dart';
 import '../../core/sound/app_sound.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
@@ -111,7 +111,8 @@ class FeedCard extends ConsumerWidget {
       if (operatorName?.isNotEmpty == true && username?.isNotEmpty == true)
         'via @$username',
       if (site != null) site['name'] as String? ?? '',
-      if (createdAt != null) _ago(createdAt),
+      if (createdAt != null)
+        _ago(createdAt, Localizations.localeOf(context).languageCode),
     ].where((s) => s.isNotEmpty).join(' · ');
 
     final liked = interactions.isLiked(postId);
@@ -367,6 +368,7 @@ class _ActionButton extends StatelessWidget {
 }
 
 void _openPhoto(BuildContext context, String url) {
+  FocusManager.instance.primaryFocus?.unfocus();
   showDialog<void>(
     context: context,
     builder: (ctx) => Dialog(
@@ -390,13 +392,13 @@ void _openPhoto(BuildContext context, String url) {
   );
 }
 
-String _ago(DateTime time) {
+String _ago(DateTime time, String languageCode) {
   final diff = DateTime.now().difference(time.toLocal());
   if (diff.inMinutes < 1) return 'now';
   if (diff.inMinutes < 60) return '${diff.inMinutes}m';
   if (diff.inHours < 24) return '${diff.inHours}h';
   if (diff.inDays < 7) return '${diff.inDays}d';
-  return DateFormat.yMMMd().format(time.toLocal());
+  return time.toLocal().formattedDate(languageCode);
 }
 
 // ---------------------------------------------------------------------------
@@ -404,6 +406,7 @@ String _ago(DateTime time) {
 // ---------------------------------------------------------------------------
 
 void showCommentsSheet(BuildContext context, String postId) {
+  FocusManager.instance.primaryFocus?.unfocus();
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -673,7 +676,7 @@ class _CommentTile extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Text(
-                      _ago(comment.createdAt),
+                      _ago(comment.createdAt, Localizations.localeOf(context).languageCode),
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                             color: ink3On(context),
                           ),
@@ -725,6 +728,7 @@ class _CommentTile extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 Future<void> _showComposeSheet(BuildContext context, WidgetRef ref) async {
+  FocusManager.instance.primaryFocus?.unfocus();
   final controller = TextEditingController();
   XFile? photo;
   var picking = false;

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/seasonal_forecast.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/num_x.dart';
 import '../../../core/widgets/async_value_widget.dart';
 import '../discovery_providers.dart';
 
@@ -44,7 +45,7 @@ class SeasonalForecastCard extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Based on ${forecast.totalSightings} community '
+                'Based on ${forecast.totalSightings.humanizedCount()} community '
                 '${forecast.totalSightings == 1 ? 'sighting' : 'sightings'}',
                 style: textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,

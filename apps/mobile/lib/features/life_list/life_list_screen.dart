@@ -8,6 +8,7 @@ import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/models/enums.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
+import '../../core/utils/num_x.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -155,7 +156,7 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
                         scientificName: species.scientificName,
                         meta:
                             'First seen ${entry.firstSeenAt.formattedDate(languageCode)} · '
-                            '${entry.totalSightings} '
+                            '${entry.totalSightings.humanizedCount()} '
                             '${entry.totalSightings == 1 ? 'sighting' : 'sightings'}',
                         onTap: () => context.push('/species/${species.id}'),
                       );

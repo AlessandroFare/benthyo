@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/models/enums.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/num_x.dart';
 
 /// Icon for a [SiteType]. Markers themselves are ink/paper stamps; the
 /// icon carries the type, not a rainbow fill.
@@ -383,7 +384,7 @@ class _ClusterBubbleState extends State<_ClusterBubble>
     final c = widget.cluster;
     final first = c.items.first;
     final kindPlural = first.isCentre ? 'dive centres' : 'dive sites';
-    final label = '${c.count} $kindPlural. Tap to zoom in.';
+    final label = '${c.count.humanizedCount()} $kindPlural. Tap to zoom in.';
 
     return Semantics(
       button: true,

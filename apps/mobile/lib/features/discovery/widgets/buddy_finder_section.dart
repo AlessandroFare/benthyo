@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/models/enums.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/num_x.dart';
 import '../../../core/widgets/async_value_widget.dart';
 import '../discovery_providers.dart';
 
@@ -95,7 +96,7 @@ class BuddyFinderSection extends ConsumerWidget {
                               const SizedBox(height: 2),
                               Text(
                                 '@${d.username} · ${d.certLevel.label} · '
-                                '${d.diveCount} dives',
+                                '${d.diveCount.humanizedCount()} dives',
                                 style: textTheme.labelSmall?.copyWith(
                                   color: scheme.onSurfaceVariant,
                                 ),

@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config/api_config.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/num_x.dart';
 import '../../../core/widgets/async_value_widget.dart';
 
 final prepCardProvider =
@@ -54,8 +55,8 @@ class PrepCardSection extends ConsumerWidget {
                 Text('Pre-dive prep', style: textTheme.titleMedium),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  '${site['total_dives'] ?? 0} logged dives · '
-                  '${site['total_species'] ?? 0} species observed',
+                  '${(site['total_dives'] as num? ?? 0).humanizedCount()} logged dives · '
+                  '${(site['total_species'] as num? ?? 0).humanizedCount()} species observed',
                   style: textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
