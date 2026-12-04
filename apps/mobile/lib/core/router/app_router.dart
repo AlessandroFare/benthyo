@@ -59,7 +59,7 @@ import '../../features/bookings/trip_album_screen.dart';
 import '../../features/challenges/challenges_screen.dart';
 import '../supabase/supabase_client.dart';
 
-final _rootNavigatorKey = GlobalKey<NavigatorState>();
+final rootNavigatorKey = GlobalKey<NavigatorState>();
 final _sheetSoundObserver = SheetSoundObserver();
 
 /// Target of a shared link, held in memory while auth settles: the router
@@ -77,7 +77,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final profileKnown = profileAsync.hasValue;
 
   return GoRouter(
-    navigatorKey: _rootNavigatorKey,
+    navigatorKey: rootNavigatorKey,
     // Every modal sheet sounds its own "open" moment, wherever it is shown.
     observers: [_sheetSoundObserver],
     initialLocation: '/',

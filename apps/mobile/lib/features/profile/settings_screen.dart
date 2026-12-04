@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/app_info/app_version.dart';
 import '../../core/config/api_config.dart';
 import '../../core/offline/sync_manager.dart';
 import '../../core/settings/units.dart';
@@ -503,23 +504,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _ChartRow(
             icon: Icons.info_outline,
             title: 'About Benthyo',
-            subtitle: 'Version 1.0.0',
-            onTap: () => showAboutDialog(
-              context: context,
-              applicationName: 'Benthyo',
-              applicationVersion: '1.0.0',
-              applicationLegalese:
-                  'B2B-anchored citizen-science platform for scuba diving.\n'
-                  'MIT license.',
-              children: const [
-                SizedBox(height: 12),
-                Text(
-                  'Benthyo lets you log dives, discover sites, and record '
-                  'marine species sightings — data that feeds a GBIF-exportable '
-                  'observation layer with contributor attribution.',
+            subtitle: ref.watch(appVersionProvider).when(
+                  data: (info) =>
+                      'Version ${info.version} (${info.buildNumber})',
+                  loading: () => 'Version',
+                  error: (_, __) => 'Version',
                 ),
-              ],
-            ),
+            onTap: () async {
+              final info = await ref.read(appVersionProvider.future);
+              if (!context.mounted) return;
+              showAboutDialog(
+                context: context,
+                applicationName: 'Benthyo',
+                applicationVersion: '${info.version} (${info.buildNumber})',
+                applicationLegalese:
+                    'B2B-anchored citizen-science platform for scuba diving.\n'
+                    'MIT license.',
+                children: const [
+                  SizedBox(height: 12),
+                  Text(
+                    'Benthyo lets you log dives, discover sites, and record '
+                    'marine species sightings — data that feeds a GBIF-exportable '
+                    'observation layer with contributor attribution.',
+                  ),
+                ],
+              );
+            },
           ),
           _ChartRow(
             icon: Icons.privacy_tip_outlined,
@@ -547,6 +557,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             destructive: true,
             onTap: () => _confirmDeleteAccount(context, ref),
           ),
+          const VersionIndicator(),
         ],
       ),
     );

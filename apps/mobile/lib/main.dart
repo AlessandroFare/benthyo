@@ -7,6 +7,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 import 'core/assets/asset_prewarm.dart';
+import 'core/changelog/changelog_gate.dart';
 import 'core/map/dive_map_tile_cache.dart';
 import 'core/router/app_router.dart';
 import 'core/router/page_transitions.dart';
@@ -138,8 +139,10 @@ class BenthyoApp extends ConsumerWidget {
             textScaler: media.textScaler.clamp(maxScaleFactor: 1.1),
           ),
           child: RouteTitle(
-            child: AssetPrewarm(
-              child: TapSoundRegion(child: child ?? const SizedBox.shrink()),
+            child: ChangelogGate(
+              child: AssetPrewarm(
+                child: TapSoundRegion(child: child ?? const SizedBox.shrink()),
+              ),
             ),
           ),
         );
