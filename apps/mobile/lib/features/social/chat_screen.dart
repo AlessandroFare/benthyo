@@ -616,6 +616,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             children: [
               for (final emoji in _reactionEmoji)
                 GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: () {
                     Navigator.pop(ctx);
                     _toggleReaction(messageId, emoji);

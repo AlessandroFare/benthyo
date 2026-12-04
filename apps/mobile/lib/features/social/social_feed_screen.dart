@@ -554,11 +554,16 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                       ),
                     ),
                     GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: () => setState(() {
                         _replyToId = null;
                         _replyToName = null;
                       }),
-                      child: const Icon(Icons.close, size: 16),
+                      child: const SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Icon(Icons.close, size: 16),
+                      ),
                     ),
                   ],
                 ),

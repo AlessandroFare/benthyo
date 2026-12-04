@@ -943,6 +943,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                               const SizedBox(width: AppSpacing.sm),
                               if (_query.isNotEmpty)
                                 GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
                                   onTap: () {
                                     _searchController.clear();
                                     if (_showCentres) return;

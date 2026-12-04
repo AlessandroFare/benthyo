@@ -97,6 +97,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               const SizedBox(height: AppSpacing.lg),
               TextFormField(
                 controller: _usernameController,
+                autocorrect: false,
                 decoration: const InputDecoration(labelText: 'Username'),
                 validator: (v) {
                   if (v == null || v.length < 3) return 'Min 3 characters';

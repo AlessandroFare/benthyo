@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/sound/app_sound.dart';
@@ -119,13 +120,28 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
             const SizedBox(height: AppSpacing.md),
             TextFormField(
               controller: _name,
+              maxLength: 50,
+              inputFormatters: [
+                FilteringTextInputFormatter.deny(RegExp('[0-9]')),
+                FilteringTextInputFormatter.deny(RegExp(r'^\s')),
+                FilteringTextInputFormatter.deny(
+                  RegExp(r'\s\s'),
+                  replacementString: ' ',
+                ),
+              ],
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Your full name'),
+              keyboardType: TextInputType.name,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                labelText: 'Your full name',
+                counterText: '',
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             TextFormField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
               decoration: const InputDecoration(labelText: 'Email'),
             ),
             const SizedBox(height: AppSpacing.md),
