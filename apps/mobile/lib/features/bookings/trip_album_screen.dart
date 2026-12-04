@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -9,6 +8,7 @@ import '../../core/config/api_config.dart';
 import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -214,7 +214,8 @@ class _AlbumHeader extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final date = album.tripDate != null
-        ? DateFormat.yMMMMd().format(album.tripDate!)
+        ? album.tripDate!
+            .formattedDate(Localizations.localeOf(context).languageCode)
         : '';
     return Padding(
       padding: const EdgeInsets.fromLTRB(

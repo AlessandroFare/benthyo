@@ -4,6 +4,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../core/models/training.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import 'training_providers.dart';
 
@@ -234,10 +235,8 @@ class _PreviewViewState extends State<_PreviewView> {
   Widget build(BuildContext context) {
     final p = widget.preview;
     final text = Theme.of(context).textTheme;
-    final dateFormat = p.diveDate == null
-        ? null
-        : '${p.diveDate!.year}-${p.diveDate!.month.toString().padLeft(2, '0')}'
-            '-${p.diveDate!.day.toString().padLeft(2, '0')}';
+    final dateLabel = p.diveDate
+        ?.formattedDate(Localizations.localeOf(context).languageCode);
 
     return ListView(
       padding: const EdgeInsets.only(bottom: AppSpacing.xl),
@@ -245,7 +244,7 @@ class _PreviewViewState extends State<_PreviewView> {
         const SectionHeader(title: 'Dive'),
         _Row('Diver', p.diverName ?? 'A diver'),
         if (p.courseName != null) _Row('Course', p.courseName!),
-        if (dateFormat != null) _Row('Date', dateFormat),
+        if (dateLabel != null) _Row('Date', dateLabel),
         if (p.maxDepthM != null) _Row('Max depth', '${p.maxDepthM} m'),
         if (p.durationMin != null) _Row('Duration', '${p.durationMin} min'),
         if (p.skills.isNotEmpty) const SectionHeader(title: 'Skills'),

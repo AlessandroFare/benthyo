@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -197,7 +197,7 @@ class MessagesScreen extends ConsumerWidget {
         data: (items) {
           final scheme = Theme.of(context).colorScheme;
           final textTheme = Theme.of(context).textTheme;
-          final dateFormat = DateFormat.yMMMd().add_jm();
+          final languageCode = Localizations.localeOf(context).languageCode;
 
           return ListView.separated(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
@@ -254,7 +254,7 @@ class MessagesScreen extends ConsumerWidget {
                         children: [
                           Text(
                             thread.lastAt != null
-                                ? dateFormat.format(thread.lastAt!.toLocal())
+                                ? thread.lastAt!.toLocal().formattedDateTime(languageCode)
                                 : '',
                             style: textTheme.labelSmall?.copyWith(
                               color: scheme.onSurfaceVariant,
