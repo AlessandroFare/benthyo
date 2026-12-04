@@ -12,6 +12,7 @@ import '../../core/sound/app_sound.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/num_x.dart';
 import '../../core/utils/geo_utils.dart';
 import '../../core/widgets/app_scaffold.dart';
 import 'bookings_providers.dart';
@@ -458,7 +459,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                         DropdownMenuItem<String?>(
                           value: c.id,
                           child: Text(
-                            '${c.label} · ${c.divesLeft} left',
+                            '${c.label} · ${c.divesLeft.humanizedCount()} left',
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -559,6 +560,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                 TextField(
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
+                  autofillHints: const [AutofillHints.telephoneNumber],
                   decoration: const InputDecoration(
                     labelText: 'Mobile for the centre (optional)',
                     helperText: 'So the centre can reach you if the boat changes.',

@@ -22,6 +22,6 @@ void main() {
     expect(slotPriceLabel(0, 'eur'), 'Free');
     expect(slotPriceLabel(4500, 'eur'), '\u20AC45.00');
     expect(slotPriceLabel(12000, 'usd'), '\$120.00');
-    expect(slotPriceLabel(3000, 'chf'), 'chf 30.00');
+    expect(slotPriceLabel(3000, 'chf'), 'CHF30.00');
   });
 }

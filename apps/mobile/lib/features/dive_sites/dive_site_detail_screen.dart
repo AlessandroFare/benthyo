@@ -8,6 +8,7 @@ import '../../core/models/site_public_card.dart';
 import '../../core/settings/saved_sites.dart';
 import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/num_x.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -220,8 +221,8 @@ class _CommunityStats extends StatelessWidget {
           spacing: AppSpacing.lg,
           runSpacing: AppSpacing.md,
           children: [
-            _Fact('${card.totalDives}', 'dives logged'),
-            _Fact('${card.totalSpecies}', 'species recorded'),
+            _Fact(card.totalDives.humanizedCount(), 'dives logged'),
+            _Fact(card.totalSpecies.humanizedCount(), 'species recorded'),
             if (lastDive != null) _Fact(_shortDate(lastDive), 'last dive'),
             if (card.avgDepthM != null)
               _Fact(units.depth(card.avgDepthM!, decimals: 1), 'avg max depth'),
@@ -237,7 +238,7 @@ class _CommunityStats extends StatelessWidget {
             children: card.topSpecies.take(4).map((sp) {
               return Chip(
                 label: Text(
-                  '${sp.commonName} · ${sp.sightingCount}',
+                  '${sp.commonName} · ${sp.sightingCount.humanizedCount()}',
                   style: const TextStyle(
                     fontSize: 11,
                     color: AppColors.chartInk,

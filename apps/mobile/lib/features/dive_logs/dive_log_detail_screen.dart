@@ -15,6 +15,7 @@ import '../../core/models/training.dart';
 import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/num_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/species_thumb.dart';
@@ -788,7 +789,7 @@ class _MarineLifeRow extends StatelessWidget {
                   children: [
                     if (sighting.count > 1) ...[
                       Text(
-                        '×${sighting.count}',
+                        '×${sighting.count.humanizedCount()}',
                         style: textTheme.labelSmall?.copyWith(color: color),
                       ),
                       const SizedBox(width: AppSpacing.sm),

@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/bottom_padding.dart';
 import 'auth_messages.dart';
 import 'auth_providers.dart';
 import 'widgets/legal_notice.dart';
@@ -90,6 +92,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             email: _emailController.text.trim(),
             password: _passwordController.text,
           );
+      TextInput.finishAutofillContext();
       if (!mounted) return;
       context.go(_target);
     } catch (e) {
@@ -120,6 +123,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
     return Scaffold(
       body: SafeArea(
+        bottom: false,
         child: FadeTransition(
           opacity: _fadeIn,
           child: SlideTransition(
@@ -130,6 +134,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 AppSpacing.xl,
                 AppSpacing.lg,
                 AppSpacing.xl,
+              ).copyWith(
+                bottom: BottomPadding.of(context, minimum: AppSpacing.xl),
               ),
               keyboardDismissBehavior:
                   ScrollViewKeyboardDismissBehavior.onDrag,
@@ -190,7 +196,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xl),
-                  Form(
+                  AutofillGroup(
+                    onDisposeAction: AutofillContextAction.cancel,
+                    child: Form(
                     key: _formKey,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -293,6 +301,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                         ),
                       ],
                     ),
+                  ),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   const SocialSignInButtons(),

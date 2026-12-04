@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/num_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import 'import/import_parsers.dart';
 import 'dive_logs_providers.dart';
@@ -415,7 +416,7 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
-                  '${dives.length} dive${dives.length == 1 ? '' : 's'} found',
+                  '${dives.length.humanizedCount()} dive${dives.length == 1 ? '' : 's'} found',
                   style: textTheme.titleSmall,
                 ),
               ),

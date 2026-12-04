@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/num_x.dart';
 
 /// A dive site drawn from a slot: the linked catalogue site when the operator
 /// pinned one, otherwise the free-text label they typed.
@@ -16,13 +17,7 @@ String slotSiteName(Map<String, dynamic> slot) {
 /// course trip or a club dive charges nothing to join.
 String slotPriceLabel(int cents, String currency) {
   if (cents <= 0) return 'Free';
-  final symbol = switch (currency) {
-    'eur' => '\u20AC',
-    'usd' => '\$',
-    'gbp' => '\u00A3',
-    _ => '$currency ',
-  };
-  return '$symbol${(cents / 100).toStringAsFixed(2)}';
+  return (cents / 100).humanizedCurrency(currency.toUpperCase());
 }
 
 /// The departure logistics a diver needs before the boat leaves: where to
@@ -167,7 +162,7 @@ class SlotRows extends StatelessWidget {
               (slot['price_cents'] as num?)?.toInt() ?? 0,
               slot['currency'] as String? ?? 'eur',
             ),
-            capacityLabel: '${(slot['booked_count'] as num?)?.toInt() ?? 0}/'
+            capacityLabel: '${((slot['booked_count'] as num?)?.toInt() ?? 0).humanizedCount()}/'
                 '${(slot['max_capacity'] as num?)?.toInt() ?? 0} booked',
             booked: bookedSlotIds.contains(slot['id'] as String),
             waitlisted: waitlistedSlotIds.contains(slot['id'] as String),

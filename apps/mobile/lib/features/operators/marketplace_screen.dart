@@ -7,8 +7,10 @@ import 'package:http/http.dart' as http;
 
 import '../../core/config/api_config.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/num_x.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
 
@@ -124,7 +126,7 @@ class MarketplaceScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            '$currency ${price.toStringAsFixed(0)}',
+                            price.humanizedCurrency(currency.toUpperCase()),
                             style: textTheme.titleSmall,
                           ),
                           const SizedBox(height: 2),
@@ -160,12 +162,15 @@ class MarketplaceScreen extends ConsumerWidget {
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
         top: false,
+        bottom: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
             0,
             AppSpacing.lg,
             AppSpacing.lg,
+          ).copyWith(
+            bottom: BottomPadding.of(ctx, minimum: AppSpacing.lg),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -199,7 +204,7 @@ class MarketplaceScreen extends ConsumerWidget {
               Row(
                 children: [
                   Text(
-                    '$currency ${price.toStringAsFixed(0)}',
+                    price.humanizedCurrency(currency.toUpperCase()),
                     style: textTheme.titleMedium,
                   ),
                   const Spacer(),

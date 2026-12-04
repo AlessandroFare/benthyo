@@ -5,6 +5,7 @@ import '../../../core/models/species.dart';
 import '../../../core/sound/app_sound.dart';
 import '../../../core/sound/tap_sound_region.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/bottom_padding.dart';
 import '../../../core/widgets/sound_toggles.dart';
 
 class MapLayerSheet extends StatefulWidget {
@@ -158,12 +159,15 @@ class _MapLayerSheetState extends State<MapLayerSheet> {
         border: Border(top: BorderSide(color: scheme.outline)),
       ),
       child: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
             AppSpacing.sm,
             AppSpacing.md,
             AppSpacing.lg,
+          ).copyWith(
+            bottom: BottomPadding.of(context, minimum: AppSpacing.lg),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

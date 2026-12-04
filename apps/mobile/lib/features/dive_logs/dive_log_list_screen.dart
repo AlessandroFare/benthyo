@@ -10,6 +10,7 @@ import '../../core/models/enums.dart';
 import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/num_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -462,8 +463,8 @@ class _LogbookHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final countLabel = count == total
-        ? '$count ${count == 1 ? 'dive' : 'dives'}'
-        : '$count of $total dives';
+        ? '${count.humanizedCount()} ${count == 1 ? 'dive' : 'dives'}'
+        : '${count.humanizedCount()} of ${total.humanizedCount()} dives';
     // A paper logbook counts towards the lifetime total, so a diver moving
     // from paper sees their real number and not just the Benthyo dives.
     final lifetimeDives = priorDives + total;

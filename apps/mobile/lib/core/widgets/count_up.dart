@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
+import '../utils/num_x.dart';
 
 /// A number that counts up to its value once, when it first appears.
 ///
@@ -23,7 +24,7 @@ class CountUp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = '$value$suffix';
+    final text = '${value.humanizedCount()}$suffix';
     // The number counts up; without equal-width digits it visibly jitters.
     final tabularStyle = (style ?? const TextStyle()).copyWith(
       fontFeatures: const [FontFeature.tabularFigures()],
@@ -43,7 +44,7 @@ class CountUp extends StatelessWidget {
         duration: duration,
         curve: AppCurves.emphasized,
         builder: (_, current, __) => Text(
-          '$current$suffix',
+          '${current.humanizedCount()}$suffix',
           style: tabularStyle,
           maxLines: 1,
         ),

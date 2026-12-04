@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/num_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/empty_state.dart';
 import 'challenges_providers.dart';
@@ -265,7 +266,7 @@ class _PodiumEntry extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            '${entry.speciesCount}',
+            entry.speciesCount.humanizedCount(),
             style: textTheme.headlineSmall,
           ),
           Text(
@@ -373,7 +374,7 @@ class _LeaderboardRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '${entry.speciesCount}',
+                entry.speciesCount.humanizedCount(),
                 style: textTheme.headlineSmall,
               ),
               Text(

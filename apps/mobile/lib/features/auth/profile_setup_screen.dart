@@ -97,6 +97,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               const SizedBox(height: AppSpacing.lg),
               TextFormField(
                 controller: _usernameController,
+                autofillHints: const [AutofillHints.username],
                 autocorrect: false,
                 decoration: const InputDecoration(labelText: 'Username'),
                 validator: (v) {

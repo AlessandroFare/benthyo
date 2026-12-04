@@ -8,6 +8,7 @@ import '../../../core/settings/units.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/country_names.dart';
 import '../../../core/widgets/async_value_widget.dart';
+import '../../../core/widgets/bottom_padding.dart';
 import '../dive_sites_providers.dart';
 import '../map_explore_providers.dart';
 import '../services/marine_currents_service.dart';
@@ -54,12 +55,15 @@ class SitePreviewSheet extends ConsumerWidget {
       ),
       child: SafeArea(
         top: false,
+        bottom: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
             AppSpacing.xs,
             AppSpacing.lg,
             AppSpacing.lg,
+          ).copyWith(
+            bottom: BottomPadding.of(context, minimum: AppSpacing.lg),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

@@ -8,6 +8,7 @@ import '../../../core/settings/units.dart';
 import '../../../core/sound/app_sound.dart';
 import '../../../core/sound/tap_sound_region.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/num_x.dart';
 import '../../../core/utils/country_names.dart';
 import '../dive_sites_providers.dart';
 
@@ -111,7 +112,7 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                           });
                         },
                         icon: const Icon(Icons.refresh, size: 18),
-                        label: Text('Clear (${_draft.activeCount})'),
+                        label: Text('Clear (${_draft.activeCount.humanizedCount()})'),
                       ),
                     IconButton(
                       onPressed: () => Navigator.of(ctx).pop(),
@@ -409,7 +410,7 @@ class _CritterGroupChips extends ConsumerWidget {
           children: [
             for (final g in shown)
               _ChoiceChip(
-                label: '${g.name} · ${g.siteCount}',
+                label: '${g.name} · ${g.siteCount.humanizedCount()}',
                 selected: selected == g.id,
                 onTap: () => onSelect(selected == g.id ? null : g.id),
               ),
@@ -641,7 +642,7 @@ class _ApplyBar extends StatelessWidget {
             child: Text(
               count == 0
                   ? 'Show all sites'
-                  : 'Apply $count filter${count == 1 ? '' : 's'}',
+                  : 'Apply ${count.humanizedCount()} filter${count == 1 ? '' : 's'}',
             ),
           ),
         ),

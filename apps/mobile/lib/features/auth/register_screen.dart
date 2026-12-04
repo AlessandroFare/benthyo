@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/bottom_padding.dart';
 import 'auth_messages.dart';
 import 'auth_providers.dart';
 import 'widgets/legal_notice.dart';
@@ -97,6 +98,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
     return Scaffold(
       backgroundColor: scheme.surface,
       body: SafeArea(
+        bottom: false,
         child: FadeTransition(
           opacity: _fadeIn,
           child: SlideTransition(
@@ -104,7 +106,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
             child: SingleChildScrollView(
               keyboardDismissBehavior:
                   ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.all(AppSpacing.md),
+              padding: const EdgeInsets.all(AppSpacing.md).copyWith(
+                bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
