@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { resendSignupConfirmation, signInWithEmail, signInWithGoogle } from "@/lib/auth";
+import {
+  resendSignupConfirmation,
+  signInWithEmail,
+  signInWithGoogle,
+  signUpWithEmail,
+} from "@/lib/auth";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -110,8 +115,10 @@ export function LoginPage() {
   const from =
     (location.state as { from?: { pathname: string } })?.from?.pathname ?? "/";
 
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(
     searchParams.get("expired") === "1"
@@ -125,12 +132,59 @@ export function LoginPage() {
     return <Navigate to={from} replace />;
   }
 
+  function switchMode(next: "signin" | "signup") {
+    setMode(next);
+    setPassword("");
+    setConfirm("");
+    setError(null);
+    setInfo(null);
+    setShowResend(false);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setInfo(null);
     setShowResend(false);
+
+    if (mode === "signup") {
+      if (password.length < 8) {
+        setError("Use a password of at least 8 characters.");
+        return;
+      }
+      if (password !== confirm) {
+        setError("The two passwords do not match.");
+        return;
+      }
+    }
+
     setLoading(true);
+
+    if (mode === "signup") {
+      const result = await signUpWithEmail(email, password);
+      setLoading(false);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      if (!result.confirmEmail) return; // session picked up, the page redirects
+      if (result.existing) {
+        setMode("signin");
+        setPassword("");
+        setConfirm("");
+        setInfo(
+          "This email already has an account. Sign in instead, or resend the confirmation email if it was never confirmed.",
+        );
+        return;
+      }
+      setMode("signin");
+      setPassword("");
+      setConfirm("");
+      setInfo(
+        "Account created. Check your inbox and open the link in this browser, then sign in.",
+      );
+      return;
+    }
 
     const result = await signInWithEmail(email, password);
     if (result.error) {
@@ -206,10 +260,12 @@ export function LoginPage() {
 
           <p className="label-chart text-muted-foreground">Operator access</p>
           <h1 className="mt-2 font-display text-[34px] leading-tight text-foreground">
-            Sign in
+            {mode === "signin" ? "Sign in" : "Create your account"}
           </h1>
           <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
-            Use the account tied to your dive center or liveaboard.
+            {mode === "signin"
+              ? "Use the account tied to your dive center or liveaboard."
+              : "Set up the operator account for your dive centre or liveaboard."}
           </p>
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-5">
@@ -233,9 +289,30 @@ export function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                autoComplete="current-password"
+                autoComplete={
+                  mode === "signin" ? "current-password" : "new-password"
+                }
               />
+              {mode === "signup" && (
+                <p className="text-[11px] text-muted-foreground">
+                  At least 8 characters.
+                </p>
+              )}
             </div>
+
+            {mode === "signup" && (
+              <div className="space-y-2">
+                <Label htmlFor="confirm">Confirm password</Label>
+                <Input
+                  id="confirm"
+                  type="password"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  required
+                  autoComplete="new-password"
+                />
+              </div>
+            )}
 
             {error && (
               <p className="border-l-2 border-signal pl-3 text-[13px] text-signal" role="alert">
@@ -260,7 +337,13 @@ export function LoginPage() {
             )}
 
             <Button type="submit" variant="signal" className="w-full" disabled={loading}>
-              {loading ? "Signing in…" : "Sign in"}
+              {loading
+                ? mode === "signin"
+                  ? "Signing in…"
+                  : "Creating account…"
+                : mode === "signin"
+                  ? "Sign in"
+                  : "Create account"}
             </Button>
             <Button
               type="button"
@@ -273,7 +356,20 @@ export function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-8 text-[11px] leading-relaxed text-muted-foreground">
+          <p className="mt-5 text-center text-[13px] text-muted-foreground">
+            {mode === "signin" ? "New to Benthyo? " : "Already have an account? "}
+            <button
+              type="button"
+              onClick={() =>
+                switchMode(mode === "signin" ? "signup" : "signin")
+              }
+              className="font-semibold text-primary underline underline-offset-4"
+            >
+              {mode === "signin" ? "Create an account" : "Sign in"}
+            </button>
+          </p>
+
+          <p className="mt-6 text-[11px] leading-relaxed text-muted-foreground">
             Trouble signing in? Ask your operator admin to check your seat, or
             write to support@benthyo.com.
           </p>

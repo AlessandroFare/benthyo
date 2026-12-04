@@ -55,6 +55,29 @@ export async function signInWithEmail(
   };
 }
 
+/**
+ * Creates the account. With email confirmation on, Supabase returns a user but
+ * no session: the caller must tell the person to open the link before signing
+ * in. With it off, the session arrives and the app continues straight through.
+ */
+export async function signUpWithEmail(
+  email: string,
+  password: string,
+): Promise<{ error: string | null; confirmEmail: boolean; existing: boolean }> {
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: window.location.origin },
+  });
+  return {
+    error: error ? friendlyAuthMessage(error) : null,
+    confirmEmail: !error && !data.session,
+    // Supabase hides duplicate sign-ups when confirmation is on; an empty
+    // identities array is the only signal that the address is already in use.
+    existing: !error && !data.session && data.user?.identities?.length === 0,
+  };
+}
+
 export async function signInWithGoogle(): Promise<{ error: string | null }> {
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",
