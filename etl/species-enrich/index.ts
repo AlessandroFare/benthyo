@@ -15,9 +15,14 @@
  *     species that have no English Wikipedia article).
  *
  * Everything is fill-when-empty: an existing name, description or image is
- * never overwritten. Each row is tombstoned in `metadata.species_enrich` after
- * it is tried, so the run is resumable and never re-processes the same row.
- * Bounded by SPECIES_ENRICH_MAX per run.
+ * never overwritten. Each row is tombstoned in `metadata.species_enrich` only
+ * after both lookups completed (a network failure is retried on the next run),
+ * so the run is resumable and never re-processes the same row. Bounded by
+ * SPECIES_ENRICH_MAX per run.
+ *
+ * The GBIF usage key and the iNaturalist taxon id the lookups resolve are
+ * persisted too: they unlock photos, maps and cross-source joins, and until
+ * 2026-12-04 they were thrown away.
  *
  * Licensing: text from Wikipedia (used only as the iNat summary fallback) is
  * CC BY-SA and iNat/GBIF photo licences are stored per row in image_license /
@@ -165,72 +170,80 @@ export function pickGbifDescription(results: GbifDescription[] | undefined): str
   return usable[0]?.text ?? null;
 }
 
+/** "Pterois volitans (Linnaeus, 1758)" and "Pterois volitans" are one taxon. */
+function binomial(name: string): string {
+  return name.toLowerCase().trim().split(/\s+/).slice(0, 2).join(' ');
+}
+
 function exactMatch(taxon: InatTaxon | undefined, scientificName: string): InatTaxon | null {
   if (!taxon?.name) return null;
-  return taxon.name.toLowerCase().trim() === scientificName.toLowerCase().trim() ? taxon : null;
+  return binomial(taxon.name) === binomial(scientificName) ? taxon : null;
 }
 
 async function fetchInatTaxon(scientificName: string): Promise<InatTaxon | null> {
+  // Search the binomial only: iNat does not index the authorship, and a name
+  // carrying "(Linnaeus, 1758)" used to return nothing.
   const url =
-    `${INAT_API}/taxa?q=${encodeURIComponent(scientificName)}` +
-    '&per_page=5&all_names=true&locale=it';
-  try {
-    const data = await inatLimiter.fetchJson<{ results?: InatTaxon[] }>(url, {
-      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-    });
-    for (const t of data.results ?? []) {
-      const hit = exactMatch(t, scientificName);
-      if (hit) return hit;
-    }
-    return null;
-  } catch {
-    return null; // 404 / timeout: the row is still marked tried
+    `${INAT_API}/taxa?q=${encodeURIComponent(binomial(scientificName))}` +
+    '&per_page=5&all_names=true&locale=en';
+  const data = await inatLimiter.fetchJson<{ results?: InatTaxon[] }>(url, {
+    headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+  });
+  for (const t of data.results ?? []) {
+    const hit = exactMatch(t, scientificName);
+    if (hit) return hit;
   }
+  return null;
 }
 
 async function fetchGbif(scientificName: string): Promise<{
   key: number | null;
+  en: string | null;
   it: string | null;
   es: string | null;
   description: string | null;
 }> {
-  const empty = { key: null, it: null, es: null, description: null };
-  try {
-    const match = await gbifLimiter.fetchJson<{ usageKey?: number; matchType?: string }>(
-      `${GBIF_API}/species/match?name=${encodeURIComponent(scientificName)}`,
-      { headers: { 'User-Agent': USER_AGENT } },
-    );
-    if (!match.usageKey || match.matchType === 'NONE') return empty;
-    const key = match.usageKey;
-
-    const [vn, desc] = await Promise.all([
-      gbifLimiter
-        .fetchJson<{ results?: Array<{ vernacularName?: string; language?: string }> }>(
-          `${GBIF_API}/species/${key}/vernacularNames?limit=200`,
-          { headers: { 'User-Agent': USER_AGENT } },
-        )
-        .catch(() => ({ results: [] })),
-      gbifLimiter
-        .fetchJson<{ results?: GbifDescription[] }>(`${GBIF_API}/species/${key}/descriptions?limit=10`, {
-          headers: { 'User-Agent': USER_AGENT },
-        })
-        .catch(() => ({ results: [] })),
-    ]);
-
-    const pick = (lang: string) =>
-      (vn.results ?? []).find((v) => v.language === lang && (v.vernacularName ?? '').trim())
-        ?.vernacularName?.trim() ?? null;
-
-    return {
-      key,
-      it: pick('ita'),
-      es: pick('spa'),
-      description: pickGbifDescription(desc.results),
-    };
-  } catch {
-    return empty;
+  const match = await gbifLimiter.fetchJson<{ usageKey?: number; matchType?: string }>(
+    `${GBIF_API}/species/match?name=${encodeURIComponent(scientificName)}`,
+    { headers: { 'User-Agent': USER_AGENT } },
+  );
+  if (!match.usageKey || match.matchType === 'NONE') {
+    return { key: null, en: null, it: null, es: null, description: null };
   }
+  const key = match.usageKey;
+
+  const [vn, desc] = await Promise.all([
+    gbifLimiter
+      .fetchJson<{ results?: Array<{ vernacularName?: string; language?: string }> }>(
+        `${GBIF_API}/species/${key}/vernacularNames?limit=200`,
+        { headers: { 'User-Agent': USER_AGENT } },
+      )
+      .catch(() => ({ results: [] })),
+    gbifLimiter
+      .fetchJson<{ results?: GbifDescription[] }>(`${GBIF_API}/species/${key}/descriptions?limit=10`, {
+        headers: { 'User-Agent': USER_AGENT },
+      })
+      .catch(() => ({ results: [] })),
+  ]);
+
+  const pick = (lang: string) =>
+    (vn.results ?? []).find((v) => v.language === lang && (v.vernacularName ?? '').trim())
+      ?.vernacularName?.trim() ?? null;
+
+  return {
+    key,
+    en: pick('eng'),
+    it: pick('ita'),
+    es: pick('spa'),
+    description: pickGbifDescription(desc.results),
+  };
 }
+
+// IUCN is deliberately not filled here. GBIF's species endpoint carries no
+// `iucnRedListCategory`; the occurrence endpoint does, but it is per-record and
+// stale (Chelonia mydas comes back LC while the Red List says EN, and synonym
+// keys return no occurrences). FishBase is CC BY-NC and the Red List API needs
+// a licence, so an empty status is the honest state until a licensed source.
 
 export async function runSpeciesEnrichEtl(): Promise<void> {
   const startedAt = Date.now();
@@ -242,6 +255,7 @@ export async function runSpeciesEnrichEtl(): Promise<void> {
   let namesFilled = 0;
   let descFilled = 0;
   let imagesFilled = 0;
+  let keysFilled = 0;
   let skipped = 0;
   const errors: string[] = [];
 
@@ -251,7 +265,7 @@ export async function runSpeciesEnrichEtl(): Promise<void> {
     const { data: rows, error } = await supabase
       .from('species')
       .select(
-        'id, scientific_name, common_name, common_name_it, common_name_es, description, image_url, metadata',
+        'id, scientific_name, common_name, common_name_it, common_name_es, description, image_url, gbif_taxon_key, inat_taxon_id, metadata',
       )
       .filter('metadata->species_enrich', 'is', null)
       .order('id')
@@ -267,17 +281,39 @@ export async function runSpeciesEnrichEtl(): Promise<void> {
       let gotName = false;
       let gotDesc = false;
       let gotImage = false;
+      let gotKey = false;
 
-      const taxon = await fetchInatTaxon(sci);
+      let taxon: InatTaxon | null;
+      let gbif: Awaited<ReturnType<typeof fetchGbif>>;
+      try {
+        taxon = await fetchInatTaxon(sci);
+        gbif = await fetchGbif(sci);
+      } catch (err) {
+        // A failed lookup is not a miss: leave the row untombstoned so the
+        // next run retries it instead of burying the gap forever.
+        errors.push(`${sci}: ${err instanceof Error ? err.message : String(err)}`);
+        skipped += 1;
+        continue;
+      }
       const inatNames = parseInatNames(taxon);
-      const gbif = await fetchGbif(sci);
 
-      const en = (row.common_name as string | null) || inatNames.en;
+      const en = (row.common_name as string | null) || inatNames.en || gbif.en;
       const it = (row.common_name_it as string | null) || inatNames.it || gbif.it;
       const es = (row.common_name_es as string | null) || inatNames.es || gbif.es;
-      if (!row.common_name && inatNames.en) { update.common_name = inatNames.en; gotName = true; }
+      if (!row.common_name && en) { update.common_name = en; gotName = true; }
       if (!row.common_name_it && it) { update.common_name_it = it; gotName = true; }
       if (!row.common_name_es && es) { update.common_name_es = es; gotName = true; }
+
+      // The lookups already resolved both ids; persist them so photos, maps
+      // and cross-source joins can use them.
+      if (!(row.inat_taxon_id as number | null) && taxon) {
+        update.inat_taxon_id = taxon.id;
+        gotKey = true;
+      }
+      if (!(row.gbif_taxon_key as number | null) && gbif.key) {
+        update.gbif_taxon_key = gbif.key;
+        gotKey = true;
+      }
 
       const description = (row.description as string | null) || '';
       if (!description.trim() && gbif.description) {
@@ -333,11 +369,12 @@ export async function runSpeciesEnrichEtl(): Promise<void> {
         if (gotName) namesFilled += 1;
         if (gotDesc) descFilled += 1;
         if (gotImage) imagesFilled += 1;
+        if (gotKey) keysFilled += 1;
       }
 
       if (processed % 200 === 0) {
         logger.info(
-          `species-enrich: ${processed} tried, ${namesFilled} names, ${descFilled} desc, ${imagesFilled} images`,
+          `species-enrich: ${processed} tried, ${namesFilled} names, ${descFilled} desc, ${imagesFilled} images, ${keysFilled} keys`,
         );
       }
     }
@@ -350,7 +387,7 @@ export async function runSpeciesEnrichEtl(): Promise<void> {
     errors,
   });
   logger.info(
-    `species-enrich filled ${namesFilled} name sets, ${descFilled} descriptions, ${imagesFilled} images`,
+    `species-enrich filled ${namesFilled} name sets, ${descFilled} descriptions, ${imagesFilled} images, ${keysFilled} taxon keys`,
   );
   logger.info(`Species enrichment finished in ${Date.now() - startedAt}ms`);
 }

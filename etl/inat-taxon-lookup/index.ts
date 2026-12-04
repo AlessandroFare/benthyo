@@ -6,8 +6,7 @@ import { isMainModule } from '../shared/cli';
 
 const INAT_API = process.env.INAT_API_BASE ?? 'https://api.inaturalist.org/v1';
 const BATCH_SIZE = Number(process.env.INAT_TAXON_BATCH_SIZE ?? 100);
-const MAX_SPECIES = Number(process.env.INAT_TAXON_MAX_SPECIES ?? 1000);
-const MIN_SCORE = Number(process.env.INAT_TAXON_MIN_SCORE ?? 90);
+const MAX_SPECIES = Number(process.env.INAT_TAXON_MAX_SPECIES ?? 5000);
 
 const limiter = new RateLimiter({ minIntervalMs: 1500 });
 
@@ -29,39 +28,30 @@ interface Match {
   inat_taxon_id: number;
   scientific_name: string;
   common_name: string | null;
-  score: number;
+}
+
+/** "Pterois volitans (Linnaeus, 1758)" and "Pterois volitans" are one binomial. */
+function binomial(name: string): string {
+  return name.toLowerCase().trim().split(/\s+/).slice(0, 2).join(' ');
 }
 
 async function lookupTaxa(scientificName: string): Promise<Match | null> {
-  const url = `${INAT_API}/taxa?q=${encodeURIComponent(scientificName)}&rank=species&is_active=true&per_page=5`;
-  try {
-    const data = await limiter.fetchJson<InatTaxaResponse>(url);
-    if (!data.results?.length) return null;
-    // Pick the highest-scoring exact-name match. iNaturalist returns a
-    // `matched_term`; we want a match where the canonical name equals
-    // our scientific name (case-insensitive).
-    const want = scientificName.toLowerCase().trim();
-    let bestExact: InatTaxon | null = null;
-    let bestScore = 0;
-    for (const r of data.results) {
-      if (r.name.toLowerCase().trim() === want) {
-        if (!bestExact || r.id === r.id) bestExact = r;
-      }
-      // iNaturalist doesn't return a score in /v1/taxa; estimate
-      // confidence by ranking.
-      bestScore = Math.max(bestScore, data.results.indexOf(r) === 0 ? 100 : 90);
-    }
-    if (!bestExact) return null;
-    if (bestScore < MIN_SCORE) return null;
-    return {
-      inat_taxon_id: bestExact.id,
-      scientific_name: bestExact.name,
-      common_name: bestExact.preferred_common_name ?? null,
-      score: bestScore,
-    };
-  } catch {
-    return null;
-  }
+  // Search the binomial only: iNat indexes no authorship, and a name carrying
+  // "(Linnaeus, 1758)" returned nothing at all.
+  const url = `${INAT_API}/taxa?q=${encodeURIComponent(binomial(scientificName))}&rank=species&is_active=true&per_page=5`;
+  const data = await limiter.fetchJson<InatTaxaResponse>(url);
+  if (!data.results?.length) return null;
+  // Compare the binomial only: iNat's canonical name carries no authorship,
+  // while the catalogue sometimes does, and a strict string match buried
+  // thousands of rows as "not found".
+  const want = binomial(scientificName);
+  const hit = data.results.find((r) => binomial(r.name) === want);
+  if (!hit) return null;
+  return {
+    inat_taxon_id: hit.id,
+    scientific_name: hit.name,
+    common_name: hit.preferred_common_name ?? null,
+  };
 }
 
 export async function runInatTaxonLookupEtl(): Promise<void> {
@@ -69,11 +59,15 @@ export async function runInatTaxonLookupEtl(): Promise<void> {
   logger.info('Starting iNaturalist taxon lookup (resolve inat_taxon_id)');
 
   const supabase = getSupabase();
+  // Ordered and tombstoned: without either, every run re-read the first 1000
+  // untried rows, missed the same species and never advanced.
   const { data: species, error } = await supabase
     .from('species')
-    .select('id, scientific_name, inat_taxon_id')
+    .select('id, scientific_name, common_name, inat_taxon_id, metadata')
     .is('inat_taxon_id', null)
     .not('scientific_name', 'is', null)
+    .filter('metadata->inat_taxon_miss', 'is', null)
+    .order('id')
     .limit(MAX_SPECIES);
 
   if (error) throw new Error(`Failed to load species: ${error.message}`);
@@ -87,11 +81,22 @@ export async function runInatTaxonLookupEtl(): Promise<void> {
     try {
       const match = await lookupTaxa(scientificName);
       if (!match) {
+        // A completed lookup with no match is a real miss: tombstone it so the
+        // next run moves on, without losing the row for a future re-check.
+        const metadata = {
+          ...((row.metadata as Record<string, unknown> | null) ?? {}),
+          inat_taxon_miss: { at: new Date().toISOString() },
+        };
+        const { error: missError } = await supabase
+          .from('species')
+          .update({ metadata })
+          .eq('id', row.id);
+        if (missError) errors.push(`${scientificName}: ${missError.message}`);
         skipped += 1;
         continue;
       }
       const update: Record<string, unknown> = { inat_taxon_id: match.inat_taxon_id };
-      if (match.common_name) update.common_name = match.common_name;
+      if (!row.common_name && match.common_name) update.common_name = match.common_name;
       const { error: updateError } = await supabase
         .from('species')
         .update(update)
@@ -103,6 +108,7 @@ export async function runInatTaxonLookupEtl(): Promise<void> {
         updated += 1;
       }
     } catch (err) {
+      // Transport/API failure: do not tombstone, the next run retries.
       errors.push(
         `${scientificName}: ${err instanceof Error ? err.message : String(err)}`,
       );

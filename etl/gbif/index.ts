@@ -140,37 +140,6 @@ async function fetchSpeciesInfo(speciesKey: number): Promise<GbifSpeciesInfo | n
   }
 }
 
-// ── iNaturalist common-name lookup (post-import enrichment) ──
-
-const INAT_API = process.env.INAT_API_BASE ?? 'https://api.inaturalist.org/v1';
-const inatLimiter = new RateLimiter({ minIntervalMs: 800, maxRetries: 3, timeoutMs: 120_000 });
-
-interface InatTaxonResult {
-  id: number;
-  name: string;
-  preferred_common_name?: string;
-}
-
-async function lookupInatCommonName(
-  scientificName: string,
-): Promise<{ inat_taxon_id: number; common_name: string | null } | null> {
-  const url = `${INAT_API}/taxa?q=${encodeURIComponent(scientificName)}&rank=species&is_active=true&per_page=3`;
-  try {
-    const data = await inatLimiter.fetchJson<{ results: InatTaxonResult[] }>(url);
-    if (!data.results?.length) return null;
-    // Exact name match (case-insensitive)
-    const want = scientificName.toLowerCase().trim();
-    const match = data.results.find((r) => r.name.toLowerCase().trim() === want);
-    if (!match) return null;
-    return {
-      inat_taxon_id: match.id,
-      common_name: match.preferred_common_name ?? null,
-    };
-  } catch {
-    return null;
-  }
-}
-
 // ── Main run ──
 
 export async function runGbifEtl(): Promise<void> {
@@ -352,34 +321,10 @@ export async function runGbifEtl(): Promise<void> {
   // The per-row trigger skips ETL rows, so site species stats are rebuilt here.
   await refreshSiteSpeciesStats(supabase);
 
-  // ── Post-import: iNaturalist common-name enrichment ──
-  // Species imported from GBIF have no common_name. We look each one up on
-  // iNaturalist (free API, same as inat-taxon-lookup ETL) to get both
-  // inat_taxon_id and preferred_common_name.
-  const { data: namelessSpecies } = await supabase
-    .from('species')
-    .select('id, scientific_name')
-    .is('common_name', null)
-    .not('scientific_name', 'is', null)
-    .limit(200);
-
-  let enriched = 0;
-  if (namelessSpecies && namelessSpecies.length > 0) {
-    logger.info(`GBIF: enriching common names for ${namelessSpecies.length} species via iNaturalist`);
-    for (const sp of namelessSpecies) {
-      try {
-        const match = await lookupInatCommonName(sp.scientific_name as string);
-        if (!match) continue;
-        const update: Record<string, unknown> = { inat_taxon_id: match.inat_taxon_id };
-        if (match.common_name) update.common_name = match.common_name;
-        await supabase.from('species').update(update).eq('id', sp.id);
-        enriched += 1;
-      } catch {
-        // non-fatal
-      }
-    }
-    logger.info(`GBIF: enriched ${enriched} species with common names`);
-  }
+  // Species imported from GBIF get their iNaturalist id and common name from
+  // the dedicated `inat:taxon-lookup` step, which is ordered, tombstoned and
+  // capped at 5,000 per run. Doing a second 200-row pass here re-selected the
+  // same rows on every run and never advanced.
 
   logJobSummary('gbif', {
     processed: totalFetched,

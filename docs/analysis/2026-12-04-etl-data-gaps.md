@@ -162,6 +162,59 @@ coverage is the limiter; the Apify Google Maps crawl is the lever, but it costs
 money per 1,000 places, so run it country by country and stop when the marginal
 centre is a duplicate.
 
+## Status, 2026-12-04
+
+What landed, with the number that proves it:
+
+| # | State | Proof |
+|---|---|---|
+| E1 | Done. `etl/scripts/backfill-region.ts` fills `region` from the offline Natural Earth admin-1 polygons (no API, no licence). Also upgrades `XX` country codes when the polygon knows better. | `dive_sites` without region: **568 of 50,110** (520 wreck_registry, 48 dive_site), down from 13,465. |
+| E2 | Not built at scale, by decision. 44k template texts would read as filler and the site list would still be thin; prose belongs to the 2,077 sites with sightings and comes from the claim flow (product, not ETL). A structured briefing (type, depth, access, region) is still the right gate for those rows. | — |
+| E3 | Decided. `wreck_registry` is out of the default chart (migration 146); the rows stay in `dive_sites` for a dedicated wreck layer. Chart = 36,690 points, 1.66 MB gzipped, and the count on the chart matches the site list. | `dive_site_map_points_all()` → 36,690 points, 4.27 MB JSON. |
+| E4 | No flag flipped. Verified rows stay human-only; source confidence belongs in `metadata.source`, not in `verified`. | 789 verified rows. |
+| E5 | Already mapped: `osm-operators` reads `website`/`contact:website`, `phone`/`contact:phone`, `addr:*` and `email`/`contact:email`; `apify-google-maps` now stores the place's own website instead of the Maps URL (the URL stays in `metadata.google_maps_url`). The remaining 1,728/2,448/1,849 are centres whose OSM entry has no such tag — re-importing cannot invent them. | The importer lines for all four fields; no scrape, no Places spend. |
+| E6 | Fixed. `inat-taxon-lookup` selects `ORDER BY id` (it was riding an unstable page), caps at 5,000, matches on the binomial (authorship was failing the lookup), tombstones a real miss in `metadata.inat_taxon_miss` (a network error no longer counts as a miss), and `species-enrich` writes `inat_taxon_id`/`gbif_taxon_key` itself. | Ran the three enrichment passes: **iNat ids 7,055 → 657 missing, GBIF keys 4,192 → 94**, all 7,335 rows processed (`species_enrich` tombstones), 0 errors. |
+| E7 | Not fillable with a licensed source, so left blank. GBIF's species endpoint has no `iucnRedListCategory`; the occurrence endpoint has it but is per-record and stale (`Chelonia mydas` returns **LC** while the Red List says EN, synonym keys return 0 occurrences). FishBase is CC BY-NC; the Red List API needs a licence. A wrong status on a card is worse than an empty one. | Probed both GBIF endpoints 2026-12-04; `fetchIucn` removed from `species-enrich` rather than writing stale codes. |
+| E8 | Done. `etl/species-embeddings` runs `all-MiniLM-L6-v2` (onnxruntime, fp32, Apache-2.0) over binomial + vernacular names + family + description, writes via `bulk_set_species_embeddings` and appends `species_embedding_audit` (source `etl`). Step 13 of `run-all-data.ts`; loads the model only when a row is pending. | **7,335 / 7,335** vectors, `vector_dims = 384`, audit 7,335 rows, 0 errors. `Carcharhinus limbatus` → `C. melanopterus` 0.89, `C. tilstoni` 0.87; `Manta birostris` → `Mobula birostris` 0.81 (its current name), then `Mobula` spp. |
+| E9/E10 | Not run: targeted site re-runs and the Apify crawl are growth spend, not data repair. They stay proposals until there is launch demand and a budget; nothing existing regresses without them. | — |
+
+Two derived fields, closed as data rather than as fake columns:
+
+- **Observed depth** — `species_observed_depth` (migration 147) derives p10/median/p90
+  and min/max from the 10,622 sightings that carry `depth_m`, across 2,367 species;
+  734 of them had no official range at all. It is deliberately a view, not a write
+  to `species.max_depth_m`: divers pick the depth they swim at, so this is a
+  dive-log statistic, never the biological range. A card can say "Observed 12–28 m
+  (n=41)" next to the official range. Typical length is not in sightings, so it
+  cannot be derived the same way.
+- **Italian common names** — the second Wikipedia pass (`species-wikipedia-it`)
+  fills `common_name_it` from it.wikipedia titles, with its own
+  `metadata.wikipedia_it_miss` tombstone, and is step 10b of `run-all-data.ts`.
+  It ran on 5,320 species and the column moved by only 42 rows across the whole
+  chain: the Italian article title is the binomial for almost every one, so the
+  row is tombstoned and not fetched again.
+
+### After the enrichment runs
+
+Three `species-enrich` passes (all 7,335 rows) plus the two Wikipedia passes,
+run 2026-12-04:
+
+| Field | Before | After |
+|---|---|---|
+| `inat_taxon_id` missing | 7,055 | **657** |
+| `gbif_taxon_key` missing | 4,192 | **94** |
+| English name missing | 2,588 | 2,307 |
+| Italian name missing | 5,365 | 5,305 |
+| Description missing | 2,830 | 2,806 |
+| Image missing | 2,564 | 2,555 |
+| `embedding` missing | 7,335 | **0** (7,335 rows, HNSW index) |
+
+The ids were the real win; the names, descriptions and photos barely moved
+because the remaining rows are obscure invertebrates, molluscs and corals that
+iNaturalist, Wikipedia and Commons simply do not have. Of the 6,612 species with
+a sighting, 2,081 still miss an English name, 4,837 an Italian one, 2,274 a
+photo, and 3,166 an IUCN status — every one of those 6,612 now has an embedding.
+
 ## What not to do
 
 - No LLM prose at catalogue scale. 44k generated descriptions would be

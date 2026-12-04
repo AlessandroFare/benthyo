@@ -32,13 +32,30 @@ import { RateLimiter } from '../shared/rate-limiter';
 import { getSupabase } from '../shared/supabase';
 import { isMainModule } from '../shared/cli';
 
-const SUMMARY_API =
-  process.env.WIKIPEDIA_SUMMARY_URL ?? 'https://en.wikipedia.org/api/rest_v1/page/summary/';
 const MAX_PER_RUN = Number(process.env.SPECIES_WIKI_MAX ?? 5000);
 const PAGE_SIZE = 500;
 const MIN_INTERVAL_MS = Number(process.env.SPECIES_WIKI_INTERVAL_MS ?? 120);
 const USER_AGENT =
   process.env.WIKIPEDIA_USER_AGENT ?? 'Benthyo/1.0 (https://benthyo.com; contact@benthyo.com)';
+
+type WikiLang = 'en' | 'it';
+
+/** Language-specific surface: which empty field selects a row, where the miss
+ * tombstone lives, and which name column the pass fills. The English pass owns
+ * the description; the Italian pass only fills the Italian name. */
+function wikiConfig(lang: WikiLang) {
+  return lang === 'it'
+    ? {
+        base: process.env.WIKIPEDIA_SUMMARY_URL ?? 'https://it.wikipedia.org/api/rest_v1/page/summary/',
+        missKey: 'wikipedia_it_miss',
+        metaKey: 'wikipedia_it',
+      }
+    : {
+        base: process.env.WIKIPEDIA_SUMMARY_URL ?? 'https://en.wikipedia.org/api/rest_v1/page/summary/',
+        missKey: 'wikipedia_miss',
+        metaKey: 'wikipedia',
+      };
+}
 
 const limiter = new RateLimiter({ minIntervalMs: MIN_INTERVAL_MS, maxRetries: 2 });
 
@@ -107,8 +124,8 @@ export function isTaxonSummary(summary: Summary, scientificName: string): boolea
   return extract.toLowerCase().includes(scientificName.toLowerCase());
 }
 
-async function fetchSummary(scientificName: string): Promise<Summary | null> {
-  const url = `${SUMMARY_API}${encodeURIComponent(scientificName.replace(/ /g, '_'))}`;
+async function fetchSummary(scientificName: string, lang: WikiLang): Promise<Summary | null> {
+  const url = `${wikiConfig(lang).base}${encodeURIComponent(scientificName.replace(/ /g, '_'))}`;
   try {
     return await limiter.fetchJson<Summary>(url, {
       headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
@@ -119,9 +136,10 @@ async function fetchSummary(scientificName: string): Promise<Summary | null> {
   }
 }
 
-export async function runSpeciesWikipediaEtl(): Promise<void> {
+export async function runSpeciesWikipediaEtl(lang: WikiLang = 'en'): Promise<void> {
   const startedAt = Date.now();
-  logger.info('Starting Wikipedia species descriptions');
+  const cfg = wikiConfig(lang);
+  logger.info(`Starting Wikipedia species descriptions (${lang})`);
 
   const supabase = getSupabase();
   let processed = 0;
@@ -129,16 +147,26 @@ export async function runSpeciesWikipediaEtl(): Promise<void> {
   let skipped = 0;
   const errors: string[] = [];
 
-  // Each pass re-selects species still missing a description, so updating a row
+  // Each pass re-selects species still missing its field, so updating a row
   // removes it from the next page — no offset bookkeeping, and a run that dies
   // halfway simply resumes next time.
   while (processed < MAX_PER_RUN) {
-    const { data: rows, error } = await supabase
+    const base = supabase
       .from('species')
-      .select('id, scientific_name, common_name, description, metadata')
-      .is('description', null)
+      .select('id, scientific_name, common_name, common_name_it, description, metadata')
       .order('id')
       .limit(Math.min(PAGE_SIZE, MAX_PER_RUN - processed));
+    const filtered =
+      lang === 'it'
+        ? base
+            .is('common_name_it', null)
+            .filter(`metadata->${cfg.missKey}`, 'is', null)
+            // A page found with no Italian name (title == binomial) writes
+            // metadata.wikipedia_it and leaves the name null; without this the
+            // row would be re-fetched on every run.
+            .filter('metadata->wikipedia_it', 'is', null)
+        : base.is('description', null).filter(`metadata->${cfg.missKey}`, 'is', null);
+    const { data: rows, error } = await filtered;
 
     if (error) throw new Error(`Failed to load species: ${error.message}`);
     if (!rows || rows.length === 0) break;
@@ -146,38 +174,58 @@ export async function runSpeciesWikipediaEtl(): Promise<void> {
     for (const row of rows) {
       processed += 1;
       const sci = row.scientific_name as string;
-      const summary = await fetchSummary(sci);
+      const summary = await fetchSummary(sci, lang);
       if (!summary || !isTaxonSummary(summary, sci) || !summary.extract) {
         skipped += 1;
-        // Record the miss so the next run does not retry it forever.
+        // Tombstone the miss in metadata, not as an empty description: '' reads
+        // as a filled field in every query and UI that checks for null.
         await supabase
           .from('species')
-          .update({ description: '' })
+          .update({
+            metadata: {
+              ...((row.metadata as Record<string, unknown> | null) ?? {}),
+              [cfg.missKey]: { at: new Date().toISOString() },
+            },
+          })
           .eq('id', row.id);
         continue;
       }
 
-      const description = firstSentences(summary.extract);
-      const commonName =
-        row.common_name ??
-        parseCommonName(summary.extract, sci) ??
-        (summary.title && summary.title.toLowerCase() !== sci.toLowerCase()
-          ? summary.title
-          : null);
       const metadata = {
         ...((row.metadata as Record<string, unknown> | null) ?? {}),
-        wikipedia: {
+        [cfg.metaKey]: {
           title: summary.title ?? sci,
           url:
             summary.content_urls?.desktop?.page ??
-            `https://en.wikipedia.org/wiki/${encodeURIComponent(sci.replace(/ /g, '_'))}`,
+            `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(sci.replace(/ /g, '_'))}`,
+          license: 'CC BY-SA 4.0',
+          attribution: `Wikipedia (${lang})`,
           fetched_at: new Date().toISOString(),
         },
       };
 
+      const update: Record<string, unknown> = { metadata };
+      if (lang === 'it') {
+        // The Italian article title is the common name when it differs from the
+        // binomial; the English extract parser does not read Italian prose. The
+        // description column stays English: a row whose English pass missed must
+        // not get Italian prose that the English pass then refuses to replace.
+        if (!row.common_name_it && summary.title && summary.title.toLowerCase() !== sci.toLowerCase()) {
+          update.common_name_it = summary.title;
+        }
+      } else {
+        update.description = firstSentences(summary.extract);
+        update.common_name =
+          row.common_name ??
+          parseCommonName(summary.extract, sci) ??
+          (summary.title && summary.title.toLowerCase() !== sci.toLowerCase()
+            ? summary.title
+            : null);
+      }
+
       const { error: updateError } = await supabase
         .from('species')
-        .update({ description, common_name: commonName, metadata })
+        .update(update)
         .eq('id', row.id);
 
       if (updateError) {
@@ -193,13 +241,16 @@ export async function runSpeciesWikipediaEtl(): Promise<void> {
     }
   }
 
-  logJobSummary('species-wikipedia', { processed, upserted: updated, skipped, errors });
-  logger.info(`Wikipedia species ETL finished in ${Date.now() - startedAt}ms`);
+  logJobSummary(`species-wikipedia-${lang}`, { processed, upserted: updated, skipped, errors });
+  logger.info(`Wikipedia species ETL (${lang}) finished in ${Date.now() - startedAt}ms`);
 }
 
 if (isMainModule(import.meta.url)) {
-  runSpeciesWikipediaEtl().catch((err) => {
-    logger.error('Wikipedia species ETL failed', {
+  // `SPECIES_WIKI_LANG=it pnpm species:wikipedia` runs the Italian-name pass;
+  // the weekly chain calls both explicitly.
+  const lang: WikiLang = process.env.SPECIES_WIKI_LANG === 'it' ? 'it' : 'en';
+  runSpeciesWikipediaEtl(lang).catch((err) => {
+    logger.error(`Wikipedia species ETL (${lang}) failed`, {
       error: err instanceof Error ? err.message : String(err),
     });
     process.exit(1);

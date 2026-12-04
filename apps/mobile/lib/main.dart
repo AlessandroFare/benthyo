@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -17,8 +19,6 @@ const _sentryDsn = String.fromEnvironment('SENTRY_DSN', defaultValue: '');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Pre-warms the liquid-glass shaders (map chrome). No performance monitor.
-  await LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
 
   if (_sentryDsn.isNotEmpty) {
     await SentryFlutter.init(
@@ -26,20 +26,33 @@ Future<void> main() async {
         options.dsn = _sentryDsn;
         options.tracesSampleRate = 0.1;
       },
-      appRunner: () async {
-        await initializeSupabase();
-        await DiveMapTileCache.initialize();
-        await AppSound.instance.init();
-        runApp(_app());
-      },
+      appRunner: _boot,
     );
     return;
   }
 
-  await initializeSupabase();
-  await DiveMapTileCache.initialize();
-  await AppSound.instance.init();
+  await _boot();
+}
+
+/// Everything runApp needs, then the first frame. The glass shader pre-warm is
+/// deliberately *after* that frame: awaiting it here blocked the first paint
+/// for ~0.7–0.9 s on every cold start (shader compile on the main isolate).
+Future<void> _boot() async {
+  await Future.wait([
+    initializeSupabase(),
+    DiveMapTileCache.initialize(),
+    AppSound.instance.init(),
+  ]);
   runApp(_app());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    // First glass surface may compile a shader once; it draws a frame later
+    // instead of holding the whole app on a blank screen.
+    unawaited(
+      LiquidGlassWidgets.initialize(enablePerformanceMonitor: false).catchError(
+        (Object error) => debugPrint('[LiquidGlass] pre-warm failed: $error'),
+      ),
+    );
+  });
 }
 
 /// Wraps the app in the liquid-glass scopes so `Glass*` widgets resolve a

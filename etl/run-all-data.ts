@@ -29,6 +29,7 @@ import { runSpeciesSeedEtl } from './species-seed/index';
 import { runSpeciesWikipediaEtl } from './species-wikipedia/index';
 import { runSpeciesEnrichEtl } from './species-enrich/index';
 import { runSpeciesBlueEtl } from './species-blue/index';
+import { runSpeciesEmbeddingsEtl } from './species-embeddings/index';
 import { runWormsEtl } from './worms/index';
 import { runFishbaseEtl } from './fishbase/index';
 import { isMainModule } from './shared/cli';
@@ -274,6 +275,9 @@ export async function runAllDataEtl(): Promise<void> {
   //     other enrichment so it only fills what is still empty. CC BY-SA, each
   //     row keeps its source URL in metadata.wikipedia.
   await step('species-wikipedia', runSpeciesWikipediaEtl);
+  // Same pass on it.wikipedia for the Italian common name (the catalogue's
+  // biggest name gap). Fill-when-empty, own tombstone in metadata.wikipedia_it_miss.
+  await step('species-wikipedia-it', () => runSpeciesWikipediaEtl('it'));
 
   // 11. Fill what Wikipedia could not: localized names (en/it/es) and licensed
   //     photos from iNaturalist, plus vernacular names and FishBase/WoRMS
@@ -285,6 +289,11 @@ export async function runAllDataEtl(): Promise<void> {
   //     IUCN, CC-BY photos) for the species that still miss those. Free public
   //     PostgREST, fill-when-empty, idempotent.
   await step('species-blue', runSpeciesBlueEtl);
+
+  // 13. Semantic embeddings for the "similar species" carousel (384-dim
+  //     MiniLM over name + family + description). Last, so the vector sees the
+  //     finished description. Fill-when-empty; also writes the embedding audit.
+  await step('species-embeddings', runSpeciesEmbeddingsEtl);
 
   const elapsed = Date.now() - startedAt;
   if (failures.length > 0) {

@@ -65,6 +65,7 @@ interface ApifyPlace {
   location?: { lat?: number; lng?: number };
   description?: string;
   url?: string;
+  website?: string;
   countryCode?: string;
 }
 
@@ -211,7 +212,9 @@ function mapPlace(place: ApifyPlace, index: number, seenSlugs: Set<string>): Ope
     name,
     slug,
     description: place.description ?? null,
-    website: place.url ?? null,
+    // `place.url` is the Google Maps listing, kept in metadata: writing it as
+    // the operator's website pointed every row at Maps itself.
+    website: place.website ?? null,
     address: place.address ?? null,
     location: geographyPoint(lng, lat),
     country_code: normalizeCountryCode(place.countryCode) ?? null,

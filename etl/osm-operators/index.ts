@@ -118,6 +118,8 @@ function mapOperator(
     operator_type: operatorTypeFromTags(tags),
     metadata: {
       source: 'openstreetmap',
+      license: 'ODbL-1.0',
+      attribution: '© OpenStreetMap contributors',
       unclaimed: true,
       region: region.name,
       osm_type: el.type,

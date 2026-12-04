@@ -382,6 +382,10 @@ function ClaimForm({
         Ask to manage <span className="text-foreground">{operator.name}</span>. A moderator
         checks every claim before access is granted.
       </p>
+      <p className="text-[13px] text-muted-foreground sm:col-span-2">
+        Free while Benthyo is in launch: no listing fee, no commission. Divers book and
+        pay the centre directly.
+      </p>
       <Field label="Your role at the centre" className="sm:col-span-2">
         <Input value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} placeholder="Owner, manager, instructor…" />
       </Field>

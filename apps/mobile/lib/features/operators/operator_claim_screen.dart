@@ -95,6 +95,12 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
                       'claim before access is granted.',
               style: textTheme.bodyMedium,
             ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Free while Benthyo is in launch: no listing fee, no commission. '
+              'Divers book and pay the centre directly.',
+              style: textTheme.bodySmall,
+            ),
             const SizedBox(height: AppSpacing.lg),
             TextFormField(
               controller: _role,

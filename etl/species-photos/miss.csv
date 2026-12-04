@@ -30,7 +30,6 @@ species_id,scientific_name,class_name
 0243363c-0630-424c-9a70-21edbfdafb9a,"Macridiscus aequilatera",Bivalvia
 025114e3-e804-472a-af79-a98ba0921b6e,"Diplulmaris malayensis",Scyphozoa
 024e4cf3-35a6-4c5d-b8eb-7319c6109568,"Abylopsis tetragona",Hydrozoa
-025df751-b979-4121-ae46-5d19615a8b12,"Lychnorhiza malayensis",Scyphozoa
 02762bbb-447d-4774-8af6-ab8b5180d460,"Edwardsianthus gilbertensis",Hexacorallia
 02621346-499a-454d-8273-d963aa0590b8,"Ericthonius pugnax",Malacostraca
 02c5163d-43f5-43c9-af3d-46159af9f7e0,"Leiosolenus tripartitus",Bivalvia
@@ -1272,7 +1271,6 @@ species_id,scientific_name,class_name
 8682d093-73ea-49f0-b3ef-41b4026b1294,"Fragum whitleyi",Bivalvia
 868d8640-1e91-4563-9678-77b999be95d4,"Favites vasta",Hexacorallia
 868fb86b-0df0-4154-9146-efba4f51c434,"Mirapecten",Bivalvia
-86993857-3896-41f2-b473-1497370d3267,"Homophyllia bowerbanki",Hexacorallia
 86b6c29a-c001-4d3b-9d35-de9ba93f996f,"Holothuria (Roweothuria) poli",Holothuroidea
 86ddbf76-4a96-472e-9816-5d3a30040196,"Beguina gubernaculum",Bivalvia
 86e20060-f53e-4368-9700-0c105dbb2d00,"Charybdis (Charybdis) acutidens",Malacostraca
@@ -1886,7 +1884,6 @@ c9a76d6f-b1b0-47a9-95c2-3cb939808a8c,"Trachelipus camerani",Malacostraca
 c9a9ae2b-9a72-4a85-96f0-18a72d4cd6a8,"Porcellionides fuscomarmoratus",Malacostraca
 c9d281df-7b11-46aa-81e4-08a1df288d6b,"Geukensia granosissima",Bivalvia
 c9d76a76-b207-4e16-b69b-08e1dc983083,"Brachyscelus",Malacostraca
-ca27bf54-e856-4330-ad59-1260c1f6f39a,"Gymnothorax enigmaticus",Teleostei
 ca34b8be-abed-46d3-8448-89d4858473dd,"Cocorchestia margaritae",Malacostraca
 ca41db48-d24b-4a35-a581-fcd7c87939b7,"Thalamita savignyi",Malacostraca
 ca63c499-345e-4277-8465-79c66a4444f8,"Rhinoraja",Elasmobranchii

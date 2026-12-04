@@ -86,8 +86,8 @@ data contract, so it should come after R1–R2 prove the cache works.
 
 ## Implemented the same day
 
-R1–R4, R7 and R8 are in the tree. R5 and R6 stay open on purpose: both are
-product/contract decisions, not loading bugs.
+R1–R8 are closed. R5 and R6 were product/contract decisions rather than loading
+bugs, and both are decided below with the measured numbers.
 
 | # | What changed | Proof |
 |---|---|---|
@@ -100,14 +100,83 @@ product/contract decisions, not loading bugs.
 
 Measured on a local release build with Playwright, same browser profile:
 
-- first visit after login: one `dive_site_map_points_all`, 2.31 MB, stored as
-  5.2 MB of JSON in IndexedDB (localStorage's ~5 MB origin cap is why IndexedDB);
+- first visit after login: one `dive_site_map_points_all`, 1.66 MB gzipped
+  (36,690 dive sites; migration 146 dropped the wreck registry), stored as
+  4.3 MB of JSON in IndexedDB (localStorage's ~5 MB origin cap is why IndexedDB);
 - reload: chart complete at 1.5 s from IndexedDB, zero map RPC, two 884-byte
   version checks (the screen settles twice at boot, like the profile query before it);
 - the catalogue version matched, so nothing was downloaded again.
 
 `flutter analyze` stays at the 21-issue baseline with 0 errors, `flutter test`
 passes 177/177, and `flutter build web --release` builds.
+
+## R5 and R6, decided
+
+**R5 — wreck registry off, name diet rejected.** Migration 146 takes
+`wreck_registry` (13,418 rows: Wikidata items and EMODnet charted wrecks) out of
+the default chart. They were 27% of the points and never appeared in the site
+list either, so the chart and the list now count the same catalogue. The data
+stays in `dive_sites` for a future wreck layer.
+
+The second half of R5 — `name` only for sites with sightings or a verified flag —
+was measured and rejected. Names are 512 KB of the 4.27 MB answer (12% raw, about
+0.2 MB gzipped), and the device-side search and every single-pin callout read
+them (`map_screen.dart` `_showPoints`, `label: point.name`). Dropping them for
+the ~34,000 sites without a sighting would save ~0.2 MB once and break search
+and labels for almost the whole catalogue. The ids, which the client cannot
+invent, are the real cost: 36-char UUIDs on every point.
+
+**R6 — no server-side grid, by design.** The offline-first pillar decides this:
+the chart keeps the whole catalogue on the device so a pan works with no signal,
+and a viewport-scoped endpoint would replace one download per catalogue version
+with one request per pan, each useless offline. The client clustering already
+does the work R6 was meant to move: `marker_cluster_layer.dart` projects the
+catalogue to Web Mercator once per load and buckets it per integer zoom (three
+levels cached), so a pan costs nothing and a zoom step is one pass. Revisit only
+if the catalogue passes ~150k sites or the gzipped answer passes ~3 MB; at
+36,690 sites it is 1.66 MB, downloaded once and then version-checked (884 B).
+
+Both decisions keep the contract added in migration 145; nothing else changes.
+
+## Second live audit (same day) — what held and what was stale
+
+A second, Playwright-measured audit landed against the **live** build and a
+**public clone** of the repo. The live numbers confirm this work: IndexedDB
+`benthyo_catalog` holds 3.19 MB, a warm reload makes 43–49 requests / 10–23 KB
+with **no map RPC**, the version check is a 0.9 KB POST, and centres arrive in
+one `operator_map_points` call. The map RPC now measures **1.63–1.66 MB wire**
+for 36,690 points and ~1.0 s of client long tasks (decode + projection + first
+marker build) on the 50,110-point answer it measured; migration 146 removed the
+wrecks since.
+
+Its code findings B1, B2, B5 and B7 describe an older clone (pre-6b87d66 /
+0808514): `diveSitesProvider` and the 8,000-row Add Dive watch are gone, the
+species list appends 50 rows per page (`offset = pages * 50`, with a test),
+IndexedDB caching is in the tree (`git log -S benthyo_catalog` → 0808514), and
+centres are one RPC. The only residue was a stale "web is a no-op" comment in
+`site_catalog_cache.dart`, now corrected; the last 8,000-row path, `search('')`
+falling back to `fetchAll()`, was deleted with `fetchAll` itself, so a search
+sheet opened empty can no longer pull the table.
+
+One real finding was new and is fixed: **boot blocked the first paint on the
+Liquid Glass shader pre-warm** (`await LiquidGlassWidgets.initialize(...)` before
+`runApp`, 705–883 ms long task). `main.dart` now starts Supabase, the tile cache
+and the sound preference in parallel, calls `runApp`, and only then pre-warms the
+shaders after the first frame. The first glass surface may pay one shader compile
+later; no screen waits on a blank frame.
+
+Two decisions from that audit:
+
+- **B3, drop `name` from the map array: rejected, measured.** Names are 512 KB of
+  the 4.27 MB JSON (12%, not the 25–30% estimated), and they power the on-device
+  search and every pin callout. The ids are the larger cost (31%) and cannot be
+  removed either. The decode win would be ~0.1 s for a broken search.
+- **B6, custom service worker: not before launch.** Flutter 3.50 ships an
+  815-byte kill-switch worker (`self.registration.unregister()` + navigate), so
+  the web shell is not precached and a cold visit needs the network. A real
+  precache needs versioned assets and an update path; a stale shell is worse than
+  a network requirement. The catalogue and the session survive in IndexedDB; the
+  mobile app remains the offline-first product. Revisit after launch.
 
 ## What not to do
 
@@ -116,8 +185,8 @@ passes 177/177, and `flutter build web --release` builds.
 - Don't paginate the map by viewport without the cache: panning would queue
   requests and feel worse than today.
 - Don't touch Riverpod/go_router or the offline-first design.
-- Don't "optimise" by dropping `wreck_registry` silently: 13,418 points are a
-  product decision, not a bug.
+- `wreck_registry` is out of the default chart (migration 146), deliberately; a
+  separate wreck layer is the way back, not a quiet row filter.
 
 ## Open questions for the other models
 

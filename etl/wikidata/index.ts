@@ -13,6 +13,7 @@ import {
 } from '../shared/dive-site-utils';
 import { upsertBatch } from '../shared/supabase';
 import { loadPlaceLookup } from '../shared/geo-boundaries';
+import type { AdminPlace } from '../shared/geo-boundaries';
 import { isMainModule } from '../shared/cli';
 
 /**
@@ -137,7 +138,11 @@ function mapBinding(
   binding: SparqlBinding,
   category: WikidataCategory,
   seenSlugs: Set<string>,
-  countryAt: (lat: number, lng: number) => string = () => 'XX',
+  placeAt: (lat: number, lng: number) => AdminPlace = () => ({
+    countryCode: 'XX',
+    country: null,
+    admin1: null,
+  }),
 ): DiveSiteRow | null {
   const point = parsePoint(binding.coord.value);
   if (!point) return null;
@@ -155,6 +160,7 @@ function mapBinding(
   const depthMax = Number.isFinite(rawDepth) && rawDepth > 0 ? rawDepth : 30;
 
   const taggedCountry = normalizeCountryCode(binding.iso?.value);
+  const place = placeAt(lat, lon);
 
   return {
     name,
@@ -162,8 +168,8 @@ function mapBinding(
     description,
     location: geographyPoint(lon, lat),
     // P17 is missing on many wreck items; the point's country is the fallback.
-    country_code: taggedCountry === 'XX' ? countryAt(lat, lon) : taggedCountry,
-    region: null,
+    country_code: taggedCountry === 'XX' ? place.countryCode : taggedCountry,
+    region: place.admin1,
     depth_min: 0,
     depth_max: depthMax,
     difficulty: normalizeDifficulty(undefined, description ?? ''),
@@ -174,6 +180,8 @@ function mapBinding(
     site_status: 'wreck_registry',
     metadata: {
       source: 'wikidata',
+      license: 'CC0-1.0',
+      attribution: 'Wikidata contributors (CC0)',
       wikidata_id: qid,
       wikidata_class: category.qid,
       category: category.label,
@@ -193,7 +201,6 @@ export async function runWikidataEtl(): Promise<void> {
   const seenSlugs = new Set<string>();
   const seenItems = new Set<string>();
   const place = await loadPlaceLookup();
-  const countryAt = (lat: number, lng: number) => place(lat, lng).countryCode;
   const siteRows: DiveSiteRow[] = [];
   const errors: string[] = [];
   let processed = 0;
@@ -208,7 +215,7 @@ export async function runWikidataEtl(): Promise<void> {
         const qid = binding.item.value;
         if (seenItems.has(qid)) continue;
         seenItems.add(qid);
-        const row = mapBinding(binding, category, seenSlugs, countryAt);
+        const row = mapBinding(binding, category, seenSlugs, place);
         if (row) siteRows.push(row);
       }
     } catch (err) {

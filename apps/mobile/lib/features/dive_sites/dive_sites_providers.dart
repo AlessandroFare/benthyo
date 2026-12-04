@@ -24,20 +24,6 @@ class DiveSitesRepository {
 
   final SupabaseClient _client;
 
-  // shortcut: the whole curated table in one request, capped at 8000 rows.
-  // Registry wrecks (25k) are excluded; if curated sites outgrow the cap the
-  // map needs server-side clustering or viewport paging.
-  Future<List<DiveSite>> fetchAll({int limit = 8000}) async {
-    final data = await _client
-        .from('dive_sites')
-        .select()
-        .eq('site_status', 'dive_site')
-        .order('name')
-        .limit(limit);
-    final rows = (data as List).cast<Map<String, dynamic>>();
-    return rows.map(DiveSite.fromJson).toList();
-  }
-
   /// The site, from the network, then from the offline copy when that fails so
   /// a site the diver opened or saved still reads with no signal.
   Future<DiveSite?> fetchById(String id) async {
@@ -136,7 +122,9 @@ class DiveSitesRepository {
 
   Future<List<DiveSite>> search(String query) async {
     final q = query.trim();
-    if (q.isEmpty) return fetchAll();
+    // An empty query used to read 8,000 full rows (the old map/search sheet);
+    // every caller now guards or searches only with a term.
+    if (q.isEmpty) return const <DiveSite>[];
     final safe = q.replaceAll(RegExp(r'[,()]'), ' ');
     final data = await _client
         .from('dive_sites')

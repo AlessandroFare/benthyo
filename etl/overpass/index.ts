@@ -183,6 +183,8 @@ function mapElement(
     verified: false,
     metadata: {
       source: 'overpass',
+      license: 'ODbL-1.0',
+      attribution: '© OpenStreetMap contributors',
       region: region.name,
       osm_type: el.type,
       osm_id: el.id,

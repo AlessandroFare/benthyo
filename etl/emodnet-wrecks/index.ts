@@ -11,6 +11,7 @@ import {
 } from '../shared/dive-site-utils';
 import { upsertBatch } from '../shared/supabase';
 import { loadPlaceLookup } from '../shared/geo-boundaries';
+import type { AdminPlace } from '../shared/geo-boundaries';
 import { isMainModule } from '../shared/cli';
 
 /**
@@ -134,7 +135,11 @@ export function isRealName(name: string | null): name is string {
 export function mapWorldwide(
   feature: WfsFeature,
   seenSlugs: Set<string>,
-  countryAt: (lat: number, lng: number) => string = () => 'XX',
+  placeAt: (lat: number, lng: number) => AdminPlace = () => ({
+    countryCode: 'XX',
+    country: null,
+    admin1: null,
+  }),
 ): DiveSiteRow | null {
   const name = prop(feature, 'name');
   const coords = feature.geometry?.coordinates;
@@ -174,8 +179,8 @@ export function mapWorldwide(
     slug: uniqueSlug(`${slugify(name).slice(0, 60)}-${id}`, id, seenSlugs),
     description,
     location: geographyPoint(lon, lat),
-    country_code: countryAt(lat, lon),
-    region: null,
+    country_code: placeAt(lat, lon).countryCode,
+    region: placeAt(lat, lon).admin1,
     depth_min: depthMin,
     depth_max: depthMax,
     difficulty: normalizeDifficulty(undefined, history ?? shipType ?? ''),
@@ -206,7 +211,11 @@ export function mapWorldwide(
 function mapHeritage(
   feature: WfsFeature,
   seenSlugs: Set<string>,
-  countryAt: (lat: number, lng: number) => string = () => 'XX',
+  placeAt: (lat: number, lng: number) => AdminPlace = () => ({
+    countryCode: 'XX',
+    country: null,
+    admin1: null,
+  }),
 ): DiveSiteRow | null {
   const name = prop(feature, 'name');
   const coords = feature.geometry?.coordinates;
@@ -231,8 +240,8 @@ function mapHeritage(
     slug: uniqueSlug(`${slugify(name).slice(0, 60)}-${id}`, id, seenSlugs),
     description,
     location: geographyPoint(lon, lat),
-    country_code: countryAt(lat, lon),
-    region: null,
+    country_code: placeAt(lat, lon).countryCode,
+    region: placeAt(lat, lon).admin1,
     depth_min: depthMin,
     depth_max: depthMax,
     difficulty: normalizeDifficulty(undefined, description ?? ''),
@@ -264,9 +273,9 @@ async function collect(
   typeName: string,
   filter: string,
   cap: number,
-  map: (f: WfsFeature, seen: Set<string>, countryAt: (lat: number, lng: number) => string) => DiveSiteRow | null,
+  map: (f: WfsFeature, seen: Set<string>, placeAt: (lat: number, lng: number) => AdminPlace) => DiveSiteRow | null,
   seenSlugs: Set<string>,
-  countryAt: (lat: number, lng: number) => string,
+  placeAt: (lat: number, lng: number) => AdminPlace,
 ): Promise<DiveSiteRow[]> {
   const rows: DiveSiteRow[] = [];
   let startIndex = 0;
@@ -279,7 +288,7 @@ async function collect(
     if (features.length === 0) break;
 
     for (const feature of features) {
-      const row = map(feature, seenSlugs, countryAt);
+      const row = map(feature, seenSlugs, placeAt);
       if (row) rows.push(row);
     }
     if (features.length < PAGE_SIZE) break;
@@ -295,7 +304,6 @@ export async function runEmodnetWrecksEtl(): Promise<void> {
 
   const seenSlugs = new Set<string>();
   const place = await loadPlaceLookup();
-  const countryAt = (lat: number, lng: number) => place(lat, lng).countryCode;
   const errors: string[] = [];
   const siteRows: DiveSiteRow[] = [];
   let processed = 0;
@@ -321,7 +329,7 @@ export async function runEmodnetWrecksEtl(): Promise<void> {
 
   for (const { layer, filter, cap, map } of layers) {
     try {
-      const rows = await collect(layer, filter, cap, map, seenSlugs, countryAt);
+      const rows = await collect(layer, filter, cap, map, seenSlugs, place);
       processed += rows.length;
       siteRows.push(...rows);
     } catch (err) {

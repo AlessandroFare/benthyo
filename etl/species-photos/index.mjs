@@ -24,7 +24,7 @@
 // it as an illustration.
 //
 // Rows that yield no usable file are appended to miss.csv and skipped next time;
-// delete a line there to retry it.
+// delete a line there to retry it, or run with --retry-misses to retry them all.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -48,6 +48,9 @@ const IDS = opt('ids', '') ? JSON.parse(fs.readFileSync(opt('ids', ''), 'utf8'))
 // skip list is the point: those rows were skipped precisely because the only
 // files were drawings.
 const ILLUSTRATIONS = flag('illustration');
+// Retry every row already on miss.csv: Commons categories appear over time, so
+// a column that had nothing last year may have a photo now.
+const RETRY_MISSES = flag('retry-misses');
 const BUCKET = 'species-media';
 const UA = 'BenthyoETL/1.0 (https://benthyo.com; contact@benthyo.com)';
 const MISS_FILE = path.join(process.cwd(), 'etl', 'species-photos', 'miss.csv');
@@ -431,7 +434,7 @@ if (IDS) {
       `${SB}/rest/v1/species?select=id,scientific_name,class_name&${where}&deleted_at=is.null&order=id&limit=${Math.min(500, LIMIT - targets.length)}&offset=${off}`,
       { headers: REST },
     )).json();
-    targets.push(...page.filter((t) => ILLUSTRATIONS || !skip.has(t.id)));
+    targets.push(...page.filter((t) => ILLUSTRATIONS || RETRY_MISSES || !skip.has(t.id)));
     if (page.length < 500) break;
   }
 }
@@ -505,13 +508,25 @@ if (RECHECK) console.log('dropped (only a plate or label sheet):', cleared);
 
 const dir = path.join(process.cwd(), 'etl', 'species-photos');
 fs.mkdirSync(dir, { recursive: true });
-if (!DRY && misses.length) {
-  // --illustration re-reads rows that are already on the skip list, so only
-  // append the ones that are new.
+if (!DRY && (misses.length || RETRY_MISSES)) {
   const fresh = misses.filter((m) => !skip.has(m.id));
-  const header = fs.existsSync(MISS_FILE) ? '' : 'species_id,scientific_name,class_name\n';
   const lines = fresh.map((m) => `${m.id},"${m.scientific_name.replace(/"/g, '""')}",${m.class_name || ''}`);
-  if (fresh.length) fs.appendFileSync(MISS_FILE, header + lines.join('\n') + '\n');
+  if (RETRY_MISSES) {
+    // Rewrite the list: a retried row that now has a photo leaves it, the ones
+    // still empty stay, and this run's new misses join them.
+    const hitIds = new Set(hits.map((h) => h.id));
+    const kept = fs.existsSync(MISS_FILE)
+      ? fs.readFileSync(MISS_FILE, 'utf8').split(/\r?\n/).slice(1)
+          .filter((line) => line && !hitIds.has(line.split(',')[0]))
+      : [];
+    fs.writeFileSync(
+      MISS_FILE,
+      'species_id,scientific_name,class_name\n' + [...kept, ...lines].join('\n') + '\n',
+    );
+  } else if (fresh.length) {
+    const header = fs.existsSync(MISS_FILE) ? '' : 'species_id,scientific_name,class_name\n';
+    fs.appendFileSync(MISS_FILE, header + lines.join('\n') + '\n');
+  }
 }
 fs.writeFileSync(path.join(dir, 'last-run.json'), JSON.stringify({ dry: DRY, hits, misses: misses.map((m) => m.scientific_name) }, null, 1));
 console.log('wrote etl/species-photos/last-run.json');
