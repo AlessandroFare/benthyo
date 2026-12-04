@@ -215,6 +215,20 @@ iNaturalist, Wikipedia and Commons simply do not have. Of the 6,612 species with
 a sighting, 2,081 still miss an English name, 4,837 an Italian one, 2,274 a
 photo, and 3,166 an IUCN status — every one of those 6,612 now has an embedding.
 
+### Wreck registry, classified (same day)
+
+The `wreck_registry` status was covering every Wikidata category: **6,125
+reefs, 550 seamounts and 33 cenotes were exported as "wrecks"**, alongside
+4,959 shipwrecks and 1,751 EMODnet charted wrecks. Migration 148 and the
+Wikidata ETL now write `metadata.registry_kind`; only shipwrecks and EMODnet
+rows are wrecks. The same migration flags the 320 registry rows that duplicate
+a curated dive site, copies the Wikidata identity onto 354 curated wrecks, and
+adds `wreck_map_points()` (6,473 real wrecks, no duplicates) plus
+`wreck_registry_nearby()` for a site page. The app has an off-by-default
+Wrecks layer and a "Wrecks nearby" section; the landing snapshot now counts
+43,163 records (36,690 dive sites + 6,473 wrecks) instead of calling reefs
+wrecks.
+
 ## What not to do
 
 - No LLM prose at catalogue scale. 44k generated descriptions would be
