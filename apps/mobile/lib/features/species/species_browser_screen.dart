@@ -150,10 +150,10 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
                   padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                   child: ShimmerSkeleton(
                     child: Container(
-                      height: 64,
+                      height: 72,
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
                       ),
                     ),
                   ),
@@ -244,99 +244,99 @@ class _SpeciesRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        focusColor: AppColors.data.withValues(alpha: 0.12),
-        hoverColor: AppColors.data.withValues(alpha: 0.08),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm + 2,
-          ),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.rule)),
-          ),
-          child: Row(
-            children: [
-              Hero(
-                tag: 'species-img-$displayName',
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  child: SizedBox(
-                    width: 52,
-                    height: 52,
-                    child: imageUrl == null
-                        // Every row keeps the same left edge: a species with no
-                        // photograph gets the brand's deep-water tile instead
-                        // of jumping left.
-                        ? SpeciesThumb(
-                            width: 52,
-                            height: 52,
-                            variant: displayName.hashCode,
-                          )
-                        : CachedNetworkImage(
-                            imageUrl: imageUrl!,
-                            fit: BoxFit.cover,
-                            placeholder: (_, __) => Container(
-                              color: AppColors.water,
-                              child: const Center(
-                                child: SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      child: Material(
+        color: AppColors.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: const BorderSide(color: AppColors.rule),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          focusColor: AppColors.data.withValues(alpha: 0.12),
+          hoverColor: AppColors.data.withValues(alpha: 0.08),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm + 2,
+            ),
+            child: Row(
+              children: [
+                Hero(
+                  tag: 'species-img-$displayName',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    child: SizedBox(
+                      width: 52,
+                      height: 52,
+                      child: imageUrl == null
+                          // Every row keeps the same left edge: a species with no
+                          // photograph gets the brand's deep-water tile instead
+                          // of jumping left.
+                          ? SpeciesThumb(
+                              width: 52,
+                              height: 52,
+                              variant: displayName.hashCode,
+                            )
+                          : CachedNetworkImage(
+                              imageUrl: imageUrl!,
+                              fit: BoxFit.cover,
+                              placeholder: (_, __) =>
+                                  Container(color: AppColors.water),
+                              errorWidget: (_, __, ___) => Container(
+                                color: AppColors.water,
+                                child: Icon(
+                                  Icons.image_not_supported_outlined,
+                                  color: ink3On(context),
                                 ),
                               ),
                             ),
-                            errorWidget: (_, __, ___) => Container(
-                              color: AppColors.water,
-                              child: Icon(
-                                Icons.image_not_supported_outlined,
-                                color: ink3On(context),
-                              ),
-                            ),
-                          ),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      displayName,
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineLarge
-                          ?.copyWith(fontSize: 20),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      scientificName,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            fontStyle: FontStyle.italic,
-                            color: ink2On(context),
-                          ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        displayName,
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineLarge
+                            ?.copyWith(fontSize: 20),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        scientificName,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              fontStyle: FontStyle.italic,
+                              color: ink2On(context),
+                            ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Icon(
-                Icons.chevron_right,
-                color: ink3On(context),
-                size: 18,
-              ),
-            ],
+                const SizedBox(width: AppSpacing.sm),
+                Icon(
+                  Icons.chevron_right,
+                  color: ink3On(context),
+                  size: 18,
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -16,6 +16,7 @@ import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/main_navigation.dart';
+import '../../core/widgets/ocean_card.dart';
 import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/staggered_list_animation.dart';
 import '../discovery/widgets/conservation_alerts_section.dart';
@@ -166,10 +167,10 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
                   ),
                   child: ShimmerSkeleton(
                     child: Container(
-                      height: 64,
+                      height: 84,
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
                       ),
                     ),
                   ),
@@ -523,9 +524,6 @@ class _LogbookHeader extends StatelessWidget {
                     fontSize: 15,
                     color: AppColors.onSignal,
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
                 ),
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
@@ -581,86 +579,93 @@ class _DiveLogRow extends StatelessWidget {
       if (rating != null) '$rating/5',
     ];
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            14,
-            AppSpacing.md,
-            14,
-          ),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.rule)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      child: Material(
+        color: AppColors.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: const BorderSide(color: AppColors.rule),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              14,
+              AppSpacing.md,
+              14,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        date.toUpperCase(),
+                        style: text.labelSmall?.copyWith(
+                          color: ink3On(context),
+                          letterSpacing: 1,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        siteName ?? 'Unnamed dive',
+                        style: text.headlineLarge?.copyWith(fontSize: 20),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        meta.join('  ·  '),
+                        style: text.labelSmall?.copyWith(color: ink2On(context)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (!synced) ...[
+                        const SizedBox(height: 6),
+                        const OceanBadge(
+                          label: 'Pending sync',
+                          color: AppColors.deep,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      date.toUpperCase(),
+                      '${units.displayDepth(depth)}',
+                      style: text.displayMedium,
+                    ),
+                    Text(
+                      units.isMetric ? 'M' : 'FT',
                       style: text.labelSmall?.copyWith(
                         color: ink3On(context),
-                        letterSpacing: 1,
+                        letterSpacing: 1.2,
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      siteName ?? 'Unnamed dive',
-                      style: text.headlineLarge?.copyWith(fontSize: 20),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      meta.join('  ·  '),
-                      style: text.labelSmall?.copyWith(color: ink2On(context)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (!synced) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        'PENDING SYNC',
-                        style: text.labelSmall?.copyWith(
-                          color: AppColors.deep,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '${units.displayDepth(depth)}',
-                    style: text.displayMedium,
-                  ),
-                  Text(
-                    units.isMetric ? 'M' : 'FT',
-                    style: text.labelSmall?.copyWith(
-                      color: ink3On(context),
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 2),
-              Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: ink3On(context),
-              ),
-            ],
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: ink3On(context),
+                ),
+              ],
+            ),
           ),
         ),
       ),

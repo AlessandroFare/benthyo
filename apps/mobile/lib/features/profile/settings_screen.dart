@@ -22,6 +22,7 @@ import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/icon_chip.dart';
 import '../../core/widgets/sound_toggles.dart';
 import '../../core/widgets/wheel_picker_sheet.dart';
 import '../auth/auth_providers.dart';
@@ -764,12 +765,14 @@ class _ChartRow extends StatelessWidget {
           child: Row(
             children: [
               if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 20,
-                  color: destructive ? scheme.error : scheme.onSurfaceVariant,
+                IconChip(
+                  child: Icon(
+                    icon,
+                    size: 18,
+                    color: destructive ? scheme.error : AppColors.deep,
+                  ),
                 ),
-                const SizedBox(width: AppSpacing.md),
+                const SizedBox(width: AppSpacing.sm),
               ],
               Expanded(
                 child: Column(

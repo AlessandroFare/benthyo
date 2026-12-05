@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/config/api_config.dart';
+import '../../core/icons/benthyo_icons.dart';
 import '../../core/models/citizen_science_impact.dart';
 import '../../core/models/dive_log.dart';
 import '../../core/models/enums.dart';
@@ -19,6 +20,7 @@ import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/count_up.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/icon_chip.dart';
 import '../../core/widgets/main_navigation.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../auth/auth_providers.dart';
@@ -584,34 +586,40 @@ class _StatsGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tiles = [
-      _StatTile(label: 'DIVES', value: totalDives),
-      _StatTile(label: 'SPECIES', value: speciesCount),
+      _StatTile(
+        label: 'DIVES',
+        value: totalDives,
+        glyph: BenthyoGlyph.logbook,
+      ),
+      _StatTile(
+        label: 'SPECIES',
+        value: speciesCount,
+        glyph: BenthyoGlyph.shell,
+      ),
       _StatTile(
         label: 'MAX DEPTH',
         value: units.displayDepth(maxDepthM),
         suffix: ' ${units.depthUnit}',
+        glyph: BenthyoGlyph.gaugeEnd,
+        depthM: maxDepthM,
       ),
-      _StatTile(label: 'HOURS', value: totalHours.toInt()),
+      _StatTile(
+        label: 'HOURS',
+        value: totalHours.toInt(),
+        icon: Icons.schedule_outlined,
+      ),
     ];
 
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.md),
-      child: Container(
-        decoration: const BoxDecoration(
-          border: Border(
-            top: BorderSide(color: AppColors.rule),
-            bottom: BorderSide(color: AppColors.rule),
-          ),
-        ),
-        child: Row(
-          children: [
-            for (var i = 0; i < tiles.length; i++) ...[
-              Expanded(child: tiles[i]),
-              if (i < tiles.length - 1)
-                Container(width: 1, height: 40, color: AppColors.rule),
-            ],
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < tiles.length; i++) ...[
+            Expanded(child: tiles[i]),
+            if (i < tiles.length - 1) const SizedBox(width: AppSpacing.sm),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -622,22 +630,43 @@ class _StatTile extends StatelessWidget {
     required this.label,
     required this.value,
     this.suffix = '',
+    this.glyph,
+    this.icon,
+    this.depthM,
   });
 
   final String label;
   final int value;
   final String suffix;
+  final BenthyoGlyph? glyph;
+  final IconData? icon;
+
+  /// Only depth carries a bar: it is the one stat with an honest scale
+  /// (shared _DepthBar, 40 m = full). The others have no denominator.
+  final double? depthM;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Padding(
+    return Container(
       padding: const EdgeInsets.symmetric(
         vertical: AppSpacing.md,
         horizontal: AppSpacing.xs,
       ),
+      decoration: BoxDecoration(
+        color: AppColors.raised,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.rule),
+      ),
       child: Column(
         children: [
+          IconChip(
+            size: 32,
+            child: glyph != null
+                ? BenthyoIcon(glyph: glyph!, size: 17, color: AppColors.deep)
+                : Icon(icon, size: 17, color: AppColors.deep),
+          ),
+          const SizedBox(height: AppSpacing.sm),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: CountUp(
@@ -649,12 +678,18 @@ class _StatTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             label,
+            maxLines: 1,
             style: text.labelSmall?.copyWith(
               color: ink3On(context),
               letterSpacing: 0.8,
             ),
             textAlign: TextAlign.center,
           ),
+          const SizedBox(height: 6),
+          if (depthM != null)
+            _DepthBar(depthM: depthM!)
+          else
+            const SizedBox(height: 2),
         ],
       ),
     );
@@ -769,8 +804,10 @@ class _NavItem extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(icon, size: 20, color: ink3On(context)),
-              const SizedBox(width: AppSpacing.md),
+              IconChip(
+                child: Icon(icon, size: 18, color: AppColors.deep),
+              ),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

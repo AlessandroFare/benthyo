@@ -393,9 +393,7 @@ static TextTheme _textTheme(Brightness brightness, Color ink) {
           textStyle: textTheme.labelLarge,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
+          shape: const StadiumBorder(),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -405,9 +403,7 @@ static TextTheme _textTheme(Brightness brightness, Color ink) {
           side: BorderSide(color: rule, width: stroke),
           textStyle: textTheme.labelLarge,
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
+          shape: const StadiumBorder(),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -415,9 +411,7 @@ static TextTheme _textTheme(Brightness brightness, Color ink) {
           minimumSize: const Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget),
           foregroundColor: textButtonColor,
           textStyle: textTheme.labelLarge,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
+          shape: const StadiumBorder(),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -457,20 +451,6 @@ static TextTheme _textTheme(Brightness brightness, Color ink) {
         prefixIconColor: ink2,
         suffixIconColor: ink2,
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        height: 74,
-        backgroundColor: raised,
-        indicatorColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.transparent,
-        elevation: 0,
-        iconTheme: WidgetStatePropertyAll(
-          IconThemeData(color: ink2, size: 20),
-        ),
-        labelTextStyle: WidgetStatePropertyAll(
-          textTheme.labelMedium?.copyWith(color: ink2, letterSpacing: 0.4),
-        ),
-      ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: ground,
         indicatorColor: water,
@@ -488,9 +468,7 @@ static TextTheme _textTheme(Brightness brightness, Color ink) {
         focusElevation: 0,
         hoverElevation: 0,
         highlightElevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-        ),
+        shape: const StadiumBorder(),
       ),
       dividerTheme: DividerThemeData(
         color: rule,
