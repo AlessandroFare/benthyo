@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../router/app_router.dart';
 import '../theme/app_theme.dart';
+import '../widgets/spring_sheet.dart';
 import 'changelog.dart';
 
 const _lastSeenKey = 'last_seen_version';
@@ -64,14 +65,8 @@ class _ChangelogGateState extends ConsumerState<ChangelogGate> {
     if (!mounted) return;
     final context = rootNavigatorKey.currentContext;
     if (context == null || !context.mounted) return;
-    await showModalBottomSheet<void>(
+    await showSpringBottomSheet<void>(
       context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
       builder: (ctx) {
         final textTheme = Theme.of(ctx).textTheme;
         return SafeArea(

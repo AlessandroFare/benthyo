@@ -14,6 +14,7 @@ import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/photo_viewer.dart';
+import '../../core/widgets/spring_sheet.dart';
 import '../uploads/uploads_repository.dart';
 import 'trip_album.dart';
 
@@ -255,9 +256,8 @@ Future<void> showTripAlbumQrSheet(
   required String title,
 }) {
   final url = ApiConfig.shareLink('/album/$slotId');
-  return showModalBottomSheet<void>(
+  return showSpringBottomSheet<void>(
     context: context,
-    showDragHandle: true,
     builder: (context) {
       final text = Theme.of(context).textTheme;
       return SafeArea(

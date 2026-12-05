@@ -11,14 +11,22 @@ import '../dive_sites_providers.dart';
 /// is still findable — the form dropdowns used to load a capped list, which is
 /// why they only offered the alphabetical head of the table.
 class SitePickerSheet extends ConsumerStatefulWidget {
-  const SitePickerSheet({super.key});
+  const SitePickerSheet({super.key, this.scrollController});
+
+  final ScrollController? scrollController;
 
   static Future<DiveSite?> pick(BuildContext context) {
     return showModalBottomSheet<DiveSite>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => const SitePickerSheet(),
+      builder: (_) => DraggableScrollableSheet(
+        initialChildSize: 0.9,
+        minChildSize: 0.5,
+        maxChildSize: 1.0,
+        expand: false,
+        builder: (ctx, sc) => SitePickerSheet(scrollController: sc),
+      ),
     );
   }
 
@@ -54,7 +62,6 @@ class _SitePickerSheetState extends ConsumerState<SitePickerSheet> {
           bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
         ),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
@@ -120,7 +127,7 @@ class _SitePickerSheetState extends ConsumerState<SitePickerSheet> {
                         }
                         final count = sites.length > 40 ? 40 : sites.length;
                         return ListView.builder(
-                          shrinkWrap: true,
+                          controller: widget.scrollController,
                           itemCount: count,
                           itemBuilder: (context, index) {
                             final site = sites[index];

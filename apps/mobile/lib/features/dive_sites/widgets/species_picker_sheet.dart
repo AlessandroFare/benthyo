@@ -7,7 +7,9 @@ import '../../../core/utils/paging.dart';
 import '../../species/species_providers.dart';
 
 class SpeciesPickerSheet extends ConsumerStatefulWidget {
-  const SpeciesPickerSheet({super.key});
+  const SpeciesPickerSheet({super.key, this.scrollController});
+
+  final ScrollController? scrollController;
 
   static Future<Species?> pick(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -21,7 +23,13 @@ class SpeciesPickerSheet extends ConsumerStatefulWidget {
           top: Radius.circular(AppRadius.lg),
         ),
       ),
-      builder: (context) => const SpeciesPickerSheet(),
+      builder: (_) => DraggableScrollableSheet(
+        initialChildSize: 0.9,
+        minChildSize: 0.5,
+        maxChildSize: 1.0,
+        expand: false,
+        builder: (ctx, sc) => SpeciesPickerSheet(scrollController: sc),
+      ),
     );
   }
 
@@ -49,7 +57,6 @@ class _SpeciesPickerSheetState extends ConsumerState<SpeciesPickerSheet> {
           bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
         ),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
@@ -99,7 +106,7 @@ class _SpeciesPickerSheetState extends ConsumerState<SpeciesPickerSheet> {
                       return false;
                     },
                     child: ListView.builder(
-                      shrinkWrap: true,
+                      controller: widget.scrollController,
                       itemCount: species.length,
                       itemBuilder: (context, index) {
                         final s = species[index];

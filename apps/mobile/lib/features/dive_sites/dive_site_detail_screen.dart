@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/num_x.dart';
 import '../../core/utils/string_x.dart';
 import '../../core/widgets/bottom_padding.dart';
+import '../../core/widgets/spring_sheet.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -623,9 +624,8 @@ class _WrecksNearbySection extends ConsumerWidget {
 
   void _showWreck(BuildContext context, NearbyWreck wreck, Units units) {
     final textTheme = Theme.of(context).textTheme;
-    showModalBottomSheet<void>(
+    showSpringBottomSheet<void>(
       context: context,
-      showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(

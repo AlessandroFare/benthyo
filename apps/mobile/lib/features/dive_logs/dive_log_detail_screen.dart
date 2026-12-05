@@ -16,6 +16,7 @@ import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/bottom_padding.dart';
+import '../../core/widgets/spring_sheet.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/utils/num_x.dart';
@@ -457,9 +458,8 @@ Future<void> _sendToBuddy(
 }
 
 void _showExportSheet(BuildContext context, WidgetRef ref, DiveLog log) {
-  showModalBottomSheet<void>(
+  showSpringBottomSheet<void>(
     context: context,
-    showDragHandle: true,
     builder: (sheetCtx) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -1413,9 +1413,8 @@ Future<void> showVerificationQrSheet(
   BuildContext context,
   DiveLogVerification verification,
 ) {
-  return showModalBottomSheet<void>(
+  return showSpringBottomSheet<void>(
     context: context,
-    showDragHandle: true,
     builder: (_) => _VerificationQrSheet(verification: verification),
   );
 }

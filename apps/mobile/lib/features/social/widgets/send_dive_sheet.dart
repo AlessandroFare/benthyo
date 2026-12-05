@@ -23,15 +23,27 @@ Future<void> showSendDiveSheet(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (_) => _SendDiveSheet(log: log, siteName: siteName),
+    builder: (_) => DraggableScrollableSheet(
+      initialChildSize: 0.6,
+      minChildSize: 0.4,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (ctx, sc) =>
+          _SendDiveSheet(log: log, siteName: siteName, scrollController: sc),
+    ),
   );
 }
 
 class _SendDiveSheet extends ConsumerWidget {
-  const _SendDiveSheet({required this.log, this.siteName});
+  const _SendDiveSheet({
+    required this.log,
+    this.siteName,
+    this.scrollController,
+  });
 
   final DiveLog log;
   final String? siteName;
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -43,9 +55,7 @@ class _SendDiveSheet extends ConsumerWidget {
     final title = siteName ?? 'a dive site';
 
     return SafeArea(
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.6,
-        child: Column(
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
@@ -87,6 +97,7 @@ class _SendDiveSheet extends ConsumerWidget {
                   ),
                 ),
                 data: (threads) => ListView.builder(
+                  controller: scrollController,
                   itemCount: threads.length,
                   itemBuilder: (context, i) {
                     final thread = threads[i];
@@ -120,7 +131,6 @@ class _SendDiveSheet extends ConsumerWidget {
             ),
           ],
         ),
-      ),
     );
   }
 

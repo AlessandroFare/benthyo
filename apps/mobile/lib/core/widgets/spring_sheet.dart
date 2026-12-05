@@ -177,7 +177,7 @@ class SpringSheetRoute<T> extends PopupRoute<T> {
 }
 
 /// The surface for [showSpringBottomSheet]: the app's sheet colour with the
-/// same top radius the Material sheet had.
+/// same top radius the Material sheet had, and the same drag handle.
 class SheetContainer extends StatelessWidget {
   const SheetContainer({super.key, required this.child});
 
@@ -194,7 +194,23 @@ class SheetContainer extends StatelessWidget {
         ),
         child: ColoredBox(
           color: scheme.surfaceContainerHighest,
-          child: child,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(AppRadius.full),
+                  ),
+                ),
+              ),
+              child,
+            ],
+          ),
         ),
       ),
     );

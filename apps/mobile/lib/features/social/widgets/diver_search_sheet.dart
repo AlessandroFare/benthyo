@@ -12,14 +12,22 @@ import '../../../core/theme/app_theme.dart';
 /// to know it by heart and any typo failed. This resolves partial input
 /// against the public `users` table instead.
 class DiverSearchSheet extends ConsumerStatefulWidget {
-  const DiverSearchSheet({super.key});
+  const DiverSearchSheet({super.key, this.scrollController});
+
+  final ScrollController? scrollController;
 
   static Future<String?> pick(BuildContext context) {
     return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => const DiverSearchSheet(),
+      builder: (_) => DraggableScrollableSheet(
+        initialChildSize: 0.9,
+        minChildSize: 0.5,
+        maxChildSize: 1.0,
+        expand: false,
+        builder: (ctx, sc) => DiverSearchSheet(scrollController: sc),
+      ),
     );
   }
 
@@ -100,7 +108,6 @@ class _DiverSearchSheetState extends ConsumerState<DiverSearchSheet> {
           bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
         ),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
@@ -154,7 +161,7 @@ class _DiverSearchSheetState extends ConsumerState<DiverSearchSheet> {
                               ),
                             )
                           : ListView.builder(
-                              shrinkWrap: true,
+                              controller: widget.scrollController,
                               itemCount: _results.length,
                               itemBuilder: (context, index) {
                                 final user = _results[index];

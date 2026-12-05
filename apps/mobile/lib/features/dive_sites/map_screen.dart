@@ -24,6 +24,7 @@ import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/main_navigation.dart';
+import '../../core/widgets/spring_sheet.dart';
 import '../operators/operators_providers.dart';
 import 'dive_sites_providers.dart';
 import 'map_explore_providers.dart';
@@ -431,9 +432,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   void _showWreckSheet(ClusterMarker marker) {
     final textTheme = Theme.of(context).textTheme;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    showModalBottomSheet<void>(
+    showSpringBottomSheet<void>(
       context: context,
-      showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(

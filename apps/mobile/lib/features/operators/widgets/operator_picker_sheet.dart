@@ -9,14 +9,22 @@ import '../operators_providers.dart';
 /// still findable. The old dive-log field loaded a capped list that only held
 /// the hand-entered centres.
 class OperatorPickerSheet extends ConsumerStatefulWidget {
-  const OperatorPickerSheet({super.key});
+  const OperatorPickerSheet({super.key, this.scrollController});
+
+  final ScrollController? scrollController;
 
   static Future<OperatorMapPoint?> pick(BuildContext context) {
     return showModalBottomSheet<OperatorMapPoint>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => const OperatorPickerSheet(),
+      builder: (_) => DraggableScrollableSheet(
+        initialChildSize: 0.9,
+        minChildSize: 0.5,
+        maxChildSize: 1.0,
+        expand: false,
+        builder: (ctx, sc) => OperatorPickerSheet(scrollController: sc),
+      ),
     );
   }
 
@@ -50,7 +58,6 @@ class _OperatorPickerSheetState extends ConsumerState<OperatorPickerSheet> {
           bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
         ),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
@@ -115,7 +122,7 @@ class _OperatorPickerSheetState extends ConsumerState<OperatorPickerSheet> {
                           );
                         }
                         return ListView.builder(
-                          shrinkWrap: true,
+                          controller: widget.scrollController,
                           itemCount: centres.length,
                           itemBuilder: (context, index) {
                             final centre = centres[index];

@@ -19,6 +19,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/choice_cards.dart';
 import '../../core/widgets/sounding.dart';
+import '../../core/widgets/spring_sheet.dart';
 import '../../core/widgets/sound_toggles.dart';
 import '../../core/widgets/wheel_picker_sheet.dart';
 import '../auth/auth_providers.dart';
@@ -1114,9 +1115,8 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
       _buildInput().toPayload('', id, synced: false)..remove('user_id'),
     );
     if (!mounted) return;
-    await showModalBottomSheet<void>(
+    await showSpringBottomSheet<void>(
       context: context,
-      showDragHandle: true,
       builder: (_) => const _GuestDraftSheet(),
     );
   }

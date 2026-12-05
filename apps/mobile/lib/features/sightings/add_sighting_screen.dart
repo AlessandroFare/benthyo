@@ -12,6 +12,7 @@ import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/bottom_padding.dart';
+import '../../core/widgets/spring_sheet.dart';
 import '../../core/widgets/edge_fade.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../dive_sites/dive_sites_providers.dart';
@@ -343,7 +344,7 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
 
   void _showPhotoSourceSheet() {
     FocusManager.instance.primaryFocus?.unfocus();
-    showModalBottomSheet<void>(
+    showSpringBottomSheet<void>(
       context: context,
       builder: (sheetContext) => SafeArea(
         child: Column(

@@ -26,6 +26,7 @@ class MapLayerSheet extends StatefulWidget {
     required this.onSpeciesHeatmapChanged,
     required this.onOfflineCacheChanged,
     required this.onPickSpecies,
+    this.scrollController,
   });
 
   final DiveMapBasemap basemap;
@@ -48,6 +49,7 @@ class MapLayerSheet extends StatefulWidget {
   /// state immediately; the caller may also persist/update its own state
   /// as a side effect.
   final Future<Species?> Function() onPickSpecies;
+  final ScrollController? scrollController;
 
   static Future<void> show(
     BuildContext context, {
@@ -71,7 +73,12 @@ class MapLayerSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => MapLayerSheet(
+      builder: (context) => DraggableScrollableSheet(
+        initialChildSize: 0.85,
+        minChildSize: 0.5,
+        maxChildSize: 0.98,
+        expand: false,
+        builder: (ctx, scrollController) => MapLayerSheet(
         basemap: basemap,
         showContours: showContours,
         showSeamarks: showSeamarks,
@@ -87,6 +94,8 @@ class MapLayerSheet extends StatefulWidget {
         onSpeciesHeatmapChanged: onSpeciesHeatmapChanged,
         onOfflineCacheChanged: onOfflineCacheChanged,
         onPickSpecies: onPickSpecies,
+        scrollController: scrollController,
+      ),
       ),
     );
   }
@@ -161,6 +170,7 @@ class _MapLayerSheetState extends State<MapLayerSheet> {
       child: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
+          controller: widget.scrollController,
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
             AppSpacing.sm,

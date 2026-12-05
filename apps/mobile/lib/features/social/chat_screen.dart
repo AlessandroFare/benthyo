@@ -9,6 +9,7 @@ import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/spring_sheet.dart';
 import 'chat_repository.dart';
 import 'messages_screen.dart';
 import 'widgets/moderation_sheet.dart';
@@ -602,9 +603,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   void _showReactionPicker(String messageId) {
-    showModalBottomSheet<void>(
+    showSpringBottomSheet<void>(
       context: context,
-      showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(
