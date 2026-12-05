@@ -53,6 +53,11 @@ class AppColors {
   static const chartInk3 = darkInk3;
   static const chartRule = darkRule;
   static const data = Color(0xFF67E0D2);
+
+  /// Cave markers on the chart: a violet reserved for overhead
+  /// environments. Caves are rare on the chart, so the hue never becomes
+  /// map noise; wreck markers use [signal], everything else [data].
+  static const markerCave = Color(0xFFA78BFA);
   static const onCoral = onSignal;
 
   /// Depth scale, 0 → 60 m. Dark is deep.

@@ -10,8 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/num_x.dart';
 import '../../../core/widgets/press_scale.dart';
 
-/// Glyph for a [SiteType]. Markers themselves are ink/paper stamps; the
-/// glyph carries the type, not a rainbow fill.
+/// Glyph for a [SiteType].
 BenthyoGlyph siteTypeGlyph(SiteType? type) {
   return switch (type) {
     SiteType.reef => BenthyoGlyph.reef,
@@ -21,6 +20,19 @@ BenthyoGlyph siteTypeGlyph(SiteType? type) {
     SiteType.pinnacle => BenthyoGlyph.wall,
     SiteType.muck => BenthyoGlyph.shell,
     _ => BenthyoGlyph.diveScuba,
+  };
+}
+
+/// Marker fill per site family. Three colours, deliberately not one per
+/// type: the chart would turn to confetti, and the glyph already separates
+/// wall from reef. Wrecks get the coral signal — they are a different kind
+/// of record with their own layer toggle — caves get violet (overhead,
+/// rare), and everything else keeps the aqua data colour.
+Color siteTypeMarkerColor(SiteType? type) {
+  return switch (type) {
+    SiteType.wreck => AppColors.signal,
+    SiteType.cave => AppColors.markerCave,
+    _ => AppColors.data,
   };
 }
 
@@ -395,6 +407,13 @@ class _ClusterBubbleState extends State<_ClusterBubble>
                 ? 'records'
                 : 'dive sites';
     final label = '${c.count.humanizedCount()} $kindPlural. Tap to zoom in.';
+    // A group that is entirely wrecks (or entirely caves) wears that
+    // family's colour; mixed groups stay aqua.
+    final accent = c.items.every((m) => m.isWreck)
+        ? AppColors.signal
+        : c.items.every((m) => m.siteType == SiteType.cave)
+            ? AppColors.markerCave
+            : AppColors.data;
 
     return Semantics(
       button: true,
@@ -407,14 +426,14 @@ class _ClusterBubbleState extends State<_ClusterBubble>
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
-            ? _ClusterStamp(count: c.count)
+            ? _ClusterStamp(count: c.count, accent: accent)
             : AnimatedBuilder(
                 animation: _scale,
                 builder: (ctx, child) => Transform.scale(
                   scale: _scale.value,
                   child: child,
                 ),
-                child: _ClusterStamp(count: c.count),
+                child: _ClusterStamp(count: c.count, accent: accent),
               ),
         ),
       ),
@@ -559,17 +578,18 @@ class _SingleMarker extends StatelessWidget {
         ),
       );
     }
+    final fill = siteTypeMarkerColor(siteType);
     return Center(
       child: Container(
         width: 24,
         height: 24,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: AppColors.data,
+          color: fill,
           border: Border.all(color: AppColors.chartGround, width: 2.5),
           boxShadow: [
             BoxShadow(
-              color: AppColors.data.withValues(alpha: 0.35),
+              color: fill.withValues(alpha: 0.35),
               blurRadius: 0,
               spreadRadius: 2.5,
             ),
@@ -589,8 +609,13 @@ class _SingleMarker extends StatelessWidget {
 // ── Cluster bubble ─────────────────────────────────────────────────────────────
 
 class _ClusterStamp extends StatelessWidget {
-  const _ClusterStamp({required this.count});
+  const _ClusterStamp({required this.count, this.accent = AppColors.data});
   final int count;
+
+  /// Border/glow tint: the family colour when the whole group is one kind
+  /// (all wrecks, all caves), aqua otherwise. The fill stays dark so a
+  /// mixed cluster never pretends to be one thing.
+  final Color accent;
 
   /// `1234` → `1,234`: the landing prints the real number, and a wall of
   /// "99+" bubbles tells the diver nothing about where the sites are.
@@ -617,10 +642,10 @@ class _ClusterStamp extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: const Color(0xFF06343E).withValues(alpha: 0.94),
-          border: Border.all(color: AppColors.data, width: large ? 2 : 1.5),
+          border: Border.all(color: accent, width: large ? 2 : 1.5),
           boxShadow: [
             BoxShadow(
-              color: AppColors.data.withValues(alpha: 0.18),
+              color: accent.withValues(alpha: 0.18),
               blurRadius: 0,
               spreadRadius: large ? 5 : 4,
             ),
