@@ -7,6 +7,7 @@ import '../../core/config/api_config.dart';
 import '../../core/models/enums.dart';
 import '../../core/settings/units.dart';
 import '../../core/sound/app_sound.dart';
+import '../../core/widgets/app_messenger.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -273,10 +274,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
           .setFollowing(targetId, !follow.isFollowing);
     } catch (error) {
       if (mounted) {
-        AppSound.play(SoundMoment.error);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not update follow: $error')),
-        );
+        AppMessenger.error(context, "Couldn't update following. Try again.");
       }
     }
   }

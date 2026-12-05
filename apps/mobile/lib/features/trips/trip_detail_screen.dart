@@ -11,6 +11,7 @@ import '../../core/config/api_config.dart';
 import '../../core/models/dive_log.dart';
 import '../../core/settings/units.dart';
 import '../../core/sound/app_sound.dart';
+import '../../core/widgets/app_messenger.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -225,9 +226,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           .addSite(tripId: _tripId, siteId: site.id);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not add the stop: $error')),
-        );
+        AppMessenger.error(context, "Couldn't add the stop. Try again.");
       }
     }
   }
@@ -266,10 +265,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
       }
     } catch (error) {
       if (mounted) {
-        AppSound.play(SoundMoment.error);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not invite: $error')),
-        );
+        AppMessenger.error(context, "Couldn't invite the diver. Try again.");
       }
     }
   }

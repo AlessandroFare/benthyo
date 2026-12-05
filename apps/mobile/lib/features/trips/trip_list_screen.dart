@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../core/sound/app_sound.dart';
+import '../../core/widgets/app_messenger.dart';
 import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
@@ -221,10 +221,7 @@ class TripListScreen extends ConsumerWidget {
       if (context.mounted && id != null) context.push('/trips/$id');
     } catch (error) {
       if (context.mounted) {
-        AppSound.play(SoundMoment.error);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not create the trip: $error')),
-        );
+        AppMessenger.error(context, "Couldn't create the trip. Try again.");
       }
     }
   }

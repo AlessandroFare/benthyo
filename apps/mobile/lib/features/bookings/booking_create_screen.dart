@@ -16,6 +16,7 @@ import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/geo_utils.dart';
+import '../../core/widgets/app_messenger.dart';
 import '../../core/widgets/app_scaffold.dart';
 import 'bookings_providers.dart';
 import 'slot_rows.dart';
@@ -143,9 +144,10 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
       setState(() => _paymentPending = false);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))),
-        );
+        AppMessenger.error(
+        context,
+        '$e'.replaceFirst('Exception: ', ''),
+      );
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -192,8 +194,9 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$error'.replaceFirst('Bad state: ', ''))),
+        AppMessenger.error(
+          context,
+          '$error'.replaceFirst('Bad state: ', ''),
         );
       }
     }

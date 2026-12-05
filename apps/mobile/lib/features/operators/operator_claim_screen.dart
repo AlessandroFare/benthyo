@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/phones/phone_input_formatter.dart';
 import '../../core/sound/app_sound.dart';
+import '../../core/widgets/app_messenger.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -74,8 +75,10 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
     } catch (e) {
       setState(() => _sending = false);
       if (mounted) {
-        AppSound.play(SoundMoment.error);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+        AppMessenger.error(
+          context,
+          "Couldn't send the claim. Check your connection and try again.",
+        );
       }
     }
   }

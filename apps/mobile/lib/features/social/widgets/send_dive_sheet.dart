@@ -6,6 +6,7 @@ import '../../../core/models/dive_log.dart';
 import '../../../core/settings/units.dart';
 import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_messenger.dart';
 import '../../../core/widgets/async_value_widget.dart';
 import '../chat_repository.dart';
 import '../messages_screen.dart' show conversationsProvider;
@@ -179,9 +180,7 @@ class _SendDiveSheet extends ConsumerWidget {
       }
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not send: $error')),
-        );
+        AppMessenger.error(context, "Couldn't send the dive. Try again.");
       }
     }
   }

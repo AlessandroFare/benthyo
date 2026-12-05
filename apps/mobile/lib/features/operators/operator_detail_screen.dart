@@ -8,6 +8,7 @@ import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/phone_x.dart';
 import '../../core/utils/string_x.dart';
+import '../../core/widgets/app_messenger.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -161,7 +162,10 @@ class _FollowCentre extends ConsumerWidget {
       // The Operators screen lists what you follow, so it is stale now.
       ref.invalidate(followedOperatorsProvider);
     } catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text('$error')));
+      AppMessenger.errorWithMessenger(
+        messenger,
+        "Couldn't update following. Try again.",
+      );
     }
   }
 
@@ -298,7 +302,10 @@ class _Departures extends ConsumerWidget {
                         content: Text('On the waitlist for this trip.'),
                       ),);
                     } catch (error) {
-                      messenger.showSnackBar(SnackBar(content: Text('$error')));
+                      AppMessenger.errorWithMessenger(
+                        messenger,
+                        "Couldn't join the waitlist. Try again.",
+                      );
                     }
                   },
                   onLeaveWaitlist: (slotId) async {
@@ -307,7 +314,10 @@ class _Departures extends ConsumerWidget {
                       await leaveWaitlist(slotId);
                       ref.invalidate(myWaitlistProvider);
                     } catch (error) {
-                      messenger.showSnackBar(SnackBar(content: Text('$error')));
+                      AppMessenger.errorWithMessenger(
+                        messenger,
+                        "Couldn't leave the waitlist. Try again.",
+                      );
                     }
                   },
                 ),

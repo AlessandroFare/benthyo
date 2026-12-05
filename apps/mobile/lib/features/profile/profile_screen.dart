@@ -12,6 +12,7 @@ import '../../core/models/user_profile.dart';
 import '../../core/settings/units.dart';
 import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_dialog.dart';
 import '../../core/utils/string_x.dart';
 import '../../core/widgets/edge_fade.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -354,26 +355,16 @@ class ProfileScreen extends ConsumerWidget {
                         await ref.read(syncManagerProvider).pendingCount();
                     if (!context.mounted) return;
                     if (pending > 0) {
-                      final leave = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: const Text('Sign out now?'),
-                          content: Text(
+                      final leave = await showAppConfirmDialog(
+                        context,
+                        title: 'Sign out now?',
+                        message:
                             '$pending dive${pending == 1 ? '' : 's'} not synced yet '
                             'will be discarded. Connect to the internet and use '
                             'Sync now in Settings to keep them.',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.of(ctx).pop(false),
-                              child: const Text('Keep me signed in'),
-                            ),
-                            FilledButton(
-                              onPressed: () => Navigator.of(ctx).pop(true),
-                              child: const Text('Sign out anyway'),
-                            ),
-                          ],
-                        ),
+                        confirmLabel: 'Sign out anyway',
+                        cancelLabel: 'Keep me signed in',
+                        destructive: true,
                       );
                       if (leave != true) return;
                     }

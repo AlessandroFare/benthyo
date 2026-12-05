@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../core/sound/app_sound.dart';
+import '../../core/widgets/app_messenger.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
@@ -233,10 +233,7 @@ class GearListScreen extends ConsumerWidget {
       ref.invalidate(gearServiceDueProvider);
     } catch (error) {
       if (context.mounted) {
-        AppSound.play(SoundMoment.error);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not update gear: $error')),
-        );
+        AppMessenger.error(context, "Couldn't update gear. Try again.");
       }
     }
   }
@@ -378,10 +375,7 @@ class GearListScreen extends ConsumerWidget {
       ref.invalidate(gearServiceDueProvider);
     } catch (error) {
       if (context.mounted) {
-        AppSound.play(SoundMoment.error);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not add gear: $error')),
-        );
+        AppMessenger.error(context, "Couldn't add gear. Try again.");
       }
     }
   }

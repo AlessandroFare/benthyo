@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_messenger.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -26,7 +27,10 @@ class SlotBrowserScreen extends ConsumerWidget {
         content: Text('On the waitlist. A seat opens, you get a notice.'),
       ),);
     } catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text('$error')));
+      AppMessenger.errorWithMessenger(
+        messenger,
+        "Couldn't join the waitlist. Try again.",
+      );
     }
   }
 
@@ -37,7 +41,10 @@ class SlotBrowserScreen extends ConsumerWidget {
       ref.invalidate(myWaitlistProvider);
       messenger.showSnackBar(const SnackBar(content: Text('Left the waitlist.')));
     } catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text('$error')));
+      AppMessenger.errorWithMessenger(
+        messenger,
+        "Couldn't leave the waitlist. Try again.",
+      );
     }
   }
 

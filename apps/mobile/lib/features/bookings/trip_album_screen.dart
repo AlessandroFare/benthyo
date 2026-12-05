@@ -5,9 +5,10 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/config/api_config.dart';
-import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_dialog.dart';
+import '../../core/widgets/app_messenger.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -53,9 +54,9 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
       ref.invalidate(tripAlbumProvider(widget.slotId));
     } catch (error) {
       if (mounted) {
-        AppSound.play(SoundMoment.error);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not add photos: $error')),
+        AppMessenger.error(
+          context,
+          'Could not add photos. Check your connection and try again.',
         );
       }
     } finally {
@@ -70,10 +71,7 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
       ref.invalidate(tripAlbumProvider(widget.slotId));
     } catch (error) {
       if (mounted) {
-        AppSound.play(SoundMoment.error);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not remove the photo: $error')),
-        );
+        AppMessenger.error(context, "Couldn't remove the photo. Try again.");
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -184,22 +182,12 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
   }
 
   Future<void> _confirmDelete(TripAlbumPhoto photo) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove photo?'),
-        content: const Text('It will be removed from the album for everyone.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
+    final ok = await showAppConfirmDialog(
+      context,
+      title: 'Remove photo?',
+      message: 'It will be removed from the album for everyone.',
+      confirmLabel: 'Remove',
+      destructive: true,
     );
     if (ok == true) await _delete(photo);
   }

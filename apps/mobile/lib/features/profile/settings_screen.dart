@@ -16,6 +16,7 @@ import '../../core/config/api_config.dart';
 import '../../core/offline/sync_manager.dart';
 import '../../core/settings/units.dart';
 import '../../core/sound/app_sound.dart';
+import '../../core/widgets/app_messenger.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -603,13 +604,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         );
       } else {
-        messenger.showSnackBar(
-          SnackBar(content: Text('Export failed: HTTP ${res.statusCode}')),
+        AppMessenger.errorWithMessenger(
+          messenger,
+          "Export didn't work. Try again.",
         );
       }
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Export failed: $e')),
+      AppMessenger.errorWithMessenger(
+        messenger,
+        "Export didn't work. Check your connection and try again.",
       );
     }
   }

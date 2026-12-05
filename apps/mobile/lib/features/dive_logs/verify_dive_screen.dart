@@ -6,6 +6,7 @@ import '../../core/models/training.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/date_time_x.dart';
+import '../../core/widgets/app_messenger.dart';
 import '../../core/widgets/app_scaffold.dart';
 import 'training_providers.dart';
 
@@ -89,8 +90,7 @@ class _VerifyDiveScreenState extends ConsumerState<VerifyDiveScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('$e')));
+      AppMessenger.error(context, "Verification didn't go through. Try again.");
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -10,6 +10,7 @@ import '../../../core/sound/app_sound.dart';
 import '../../../core/settings/units.dart';
 import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_messenger.dart';
 import '../../../core/widgets/spring_sheet.dart';
 
 Future<void> submitSiteReview({
@@ -147,9 +148,9 @@ Future<void> showSiteReviewSheet(
                     }
                   } catch (e) {
                     if (context.mounted) {
-                      AppSound.play(SoundMoment.error);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('$e')),
+                      AppMessenger.error(
+                        context,
+                        "Couldn't submit the review. Try again.",
                       );
                     }
                   }

@@ -15,6 +15,8 @@ import '../../core/models/training.dart';
 import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_dialog.dart';
+import '../../core/widgets/app_messenger.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/spring_sheet.dart';
 import '../../core/utils/date_time_x.dart';
@@ -558,24 +560,12 @@ Future<void> _confirmDelete(
   WidgetRef ref,
   DiveLog log,
 ) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Delete this dive?'),
-      content: const Text(
-        'The log is removed from your logbook. This cannot be undone.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
+  final confirmed = await showAppConfirmDialog(
+    context,
+    title: 'Delete this dive?',
+    message: 'The log is removed from your logbook. This cannot be undone.',
+    confirmLabel: 'Delete',
+    destructive: true,
   );
   if (confirmed != true || !context.mounted) return;
 
@@ -594,9 +584,7 @@ Future<void> _confirmDelete(
     }
   } catch (error) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Could not delete the dive: $error')),
-    );
+    AppMessenger.error(context, "Couldn't delete the dive. Try again.");
   }
 }
 
@@ -988,8 +976,9 @@ class _MediaSectionState extends ConsumerState<_MediaSection> {
       await _appendUrls(urls);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not add photos: $error')),
+        AppMessenger.error(
+          context,
+          'Could not add photos. Check your connection and try again.',
         );
       }
     } finally {
@@ -1013,8 +1002,9 @@ class _MediaSectionState extends ConsumerState<_MediaSection> {
       await _appendUrls([url]);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not add the video: $error')),
+        AppMessenger.error(
+          context,
+          'Could not add the video. Check your connection and try again.',
         );
       }
     } finally {

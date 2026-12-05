@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/app_messenger.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/spring_sheet.dart';
 import 'chat_repository.dart';
@@ -274,8 +275,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not send: $error')),
+        AppMessenger.error(
+          context,
+          "Couldn't send. Check your connection and try again.",
         );
       }
     }

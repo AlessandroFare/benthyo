@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import '../../core/config/api_config.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/utils/date_time_x.dart';
+import '../../core/widgets/app_messenger.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import 'ble/ble_dive_sync_service.dart';
@@ -136,8 +137,9 @@ class _BleSyncScreenState extends ConsumerState<BleSyncScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _status = 'Sync failed: $e');
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Sync failed: $e')),
+        AppMessenger.error(
+          context,
+          'Sync failed. Check the computer is nearby and try again.',
         );
       }
     }

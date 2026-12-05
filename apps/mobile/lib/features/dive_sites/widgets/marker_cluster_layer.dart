@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/models/enums.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/num_x.dart';
+import '../../../core/widgets/press_scale.dart';
 
 /// Icon for a [SiteType]. Markers themselves are ink/paper stamps; the
 /// icon carries the type, not a rainbow fill.
@@ -397,7 +398,9 @@ class _ClusterBubbleState extends State<_ClusterBubble>
     return Semantics(
       button: true,
       label: label,
-      child: GestureDetector(
+      child: PressScale(
+        scale: 0.94,
+        child: GestureDetector(
         // The visible sounding is a 15px dot; the tap target is the whole
         // marker cell, so a finger does not have to land on the dot itself.
         behavior: HitTestBehavior.opaque,
@@ -412,6 +415,7 @@ class _ClusterBubbleState extends State<_ClusterBubble>
                 ),
                 child: _ClusterStamp(count: c.count),
               ),
+        ),
       ),
     );
   }
@@ -459,7 +463,9 @@ class _SingleMarkerCell extends StatelessWidget {
                 child: Center(child: _MarkerLabel(text: label)),
               ),
             ),
-          GestureDetector(
+          PressScale(
+            scale: 0.9,
+            child: GestureDetector(
             // The visible fix is 15px; the tap target is 44px and sits only on
             // the dot, so two pins one cell apart never share a hit box.
             behavior: HitTestBehavior.opaque,
@@ -475,6 +481,7 @@ class _SingleMarkerCell extends StatelessWidget {
                 ),
               ),
             ),
+          ),
           ),
         ],
       ),

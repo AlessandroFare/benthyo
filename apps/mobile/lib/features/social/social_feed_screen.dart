@@ -10,7 +10,9 @@ import '../../core/sound/app_sound.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_messenger.dart';
 import '../../core/widgets/app_network_image.dart';
+import '../../core/widgets/press_scale.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/animated_fab.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -135,7 +137,9 @@ class FeedCard extends ConsumerWidget {
               _Avatar(name: name, avatarUrl: user['avatar_url'] as String?),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: GestureDetector(
+                child: PressScale(
+                  scale: 0.98,
+                  child: GestureDetector(
                   onTap: operator?['id'] == null
                       ? null
                       : () => context.push('/operators/${operator!['id']}'),
@@ -153,6 +157,7 @@ class FeedCard extends ConsumerWidget {
                         ),
                     ],
                   ),
+                ),
                 ),
               ),
               PopupMenuButton<String>(
@@ -200,7 +205,9 @@ class FeedCard extends ConsumerWidget {
             const SizedBox(height: AppSpacing.sm),
             ClipRRect(
               borderRadius: BorderRadius.circular(AppRadius.md),
-              child: GestureDetector(
+              child: PressScale(
+                scale: 0.98,
+                child: GestureDetector(
                 onTap: () => _openPhoto(context, photoUrl),
                 child: AppNetworkImage(
                   photoUrl,
@@ -217,6 +224,7 @@ class FeedCard extends ConsumerWidget {
                       color: ink3On(context),
                     ),
                   ),
+                ),
                 ),
               ),
             ),
@@ -453,9 +461,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
       });
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not comment: $error')),
-        );
+        AppMessenger.error(context, "Couldn't post the comment. Try again.");
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -889,9 +895,7 @@ Future<void> _showComposeSheet(BuildContext context, WidgetRef ref) async {
     }
   } catch (error) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not post: $error')),
-      );
+      AppMessenger.error(context, "Couldn't post. Try again.");
     }
   }
 }

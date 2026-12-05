@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../../../core/config/api_config.dart';
 import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_dialog.dart';
 
 enum ModerationResult { reported, blocked }
 
@@ -113,25 +114,14 @@ Future<ModerationResult?> _block(
   WidgetRef ref,
   String userId,
 ) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Block this diver?'),
-      content: const Text(
+  final confirmed = await showAppConfirmDialog(
+    context,
+    title: 'Block this diver?',
+    message:
         'They will not be able to message you, and their posts and messages '
         'will be hidden from your account.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Block'),
-        ),
-      ],
-    ),
+    confirmLabel: 'Block',
+    destructive: true,
   );
   if (confirmed != true) return null;
 

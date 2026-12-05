@@ -16,6 +16,7 @@ import '../../core/sound/app_sound.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_dialog.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/choice_cards.dart';
 import '../../core/widgets/sounding.dart';
@@ -1127,22 +1128,13 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
 
   Future<void> _onPopInvoked(bool didPop, Object? result) async {
     if (didPop) return;
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Discard this dive?'),
-        content: const Text('The fields you filled in will be lost.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Keep editing'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
+    final discard = await showAppConfirmDialog(
+      context,
+      title: 'Discard this dive?',
+      message: 'The fields you filled in will be lost.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+      destructive: true,
     );
     if (discard == true && mounted) Navigator.of(context).pop();
   }

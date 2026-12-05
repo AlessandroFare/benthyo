@@ -8,6 +8,7 @@ import '../../core/models/enums.dart';
 import '../../core/models/site_submission.dart';
 import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_dialog.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -464,22 +465,13 @@ class _SubmissionTile extends ConsumerWidget {
 
   Future<void> _withdraw(BuildContext context, WidgetRef ref) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Withdraw suggestion?'),
-        content: Text('"${row.name}" will be removed from the review queue.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Keep'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Withdraw'),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Withdraw suggestion?',
+      message: '"${row.name}" will be removed from the review queue.',
+      confirmLabel: 'Withdraw',
+      cancelLabel: 'Keep',
+      destructive: true,
     );
     if (confirmed != true) return;
     await ref.read(siteSubmissionsRepositoryProvider).withdraw(row.id);
