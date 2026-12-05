@@ -488,6 +488,10 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerHighest,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+        ),
         title: const Text('Add a skill'),
         content: TextField(
           controller: controller,
@@ -648,6 +652,10 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
         String? error;
         return StatefulBuilder(
           builder: (ctx, setDialogState) => AlertDialog(
+            backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerHighest,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+            ),
             title: Text(entry ? 'Entry coordinates' : 'Exit coordinates'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1929,9 +1937,11 @@ class DiveLogEditScreen extends ConsumerWidget {
         title: 'Edit Dive',
         body: Center(child: CircularProgressIndicator()),
       ),
-      error: (error, _) => AppScaffold(
+      error: (error, _) => const AppScaffold(
         title: 'Edit Dive',
-        body: Center(child: Text(error.toString())),
+        body: const Center(
+          child: Text("Couldn't load this dive. Check your connection and try again."),
+        ),
       ),
       data: (log) => log == null
           ? const AppScaffold(

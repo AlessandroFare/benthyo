@@ -159,6 +159,10 @@ class TripListScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerHighest,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+          ),
           title: const Text('New trip'),
           content: Column(
             mainAxisSize: MainAxisSize.min,

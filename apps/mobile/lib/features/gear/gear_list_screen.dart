@@ -253,6 +253,10 @@ class GearListScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerHighest,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+          ),
           title: const Text('Add gear'),
           content: SingleChildScrollView(
             child: Column(

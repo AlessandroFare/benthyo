@@ -160,6 +160,10 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
     final code = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+        ),
         title: const Text('Redeem a code'),
         content: TextField(
           controller: controller,

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../../core/config/api_config.dart';
 import '../../core/supabase/supabase_client.dart';
+import '../../core/theme/app_theme.dart';
 
 Future<void> showSuggestCorrectionSheet(
   BuildContext context,
@@ -18,6 +19,10 @@ Future<void> showSuggestCorrectionSheet(
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
+      backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerHighest,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
       title: const Text('Suggest correction'),
       content: TextField(
         controller: reasonController,

@@ -627,6 +627,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       context: context,
       builder: (ctx) {
         return AlertDialog(
+          backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerHighest,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+          ),
           title: const Text('Delete your account?'),
           content: Column(
             mainAxisSize: MainAxisSize.min,

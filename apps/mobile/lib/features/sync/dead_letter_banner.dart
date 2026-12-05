@@ -78,6 +78,11 @@ class DeadLetterBanner extends ConsumerWidget {
             final items = ref.watch(deadLetterProvider);
             final notifier = ref.read(deadLetterProvider.notifier);
             return AlertDialog(
+              backgroundColor:
+                  Theme.of(ctx).colorScheme.surfaceContainerHighest,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+              ),
               title: const Text('Unsynced items'),
               content: SizedBox(
                 width: double.maxFinite,

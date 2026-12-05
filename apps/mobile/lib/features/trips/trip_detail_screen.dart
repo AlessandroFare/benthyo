@@ -236,6 +236,10 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
     final username = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerHighest,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+        ),
         title: const Text('Invite diver'),
         content: TextField(
           controller: controller,
