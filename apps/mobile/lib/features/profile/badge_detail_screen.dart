@@ -57,8 +57,8 @@ class BadgeDetailScreen extends ConsumerWidget {
                       ? CachedNetworkImage(
                           imageUrl: badge.iconUrl!,
                           fit: BoxFit.cover,
-                          placeholder: (_, __) => const Center(
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                          placeholder: (_, __) => Container(
+                            color: scheme.surfaceContainerHighest,
                           ),
                           errorWidget: (_, __, ___) => Icon(
                             Icons.military_tech_outlined,

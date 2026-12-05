@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -205,11 +206,24 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                           const SizedBox(height: AppSpacing.md),
                           TextFormField(
                             controller: _nameController,
+                            maxLength: 50,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.deny(RegExp('[0-9]')),
+                              FilteringTextInputFormatter.deny(RegExp(r'^\s')),
+                              FilteringTextInputFormatter.deny(
+                                RegExp(r'\s\s'),
+                                replacementString: ' ',
+                              ),
+                            ],
+                            textCapitalization: TextCapitalization.words,
                             keyboardType: TextInputType.name,
+                            autofillHints: const [AutofillHints.name],
+                            autocorrect: false,
                             textInputAction: TextInputAction.next,
                             decoration: const InputDecoration(
                               labelText: 'Full name',
                               prefixIcon: Icon(Icons.person_outline),
+                              counterText: '',
                             ),
                           ),
                           const SizedBox(height: AppSpacing.md),

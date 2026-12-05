@@ -1,9 +1,13 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 /// Network image with a calm loading state: a flat placeholder while bytes
 /// arrive, a 200 ms fade-in, and a quiet broken-image glyph on failure.
-/// Built on `Image.network` so the web HTML <img> fallback still works on
-/// hosts that send no CORS headers.
+/// On mobile it uses the on-disk cache; on web it keeps `Image.network` so
+/// the HTML <img> fallback still works on hosts without CORS headers.
+/// Callers with a bespoke [errorBuilder] stay on `Image.network` everywhere:
+/// its signature does not match `CachedNetworkImage.errorWidget`.
 class AppNetworkImage extends StatelessWidget {
   const AppNetworkImage(
     this.url, {
@@ -27,6 +31,37 @@ class AppNetworkImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    Widget defaultError(BuildContext context) => Container(
+          width: width,
+          height: height,
+          color: scheme.surfaceContainerHighest,
+          alignment: Alignment.center,
+          child: Icon(
+            Icons.broken_image_outlined,
+            size: 20,
+            color: scheme.onSurfaceVariant,
+          ),
+        );
+
+    if (!kIsWeb && errorBuilder == null) {
+      return CachedNetworkImage(
+        imageUrl: url,
+        width: width,
+        height: height,
+        fit: fit,
+        memCacheWidth: cacheWidth,
+        maxWidthDiskCache: cacheWidth,
+        placeholder: (_, __) => Container(
+          width: width,
+          height: height,
+          color: scheme.surfaceContainerHighest,
+        ),
+        errorWidget: (_, __, ___) => defaultError(context),
+        fadeInDuration: const Duration(milliseconds: 200),
+        fadeInCurve: Curves.easeOut,
+      );
+    }
+
     return Image.network(
       url,
       width: width,
@@ -52,18 +87,7 @@ class AppNetworkImage extends StatelessWidget {
         );
       },
       errorBuilder:
-          errorBuilder ??
-          (context, error, stack) => Container(
-            width: width,
-            height: height,
-            color: scheme.surfaceContainerHighest,
-            alignment: Alignment.center,
-            child: Icon(
-              Icons.broken_image_outlined,
-              size: 20,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
+          errorBuilder ?? (context, error, stack) => defaultError(context),
     );
   }
 }
