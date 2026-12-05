@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/icons/benthyo_icons.dart';
 import '../../core/models/dive_site.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/site_public_card.dart';
@@ -544,7 +545,11 @@ class _NearbyTab extends ConsumerWidget {
               children: others.take(20).map((nearby) {
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.place_outlined),
+                  leading: BenthyoIcon(
+                    glyph: BenthyoGlyph.pin,
+                    size: 22,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                   title: Text(nearby.name),
                   subtitle: Text(
                     [

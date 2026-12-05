@@ -20,6 +20,13 @@ enum BenthyoGlyph {
   medal,
   profile,
 
+  // Site types (map markers).
+  pin,
+  wall,
+  cave,
+  reef,
+  wreck,
+
   // Type of dive.
   diveScuba,
   diveSnorkel,
@@ -503,6 +510,55 @@ class _GlyphPainter extends CustomPainter {
           ..cubicTo(5.0, 16.4, 8.0, 14.4, 12, 14.4)
           ..cubicTo(16.0, 14.4, 19.0, 16.4, 19.6, 20.6);
         _c.drawPath(p, _s);
+
+      case BenthyoGlyph.pin:
+        _circle(12, 9.5, 4.6);
+        _line(8.6, 12.6, 12, 20.4);
+        _line(15.4, 12.6, 12, 20.4);
+        _dot(12, 9.5, 1.1);
+
+      case BenthyoGlyph.wall:
+        _line(7.5, 4, 7.5, 20);
+        _line(16.5, 4, 16.5, 20);
+        _line(7.5, 9, 16.5, 12);
+        _line(7.5, 15, 16.5, 18);
+
+      case BenthyoGlyph.cave:
+        final cave = Path()
+          ..moveTo(4.5, 20)
+          ..lineTo(4.5, 11)
+          ..cubicTo(4.5, 6.4, 8.0, 4.2, 12, 4.2)
+          ..cubicTo(16.0, 4.2, 19.5, 6.4, 19.5, 11)
+          ..lineTo(19.5, 20);
+        _c.drawPath(cave, _s);
+        final mouth = Path()
+          ..moveTo(9.2, 20)
+          ..lineTo(9.2, 13.2)
+          ..cubicTo(9.2, 10.6, 10.5, 9.2, 12, 9.2)
+          ..cubicTo(13.5, 9.2, 14.8, 10.6, 14.8, 13.2)
+          ..lineTo(14.8, 20);
+        _c.drawPath(mouth, _s);
+
+      case BenthyoGlyph.reef:
+        _line(12, 20.4, 12, 11);
+        _line(12, 14, 7.4, 8.6);
+        _line(12, 12.4, 16.6, 7.4);
+        _line(7.4, 8.6, 6.2, 5.2);
+        _line(16.6, 7.4, 17.4, 4.6);
+        _line(12, 11, 12, 5.4);
+
+      case BenthyoGlyph.wreck:
+        _poly(const [
+          Offset(4, 12.5),
+          Offset(20, 12.5),
+          Offset(17.6, 17.5),
+          Offset(6.4, 17.5),
+        ], close: true,);
+        _line(12, 12.5, 12, 5);
+        _line(12, 7.5, 16.5, 10.5);
+        _line(4, 20.4, 8, 19);
+        _line(10, 20.4, 13, 19);
+        _line(16, 20.4, 19, 19);
 
       case BenthyoGlyph.diveScuba:
         // Tank first and tall: the tank is what says "scuba", so the hose is a

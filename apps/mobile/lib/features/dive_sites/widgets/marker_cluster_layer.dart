@@ -4,22 +4,23 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../../core/icons/benthyo_icons.dart';
 import '../../../core/models/enums.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/num_x.dart';
 import '../../../core/widgets/press_scale.dart';
 
-/// Icon for a [SiteType]. Markers themselves are ink/paper stamps; the
-/// icon carries the type, not a rainbow fill.
-IconData siteTypeIcon(SiteType? type) {
+/// Glyph for a [SiteType]. Markers themselves are ink/paper stamps; the
+/// glyph carries the type, not a rainbow fill.
+BenthyoGlyph siteTypeGlyph(SiteType? type) {
   return switch (type) {
-    SiteType.reef => Icons.grass,
-    SiteType.wreck => Icons.anchor,
-    SiteType.wall => Icons.format_align_right,
-    SiteType.cave => Icons.circle_outlined,
-    SiteType.pinnacle => Icons.landscape,
-    SiteType.muck => Icons.water,
-    _ => Icons.scuba_diving,
+    SiteType.reef => BenthyoGlyph.reef,
+    SiteType.wreck => BenthyoGlyph.wreck,
+    SiteType.wall => BenthyoGlyph.wall,
+    SiteType.cave => BenthyoGlyph.cave,
+    SiteType.pinnacle => BenthyoGlyph.wall,
+    SiteType.muck => BenthyoGlyph.shell,
+    _ => BenthyoGlyph.diveScuba,
   };
 }
 
@@ -560,8 +561,8 @@ class _SingleMarker extends StatelessWidget {
     }
     return Center(
       child: Container(
-        width: 15,
-        height: 15,
+        width: 24,
+        height: 24,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: AppColors.data,
@@ -573,6 +574,12 @@ class _SingleMarker extends StatelessWidget {
               spreadRadius: 2.5,
             ),
           ],
+        ),
+        alignment: Alignment.center,
+        child: BenthyoIcon(
+          glyph: siteTypeGlyph(siteType),
+          size: 13,
+          color: const Color(0xFF041820),
         ),
       ),
     );
