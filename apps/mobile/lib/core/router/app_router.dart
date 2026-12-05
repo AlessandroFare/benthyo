@@ -85,8 +85,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // it is loading (or failed because the device is offline) the app
       // must not bounce a returning diver into onboarding.
       final authState = ref.read(authStateProvider);
-      final profileKnown = ref.read(userProfileProvider).hasValue;
-      final profileComplete = ref.read(profileCompleteProvider);
+      final profileAsync = ref.read(userProfileProvider);
+      // Only force profile setup once the profile fetch has settled. While
+      // it is loading (or failed because the device is offline) the app
+      // must not bounce a returning diver into onboarding. valueOrNull
+      // keeps the previous profile during a reload: without it, a refresh
+      // reads as "known but incomplete" and loops protected routes through
+      // /profile-setup.
+      final profileKnown = profileAsync.hasValue;
+      final profileComplete =
+          profileAsync.valueOrNull?.isProfileComplete ?? false;
       final location = state.matchedLocation;
       final isLoading = authState.isLoading;
 
