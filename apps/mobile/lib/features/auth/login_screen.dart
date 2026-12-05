@@ -229,6 +229,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                             labelText: 'Password',
                             prefixIcon: const Icon(Icons.lock_outline),
                             suffixIcon: IconButton(
+                              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
                               icon: Icon(
                                 _obscurePassword
                                     ? Icons.visibility_outlined

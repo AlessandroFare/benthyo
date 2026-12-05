@@ -116,6 +116,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                   Align(
                     alignment: Alignment.centerLeft,
                     child: IconButton(
+                      tooltip: 'Back to sign in',
                       onPressed: () => context.go('/login'),
                       icon: const Icon(Icons.arrow_back),
                     ),
@@ -252,6 +253,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                               labelText: 'Password',
                               prefixIcon: const Icon(Icons.lock_outline),
                               suffixIcon: IconButton(
+                                tooltip: _obscurePassword ? 'Show password' : 'Hide password',
                                 icon: Icon(
                                   _obscurePassword
                                       ? Icons.visibility_outlined

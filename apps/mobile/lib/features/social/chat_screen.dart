@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase/supabase_client.dart';
@@ -53,6 +54,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   late String _title = widget.title;
   RealtimeChannel? _channel;
   bool _loading = true;
+  bool _showReactHint = false;
   /// True when the first read failed (offline, schema error). Kept apart from
   /// an empty thread so the diver does not think their messages were deleted.
   bool _loadFailed = false;
@@ -61,7 +63,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void initState() {
     super.initState();
     _conversationId = widget.conversationId;
+    _loadReactHint();
     _bootstrap();
+  }
+
+  Future<void> _loadReactHint() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(
+      () => _showReactHint = !(prefs.getBool('hint_longpress_react_seen') ?? false),
+    );
+  }
+
+  Future<void> _dismissReactHint() async {
+    if (!_showReactHint) return;
+    setState(() => _showReactHint = false);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('hint_longpress_react_seen', true);
   }
 
   Future<void> _bootstrap() async {
@@ -542,6 +560,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         },
                       ),
           ),
+          if (_showReactHint && _messages.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                0,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Long-press a message to react.',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
           Container(
             decoration: BoxDecoration(
               color: scheme.surface,
@@ -605,6 +641,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   void _showReactionPicker(String messageId) {
+    _dismissReactHint();
     showSpringBottomSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(

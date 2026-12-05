@@ -53,6 +53,7 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
       title: 'Life List',
       actions: [
         IconButton(
+          tooltip: 'Filters',
           icon: const Icon(Icons.tune),
           onPressed: _openFilters,
         ),
@@ -73,6 +74,7 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _query.isNotEmpty
                     ? IconButton(
+                        tooltip: 'Clear search',
                         icon: const Icon(Icons.clear),
                         onPressed: () {
                           _searchController.clear();

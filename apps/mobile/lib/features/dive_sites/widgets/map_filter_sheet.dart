@@ -116,6 +116,7 @@ class _MapFilterSheetState extends ConsumerState<MapFilterSheet> {
                         label: Text('Clear (${_draft.activeCount.humanizedCount()})'),
                       ),
                     IconButton(
+                      tooltip: 'Close filters',
                       onPressed: () => Navigator.of(ctx).pop(),
                       icon: const Icon(Icons.close, color: AppColors.chartInk2),
                     ),
@@ -547,6 +548,7 @@ class _SearchFieldState extends State<_SearchField> {
         suffixIcon: _c.text.isEmpty
             ? null
             : IconButton(
+                tooltip: 'Clear search',
                 onPressed: () {
                   _c.clear();
                   widget.onChanged('');

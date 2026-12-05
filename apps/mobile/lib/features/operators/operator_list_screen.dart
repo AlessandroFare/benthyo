@@ -58,6 +58,7 @@ class _OperatorListScreenState extends ConsumerState<OperatorListScreen> {
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: searching
                     ? IconButton(
+                        tooltip: 'Clear search',
                         icon: const Icon(Icons.clear),
                         onPressed: () {
                           _controller.clear();

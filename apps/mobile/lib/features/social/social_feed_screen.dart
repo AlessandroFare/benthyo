@@ -827,6 +827,7 @@ Future<void> _showComposeSheet(BuildContext context, WidgetRef ref) async {
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Remove photo',
                       icon: const Icon(Icons.close, size: 16),
                       onPressed: () => setLocal(() => photo = null),
                     ),

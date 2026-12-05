@@ -68,6 +68,7 @@ class _LifeListFilterSheetState extends State<LifeListFilterSheet> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Close filters',
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),

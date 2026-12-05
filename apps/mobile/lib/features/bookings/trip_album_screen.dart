@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/supabase/supabase_client.dart';
@@ -33,6 +34,29 @@ class TripAlbumScreen extends ConsumerStatefulWidget {
 
 class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
   bool _busy = false;
+  bool _showPhotoHint = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPhotoHint();
+  }
+
+  Future<void> _loadPhotoHint() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(
+      () =>
+          _showPhotoHint = !(prefs.getBool('hint_longpress_photo_seen') ?? false),
+    );
+  }
+
+  Future<void> _dismissPhotoHint() async {
+    if (!_showPhotoHint) return;
+    setState(() => _showPhotoHint = false);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('hint_longpress_photo_seen', true);
+  }
 
   Future<void> _add() async {
     final picked = await ImagePicker().pickMultiImage(
@@ -123,6 +147,21 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _AlbumHeader(album: album),
+              if (_showPhotoHint && signedIn && album.photos.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.md,
+                    0,
+                  ),
+                  child: Text(
+                    'Long-press a photo to remove it.',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ),
               Expanded(
                 child: album.photos.isEmpty
                     ? const EmptyState(
@@ -182,6 +221,8 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
   }
 
   Future<void> _confirmDelete(TripAlbumPhoto photo) async {
+    await _dismissPhotoHint();
+    if (!mounted) return;
     final ok = await showAppConfirmDialog(
       context,
       title: 'Remove photo?',

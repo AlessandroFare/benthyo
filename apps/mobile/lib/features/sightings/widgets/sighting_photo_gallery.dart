@@ -275,6 +275,7 @@ class _Lightbox extends StatelessWidget {
                 top: 8,
                 right: 8,
                 child: IconButton(
+                  tooltip: 'Close photo',
                   icon: const Icon(Icons.close, color: Colors.white),
                   onPressed: () => Navigator.of(context).pop(),
                 ),

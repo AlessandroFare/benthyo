@@ -469,6 +469,7 @@ class _PhotoStrip extends StatelessWidget {
                 right: 0,
                 top: 0,
                 child: IconButton(
+                  tooltip: 'Remove photo',
                   iconSize: 18,
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,

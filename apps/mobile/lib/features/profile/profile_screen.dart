@@ -132,6 +132,7 @@ class ProfileScreen extends ConsumerWidget {
           onPressed: () => showProfileQrSheet(context, ref),
         ),
         IconButton(
+          tooltip: 'Settings',
           icon: const Icon(Icons.settings_outlined),
           onPressed: () => context.push('/settings'),
         ),

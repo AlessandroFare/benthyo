@@ -90,6 +90,7 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: searching
                     ? IconButton(
+                        tooltip: 'Clear search',
                         icon: const Icon(Icons.clear),
                         onPressed: () {
                           _searchDebounce?.cancel();
