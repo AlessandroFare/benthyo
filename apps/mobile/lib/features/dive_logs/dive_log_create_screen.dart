@@ -1939,7 +1939,7 @@ class DiveLogEditScreen extends ConsumerWidget {
       ),
       error: (error, _) => const AppScaffold(
         title: 'Edit Dive',
-        body: const Center(
+        body: Center(
           child: Text("Couldn't load this dive. Check your connection and try again."),
         ),
       ),
