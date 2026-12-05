@@ -1,4 +1,4 @@
-# Fix: The web app slides pages like a phone
+# Fix: Drill-down pages still slide on the web
 
 > Follow the steps in order. Run every check. If anything in "STOP if"
 > happens, stop and report instead of improvising.
@@ -8,112 +8,85 @@
 
 ## Why
 
-On the web (and desktop) a page should open instantly, the way a link does. The app applies its mobile fade-and-lift builder to every platform, so every navigation on `benthyo-app.pages.dev` animates like a phone and feels out of place.
+web and desktop are click and open. Mobile slide and zoom transitions between pages look cheap there, so pages should switch with no transition.
 
 ## Where
 
 ```dart
-// lib/main.dart:88-95 — light theme, current
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.iOS: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.android: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.macOS: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.windows: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.linux: FadeUpPageTransitionsBuilder(),
-        },
-      ),
-```
-
-```dart
-// lib/main.dart:99-107 — dark theme, current
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.iOS: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.android: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.macOS: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.windows: FadeUpPageTransitionsBuilder(),
-          TargetPlatform.linux: FadeUpPageTransitionsBuilder(),
-        },
-      ),
-```
-
-`lib/core/router/page_transitions.dart` has `FadeUpPageTransitionsBuilder` and no no-op builder.
-
-## The fix
-
-1. Add the article's no-op builder to `lib/core/router/page_transitions.dart`:
-
-```dart
-/// Web and desktop switch instantly; transitions belong to touch platforms.
-class NoPageTransitionsBuilder extends PageTransitionsBuilder {
-  const NoPageTransitionsBuilder();
-
-  @override
-  Duration get transitionDuration => Duration.zero;
-
-  @override
-  Duration get reverseTransitionDuration => Duration.zero;
-
-  @override
-  Widget buildTransitions<T>(
-    PageRoute<T> route,
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
-    return child;
-  }
+// lib/core/router/page_transitions.dart:117-127 — current
+CustomTransitionPage<T> drillDownPage<T>({
+  required LocalKey key,
+  required Widget child,
+  String? name,
+}) {
+  return CustomTransitionPage<T>(
+    key: key,
+    name: name,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 300),
+    reverseTransitionDuration: const Duration(milliseconds: 240),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+        _sharedAxisHorizontal(
+          animation: animation,
+          secondaryAnimation: secondaryAnimation,
+          child: child,
+        ),
+  );
 }
 ```
 
-2. In `lib/main.dart`, import `package:flutter/foundation.dart` for `kIsWeb` and use the builder per platform in **both** theme blocks:
+The theme already disables transitions on web (`NoPageTransitionsBuilder` in `main.dart`), but `CustomTransitionPage` bypasses `pageTransitionsTheme`, so site/species/centre drill-downs still animate 300 ms on the web.
+
+## The fix
 
 ```dart
-// lib/main.dart — target, identical in lightTheme and darkTheme
-      pageTransitionsTheme: PageTransitionsTheme(
-        builders: {
-          TargetPlatform.iOS: kIsWeb
-              ? const NoPageTransitionsBuilder()
-              : const FadeUpPageTransitionsBuilder(),
-          TargetPlatform.android: kIsWeb
-              ? const NoPageTransitionsBuilder()
-              : const FadeUpPageTransitionsBuilder(),
-          TargetPlatform.macOS: const NoPageTransitionsBuilder(),
-          TargetPlatform.windows: const NoPageTransitionsBuilder(),
-          TargetPlatform.linux: const NoPageTransitionsBuilder(),
-        },
-      ),
-```
+import 'package:flutter/foundation.dart' show kIsWeb;
 
-The `const` on `PageTransitionsTheme` is dropped because the map is no longer constant.
+// inside drillDownPage — target
+  return CustomTransitionPage<T>(
+    key: key,
+    name: name,
+    child: child,
+    transitionDuration: kIsWeb
+        ? Duration.zero
+        : const Duration(milliseconds: 300),
+    reverseTransitionDuration: kIsWeb
+        ? Duration.zero
+        : const Duration(milliseconds: 240),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+        kIsWeb
+            ? child
+            : _sharedAxisHorizontal(
+                animation: animation,
+                secondaryAnimation: secondaryAnimation,
+                child: child,
+              ),
+  );
+```
 
 ## Steps
 
-1. Add `NoPageTransitionsBuilder` to `page_transitions.dart`.
-2. Edit both `pageTransitionsTheme` blocks in `main.dart` exactly as above.
-3. Leave `FadeUpPageTransitionsBuilder` and `SharedAxisHorizontalTransitionsBuilder` untouched.
+1. Add the import.
+2. Apply the replacement.
 
 ## Check it
 
-- `dart analyze` exits clean.
-- `grep -c "NoPageTransitionsBuilder" lib/main.dart` → 10 (five builders, two themes).
-- `grep -c "class NoPageTransitionsBuilder" lib/core/router/page_transitions.dart` → 1.
-- Manual on `flutter run -d chrome`: tap from Explore into a site, then into a log; pages swap with no slide. On an Android build, the same tap still lifts and fades.
+- `dart analyze` shows no new issues above baseline.
+- `grep -c "kIsWeb" lib/core/router/page_transitions.dart` → 3.
+- `flutter build web --release` succeeds.
+- Manual on web: open a species then a site — pages swap instantly. On a phone build the shared-axis slide remains.
 
 ## Don't touch
 
-- The mobile builders and the custom `SharedAxisHorizontalTransitionsBuilder`.
-- `themeAnimationDuration: Duration.zero` and the theme colours.
-- No new dependency.
+- `FadeUpPageTransitionsBuilder`, `ScaleFadeTransitionsBuilder`, the theme in `main.dart`.
+- Route definitions in `app_router.dart`.
 
 ## STOP if
 
-- A theme block no longer matches the quote.
-- `kIsWeb` is already imported (keep the existing import; do not duplicate).
+- `drillDownPage` no longer matches.
+- `kIsWeb` is not available from the import shown.
 - A check fails twice.
 
 ## When you're done
 
-Web pages open instantly; phones keep the lift. Click from Explore into a site in Chrome.
+The web app opens every page instantly, drill-downs included. Click into a site on the web build to see it.
