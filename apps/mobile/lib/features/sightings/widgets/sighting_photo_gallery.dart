@@ -176,9 +176,6 @@ class _PhotoThumbnail extends StatelessWidget {
                 fit: BoxFit.cover,
                 placeholder: (_, __) => Container(
                   color: scheme.surfaceContainerHighest,
-                  child: const Center(
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
                 ),
                 errorWidget: (_, __, ___) => Container(
                   color: scheme.surfaceContainerHighest,
@@ -254,12 +251,7 @@ class _Lightbox extends StatelessWidget {
                     child: CachedNetworkImage(
                       imageUrl: url,
                       fit: BoxFit.contain,
-                      placeholder: (_, __) => Container(
-                        color: Colors.black,
-                        child: const Center(
-                          child: CircularProgressIndicator(color: Colors.white),
-                        ),
-                      ),
+                      placeholder: (_, __) => Container(color: Colors.black),
                       errorWidget: (_, __, ___) => Container(
                         color: Colors.black,
                         child: const Icon(

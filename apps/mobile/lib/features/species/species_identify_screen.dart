@@ -67,7 +67,8 @@ class _SpeciesIdentifyScreenState extends ConsumerState<SpeciesIdentifyScreen> {
         title: 'Photo matches',
         body: AsyncValueWidget(
           value: photoAsync,
-          loading: const Center(child: CircularProgressIndicator()),
+          onRetry: () =>
+              ref.invalidate(speciesPhotoIdentifyProvider(widget.imagePath!)),
           data: (result) {
             if (result.matches.isNotEmpty) {
               return _SpeciesMatchView(
@@ -612,7 +613,6 @@ class _HeroImage extends StatelessWidget {
               placeholder: (_, __) => Container(
                 height: height,
                 color: scheme.surfaceContainerHighest,
-                child: const Center(child: CircularProgressIndicator()),
               ),
               errorWidget: (_, __, ___) => Container(
                 height: height,

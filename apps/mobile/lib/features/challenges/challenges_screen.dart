@@ -8,6 +8,7 @@ import '../../core/widgets/app_network_image.dart';
 import '../../core/utils/num_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/shimmer_skeleton.dart';
 import 'challenges_providers.dart';
 
 class ChallengesScreen extends ConsumerWidget {
@@ -23,7 +24,27 @@ class ChallengesScreen extends ConsumerWidget {
     return AppScaffold(
       title: 'Challenges',
       body: leaderboardAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => ListView.builder(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          itemCount: 5,
+          itemBuilder: (_, __) => Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            child: ShimmerSkeleton(
+              child: Container(
+                height: 72,
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+              ),
+            ),
+          ),
+        ),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.xl),

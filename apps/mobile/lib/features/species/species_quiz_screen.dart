@@ -99,10 +99,7 @@ class _SpeciesQuizScreenState extends ConsumerState<SpeciesQuizScreen> {
                       height: 200,
                       width: double.infinity,
                       fit: BoxFit.cover,
-                      placeholder: (_, __) => const SizedBox(
-                        height: 200,
-                        child: Center(child: CircularProgressIndicator()),
-                      ),
+                      placeholder: (_, __) => const SizedBox(height: 200),
                       errorWidget: (_, __, ___) => const SizedBox(
                         height: 200,
                         child: Icon(Icons.image_not_supported_outlined),
