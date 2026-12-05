@@ -168,8 +168,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         .from('buddy_messages')
         .select()
         .eq('conversation_id', convId)
-        .order('created_at');
-    final messages = (rows as List).cast<Map<String, dynamic>>();
+        .order('created_at', ascending: false);
+    // Newest first: the list renders reversed, anchoring the newest message
+    // at the bottom. Sorting here too keeps that invariant even if the
+    // server ever stops honouring the order clause.
+    final messages = (rows as List).cast<Map<String, dynamic>>()
+      ..sort(
+        (a, b) => (b['created_at'] as String? ?? '')
+            .compareTo(a['created_at'] as String? ?? ''),
+      );
 
     final ids = messages.map((m) => m['id']).whereType<String>().toList();
     final reactions = ids.isEmpty
@@ -213,7 +220,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             final id = record['id'] as String?;
             if (id != null && _messages.any((m) => m['id'] == id)) return;
             setState(() {
-              _messages = [..._messages, Map<String, dynamic>.from(record)];
+              _messages = [Map<String, dynamic>.from(record), ..._messages];
             });
             _scrollToBottom();
           },
@@ -288,7 +295,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       _controller.clear();
       final id = row['id'] as String?;
       if (id != null && !_messages.any((m) => m['id'] == id)) {
-        setState(() => _messages = [..._messages, row]);
+        setState(() => _messages = [row, ..._messages]);
         _scrollToBottom();
       }
     } catch (error) {
@@ -358,10 +365,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   void _scrollToBottom() {
+    // The list is reversed: offset 0 is the bottom (newest message).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
       _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
+        0,
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
       );
@@ -471,6 +479,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           )
                         : ListView.builder(
                         controller: _scrollController,
+                        // Reversed + newest-first data: the newest message
+                        // sits at the bottom and the thread opens anchored
+                        // there, like a real chat.
+                        reverse: true,
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.lg,
                           AppSpacing.md,

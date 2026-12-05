@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/config/api_config.dart';
-import '../../core/icons/benthyo_icons.dart';
 import '../../core/models/citizen_science_impact.dart';
 import '../../core/models/dive_log.dart';
 import '../../core/models/enums.dart';
@@ -406,6 +405,12 @@ class _ProfileHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final headerButtonStyle = OutlinedButton.styleFrom(
+      foregroundColor: AppColors.chartInk,
+      side: const BorderSide(color: AppColors.chartRule),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      textStyle: textTheme.labelLarge?.copyWith(fontSize: 15),
+    );
     final cert = profile.certificationLevel == CertLevel.none
         ? 'NOT CERTIFIED'
         : '${profile.certificationLevel.dbValue.toUpperCase()} · '
@@ -543,22 +548,28 @@ class _ProfileHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          SizedBox(
-            height: 44,
-            child: OutlinedButton.icon(
-              onPressed: () => context.push('/dive-logs/quick'),
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Quick log'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.chartInk,
-                side: const BorderSide(color: AppColors.chartRule),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                textStyle: textTheme.labelLarge?.copyWith(fontSize: 15),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
+          Row(
+            children: [
+              SizedBox(
+                height: 44,
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push('/dive-logs/quick'),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Quick log'),
+                  style: headerButtonStyle,
                 ),
               ),
-            ),
+              const SizedBox(width: AppSpacing.sm),
+              SizedBox(
+                height: 44,
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push('/profile/edit'),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Edit profile'),
+                  style: headerButtonStyle,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -586,28 +597,15 @@ class _StatsGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tiles = [
-      _StatTile(
-        label: 'DIVES',
-        value: totalDives,
-        glyph: BenthyoGlyph.logbook,
-      ),
-      _StatTile(
-        label: 'SPECIES',
-        value: speciesCount,
-        glyph: BenthyoGlyph.shell,
-      ),
+      _StatTile(label: 'DIVES', value: totalDives),
+      _StatTile(label: 'SPECIES', value: speciesCount),
       _StatTile(
         label: 'MAX DEPTH',
         value: units.displayDepth(maxDepthM),
         suffix: ' ${units.depthUnit}',
-        glyph: BenthyoGlyph.gaugeEnd,
         depthM: maxDepthM,
       ),
-      _StatTile(
-        label: 'HOURS',
-        value: totalHours.toInt(),
-        icon: Icons.schedule_outlined,
-      ),
+      _StatTile(label: 'HOURS', value: totalHours.toInt()),
     ];
 
     return Padding(
@@ -629,16 +627,12 @@ class _StatTile extends StatelessWidget {
     required this.label,
     required this.value,
     this.suffix = '',
-    this.glyph,
-    this.icon,
     this.depthM,
   });
 
   final String label;
   final int value;
   final String suffix;
-  final BenthyoGlyph? glyph;
-  final IconData? icon;
 
   /// Only depth carries a bar: it is the one stat with an honest scale
   /// (shared _DepthBar, 40 m = full). The others have no denominator.
@@ -660,13 +654,6 @@ class _StatTile extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconChip(
-            size: 32,
-            child: glyph != null
-                ? BenthyoIcon(glyph: glyph!, size: 17, color: AppColors.deep)
-                : Icon(icon, size: 17, color: AppColors.deep),
-          ),
-          const SizedBox(height: AppSpacing.sm),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: CountUp(

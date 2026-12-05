@@ -43,6 +43,7 @@ import '../../features/species/species_identify_screen.dart';
 import '../../features/dive_logs/quick_log_screen.dart';
 import '../../features/profile/cert_card_scan_screen.dart';
 import '../../features/profile/certifications_screen.dart';
+import '../../features/profile/edit_profile_screen.dart';
 import '../../features/social/notifications_screen.dart';
 import '../../features/social/social_feed_screen.dart';
 import '../../features/social/messages_screen.dart';
@@ -389,6 +390,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/profile/edit',
+        builder: (context, state) => const EditProfileScreen(),
       ),
       GoRoute(
         path: '/photos',
