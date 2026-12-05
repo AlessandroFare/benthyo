@@ -17,6 +17,7 @@ fs.mkdirSync(path.join(out, 'assets'), { recursive: true });
 // ------------------------------------------------------------- hand-written
 const files = [
   'index.html', 'explore.html', 'support.html', 'dive-sites.html', 'centres.html', 'species.html',
+  'privacy.html', 'terms.html',
   '404.html', 'relief.html',
   'robots.txt', '_redirects', '_headers',
   'assets/styles.css', 'assets/explore.css', 'assets/explore.js', 'assets/catalog.js', 'assets/site.js',
