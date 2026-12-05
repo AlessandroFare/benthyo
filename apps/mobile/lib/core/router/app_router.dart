@@ -68,14 +68,11 @@ final _sheetSoundObserver = SheetSoundObserver();
 String? _pendingLink;
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authStateProvider);
-  final profileAsync = ref.watch(userProfileProvider);
-  final profileComplete = ref.watch(profileCompleteProvider);
-  // Only force profile setup once the profile fetch has settled. While it is
-  // loading (or failed because the device is offline) the app must not bounce
-  // a returning diver into onboarding.
-  final profileKnown = profileAsync.hasValue;
-
+  // The router is built ONCE. Watching auth/profile here rebuilt the whole
+  // GoRouter on every change they make (a settings switch invalidating the
+  // profile reset navigation to '/' and then '/map'). _RouterRefresh
+  // already re-runs the redirect when those providers change, and the
+  // redirect reads their current values instead of captured ones.
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     // Every modal sheet sounds its own "open" moment, wherever it is shown.
@@ -83,6 +80,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     initialLocation: '/',
     refreshListenable: _RouterRefresh(ref),
     redirect: (context, state) async {
+      // Only force profile setup once the profile fetch has settled. While
+      // it is loading (or failed because the device is offline) the app
+      // must not bounce a returning diver into onboarding.
+      final authState = ref.read(authStateProvider);
+      final profileKnown = ref.read(userProfileProvider).hasValue;
+      final profileComplete = ref.read(profileCompleteProvider);
       final location = state.matchedLocation;
       final isLoading = authState.isLoading;
 

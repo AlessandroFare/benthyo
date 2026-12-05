@@ -8,7 +8,6 @@ import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_info/app_version.dart';
 import '../../core/widgets/bottom_padding.dart';
@@ -25,6 +24,7 @@ import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/icon_chip.dart';
 import '../../core/widgets/sound_toggles.dart';
 import '../../core/widgets/wheel_picker_sheet.dart';
+import '../auth/widgets/legal_notice.dart';
 import '../auth/auth_providers.dart';
 import '../dive_logs/export/download_text_native.dart'
     if (dart.library.html) '../dive_logs/export/download_text_web.dart';
@@ -568,15 +568,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Future<void> _openLegal(BuildContext context, String path) async {
-    final uri = Uri.parse('${ApiConfig.webBaseUrl}$path');
-    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!opened && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open $uri')),
-      );
-    }
-  }
+  Future<void> _openLegal(BuildContext context, String path) =>
+      openLegalPage(context, path);
 
   Future<void> _downloadData(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);

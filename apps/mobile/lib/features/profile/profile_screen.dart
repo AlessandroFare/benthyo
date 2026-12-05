@@ -613,7 +613,6 @@ class _StatsGrid extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.md),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < tiles.length; i++) ...[
             Expanded(child: tiles[i]),
@@ -659,6 +658,7 @@ class _StatTile extends StatelessWidget {
         border: Border.all(color: AppColors.rule),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           IconChip(
             size: 32,

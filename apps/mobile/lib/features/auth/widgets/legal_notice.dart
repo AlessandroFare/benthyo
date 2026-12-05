@@ -4,9 +4,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config/api_config.dart';
 
-/// Opens a hosted legal page (the dashboard serves /privacy and /terms).
+/// Opens a hosted legal page (the landing serves /privacy and /terms).
 Future<void> openLegalPage(BuildContext context, String path) async {
-  final uri = Uri.parse('${ApiConfig.webBaseUrl}$path');
+  final uri = Uri.parse('${ApiConfig.landingUrl}$path');
   final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
   if (!opened && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
