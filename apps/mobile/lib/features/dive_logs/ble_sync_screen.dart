@@ -6,10 +6,10 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
-import 'package:intl/intl.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/supabase/supabase_client.dart';
+import '../../core/utils/date_time_x.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import 'ble/ble_dive_sync_service.dart';
@@ -149,7 +149,7 @@ class _BleSyncScreenState extends ConsumerState<BleSyncScreen> {
     final devicesAsync = ref.watch(bleDevicesProvider);
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final dateFormat = DateFormat.yMMMd().add_jm();
+    final languageCode = Localizations.localeOf(context).languageCode;
 
     return AppScaffold(
       title: 'BLE dive computer',
@@ -260,7 +260,7 @@ class _BleSyncScreenState extends ConsumerState<BleSyncScreen> {
                       title: matchDiveComputer(d['device_name'] as String? ?? '')
                               ?.label ??
                           (d['device_name'] as String? ?? 'Device'),
-                      subtitle: _lastSyncLabel(d, dateFormat),
+                      subtitle: _lastSyncLabel(d, languageCode),
                       actionLabel: 'Sync',
                       onPressed: () =>
                           _syncDevice(d['device_uuid'] as String),
@@ -363,12 +363,12 @@ class _PathBadge extends StatelessWidget {
   }
 }
 
-String _lastSyncLabel(Map<String, dynamic> device, DateFormat format) {
+String _lastSyncLabel(Map<String, dynamic> device, String languageCode) {
   final raw = device['last_sync_at'] as String?;
   final parsed = raw == null ? null : DateTime.tryParse(raw);
   return parsed == null
       ? 'Never synced'
-      : 'Last sync ${format.format(parsed.toLocal())}';
+      : 'Last sync ${parsed.toLocal().formattedDateTime(languageCode)}';
 }
 
 class _BleRow extends StatelessWidget {

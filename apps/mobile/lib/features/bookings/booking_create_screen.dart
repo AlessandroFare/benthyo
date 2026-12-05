@@ -4,17 +4,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
-import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/api_config.dart';
 import '../../core/phones/phone_input_formatter.dart';
 import '../../core/sound/app_sound.dart';
+import '../../core/utils/date_time_x.dart';
+import '../../core/utils/num_x.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/utils/num_x.dart';
 import '../../core/utils/geo_utils.dart';
 import '../../core/widgets/app_scaffold.dart';
 import 'bookings_providers.dart';
@@ -341,9 +341,9 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
-                          'Sea on ${DateFormat.MMMd().format(tripDate!)}: '
+                          'Sea on ${tripDate!.formattedWeekdayDate(Localizations.localeOf(context).languageCode)}: '
                           '${sea.verdict == 'good' ? 'calm' : sea.verdict == 'choppy' ? 'choppy' : 'rough'}'
-                          '${sea.maxWaveM != null ? ' · waves up to ${sea.maxWaveM!.toStringAsFixed(1)} m' : ''}'
+                          '${sea.maxWaveM != null ? ' · waves up to ${sea.maxWaveM!.humanizedCount(decimalDigits: 1)} m' : ''}'
                           '${sea.maxWindKmh != null ? ' · wind ${sea.maxWindKmh!.round()} km/h' : ''}',
                           style: textTheme.bodySmall,
                         ),

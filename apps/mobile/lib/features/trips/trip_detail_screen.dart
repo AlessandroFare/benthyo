@@ -340,6 +340,7 @@ class _SegmentedSwitch extends StatelessWidget {
               Expanded(
                 child: SoundToggleRegion(
                   child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: () {
                       AppSound.play(SoundMoment.toggle);
                       onSelected(i);

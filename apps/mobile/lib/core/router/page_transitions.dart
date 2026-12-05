@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:go_router/go_router.dart';
 
 /// Fade + slight vertical lift. Used for tab root pages.
@@ -123,14 +124,18 @@ CustomTransitionPage<T> drillDownPage<T>({
     key: key,
     name: name,
     child: child,
-    transitionDuration: const Duration(milliseconds: 300),
-    reverseTransitionDuration: const Duration(milliseconds: 240),
+    transitionDuration:
+        kIsWeb ? Duration.zero : const Duration(milliseconds: 300),
+    reverseTransitionDuration:
+        kIsWeb ? Duration.zero : const Duration(milliseconds: 240),
     transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-        _sharedAxisHorizontal(
-          animation: animation,
-          secondaryAnimation: secondaryAnimation,
-          child: child,
-        ),
+        kIsWeb
+            ? child
+            : _sharedAxisHorizontal(
+                animation: animation,
+                secondaryAnimation: secondaryAnimation,
+                child: child,
+              ),
   );
 }
 

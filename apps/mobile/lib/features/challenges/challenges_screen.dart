@@ -363,7 +363,7 @@ class _LeaderboardRow extends StatelessWidget {
                 ),
                 if (entry.newToLifelist > 0)
                   Text(
-                    '+${entry.newToLifelist} new species',
+                    '+${entry.newToLifelist.humanizedCount()} new species',
                     style: textTheme.labelSmall?.copyWith(
                       color: scheme.primary,
                     ),

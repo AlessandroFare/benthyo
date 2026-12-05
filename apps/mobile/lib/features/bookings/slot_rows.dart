@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/date_time_x.dart';
 import '../../core/utils/num_x.dart';
 
 /// A dive site drawn from a slot: the linked catalogue site when the operator
@@ -287,7 +288,7 @@ class _SlotRow extends StatelessWidget {
                 ],
                 const SizedBox(height: 6),
                 Text(
-                  '${date != null ? DateFormat.yMMMd().format(date!) : 'Date TBC'}'
+                  '${date != null ? date!.formattedDate(Localizations.localeOf(context).languageCode) : 'Date TBC'}'
                   '${departTime != null ? ' · $departTime' : ''}',
                   style: textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant,

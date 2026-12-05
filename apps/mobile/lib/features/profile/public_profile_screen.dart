@@ -377,6 +377,7 @@ class _TabStripState extends State<_TabStrip> {
           return SoundToggleRegion(
             key: _keys[i],
             child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () {
                 AppSound.play(SoundMoment.toggle);
                 widget.onSelected(i);

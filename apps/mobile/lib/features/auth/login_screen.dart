@@ -208,6 +208,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                           keyboardType: TextInputType.emailAddress,
                           autocorrect: false,
                           autofillHints: const [AutofillHints.email],
+                          textInputAction: TextInputAction.next,
                           decoration: const InputDecoration(
                             labelText: 'Email',
                             prefixIcon: Icon(Icons.email_outlined),
@@ -222,6 +223,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                           controller: _passwordController,
                           obscureText: _obscurePassword,
                           autofillHints: const [AutofillHints.password],
+                          textInputAction: TextInputAction.done,
+                          onFieldSubmitted: (_) => _submit(),
                           decoration: InputDecoration(
                             labelText: 'Password',
                             prefixIcon: const Icon(Icons.lock_outline),
