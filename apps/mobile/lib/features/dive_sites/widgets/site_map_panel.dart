@@ -70,7 +70,7 @@ class SiteMapPanel extends ConsumerWidget {
                 initialZoom: 13,
                 minZoom: 2,
                 maxZoom: 16,
-                backgroundColor: const Color(0xFFD9E7EC),
+                backgroundColor: AppColors.mapPanel,
                 interactionOptions: const InteractionOptions(
                   flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                 ),

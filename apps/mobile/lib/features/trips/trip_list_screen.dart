@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../core/widgets/app_messenger.dart';
 import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -28,6 +29,28 @@ class TripListScreen extends ConsumerWidget {
       bottomNavigationBar: const MainNavigationBar(currentRoute: '/trips'),
       body: AsyncValueWidget(
         value: tripsAsync,
+        onRetry: () => ref.invalidate(tripsProvider),
+        loading: ListView.builder(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          itemCount: 5,
+          itemBuilder: (_, __) => Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            child: ShimmerSkeleton(
+              child: Container(
+                height: 72,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+              ),
+            ),
+          ),
+        ),
         isEmpty: (trips) => trips.isEmpty,
         empty: EmptyState(
           icon: Icons.sailing_outlined,

@@ -142,6 +142,7 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
           Expanded(
             child: AsyncValueWidget(
               value: speciesAsync,
+              onRetry: () => ref.invalidate(speciesListProvider),
               loading: ListView.builder(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 itemCount: 8,

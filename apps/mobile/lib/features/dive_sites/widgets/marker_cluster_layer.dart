@@ -501,7 +501,7 @@ class _MarkerLabel extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 150),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: const Color(0xFF041820).withValues(alpha: 0.84),
+        color: AppColors.chartGround.withValues(alpha: 0.84),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: AppColors.data.withValues(alpha: 0.28)),
       ),
@@ -566,7 +566,7 @@ class _SingleMarker extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: AppColors.data,
-          border: Border.all(color: const Color(0xFF041820), width: 2.5),
+          border: Border.all(color: AppColors.chartGround, width: 2.5),
           boxShadow: [
             BoxShadow(
               color: AppColors.data.withValues(alpha: 0.35),
@@ -579,7 +579,7 @@ class _SingleMarker extends StatelessWidget {
         child: BenthyoIcon(
           glyph: siteTypeGlyph(siteType),
           size: 13,
-          color: const Color(0xFF041820),
+          color: AppColors.chartGround,
         ),
       ),
     );

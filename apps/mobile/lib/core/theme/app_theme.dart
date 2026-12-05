@@ -12,6 +12,12 @@ import 'package:google_fonts/google_fonts.dart';
 /// [primary] is the data teal, [accent] the non-action teal used for links and
 /// contour lines, [signal] the one coral action.
 class AppColors {
+  /// Deliberate literal text sizes remain on chart (dark-water) surfaces and
+  /// display overrides: chart labels use bare `TextStyle`s at 9-15 px against
+  /// `chartInk`, and display roles are shrunk via `copyWith(fontSize:)` to keep
+  /// the condensed face. Those are exceptions, not drift — do not "tokenise"
+  /// them into text-theme roles, which would change family and colour.
+  static const mapPanel = Color(0xFFD9E7EC);
   // Salt — light ground
   static const ground = Color(0xFFF2F7F8);
   static const raised = Color(0xFFFFFFFF);

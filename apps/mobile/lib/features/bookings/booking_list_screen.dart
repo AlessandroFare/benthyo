@@ -12,6 +12,7 @@ import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/string_x.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
@@ -29,6 +30,28 @@ class BookingListScreen extends ConsumerWidget {
       title: 'My bookings',
       body: AsyncValueWidget(
         value: bookingsAsync,
+        onRetry: () => ref.invalidate(myBookingsProvider),
+        loading: ListView.builder(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          itemCount: 5,
+          itemBuilder: (_, __) => Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            child: ShimmerSkeleton(
+              child: Container(
+                height: 72,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+              ),
+            ),
+          ),
+        ),
         isEmpty: (list) => list.isEmpty,
         empty: const EmptyState(
           icon: Icons.event_note_outlined,

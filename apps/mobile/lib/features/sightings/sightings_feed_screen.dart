@@ -13,6 +13,7 @@ import '../../core/models/sighting.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/utils/paging.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -106,6 +107,30 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
           Expanded(
             child: AsyncValueWidget(
               value: feedAsync,
+              onRetry: () => searching
+                  ? ref.invalidate(sightingsSearchProvider(_query))
+                  : ref.invalidate(sightingsFeedProvider),
+              loading: ListView.builder(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                itemCount: 4,
+                itemBuilder: (_, __) => Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                  ),
+                  child: ShimmerSkeleton(
+                    child: Container(
+                      height: 120,
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               isEmpty: (items) => items.isEmpty,
               empty: searching
                   ? EmptyState(

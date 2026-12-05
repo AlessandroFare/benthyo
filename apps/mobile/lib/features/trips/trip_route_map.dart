@@ -36,7 +36,7 @@ class TripRouteMap extends StatelessWidget {
         height: 220,
         child: FlutterMap(
           options: MapOptions(
-            backgroundColor: const Color(0xFFD9E7EC),
+            backgroundColor: AppColors.mapPanel,
             initialCenter: latLngs.first,
             initialZoom: latLngs.length > 1 ? 9 : 11,
             initialCameraFit: latLngs.length > 1

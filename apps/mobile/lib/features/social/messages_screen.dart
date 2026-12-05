@@ -262,7 +262,6 @@ class MessagesScreen extends ConsumerWidget {
                                 : '',
                             style: textTheme.labelSmall?.copyWith(
                               color: scheme.onSurfaceVariant,
-                              fontSize: 11,
                             ),
                           ),
                         ],

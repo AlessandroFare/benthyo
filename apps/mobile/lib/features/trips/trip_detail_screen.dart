@@ -760,7 +760,6 @@ class _CrewRow extends StatelessWidget {
             'Waiver ${member.waiverSigned ? '✓' : '—'} · '
             'Medical ${member.medicalComplete ? '✓' : '—'}',
             style: text.labelSmall?.copyWith(
-              fontSize: 11,
               color: ink3On(context),
             ),
           ),

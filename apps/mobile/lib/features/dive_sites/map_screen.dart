@@ -791,7 +791,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       const LatLng(85, 180),
                     ),
                   ),
-                  backgroundColor: const Color(0xFFD9E7EC),
+                  backgroundColor: AppColors.mapPanel,
                   onTap: (_, __) {
                     _searchFocus.unfocus();
                     setState(() => _selectedSite = null);

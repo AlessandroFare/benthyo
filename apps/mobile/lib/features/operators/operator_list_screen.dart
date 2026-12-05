@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/operator.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -73,6 +74,31 @@ class _OperatorListScreenState extends ConsumerState<OperatorListScreen> {
           Expanded(
             child: AsyncValueWidget(
               value: listAsync,
+              onRetry: () => searching
+                  ? ref.invalidate(operatorSearchProvider(_query))
+                  : ref.invalidate(followedOperatorsProvider),
+              loading: ListView.builder(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                itemCount: 6,
+                itemBuilder: (_, __) => Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                  ),
+                  child: ShimmerSkeleton(
+                    child: Container(
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color:
+                            Theme.of(context).colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               isEmpty: (list) => list.isEmpty,
               empty: EmptyState(
                 icon: searching ? Icons.search_off : Icons.storefront_outlined,
