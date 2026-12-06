@@ -223,7 +223,7 @@ export function LoginPage() {
         <div className="relative z-10 flex h-full flex-col justify-between p-10 xl:p-14">
           <div className="flex items-center gap-3">
             <img
-              src="/logo-mark.svg"
+              src="/icon.png"
               alt="Benthyo"
               className="h-9 w-9 border border-border"
             />
@@ -251,7 +251,7 @@ export function LoginPage() {
         <div className="relative w-full max-w-sm">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
             <img
-              src="/logo-mark.svg"
+              src="/icon.png"
               alt="Benthyo"
               className="h-9 w-9 border border-border"
             />

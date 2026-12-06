@@ -25,7 +25,8 @@ const files = [
   'assets/home.js',
   'assets/app-demo.css', 'assets/app-demo.js',
   'assets/demo.js',
-  'assets/favicon.svg', 'assets/logo.svg', 'assets/appstore.svg', 'assets/googleplay.png',
+  'assets/icon.png', 'assets/favicon.png', 'assets/apple-touch-icon.png',
+  'assets/appstore.svg', 'assets/googleplay.png',
 ];
 for (const f of files) {
   const src = path.join(here, f);

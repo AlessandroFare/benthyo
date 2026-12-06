@@ -168,7 +168,13 @@ section[id] { scroll-margin-top: 80px; }
   font-weight: 600;
   letter-spacing: 0.01em;
 }
-.brand svg { width: 26px; height: 26px; }
+.brand .brand-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: block;
+  flex: none;
+}
 .nav-links { display: flex; align-items: center; gap: 26px; margin-left: auto; }
 .nav-links a {
   text-decoration: none;
@@ -677,6 +683,7 @@ section[id] { scroll-margin-top: 80px; }
   border-bottom: 1px solid var(--rule-dark);
 }
 .footer .brand { color: var(--ink); font-size: 18px; }
+.footer .brand .brand-icon { width: 22px; height: 22px; border-radius: 6px; }
 .footer-promise { margin-top: 0; max-width: 44ch; line-height: 1.5; }
 .footer-cols {
   display: grid;

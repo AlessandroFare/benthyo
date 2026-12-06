@@ -91,7 +91,7 @@ function SiteCardShell({
           </p>
         </div>
         <img
-          src="/logo-mark.svg"
+          src="/icon.png"
           alt=""
           aria-hidden="true"
           className="h-9 w-9 shrink-0 border border-border"
