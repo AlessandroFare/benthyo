@@ -337,7 +337,7 @@ class _SightingsHeader extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          Container(height: 1, color: AppColors.rule),
+          Container(height: 1, color: ruleOn(context)),
         ],
       ),
     );
@@ -409,7 +409,7 @@ class _DayHeader extends StatelessWidget {
                 ),
           ),
           const SizedBox(width: AppSpacing.sm),
-          Expanded(child: Container(height: 1, color: AppColors.rule)),
+          Expanded(child: Container(height: 1, color: ruleOn(context))),
         ],
       ),
     );
@@ -519,8 +519,8 @@ class _SightingCardContent extends StatelessWidget {
         hoverColor: AppColors.data.withValues(alpha: 0.08),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.rule)),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: ruleOn(context))),
           ),
           child: Row(
             children: [

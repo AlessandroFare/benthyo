@@ -46,7 +46,7 @@ class NotificationsScreen extends ConsumerWidget {
             padding: EdgeInsets.only(bottom: BottomPadding.of(context)),
             itemCount: items.length,
             separatorBuilder: (_, __) =>
-                const Divider(height: 1, color: AppColors.rule),
+                Divider(height: 1, color: ruleOn(context)),
             itemBuilder: (context, i) => _NotificationTile(item: items[i]),
           ),
         ),
@@ -175,9 +175,9 @@ class _NotificationAvatar extends StatelessWidget {
       alignment: Alignment.center,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: AppColors.water,
+        color: insetOn(context),
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.rule),
+        border: Border.all(color: ruleOn(context)),
         image: avatar != null
             ? DecorationImage(image: NetworkImage(avatar), fit: BoxFit.cover)
             : null,

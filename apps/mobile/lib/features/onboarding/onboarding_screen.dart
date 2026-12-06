@@ -169,7 +169,7 @@ class _TopBar extends StatelessWidget {
                         curve: AppCurves.standard,
                         height: 3,
                         decoration: BoxDecoration(
-                          color: i <= step ? AppColors.signal : AppColors.rule,
+                          color: i <= step ? AppColors.signal : ruleOn(context),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),

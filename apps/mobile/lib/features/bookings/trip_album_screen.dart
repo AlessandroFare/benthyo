@@ -202,7 +202,7 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
                               webHtmlElementStrategy:
                                   WebHtmlElementStrategy.fallback,
                               errorBuilder: (_, __, ___) => Container(
-                                color: AppColors.water,
+                                color: insetOn(context),
                                 child: Icon(
                                   Icons.broken_image_outlined,
                                   color: ink3On(context),

@@ -555,7 +555,7 @@ class _LogbookHeader extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          Container(height: 1, color: AppColors.rule),
+          Container(height: 1, color: ruleOn(context)),
         ],
       ),
     );
@@ -605,10 +605,10 @@ class _DiveLogRow extends StatelessWidget {
         AppSpacing.xs,
       ),
       child: Material(
-        color: AppColors.raised,
+        color: cardOn(context),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          side: const BorderSide(color: AppColors.rule),
+          side: BorderSide(color: ruleOn(context)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

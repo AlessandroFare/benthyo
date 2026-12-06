@@ -210,7 +210,7 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
                     ),
                   ),
                 ),
-                const Divider(height: 1, color: AppColors.rule),
+                Divider(height: 1, color: ruleOn(context)),
                 InkWell(
                   onTap: () async {
                     final site = await SitePickerSheet.pick(context);
@@ -257,7 +257,7 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
                     ),
                   ),
                 ),
-                const Divider(height: 1, color: AppColors.rule),
+                Divider(height: 1, color: ruleOn(context)),
                 const SizedBox(height: AppSpacing.lg),
                 _DiveTypeRow(value: _diveType, onChanged: _setDiveType),
                 const SizedBox(height: AppSpacing.lg),
@@ -292,9 +292,9 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
             ),
           ),
           Container(
-            decoration: const BoxDecoration(
-              color: AppColors.ground,
-              border: Border(top: BorderSide(color: AppColors.rule)),
+            decoration: BoxDecoration(
+              color: groundOn(context),
+              border: Border(top: BorderSide(color: ruleOn(context))),
             ),
             child: SafeArea(
               top: false,
@@ -376,7 +376,7 @@ class _TypeSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.ink : ink2On(context);
+    final color = selected ? inkOn(context) : ink2On(context);
 
     return Semantics(
       button: true,
@@ -389,7 +389,7 @@ class _TypeSegment extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             border: Border.all(
-              color: selected ? AppColors.ink : AppColors.rule,
+              color: selected ? inkOn(context) : ruleOn(context),
               width: selected ? 1.5 : 1,
             ),
             borderRadius: BorderRadius.circular(AppRadius.md),

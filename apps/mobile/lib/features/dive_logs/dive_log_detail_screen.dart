@@ -283,7 +283,7 @@ class DiveLogDetailScreen extends ConsumerWidget {
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Container(height: 1, color: AppColors.rule),
+                child: Container(height: 1, color: ruleOn(context)),
               ),
               if (log.profileSamples.length >= 2)
                 Padding(
@@ -620,8 +620,8 @@ class _DetailRow extends StatelessWidget {
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm + 4,
       ),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.rule)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: ruleOn(context))),
       ),
       child: Row(
         children: [
@@ -733,8 +733,8 @@ class _MarineLifeRow extends StatelessWidget {
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm + 2,
       ),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.rule)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: ruleOn(context))),
       ),
       child: Row(
         children: [
@@ -1325,9 +1325,9 @@ class _VerificationCardState extends ConsumerState<_VerificationCard> {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.raised,
+        color: cardOn(context),
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.rule),
+        border: Border.all(color: ruleOn(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -315,9 +315,9 @@ class _Avatar extends StatelessWidget {
       alignment: Alignment.center,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: AppColors.water,
+        color: insetOn(context),
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.rule),
+        border: Border.all(color: ruleOn(context)),
         image: avatarUrl != null
             ? DecorationImage(
                 image: NetworkImage(avatarUrl!),

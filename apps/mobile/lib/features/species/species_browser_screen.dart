@@ -252,10 +252,10 @@ class _SpeciesRow extends StatelessWidget {
         AppSpacing.xs,
       ),
       child: Material(
-        color: AppColors.raised,
+        color: cardOn(context),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          side: const BorderSide(color: AppColors.rule),
+          side: BorderSide(color: ruleOn(context)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -289,9 +289,9 @@ class _SpeciesRow extends StatelessWidget {
                               imageUrl: imageUrl!,
                               fit: BoxFit.cover,
                               placeholder: (_, __) =>
-                                  Container(color: AppColors.water),
+                                  Container(color: insetOn(context)),
                               errorWidget: (_, __, ___) => Container(
-                                color: AppColors.water,
+                                color: insetOn(context),
                                 child: Icon(
                                   Icons.image_not_supported_outlined,
                                   color: ink3On(context),

@@ -171,7 +171,7 @@ class _ScannerView extends StatelessWidget {
           ),
         if (error != null)
           Container(
-            color: AppColors.ground,
+            color: groundOn(context),
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -395,8 +395,8 @@ class _Row extends StatelessWidget {
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm + 4,
       ),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.rule)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: ruleOn(context))),
       ),
       child: Row(
         children: [

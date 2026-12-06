@@ -107,7 +107,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         'with ${buddies.join(', ')}',
-                        style: text.bodyMedium?.copyWith(color: AppColors.ink),
+                        style: text.bodyMedium?.copyWith(color: inkOn(context)),
                       ),
                     ],
                   ],
@@ -332,7 +332,7 @@ class _SegmentedSwitch extends StatelessWidget {
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(color: AppColors.rule),
+          border: Border.all(color: ruleOn(context)),
         ),
         child: Row(
           children: [
@@ -592,8 +592,8 @@ class _TimelineRow extends StatelessWidget {
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm + 2,
           ),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.rule)),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: ruleOn(context))),
           ),
           child: Row(
             children: [
@@ -656,8 +656,8 @@ class _StopRow extends StatelessWidget {
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm + 2,
           ),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.rule)),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: ruleOn(context))),
           ),
           child: Row(
             children: [
@@ -714,8 +714,8 @@ class _CrewRow extends StatelessWidget {
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
       ),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.rule)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: ruleOn(context))),
       ),
       child: Row(
         children: [
@@ -725,7 +725,7 @@ class _CrewRow extends StatelessWidget {
             alignment: Alignment.center,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: AppColors.water,
+              color: insetOn(context),
               shape: BoxShape.circle,
               image: member.avatarUrl != null
                   ? DecorationImage(

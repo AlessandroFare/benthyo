@@ -236,7 +236,7 @@ class _SubmitForVerificationScreenState
                 width: 92,
                 height: 92,
                 decoration: BoxDecoration(
-                  color: AppColors.water.withValues(alpha: 0.55),
+                  color: insetOn(context).withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: const Icon(

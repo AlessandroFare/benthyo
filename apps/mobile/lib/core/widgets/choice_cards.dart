@@ -201,10 +201,10 @@ class _ValueTile extends StatelessWidget {
       label: '${option.label}: ${option.value}',
       child: PressScale(
         child: Material(
-          color: AppColors.water.withValues(alpha: 0.55),
+          color: insetOn(context).withValues(alpha: 0.55),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),
-            side: const BorderSide(color: AppColors.rule),
+            side: BorderSide(color: ruleOn(context)),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(AppRadius.md),
@@ -283,11 +283,11 @@ class _Card extends StatelessWidget {
       child: Material(
         color: selected
             ? AppColors.deep.withValues(alpha: 0.10)
-            : AppColors.water.withValues(alpha: 0.55),
+            : insetOn(context).withValues(alpha: 0.55),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
           side: BorderSide(
-            color: selected ? AppColors.deep : AppColors.rule,
+            color: selected ? AppColors.deep : ruleOn(context),
             width: selected ? 1.5 : 1,
           ),
         ),

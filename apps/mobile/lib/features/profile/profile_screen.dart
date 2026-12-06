@@ -652,9 +652,9 @@ class _StatTile extends StatelessWidget {
         horizontal: AppSpacing.xs,
       ),
       decoration: BoxDecoration(
-        color: AppColors.raised,
+        color: cardOn(context),
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.rule),
+        border: Border.all(color: ruleOn(context)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -707,9 +707,9 @@ class _RecentDiveCard extends StatelessWidget {
       width: 130,
       padding: const EdgeInsets.all(AppSpacing.sm + 2),
       decoration: BoxDecoration(
-        color: AppColors.raised,
+        color: cardOn(context),
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.rule),
+        border: Border.all(color: ruleOn(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -758,7 +758,7 @@ class _DepthBar extends StatelessWidget {
       child: LinearProgressIndicator(
         value: fill,
         minHeight: 2,
-        backgroundColor: AppColors.rule,
+        backgroundColor: ruleOn(context),
         valueColor: const AlwaysStoppedAnimation<Color>(AppColors.deep),
       ),
     );
@@ -791,8 +791,8 @@ class _NavItem extends StatelessWidget {
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm + 2,
           ),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.rule)),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: ruleOn(context))),
           ),
           child: Row(
             children: [

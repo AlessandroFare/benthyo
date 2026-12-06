@@ -72,7 +72,7 @@ class _ProfileQrSheet extends ConsumerWidget {
                             alignment: Alignment.center,
                             clipBehavior: Clip.antiAlias,
                             decoration: BoxDecoration(
-                              color: AppColors.water,
+                              color: insetOn(context),
                               shape: BoxShape.circle,
                               image: profile.avatarUrl != null
                                   ? DecorationImage(

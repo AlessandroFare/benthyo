@@ -152,6 +152,18 @@ Color ink2On(BuildContext context) =>
 Color ink3On(BuildContext context) =>
     Theme.of(context).extension<BenthyoInk>()?.ink3 ?? AppColors.ink3;
 
+/// Theme-aware surfaces and inks. The fixed salt tokens (raised white, water,
+/// the light rule and dark greys) become invisible in the dark theme: a white
+/// card keeps light text. Resolve them from the scheme instead — the light
+/// theme maps them back to the same salt values.
+Color cardOn(BuildContext context) =>
+    Theme.of(context).colorScheme.surfaceContainerHighest;
+Color groundOn(BuildContext context) => Theme.of(context).colorScheme.surface;
+Color ruleOn(BuildContext context) => Theme.of(context).colorScheme.outline;
+Color insetOn(BuildContext context) =>
+    Theme.of(context).colorScheme.primaryContainer;
+Color inkOn(BuildContext context) => Theme.of(context).colorScheme.onSurface;
+
 class AppSpacing {
   static const minTapTarget = 48.0;
   static const xxs = 4.0;

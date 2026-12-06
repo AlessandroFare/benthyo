@@ -548,7 +548,7 @@ class _PhotosTab extends StatelessWidget {
           fit: BoxFit.cover,
           webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
           errorBuilder: (_, __, ___) => Container(
-            color: AppColors.water,
+            color: insetOn(context),
             child: Icon(Icons.broken_image_outlined, color: ink3On(context)),
           ),
         ),
@@ -577,7 +577,7 @@ class _AboutTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        Container(height: 1, color: AppColors.rule),
+        Container(height: 1, color: ruleOn(context)),
         if (lifeList.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
@@ -587,8 +587,8 @@ class _AboutTab extends StatelessWidget {
         for (final e in lifeList.take(10))
           Container(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppColors.rule)),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: ruleOn(context))),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

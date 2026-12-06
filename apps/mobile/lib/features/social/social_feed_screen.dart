@@ -67,7 +67,7 @@ class SocialFeedScreen extends ConsumerWidget {
       ),
             itemCount: items.length,
             separatorBuilder: (_, __) =>
-                const Divider(height: 1, color: AppColors.rule),
+                Divider(height: 1, color: ruleOn(context)),
             itemBuilder: (context, index) => FeedCard(
               post: items[index],
               interactions: interactions,
@@ -218,7 +218,7 @@ class FeedCard extends ConsumerWidget {
                   webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                   errorBuilder: (_, __, ___) => Container(
                     height: 220,
-                    color: AppColors.water,
+                    color: insetOn(context),
                     child: Icon(
                       Icons.broken_image_outlined,
                       color: ink3On(context),
@@ -313,9 +313,9 @@ class _Avatar extends StatelessWidget {
       alignment: Alignment.center,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: AppColors.water,
+        color: insetOn(context),
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.rule),
+        border: Border.all(color: ruleOn(context)),
         image: avatarUrl != null
             ? DecorationImage(
                 image: NetworkImage(avatarUrl!),
@@ -549,7 +549,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                       },
                     ),
             ),
-            const Divider(height: 1, color: AppColors.rule),
+            Divider(height: 1, color: ruleOn(context)),
             if (_replyToId != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -658,8 +658,8 @@ class _CommentTile extends StatelessWidget {
             width: 28,
             height: 28,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: AppColors.water,
+            decoration: BoxDecoration(
+              color: insetOn(context),
               shape: BoxShape.circle,
             ),
             child: Text(

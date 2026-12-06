@@ -104,7 +104,7 @@ class _SendDiveSheet extends ConsumerWidget {
                     final thread = threads[i];
                     return ListTile(
                       leading: CircleAvatar(
-                        backgroundColor: AppColors.water,
+                        backgroundColor: insetOn(context),
                         foregroundImage: thread.avatarUrl != null
                             ? NetworkImage(thread.avatarUrl!)
                             : null,

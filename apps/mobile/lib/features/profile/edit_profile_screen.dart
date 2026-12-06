@@ -175,7 +175,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       child = Container(
         width: 96,
         height: 96,
-        color: AppColors.water,
+        color: insetOn(context),
         child: const Icon(
           Icons.person_outline,
           size: 40,

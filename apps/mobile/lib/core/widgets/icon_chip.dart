@@ -17,7 +17,7 @@ class IconChip extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: AppColors.water,
+        color: insetOn(context),
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Center(child: child),
