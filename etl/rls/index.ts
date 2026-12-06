@@ -286,7 +286,7 @@ export async function runRlsEtl(): Promise<void> {
       observed_at: observedAt,
       depth_m: normalizeDepth(obs.depth_m) ?? 10,
       count: normalizeCount(obs.abundance),
-      confidence_level: 'verified',
+      confidence_level: 'likely',
       source: 'rls',
       external_id: obs.id,
       notes: `Imported from Reef Life Survey ${obs.id}`,

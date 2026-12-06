@@ -152,9 +152,24 @@ export async function runInatObservationsEtl(): Promise<void> {
   let totalFetched = 0;
 
   // Phase 1: collect all observations across regions × taxon groups
+  //
+  // INAT_OBS_MAX_RECORDS is a budget for the whole run, not per taxon: read as
+  // a per-taxon cap it meant 1200 × 26 taxa × 15 regions and the process died
+  // with a 6 GB heap. Everything is still held in memory until Phase 2, so the
+  // global budget is what keeps this bounded.
+  let exhausted = false;
   for (const region of regions) {
+    if (exhausted) break;
     for (const group of taxa) {
-      const maxRecords = globalMaxOverride ?? maxRecordsPerTaxon;
+      const remaining =
+        globalMaxOverride == null
+          ? Number.POSITIVE_INFINITY
+          : Math.max(0, globalMaxOverride - totalFetched);
+      if (remaining === 0) {
+        exhausted = true;
+        break;
+      }
+      const maxRecords = Math.min(maxRecordsPerTaxon, remaining);
       const maxPages = Math.ceil(maxRecords / PER_PAGE);
 
       let pageNum = 1;
@@ -249,7 +264,7 @@ export async function runInatObservationsEtl(): Promise<void> {
       observed_at: observedAt,
       depth_m: normalizeDepth(obs.depth),
       count: normalizeCount(obs.individual_count),
-      confidence_level: 'verified',
+      confidence_level: 'likely',
       source: 'inat',
       external_id: obs.uuid,
       location: `SRID=4326;POINT(${coords.lng} ${coords.lat})`,
