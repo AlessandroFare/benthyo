@@ -12,6 +12,7 @@ import '../../../core/widgets/bottom_padding.dart';
 import '../dive_sites_providers.dart';
 import '../map_explore_providers.dart';
 import '../services/marine_currents_service.dart';
+import 'site_climate_card.dart';
 import 'site_detail_sections.dart';
 
 class SitePreviewSheet extends ConsumerWidget {
@@ -20,11 +21,16 @@ class SitePreviewSheet extends ConsumerWidget {
     required this.site,
     required this.onClose,
     this.distanceKm,
+    this.docked = false,
   });
 
   final DiveSite site;
   final double? distanceKm;
   final VoidCallback onClose;
+
+  /// On the inner display the preview becomes the right page of the spread:
+  /// a full-height panel beside the chart, not a sheet over it.
+  final bool docked;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -34,32 +40,48 @@ class SitePreviewSheet extends ConsumerWidget {
     final units = ref.watch(unitsProvider);
 
     return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.76,
-      ),
-      decoration: const BoxDecoration(
+      constraints: docked
+          ? const BoxConstraints()
+          : BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.76,
+            ),
+      decoration: BoxDecoration(
         color: AppColors.chartPanel,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadius.xl),
-        ),
+        borderRadius: docked
+            ? const BorderRadius.horizontal(
+                left: Radius.circular(AppRadius.xl),
+              )
+            : const BorderRadius.vertical(
+                top: Radius.circular(AppRadius.xl),
+              ),
         border: Border(
-          top: BorderSide(color: Color(0x2E67E0D2)),
+          left: docked
+              ? const BorderSide(color: Color(0x2E67E0D2))
+              : BorderSide.none,
+          top: docked
+              ? BorderSide.none
+              : const BorderSide(color: Color(0x2E67E0D2)),
         ),
         boxShadow: [
           BoxShadow(
-            color: Color(0x8C000000),
+            color: const Color(0x8C000000),
             blurRadius: 28,
-            offset: Offset(0, -8),
+            offset: docked ? const Offset(-8, 0) : const Offset(0, -8),
           ),
         ],
       ),
       child: SafeArea(
-        top: false,
+        // The docked panel is a page beside the system column: its top needs
+        // the status inset, but the column inset is already handled by the map
+        // placing the panel left of the rail.
+        top: docked,
         bottom: false,
+        left: !docked,
+        right: !docked,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             AppSpacing.lg,
-            AppSpacing.xs,
+            docked ? AppSpacing.lg : AppSpacing.xs,
             AppSpacing.lg,
             AppSpacing.lg,
           ).copyWith(
@@ -70,29 +92,30 @@ class SitePreviewSheet extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Drag handle: tap or swipe down to dismiss.
-              Center(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onClose,
-                  onVerticalDragEnd: (details) {
-                    if ((details.primaryVelocity ?? 0) > 250) onClose();
-                  },
-                  child: SizedBox(
-                    width: 96,
-                    height: 24,
-                    child: Center(
-                      child: Container(
-                        width: 38,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: AppColors.chartRule,
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
+              if (!docked)
+                Center(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onClose,
+                    onVerticalDragEnd: (details) {
+                      if ((details.primaryVelocity ?? 0) > 250) onClose();
+                    },
+                    child: SizedBox(
+                      width: 96,
+                      height: 24,
+                      child: Center(
+                        child: Container(
+                          width: 38,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppColors.chartRule,
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
               const SizedBox(height: AppSpacing.xs),
 
               // Eyebrow + close
@@ -180,6 +203,9 @@ class SitePreviewSheet extends ConsumerWidget {
                 data: (conditions) =>
                     SiteConditionsRow(conditions: conditions, units: units),
               ),
+
+              // ── Seasonal sea temperature (climatology, a model) ────────
+              SiteClimateCard(siteId: site.id),
               const SizedBox(height: AppSpacing.sm),
 
               // ── Today's sea state (free model, no key) ─────────────────

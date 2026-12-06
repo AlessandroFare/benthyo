@@ -111,6 +111,18 @@ class MainNavigationBar extends ConsumerWidget {
     context.go(tab.route);
   }
 
+  /// The inner display puts the system column on the right (a wide right
+  /// inset). There the tabs belong in a vertical rail beside the column, not
+  /// stretched across the bottom of a 951pt screen.
+  static bool useRail(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return media.size.width >= 700 && media.padding.right >= 60;
+  }
+
+  /// Width reserved for the rail *and* the system column it sits beside.
+  static double railWidth(BuildContext context) =>
+      88 + MediaQuery.paddingOf(context).right;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final signedIn = ref.watch(currentUserProvider) != null;
@@ -130,6 +142,40 @@ class MainNavigationBar extends ConsumerWidget {
     // accent colour — instead of a block parked behind it. Five tabs on a phone
     // still leave each item narrow, so a selection block reads as a ball, and
     // the bar stops looking like a tab bar.
+    if (useRail(context)) {
+      final inset = MediaQuery.paddingOf(context).right;
+      return Padding(
+        padding: EdgeInsets.fromLTRB(8, 16, inset, 16),
+        child: Center(
+          child: SizedBox(
+            width: 70,
+            child: GlassContainer(
+              useOwnLayer: true,
+              height: tabs.length * 54.0 + 12,
+              clipBehavior: Clip.antiAlias,
+              shape: const LiquidRoundedSuperellipse(borderRadius: 28),
+              settings: _glass,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < tabs.length; i++)
+                    SizedBox(
+                      height: 54,
+                      child: _NavItem(
+                        tab: tabs[i],
+                        selected: i == currentIndex,
+                        labelStyle: labelStyle,
+                        onTap: () => _go(context, tabs[i]),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return SafeArea(
       top: false,
       child: Padding(

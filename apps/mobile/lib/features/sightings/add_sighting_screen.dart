@@ -211,7 +211,10 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
       context.pop();
     } catch (e) {
       AppSound.play(SoundMoment.error);
-      setState(() => _error = e.toString());
+      setState(
+        () => _error =
+            "Couldn't save the sighting. Check your connection and try again.",
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }

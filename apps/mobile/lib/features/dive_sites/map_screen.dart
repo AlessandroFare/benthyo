@@ -67,6 +67,9 @@ class MapScreen extends ConsumerStatefulWidget {
 }
 
 class _MapScreenState extends ConsumerState<MapScreen> {
+  /// Width of the site page on the inner display's spread.
+  static const _sitePanelWidth = 280.0;
+
   final _mapController = MapController();
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
@@ -100,6 +103,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   /// A settled search reads this instead of downloading the catalogue again.
   List<DiveSiteMapPoint>? _catalogue;
   DiveSiteFilters? _catalogueFilters;
+  /// Newest `dive_sites.updated_at` behind the chart, for the layer sheet.
+  DateTime? _catalogueUpdated;
   int _loadSeq = 0;
   String _query = '';
   List<String> _recentSearches = const [];
@@ -326,6 +331,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         final answer = parseMapPointsAnswer(cached, offline: false);
         _catalogue = answer.points;
         _catalogueFilters = base;
+        _catalogueUpdated = _catalogueDate(answer.version);
         _showPoints(filters);
         final version = await repository.fetchCatalogVersion();
         if (!mounted || seq != _loadSeq) return;
@@ -345,6 +351,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       if (!mounted || seq != _loadSeq) return;
       _catalogue = result.points;
       _catalogueFilters = base;
+      _catalogueUpdated = _catalogueDate(result.version);
       _showPoints(filters, offline: result.offline);
     } catch (error) {
       if (!mounted || seq != _loadSeq) return;
@@ -666,6 +673,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       offlineCache: _offlineCache,
       cacheStats: _cacheStats,
       heatmapSpecies: _heatmapSpecies,
+      catalogueUpdated: _catalogueUpdated,
       onBasemapChanged: (mode) {
         setState(() => _basemap = mode);
         _persistLayerPrefs();
@@ -702,6 +710,23 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         return picked;
       },
     );
+  }
+
+  /// Nearby suggestions key on the chart centre. Snap it to a 0.1° grid so a
+  /// pan does not create a new provider family and a new RPC every frame.
+  LatLng _suggestionsOrigin(LatLng? fallback) {
+    final center = _mapReady
+        ? _mapController.camera.center
+        : (fallback ?? const LatLng(38.0, 14.0));
+    double snap(double value) => (value * 10).roundToDouble() / 10;
+    return LatLng(snap(center.latitude), snap(center.longitude));
+  }
+
+  /// `dive_site_catalog_version()` is "<count>:<max updated_at>"; the layer
+  /// sheet shows the date part.
+  DateTime? _catalogueDate(String? version) {
+    final match = RegExp(r'(\d{4}-\d{2}-\d{2})').firstMatch(version ?? '');
+    return match == null ? null : DateTime.tryParse(match.group(1)!);
   }
 
   @override
@@ -752,6 +777,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final showSearchResults = searchOpen && _query.isNotEmpty;
     final showPanel = showSuggestions || showSearchResults;
     final markers = _showCentres ? _centreVisible : _markers;
+    final rail = MainNavigationBar.useRail(context);
+    // On the spread the open site is the right page, so the chart's own
+    // controls stop where that page begins instead of sliding under it.
+    final rightPage = rail && _selectedSite != null;
+    final overlayRight = (rail ? MainNavigationBar.railWidth(context) : 0.0) +
+        (rightPage ? _sitePanelWidth : 0.0) +
+        AppSpacing.md;
 
     return Scaffold(
       backgroundColor: AppColors.backgroundDark,
@@ -909,7 +941,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               child: _MapMessage(
                 icon: Icons.cloud_off_outlined,
                 title: 'The chart could not load',
-                subtitle: _pointsError.toString(),
+                subtitle: 'Check your connection and try again.',
                 actionLabel: 'Retry',
                 onAction: _loadPoints,
               ),
@@ -940,7 +972,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               child: _MapMessage(
                 icon: Icons.cloud_off_outlined,
                 title: 'The centres could not load',
-                subtitle: _centresError.toString(),
+                subtitle: 'Check your connection and try again.',
                 actionLabel: 'Retry',
                 onAction: _loadCentres,
               ),
@@ -968,11 +1000,12 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
           // ── Top overlays: search, filters, site types ────────────────────
           SafeArea(
+            right: !rail,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                 AppSpacing.md,
                 AppSpacing.md,
-                AppSpacing.md,
+                overlayRight,
                 0,
               ),
               child: Column(
@@ -1059,9 +1092,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: AppSpacing.sm),
                       child: _SearchSuggestions(
-                        origin: _mapReady
-                            ? _mapController.camera.center
-                            : (savedView?.center ?? const LatLng(38.0, 14.0)),
+                        origin: _suggestionsOrigin(savedView?.center),
                         recents: _recentSearches,
                         onPickRecent: _applySearch,
                         onClose: () => _searchFocus.unfocus(),
@@ -1182,7 +1213,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           // for the suggestion panel, which the controls would overlap.
           if (!showPanel)
             Positioned(
-              right: AppSpacing.md,
+              right: overlayRight,
               top: MediaQuery.paddingOf(context).top + 124,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1223,18 +1254,47 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             ),
 
           // ── Site preview sheet ────────────────────────────────────────────
+          // Inner display: the preview is the right page of the spread, with
+          // the fold in the gutter before it. Outer display: a sheet.
           if (_selectedSite != null)
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: SitePreviewSheet(
-                site: _selectedSite!,
-                distanceKm: distanceKm,
-                onClose: () => setState(() => _selectedSite = null),
+            rail
+                ? Positioned(
+                    top: 0,
+                    bottom: 0,
+                    right: MainNavigationBar.railWidth(context),
+                    width: _sitePanelWidth,
+                    child: SitePreviewSheet(
+                      site: _selectedSite!,
+                      distanceKm: distanceKm,
+                      docked: true,
+                      onClose: () => setState(() => _selectedSite = null),
+                    ),
+                  )
+                : Align(
+                    alignment: Alignment.bottomCenter,
+                    child: SitePreviewSheet(
+                      site: _selectedSite!,
+                      distanceKm: distanceKm,
+                      onClose: () => setState(() => _selectedSite = null),
+                    ),
+                  ),
+
+          // The tabs ride the system column on the inner display; the chart
+          // stays full-bleed underneath them.
+          if (rail)
+            Positioned(
+              top: 0,
+              bottom: 0,
+              right: 0,
+              child: SizedBox(
+                width: MainNavigationBar.railWidth(context),
+                child: const MainNavigationBar(currentRoute: '/map'),
               ),
             ),
         ],
       ),
-      bottomNavigationBar: const MainNavigationBar(currentRoute: '/map'),
+      bottomNavigationBar:
+          rail ? null : const MainNavigationBar(currentRoute: '/map'),
     );
   }
 }

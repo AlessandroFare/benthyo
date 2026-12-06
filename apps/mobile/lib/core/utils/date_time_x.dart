@@ -8,6 +8,13 @@ extension DateTimeX on DateTime? {
     return DateFormat('d MMMM yyyy, HH:mm', languageCode).format(this!);
   }
 
+  // 24 July 2016
+  String formattedLongDate(String languageCode) {
+    if (this == null) return 'N/A';
+
+    return DateFormat('d MMMM yyyy', languageCode).format(this!);
+  }
+
   // 24 Jul 2016
   String formattedDate(String languageCode) {
     if (this == null) return 'N/A';

@@ -12,6 +12,7 @@ import '../../core/models/enums.dart';
 import '../../core/models/nearby_site.dart';
 import '../../core/models/recent_diver.dart';
 import '../../core/models/seasonal_forecast.dart';
+import '../../core/models/site_climate.dart';
 import '../../core/models/site_conditions.dart';
 import '../../core/models/site_public_card.dart';
 import '../../core/offline/site_catalog_cache.dart';
@@ -141,6 +142,24 @@ class DiveSitesRepository {
       params: {'p_site_id': siteId},
     );
     return SiteConditions.fromJson(data);
+  }
+
+  /// Monthly sea temperature from the climatology ETL. Null when the site has
+  /// not been sampled yet, or when the table is missing on an older backend —
+  /// the card just does not appear.
+  Future<SiteClimate?> fetchClimate(String siteId) async {
+    try {
+      final data = await _client
+          .from('site_climate')
+          .select('month, mean_sst_c')
+          .eq('dive_site_id', siteId)
+          .order('month');
+      final climate =
+          SiteClimate.fromRows((data as List).cast<Map<String, dynamic>>());
+      return climate.isEmpty ? null : climate;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Community totals for a site. The RPC returns SQL NULL when the site does
@@ -596,6 +615,12 @@ class SiteOperator {
 final siteOperatorsProvider =
     FutureProvider.family<List<SiteOperator>, String>((ref, siteId) {
   return ref.watch(diveSitesRepositoryProvider).fetchSiteOperators(siteId);
+});
+
+/// Seasonal sea temperature for a site, from the public climatology ETL.
+final siteClimateProvider =
+    FutureProvider.family<SiteClimate?, String>((ref, siteId) {
+  return ref.watch(diveSitesRepositoryProvider).fetchClimate(siteId);
 });
 
 /// The briefing a diver reads before getting in: entry, exit, mooring and the

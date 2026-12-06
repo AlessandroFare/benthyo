@@ -1,0 +1,42 @@
+{
+  "root": "C:\\Users\\alefare\\scuba\\oceanlog\\apps\\mobile",
+  "stack": [
+    "flutter"
+  ],
+  "findings": [
+    {
+      "severity": "check",
+      "area": "Layout",
+      "title": "Hero images filled into a phone-shaped box",
+      "evidence": [
+        "lib/features/trips/trip_detail_screen.dart:733  \"fit: BoxFit.cover,\"",
+        "lib/features/trips/trip_route_map.dart:89  \"fit: BoxFit.cover,\"",
+        "lib/features/species/species_browser_screen.dart:290  \"fit: BoxFit.cover,\"",
+        "lib/features/species/species_detail_screen.dart:79  \"fit: BoxFit.cover,\"",
+        "lib/features/species/species_identify_screen.dart:612  \"fit: BoxFit.cover,\"",
+        "lib/features/species/species_identify_screen.dart:678  \"fit: BoxFit.cover,\""
+      ],
+      "more": 28,
+      "fix": "On the wide inner display, aspect-fill crops the subject. Keep the focal point safe, or let art extend under the bars with backgroundExtensionEffect() / UIBackgroundExtensionView.",
+      "why": ""
+    },
+    {
+      "severity": "check",
+      "area": "SDK",
+      "title": "Could not read the Xcode version on this machine",
+      "evidence": [],
+      "more": 0,
+      "fix": "Build with Xcode 27.1 or later (iOS 27.1 SDK). CI images too.",
+      "why": ""
+    }
+  ],
+  "adopted": {
+    "Hinge (onHingeChange / UIHingeInteraction)": 0,
+    "Reserved regions (fold, camera)": 0,
+    "Arrangement views": 0,
+    "Vertical bar edge / behaviour": 0,
+    "Sidebar tabs on the inner display": 0,
+    "Camera capture accessory": 0,
+    "Split view": 0
+  }
+}

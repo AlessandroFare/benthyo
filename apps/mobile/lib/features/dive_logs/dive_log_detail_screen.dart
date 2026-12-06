@@ -193,7 +193,7 @@ class DiveLogDetailScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            log.diveDate.formattedDateTime(languageCode),
+                            log.diveDate.formattedLongDate(languageCode),
                             style: textTheme.displaySmall,
                           ),
                           if (site != null)

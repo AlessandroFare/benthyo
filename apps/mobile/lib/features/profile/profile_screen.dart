@@ -24,6 +24,7 @@ import '../../core/widgets/main_navigation.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../auth/auth_providers.dart';
 import '../dive_logs/dive_logs_providers.dart';
+import '../dive_logs/paper_logbook_providers.dart';
 import '../life_list/life_list_providers.dart';
 import '../sightings/sightings_providers.dart';
 import '../social/widgets/profile_qr_sheet.dart';
@@ -35,13 +36,17 @@ import 'profile_providers.dart';
 /// bottom time (minutes), and the current consecutive-day dive streak.
 final _profileDiveStatsProvider = Provider((ref) {
   final logsAsync = ref.watch(diveLogsProvider);
+  // DIVES counts the paper logbook too (profile.totalDives), so HOURS must
+  // include it or the two stats describe different lifetimes.
+  final priorMinutes =
+      ref.watch(paperLogbookProvider).valueOrNull?.priorBottomTimeMinutes ?? 0;
   return logsAsync.whenData((logs) {
     if (logs.isEmpty) {
-      return const _DiveStats(
+      return _DiveStats(
         maxDepthM: 0,
-        totalMinutes: 0,
+        totalMinutes: priorMinutes,
         streakDays: 0,
-        recentLogs: [],
+        recentLogs: const [],
       );
     }
 
@@ -86,7 +91,7 @@ final _profileDiveStatsProvider = Provider((ref) {
 
     return _DiveStats(
       maxDepthM: maxDepth,
-      totalMinutes: totalMin,
+      totalMinutes: totalMin + priorMinutes,
       streakDays: streak,
       recentLogs: recent,
     );

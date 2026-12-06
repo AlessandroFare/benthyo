@@ -1,0 +1,56 @@
+name: ETL Site Data
+
+# The site-level enrichment runs apart from `etl-all-data`: each job is
+# incremental, but the first pass fills tens of thousands of sites and would
+# push the main ETL past its timeout. None of them depends on the species
+# chain, only on the dive_sites rows it already fills.
+#
+# Migrations 150 (site_climate) and 151 (apply_site_briefings) must be applied
+# before the first run; this workflow does not run migrations.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Monday 05:00 UTC, after Sunday's full ETL.
+    - cron: '0 5 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  site-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: etl
+
+      # Fill empty and source-label descriptions from fields the row already
+      # has. Idempotent: a site with metadata.briefing_version is never touched.
+      - name: Site briefings
+        working-directory: etl
+        run: node site-briefing/index.mjs
+
+      # Seasonal sea temperature from the public NOAA MUR climatology. Capped so
+      # the first pass converges over a few weeks; later runs only pick up new
+      # sites, because filled sites are skipped.
+      - name: Site climate (incremental)
+        working-directory: etl
+        run: node site-climate/index.mjs --limit 6000 --concurrency 6
+
+      # Hero photos from Wikimedia Commons for the sites a diver is most likely
+      # to open. Strict name match against the site name, so it never guesses a
+      # different site; licence and attribution are stored per row.
+      - name: Site photos (popular, incremental)
+        working-directory: etl
+        run: node site-photos/index.mjs --popular --limit 500 --concurrency 2 --delay 400

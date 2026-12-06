@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: read
+  # The weekly report opens one issue; a failed report never fails the ETL.
+  issues: write
 
 jobs:
   etl:
@@ -49,3 +51,22 @@ jobs:
       # removed: they re-ran the image backfills a second time every week.
       - run: pnpm --filter @benthyo/etl all-data
         working-directory: etl
+
+      # Runs even when a step above failed: the report is how a silent failure
+      # becomes visible. Counts only, no table contents.
+      - name: Weekly data report
+        if: always()
+        run: pnpm report | tee weekly-report.md
+        working-directory: etl
+
+      - name: Publish weekly report
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -s etl/weekly-report.md ]; then
+            cat etl/weekly-report.md >> "$GITHUB_STEP_SUMMARY"
+            gh issue create \
+              --title "ETL report $(date -u +%F)" \
+              --body-file etl/weekly-report.md || true
+          fi

@@ -20,6 +20,7 @@ import '../../core/widgets/ocean_card.dart';
 import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/staggered_list_animation.dart';
 import '../discovery/widgets/conservation_alerts_section.dart';
+import '../sync/dead_letter_providers.dart';
 import 'dive_logs_providers.dart';
 import 'export/dive_export_service.dart';
 import 'paper_logbook_providers.dart';
@@ -152,7 +153,7 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
             child: AsyncValueWidget(
               value: logsAsync,
               error: (error, _) => _LogbookError(
-                message: error.toString(),
+                message: 'Check your connection and try again.',
                 onRetry: () => ref.invalidate(diveLogsProvider),
               ),
               loading: ListView.builder(
@@ -337,31 +338,48 @@ class _OfflineStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final online = ref.watch(isOnlineStreamProvider).valueOrNull;
-    if (online != false) return const SizedBox.shrink();
+    final parked = ref.watch(deadLetterProvider);
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      color: scheme.surfaceContainerHighest,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: 6,
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.cloud_off_outlined,
-            size: 13,
-            color: scheme.onSurfaceVariant,
+
+    // Parked writes are permanent failures: show them where dives are read,
+    // not only in Settings.
+    if (online != false && parked.isEmpty) return const SizedBox.shrink();
+
+    final text = online == false
+        ? 'OFFLINE · SHOWING SAVED DIVES'
+        : parked.length == 1
+            ? "1 DIVE COULDN'T SYNC · TAP TO RETRY"
+            : "${parked.length} DIVES COULDN'T SYNC · TAP TO RETRY";
+    final failed = online != false;
+    final color = failed ? scheme.onErrorContainer : scheme.onSurfaceVariant;
+
+    return Material(
+      color: failed ? scheme.errorContainer : scheme.surfaceContainerHighest,
+      child: InkWell(
+        onTap: failed
+            ? () => ref.read(deadLetterProvider.notifier).retryAll()
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 6,
           ),
-          const SizedBox(width: 6),
-          Text(
-            'OFFLINE · SHOWING SAVED DIVES',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  letterSpacing: 1,
+          child: Row(
+            children: [
+              Icon(Icons.cloud_off_outlined, size: 13, color: color),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  text,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: color,
+                        letterSpacing: 1,
+                      ),
                 ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

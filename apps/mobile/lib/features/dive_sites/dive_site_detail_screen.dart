@@ -24,6 +24,7 @@ import 'dive_sites_providers.dart';
 import 'map_explore_providers.dart';
 import 'services/marine_currents_service.dart';
 import 'widgets/site_briefing_card.dart';
+import 'widgets/site_climate_card.dart';
 import 'widgets/site_detail_sections.dart';
 import 'widgets/site_map_panel.dart';
 
@@ -315,6 +316,16 @@ class _AboutTab extends ConsumerWidget {
         bottom: BottomPadding.of(context, minimum: AppSpacing.md),
       ),
       children: [
+        // The hero in the app bar is a Commons photo on some sites; the
+        // licence needs the credit on the page, not only in the metadata.
+        if ((site.metadata['hero_image_credit'] as String?)?.trim().isNotEmpty ??
+            false) ...[
+          Text(
+            'Photo: ${site.metadata['hero_image_credit']}',
+            style: textTheme.bodySmall?.copyWith(color: AppColors.chartInk3),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         if (site.description?.trim().isNotEmpty ?? false) ...[
           Text(
             site.description!,
@@ -352,6 +363,9 @@ class _AboutTab extends ConsumerWidget {
           const SizedBox(height: AppSpacing.sm),
           const _VerifiedNote(),
         ],
+        const SizedBox(height: AppSpacing.lg),
+        // Includes its own top margin, so an unfilled site leaves no gap.
+        SiteClimateCard(siteId: site.id),
         const SizedBox(height: AppSpacing.lg),
         SiteMapPanel(site: site),
         const SizedBox(height: AppSpacing.lg),

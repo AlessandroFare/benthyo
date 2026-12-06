@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/config/map_config.dart';
 import '../../../core/models/species.dart';
@@ -19,6 +20,7 @@ class MapLayerSheet extends StatefulWidget {
     required this.offlineCache,
     required this.cacheStats,
     this.heatmapSpecies,
+    this.catalogueUpdated,
     required this.onBasemapChanged,
     required this.onContoursChanged,
     required this.onSeamarksChanged,
@@ -37,6 +39,8 @@ class MapLayerSheet extends StatefulWidget {
   final bool offlineCache;
   final String cacheStats;
   final Species? heatmapSpecies;
+  /// Newest catalogue row behind the chart, when the answer carried a version.
+  final DateTime? catalogueUpdated;
   final ValueChanged<DiveMapBasemap> onBasemapChanged;
   final ValueChanged<bool> onContoursChanged;
   final ValueChanged<bool> onSeamarksChanged;
@@ -61,6 +65,7 @@ class MapLayerSheet extends StatefulWidget {
     required bool offlineCache,
     required String cacheStats,
     Species? heatmapSpecies,
+    DateTime? catalogueUpdated,
     required ValueChanged<DiveMapBasemap> onBasemapChanged,
     required ValueChanged<bool> onContoursChanged,
     required ValueChanged<bool> onSeamarksChanged,
@@ -87,6 +92,7 @@ class MapLayerSheet extends StatefulWidget {
         offlineCache: offlineCache,
         cacheStats: cacheStats,
         heatmapSpecies: heatmapSpecies,
+        catalogueUpdated: catalogueUpdated,
         onBasemapChanged: onBasemapChanged,
         onContoursChanged: onContoursChanged,
         onSeamarksChanged: onSeamarksChanged,
@@ -344,6 +350,16 @@ class _MapLayerSheetState extends State<MapLayerSheet> {
                   widget.onOfflineCacheChanged(v);
                 },
               ),
+              if (widget.catalogueUpdated != null) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Catalogue updated '
+                  '${DateFormat.yMMMd().format(widget.catalogueUpdated!)}',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
 
               const SizedBox(height: AppSpacing.md),
               Container(

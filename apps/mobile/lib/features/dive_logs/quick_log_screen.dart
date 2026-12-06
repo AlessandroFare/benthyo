@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../core/models/enums.dart';
+import '../../core/offline/guest_dive_drafts.dart';
 import '../../core/settings/units.dart';
 import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
@@ -78,7 +80,10 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
     setState(() => _loading = true);
     try {
       final user = ref.read(supabaseClientProvider).auth.currentUser;
-      if (user == null) return;
+      if (user == null) {
+        await _saveGuestDraft();
+        return;
+      }
 
       await ref.read(diveLogsRepositoryProvider).create(
             userId: user.id,
@@ -109,6 +114,29 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// A signed-out diver still keeps the dive: it waits on this device and the
+  /// first account that signs in claims it.
+  Future<void> _saveGuestDraft() async {
+    final id = const Uuid().v4();
+    await GuestDiveDrafts.add(
+      DiveLogCreateInput(
+        diveDate: _diveDate,
+        diveSiteId: _siteId,
+        diveType: _diveType,
+        maxDepthM: _depthM,
+        durationMin: _durationMin,
+      ).toPayload('', id, synced: false)
+        ..remove('user_id'),
+    );
+    if (!mounted) return;
+    AppSound.play(SoundMoment.success);
+    AppMessenger.success(
+      context,
+      'Saved on this device — sign in to sync the dive.',
+    );
+    context.pop();
   }
 
   @override

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../theme/app_theme.dart';
+import 'main_navigation.dart';
 
 class AppScaffold extends StatelessWidget {
   const AppScaffold({
@@ -28,6 +29,9 @@ class AppScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // On the inner display the tabs become a rail beside the system column,
+    // never a bar stretched across the bottom of a 951pt screen.
+    final rail = bottomNavigationBar != null && MainNavigationBar.useRail(context);
 
     final scaffold = Scaffold(
       backgroundColor: backgroundColor,
@@ -77,9 +81,19 @@ class AppScaffold extends StatelessWidget {
                     ),
               actions: actions,
             ),
-      body: body,
+      body: rail
+          ? Row(
+              children: [
+                Expanded(child: body),
+                SizedBox(
+                  width: MainNavigationBar.railWidth(context),
+                  child: bottomNavigationBar,
+                ),
+              ],
+            )
+          : body,
       floatingActionButton: floatingActionButton,
-      bottomNavigationBar: bottomNavigationBar,
+      bottomNavigationBar: rail ? null : bottomNavigationBar,
     );
     if (scrollController == null) return scaffold;
     return PrimaryScrollController(

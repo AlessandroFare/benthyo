@@ -47,6 +47,7 @@
     "scubaboard": "tsx scubaboard/index.ts",
     "opendiving": "tsx opendiving/index.ts",
     "all-data": "tsx run-all-data.ts",
+    "report": "tsx scripts/weekly-report.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"

@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+
 import '../shared/env';
 import { logger, logJobSummary } from '../shared/logger';
 import { RateLimiter } from '../shared/rate-limiter';
@@ -7,12 +9,17 @@ import {
   slugify,
   uniqueSlug,
 } from '../shared/dive-site-utils';
-import { upsertBatch } from '../shared/supabase';
+import { getSupabase, selectInChunks, upsertBatch } from '../shared/supabase';
 import { isMainModule } from '../shared/cli';
 
 const APIFY_TOKEN = process.env.APIFY_TOKEN;
 const ACTOR_ID = process.env.APIFY_GOOGLE_MAPS_ACTOR ?? 'compass~crawler-google-places';
 const APIFY_BASE = 'https://api.apify.com/v2';
+
+const SB = process.env.SUPABASE_URL;
+const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const MEDIA_BUCKET = 'operator-media';
+const UA = 'BenthyoETL/1.0 (https://benthyo.com; contact@benthyo.com)';
 
 /** Regional Google Maps search queries for dive centres and liveaboards. */
 const DEFAULT_SEARCHES = [
@@ -67,6 +74,16 @@ interface ApifyPlace {
   url?: string;
   website?: string;
   countryCode?: string;
+  /** Stable across runs; used to keep the operator slug and media unique. */
+  placeId?: string;
+  fid?: string;
+  phone?: string;
+  openingHours?: unknown;
+  totalScore?: number;
+  reviewsCount?: number;
+  /** Compass actor returns image URLs when maxImages > 0. */
+  images?: string[];
+  imageUrls?: string[];
 }
 
 const limiter = new RateLimiter({ minIntervalMs: 1000 });
@@ -108,12 +125,15 @@ async function startActorRun(
     language: 'en',
     skipClosedPlaces: true,
     ...geo,
-    scrapePlaceDetailPage: false,
+    // The detail page carries the phone/hours/rating and the photos. Photos
+    // land in operator_media (RLS: members only), never in the public
+    // catalogue, so the Google licence is not published by this app.
+    scrapePlaceDetailPage: true,
     includeWebResults: false,
     scrapeDirectories: false,
     maxReviews: 0,
-    maxImages: 0,
-    scrapeContacts: false,
+    maxImages: Number(process.env.APIFY_MAX_IMAGES ?? 6),
+    scrapeContacts: true,
     scrapeReviewsPersonalData: false,
     scrapeSocialMediaProfiles: {
       facebooks: false,
@@ -198,39 +218,220 @@ function operatorType(place: ApifyPlace): OperatorRow['operator_type'] {
   return 'dive_center';
 }
 
-function mapPlace(place: ApifyPlace, index: number, seenSlugs: Set<string>): OperatorRow | null {
+interface MappedPlace {
+  row: OperatorRow;
+  slug: string;
+  photos: string[];
+}
+
+function photoUrls(place: ApifyPlace): string[] {
+  const max = Number(process.env.APIFY_MAX_IMAGES ?? 6);
+  const urls = place.images ?? place.imageUrls ?? [];
+  return urls
+    .filter((url) => typeof url === 'string' && /^https?:\/\//.test(url))
+    .slice(0, max);
+}
+
+function mapPlace(
+  place: ApifyPlace,
+  index: number,
+  seenSlugs: Set<string>,
+  existing: Map<string, { slug: string; unclaimed: boolean }>,
+): MappedPlace | null {
   const name = place.title?.trim();
   const lat = place.location?.lat;
   const lng = place.location?.lng;
   if (!name || lat == null || lng == null) return null;
   if (!isDiveRelated(place.categoryName)) return null;
 
+  // Reuse the slug of an unclaimed Google Maps operator with the same name, so
+  // a weekly run refreshes it instead of adding a duplicate. A claimed row is
+  // never overwritten by a scrape.
+  const previous = existing.get(name.toLowerCase());
+  if (previous && !previous.unclaimed) return null;
+
   const baseSlug = slugify(name);
-  const slug = uniqueSlug(`gmaps-${baseSlug}`, String(index), seenSlugs);
+  // slugify keeps the operators_slug_format constraint happy: the raw place id
+  // is mixed case and used to fail `^[a-z0-9-]+$`.
+  const placeKey =
+    (slugify(String(place.placeId ?? place.fid ?? `${lat.toFixed(4)}-${lng.toFixed(4)}`)) || 'place')
+      .slice(-12);
+  const base = `gmaps-${baseSlug}-${placeKey}`;
+  const slug =
+    previous?.slug ?? (seenSlugs.has(base) ? uniqueSlug(base, String(index), seenSlugs) : base);
+  seenSlugs.add(slug);
+
+  const photos = photoUrls(place);
 
   return {
-    name,
     slug,
-    description: place.description ?? null,
-    // `place.url` is the Google Maps listing, kept in metadata: writing it as
-    // the operator's website pointed every row at Maps itself.
-    website: place.website ?? null,
-    address: place.address ?? null,
-    location: geographyPoint(lng, lat),
-    country_code: normalizeCountryCode(place.countryCode) ?? null,
-    operator_type: operatorType(place),
-    metadata: {
-      source: 'apify_google_maps',
-      unclaimed: true,
-      google_maps_url: place.url,
-      category: place.categoryName,
-      address: place.address,
+    photos,
+    row: {
+      name,
+      slug,
+      description: place.description ?? null,
+      // `place.url` is the Google Maps listing, kept in metadata: writing it as
+      // the operator's website pointed every row at Maps itself.
+      website: place.website ?? null,
+      address: place.address ?? null,
+      location: geographyPoint(lng, lat),
+      country_code: normalizeCountryCode(place.countryCode) ?? null,
+      operator_type: operatorType(place),
+      metadata: {
+        source: 'apify_google_maps',
+        unclaimed: true,
+        google_maps_url: place.url,
+        google_place_id: place.placeId ?? place.fid ?? null,
+        category: place.categoryName,
+        address: place.address,
+        phone: place.phone ?? null,
+        opening_hours: place.openingHours ?? null,
+        rating: place.totalScore ?? null,
+        reviews_count: place.reviewsCount ?? null,
+        photos_count: photos.length,
+      },
     },
   };
 }
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Slug and claim state of the Google Maps operators already stored, so a
+ * re-run updates them (same slug) instead of inserting a duplicate. A claimed
+ * row is left alone: a scrape must never overwrite the owner's own profile.
+ */
+async function loadExistingGmaps(): Promise<Map<string, { slug: string; unclaimed: boolean }>> {
+  const out = new Map<string, { slug: string; unclaimed: boolean }>();
+  const supabase = getSupabase();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from('operators')
+      .select('slug,name,metadata')
+      .eq('metadata->>source', 'apify_google_maps')
+      .order('slug')
+      .range(from, from + 999);
+    if (error) {
+      logger.warn(`Could not read existing Google Maps operators: ${error.message}`);
+      break;
+    }
+    for (const row of (data ?? []) as Array<{
+      slug: string;
+      name: string;
+      metadata?: { unclaimed?: boolean };
+    }>) {
+      out.set(row.name.toLowerCase(), {
+        slug: row.slug,
+        unclaimed: row.metadata?.unclaimed !== false,
+      });
+    }
+    if ((data ?? []).length < 1000) break;
+  }
+  return out;
+}
+
+let bucketReady = false;
+
+/** Private bucket: the files are only served through signed URLs in the claim flow. */
+async function ensureBucket(): Promise<void> {
+  if (bucketReady || !SB || !KEY) return;
+  const r = await fetch(`${SB}/storage/v1/bucket`, {
+    method: 'POST',
+    headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      id: MEDIA_BUCKET,
+      name: MEDIA_BUCKET,
+      public: false,
+      file_size_limit: 8388608,
+      allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp'],
+    }),
+  });
+  if (!r.ok && r.status !== 400) {
+    logger.warn(`Could not create ${MEDIA_BUCKET} bucket: ${r.status}`);
+  }
+  bucketReady = true;
+}
+
+/**
+ * Google CDN links expire and are not ours to hotlink: download the file and
+ * put it in the private bucket. Returns the object path, or null when the
+ * mirror failed (the row keeps the source url for a retry).
+ */
+async function mirrorPhoto(
+  operatorId: string,
+  url: string,
+  position: number,
+): Promise<string | null> {
+  if (!SB || !KEY) return null;
+  try {
+    const img = await fetch(url, { headers: { 'User-Agent': UA } });
+    if (!img.ok) throw new Error(`download ${img.status}`);
+    const got = (img.headers.get('content-type') || '').split(';')[0];
+    const served = /^image\/(jpeg|png|webp)$/.test(got) ? got : 'image/jpeg';
+    const bytes = Buffer.from(await img.arrayBuffer());
+    if (bytes.length < 5000) throw new Error(`tiny ${bytes.length}b`);
+    const ext = served === 'image/png' ? 'png' : served === 'image/webp' ? 'webp' : 'jpg';
+    const tag = crypto.createHash('md5').update(url).digest('hex').slice(0, 8);
+    const objectPath = `${operatorId}/${String(position).padStart(2, '0')}-${tag}.${ext}`;
+    const up = await fetch(`${SB}/storage/v1/object/${MEDIA_BUCKET}/${objectPath}`, {
+      method: 'POST',
+      headers: {
+        apikey: KEY,
+        Authorization: `Bearer ${KEY}`,
+        'content-type': served,
+        'cache-control': '31536000',
+        'x-upsert': 'true',
+      },
+      body: bytes,
+    });
+    if (!up.ok) throw new Error(`upload ${up.status}`);
+    return objectPath;
+  } catch (e) {
+    logger.warn(
+      `Photo mirror failed (${operatorId}): ${e instanceof Error ? e.message : String(e)}`,
+    );
+    return null;
+  }
+}
+
+/** Photos go to operator_media (members-only via RLS), never to metadata. */
+async function storeMedia(photosBySlug: Map<string, string[]>): Promise<number> {
+  await ensureBucket();
+  if (photosBySlug.size === 0) return 0;
+  const rows = await selectInChunks<{ id: string; slug: string }>(
+    'operators',
+    'id,slug',
+    'slug',
+    [...photosBySlug.keys()],
+    100,
+  );
+  const idBySlug = new Map(rows.map((row) => [row.slug, row.id]));
+  const media: Array<Record<string, unknown>> = [];
+  for (const [slug, urls] of photosBySlug) {
+    const operatorId = idBySlug.get(slug);
+    if (!operatorId) continue;
+    for (let position = 0; position < urls.length; position += 1) {
+      const url = urls[position];
+      media.push({
+        operator_id: operatorId,
+        url,
+        path: await mirrorPhoto(operatorId, url, position),
+        source: 'apify_google_maps',
+        licence: 'google_maps',
+        position,
+      });
+    }
+  }
+  if (media.length === 0) return 0;
+  const result = await upsertBatch('operator_media', media, 'operator_id,url');
+  if (result.errors.length > 0) {
+    logger.warn(`operator_media: ${result.errors.length} row(s) skipped`, {
+      first: result.errors[0],
+    });
+  }
+  return result.upserted;
 }
 
 async function runSingleRegion(
@@ -245,21 +446,32 @@ async function runSingleRegion(
   if (!datasetId) { logger.warn(`Region "${label}" aborted before producing data`); return { processed: 0, upserted: 0, skipped: 0, errors: [] }; }
   const places = await fetchDatasetItems(datasetId);
   logger.info(`Region "${label}" returned ${places.length} places`);
+
+  const existing = await loadExistingGmaps();
   const seenSlugs = new Set<string>();
   const operatorRows: OperatorRow[] = [];
+  const photosBySlug = new Map<string, string[]>();
   let rejected = 0;
+  let claimed = 0;
   places.forEach((place, index) => {
     if (!isDiveRelated(place.categoryName)) { rejected++; return; }
-    const row = mapPlace(place, index, seenSlugs);
-    if (row) operatorRows.push(row);
+    const mapped = mapPlace(place, index, seenSlugs, existing);
+    if (!mapped) { claimed++; return; }
+    operatorRows.push(mapped.row);
+    if (mapped.photos.length > 0) photosBySlug.set(mapped.slug, mapped.photos);
   });
   if (rejected > 0) logger.info(`Region "${label}": ${rejected} places filtered out (not dive-related)`);
+  if (claimed > 0) logger.info(`Region "${label}": ${claimed} claimed operator(s) left untouched`);
+
   const result = await upsertBatch(
     'operators',
     operatorRows as unknown as Record<string, unknown>[],
     'slug',
   );
-  logger.info(`Region "${label}": ${result.upserted} upserted, ${result.skipped} skipped`);
+  const media = await storeMedia(photosBySlug);
+  logger.info(
+    `Region "${label}": ${result.upserted} upserted, ${result.skipped} skipped, ${media} photo(s) stored`,
+  );
   return { processed: places.length, upserted: result.upserted, skipped: result.skipped, errors: result.errors };
 }
 
