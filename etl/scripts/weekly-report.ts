@@ -11,9 +11,11 @@ async function count(
   const supabase = getSupabase();
   let query = supabase.from(table).select('*', { count: 'exact', head: true });
   for (const [column, op, value] of filters) {
+    // 'is'/'not' cover NULL; everything else (eq, gte, lte...) is the plain
+    // PostgREST operator, so gte is not silently read as equality.
     if (op === 'is') query = query.is(column, value);
     else if (op === 'not') query = query.not(column, 'is', value);
-    else query = query.eq(column, value);
+    else query = query.filter(column, op, value);
   }
   const { count: n, error } = await query;
   if (error) {
