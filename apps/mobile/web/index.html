@@ -58,18 +58,9 @@
 </head>
 <body>
   <div id="boot-splash" role="status" aria-label="Loading Benthyo">
-    <!-- The Benthyo mark, inlined so it inherits the brand colours and stays
-         crisp; the raster app icon showed the letter B during boot. -->
-    <div id="boot-mark">
-      <svg viewBox="0 0 48 48" width="48" height="48" fill="none" aria-hidden="true">
-        <g stroke="#0F2238" stroke-width="3.4" stroke-linecap="round">
-          <path d="M5 16 C14 16 17 21 24 21 C31 21 34 16 43 16" />
-          <path d="M5 26 C14 26 17 31 24 31 C31 31 34 26 43 26" />
-          <path d="M5 36 C14 36 17 41 24 41 C31 41 34 36 43 36" />
-        </g>
-        <circle cx="24" cy="31" r="4.4" fill="#FF7A55" />
-      </svg>
-    </div>
+    <!-- The app's own brand asset (pubspec assets are served under assets/);
+         the old splash showed the Flutter launcher icon. -->
+    <img src="assets/assets/brand/icon-1024.png" width="72" height="72" alt="" />
     <div class="progress-container">
       <div class="progress-bar"></div>
     </div>

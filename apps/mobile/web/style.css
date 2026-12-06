@@ -14,12 +14,7 @@ body {
   gap: 24px;
 }
 
-#boot-mark {
-  display: grid;
-  place-items: center;
-  width: 72px;
-  height: 72px;
-  background-color: #e8ede5;
+#boot-splash img {
   border-radius: 16px;
 }
 

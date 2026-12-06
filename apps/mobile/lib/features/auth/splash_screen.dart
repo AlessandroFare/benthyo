@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../core/models/user_profile.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/benthyo_mark.dart';
 import 'auth_providers.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -117,18 +116,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                 scale: _logoScale,
                 child: FadeTransition(
                   opacity: _logoFade,
-                  child: Container(
-                    width: 88,
-                    height: 88,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: scheme.onSurface,
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                    ),
-                    child: BenthyoMark(
-                      size: 56,
-                      color: scheme.surface,
-                      accent: scheme.tertiary,
+                  // The same brand asset the login and the app bar show.
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    child: Image.asset(
+                      'assets/brand/icon-1024.png',
+                      width: 88,
+                      height: 88,
+                      fit: BoxFit.cover,
                     ),
                   ),
                 ),
