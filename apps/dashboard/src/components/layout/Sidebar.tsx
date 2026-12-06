@@ -83,9 +83,9 @@ function SidebarBody({
     <>
       <div className="flex h-16 items-center justify-center gap-3 border-b border-sidebar-border px-3 xl:justify-start xl:px-5">
         <img
-          src="/logo-mark.svg"
+          src="/icon.png"
           alt="Benthyo"
-          className="h-8 w-8 shrink-0 border border-sidebar-border"
+          className="h-8 w-8 shrink-0 rounded-md border border-sidebar-border"
         />
         <div className={cn("min-w-0", labelClass)}>
           <p className="truncate font-display text-lg leading-none text-sidebar-foreground">

@@ -59,10 +59,10 @@ export function TopBar({ user, onOpenMobileNav }: TopBarProps) {
             <Menu className="h-5 w-5" strokeWidth={1.5} />
           </Button>
           <img
-            src="/logo-mark.svg"
+            src="/icon.png"
             alt=""
             aria-hidden="true"
-            className="h-7 w-7 shrink-0 border border-border sm:hidden"
+            className="h-7 w-7 shrink-0 rounded-md border border-border sm:hidden"
           />
           <div className="min-w-0">
             <p className="label-chart hidden text-muted-foreground sm:block">
