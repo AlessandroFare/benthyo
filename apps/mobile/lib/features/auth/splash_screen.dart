@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/models/user_profile.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/benthyo_mark.dart';
 import 'auth_providers.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -124,13 +125,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       color: scheme.onSurface,
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
-                    child: Text(
-                      'B',
-                      style: textTheme.displayLarge?.copyWith(
-                        color: scheme.surface,
-                        fontSize: 50,
-                        height: 1,
-                      ),
+                    child: BenthyoMark(
+                      size: 56,
+                      color: scheme.surface,
+                      accent: scheme.tertiary,
                     ),
                   ),
                 ),
