@@ -171,23 +171,17 @@ class _MedicalFormScreenState extends ConsumerState<MedicalFormScreen> {
                     16,
                   ),
                   children: [
-                    Row(
-                      children: [
-                        AppIconButton(
-                          icon: Icons.arrow_back,
-                          tooltip: 'Back',
-                          onTap: () => Navigator.pop(context),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Kicker(
-                            'Medical statement · RSTC',
-                            color: kickerOn(context),
-                          ),
-                        ),
-                      ],
+                    AppIconButton(
+                      icon: Icons.arrow_back,
+                      tooltip: 'Back',
+                      onTap: () => Navigator.pop(context),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 14),
+                    Kicker(
+                      'Medical statement · RSTC',
+                      color: kickerOn(context),
+                    ),
+                    const SizedBox(height: 8),
                     Text(
                       template['title'] as String? ?? 'Medical statement',
                       style: TextStyle(

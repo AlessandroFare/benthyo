@@ -54,19 +54,14 @@ class BadgeDetailScreen extends ConsumerWidget {
               BottomPadding.of(context, minimum: AppSpacing.xl),
             ),
             children: [
-              Row(
-                children: [
-                  AppIconButton(
-                    icon: Icons.arrow_back,
-                    tooltip: 'Back',
-                    onTap: () => context.canPop()
-                        ? context.pop()
-                        : context.go('/profile'),
-                  ),
-                  const SizedBox(width: 12),
-                  Kicker('Badge', color: kickerOn(context)),
-                ],
+              AppIconButton(
+                icon: Icons.arrow_back,
+                tooltip: 'Back',
+                onTap: () =>
+                    context.canPop() ? context.pop() : context.go('/profile'),
               ),
+              const SizedBox(height: 14),
+              Kicker('Badge', color: kickerOn(context)),
               const SizedBox(height: 28),
               Center(
                 child: CircularPercentIndicator(

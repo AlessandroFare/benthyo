@@ -934,54 +934,40 @@ class PageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The one header pattern: action row on top (back left, actions right),
+    // then kicker over the title below it. Every inner page uses this, so
+    // navigation reads the same everywhere; photo heroes keep their own
+    // overlay buttons (site/species/dive detail), tab roots keep theirs.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            if (onBack != null) ...[
-              AppIconButton(icon: Icons.arrow_back, onTap: onBack),
-              const SizedBox(width: 12),
+        if (onBack != null || actions.isNotEmpty)
+          Row(
+            children: [
+              if (onBack != null)
+                AppIconButton(icon: Icons.arrow_back, onTap: onBack),
+              const Spacer(),
+              for (var i = 0; i < actions.length; i++) ...[
+                if (i > 0) const SizedBox(width: 10),
+                actions[i],
+              ],
             ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Kicker(kicker, color: kickerOn(context)),
-                  const SizedBox(height: 7),
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontFamily: 'Barlow Condensed',
-                      fontSize: titleSize,
-                      fontWeight: FontWeight.w700,
-                      height: 1.02,
-                      letterSpacing: -0.4,
-                      color: inkOn(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (actions.isNotEmpty) ...[
-              const SizedBox(width: 12),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < actions.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 10),
-                    actions[i],
-                  ],
-                ],
-              ),
-            ],
-          ],
+          ),
+        if (onBack != null || actions.isNotEmpty) const SizedBox(height: 14),
+        Kicker(kicker, color: kickerOn(context)),
+        const SizedBox(height: 7),
+        Text(
+          title,
+          style: TextStyle(
+            fontFamily: 'Barlow Condensed',
+            fontSize: titleSize,
+            fontWeight: FontWeight.w700,
+            height: 1.02,
+            letterSpacing: -0.4,
+            color: inkOn(context),
+          ),
         ),
-        // Below the row, full width: beside the back button it wrapped into
-        // the button's shadow and read as clipped.
         if (subtitle != null) ...[
           const SizedBox(height: 8),
           Text(

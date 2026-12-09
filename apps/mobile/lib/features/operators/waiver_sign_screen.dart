@@ -46,8 +46,8 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
         final body = jsonDecode(res.body) as Map<String, dynamic>;
         final data = (body['data'] as Map<String, dynamic>?) ?? body;
         setState(() {
-          _operator = (data['operator'] as Map<String, dynamic>?) ;
-          _waiver = (data['waiver'] as Map<String, dynamic>?) ;
+          _operator = (data['operator'] as Map<String, dynamic>?);
+          _waiver = (data['waiver'] as Map<String, dynamic>?);
         });
       }
     } catch (e) {
@@ -59,7 +59,8 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
 
   Future<void> _sign() async {
     final waiverId = _waiver?['id'] as String?;
-    final token = ref.read(supabaseClientProvider).auth.currentSession?.accessToken;
+    final token =
+        ref.read(supabaseClientProvider).auth.currentSession?.accessToken;
     if (waiverId == null || token == null) {
       setState(() => _error = 'Sign in to complete the waiver');
       return;
@@ -127,21 +128,17 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
                           16,
                         ),
                         children: [
-                          Row(
-                            children: [
-                              AppIconButton(
-                                icon: Icons.arrow_back,
-                                tooltip: 'Back',
-                                onTap: () => Navigator.pop(context),
-                              ),
-                              const SizedBox(width: 12),
-                              Kicker(
-                                'Digital waiver',
-                                color: kickerOn(context),
-                              ),
-                            ],
+                          AppIconButton(
+                            icon: Icons.arrow_back,
+                            tooltip: 'Back',
+                            onTap: () => Navigator.pop(context),
                           ),
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 14),
+                          Kicker(
+                            'Digital waiver',
+                            color: kickerOn(context),
+                          ),
+                          const SizedBox(height: 8),
                           Text(
                             _waiver!['title'] as String? ?? 'Liability waiver',
                             style: TextStyle(

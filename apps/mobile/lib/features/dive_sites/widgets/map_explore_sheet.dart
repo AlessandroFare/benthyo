@@ -55,21 +55,26 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
   double? _height;
   bool _dragging = false;
 
-  /// The "you can lift me" nudge runs at most once, for two small lifts.
-  bool _nudged = false;
-  bool _nudging = false;
-
   double _bottom(BuildContext context) => MediaQuery.paddingOf(context).bottom;
-  double _peek(BuildContext context) => 92 + _bottom(context);
-  double _half(BuildContext context) => 188 + _bottom(context);
+
+  /// Collapsed: handle + hint row only — no tab buttons, no cards. The hint
+  /// ("Nearby sites · pull up") disappears as soon as the sheet starts to
+  /// rise; it replaces the old invisible nudge. The peek height includes
+  /// the floating tab bar's clearance: at 60pt total the bar would cover
+  /// the handle and the sheet could not be grabbed at all.
+  static const _navClearance = 92.0;
+  double _peek(BuildContext context) => 60 + _navClearance + _bottom(context);
+  double _half(BuildContext context) => 188 + _navClearance + _bottom(context);
   double _full(BuildContext context) => MediaQuery.sizeOf(context).height * 0.6;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Report the real height once: the constant was only an estimate.
+    // Starts collapsed: the chart owns the first frame, the sheet is one
+    // pull away (hint row says so).
     if (_height == null) {
-      _height = _half(context);
+      _height = _peek(context);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) widget.onHeightChanged(_height!);
       });
@@ -110,25 +115,6 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
     }
     setState(() => _dragging = false);
     _setHeight(best);
-    if (best == _peek(context)) _nudge();
-  }
-
-  /// Two small lifts while collapsed, so the sheet says it can be raised
-  /// without a word. Stops for good after one run.
-  Future<void> _nudge() async {
-    if (_nudged || _nudging) return;
-    if (MediaQuery.disableAnimationsOf(context)) return;
-    _nudging = true;
-    for (var i = 0; i < 2 && mounted; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 420));
-      if (!mounted) return;
-      _setHeight(_peek(context) + 24, report: false);
-      await Future<void>.delayed(const Duration(milliseconds: 360));
-      if (!mounted) return;
-      _setHeight(_peek(context), report: false);
-    }
-    _nudging = false;
-    _nudged = true;
   }
 
   void _switchTab(int index) {
@@ -218,7 +204,9 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => _setHeight(
-                  height > _half(context) ? _half(context) : _full(context),
+                  height <= _peek(context) + 18
+                      ? _half(context)
+                      : _peek(context),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.only(top: 8, bottom: 6),
@@ -232,17 +220,45 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Row(
-                  children: [
-                    _TabSwitch(tab: _tab, onChanged: _switchTab),
-                    const Spacer(),
-                    _BrowsePill(onTap: widget.onBrowse),
-                  ],
+              // Collapsed shows only the hint; any lift swaps it for the tab
+              // buttons, so the affordance never lingers once discovered.
+              if (height > _peek(context) + 18) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: Row(
+                    children: [
+                      _TabSwitch(tab: _tab, onChanged: _switchTab),
+                      const Spacer(),
+                      _BrowsePill(onTap: widget.onBrowse),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
+                const SizedBox(height: 10),
+              ] else
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.keyboard_arrow_up,
+                        size: 16,
+                        color: ink3On(context),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'NEARBY SITES · PULL UP',
+                        style: TextStyle(
+                          fontFamily: monoFont,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.8,
+                          color: ink3On(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               Expanded(
                 child: height < _half(context) - 40
                     // Collapsed: the cards would overflow a peek-high body.

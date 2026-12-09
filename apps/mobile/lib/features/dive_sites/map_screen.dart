@@ -885,6 +885,11 @@ class _MapScreenState extends ConsumerState<MapScreen>
 
     return Scaffold(
       backgroundColor: AppColors.backgroundDark,
+      // The body runs under the floating tab bar: the explore sheet and the
+      // chart reach the screen edge, and the pill floats over them. Without
+      // this the scaffold's dark ground showed as a black band between the
+      // sheet and the bar.
+      extendBody: true,
       body: Stack(
         children: [
           // ── Map ──────────────────────────────────────────────────────────

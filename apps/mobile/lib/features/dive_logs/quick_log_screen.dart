@@ -168,20 +168,16 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
               ),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
-                Row(
-                  children: [
-                    AppIconButton(
-                      icon: Icons.arrow_back,
-                      tooltip: 'Back',
-                      onTap: () => context.canPop()
-                          ? context.pop()
-                          : context.go('/dive-logs'),
-                    ),
-                    const SizedBox(width: 12),
-                    Kicker('Quick log', color: kickerOn(context)),
-                  ],
+                AppIconButton(
+                  icon: Icons.arrow_back,
+                  tooltip: 'Back',
+                  onTap: () => context.canPop()
+                      ? context.pop()
+                      : context.go('/dive-logs'),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
+                Kicker('Quick log', color: kickerOn(context)),
+                const SizedBox(height: 8),
                 Text(
                   'Log a dive in seconds',
                   style: TextStyle(

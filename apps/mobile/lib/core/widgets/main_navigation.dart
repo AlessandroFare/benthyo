@@ -369,6 +369,13 @@ class _NavTrackState extends State<_NavTrack>
   // than the native trailing settle so the bar never lags a tap.
   static const _travel = Duration(milliseconds: 480);
 
+  /// The tab the previous bar instance ended on. Each tab screen builds its
+  /// own bar, so without this the pill would snap on every route change
+  /// instead of flowing across pages; the new instance starts its flight
+  /// from here.
+  static int? _lastIndex;
+  static int _lastCount = -1;
+
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: _travel,
@@ -383,7 +390,29 @@ class _NavTrackState extends State<_NavTrack>
   @override
   void initState() {
     super.initState();
-    _from = _to = widget.currentIndex;
+    final index = widget.currentIndex;
+    final previous = _lastIndex;
+    if (previous != null &&
+        _lastCount == widget.tabs.length &&
+        previous != index &&
+        previous >= 0 &&
+        previous < widget.tabs.length &&
+        index >= 0 &&
+        index < widget.tabs.length) {
+      _from = previous;
+      _to = index;
+      _controller.value = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_reduce) _controller.forward();
+      });
+    } else {
+      _from = _to = index;
+      _controller.value = 1;
+    }
+    if (index >= 0) {
+      _lastIndex = index;
+      _lastCount = widget.tabs.length;
+    }
   }
 
   @override
@@ -399,11 +428,17 @@ class _NavTrackState extends State<_NavTrack>
       // Sign-in/out swaps 5 tabs for 3: snap instead of sliding to a gone cell.
       _from = _to = widget.currentIndex;
       _controller.value = 1;
+      _lastIndex = widget.currentIndex >= 0 ? widget.currentIndex : _lastIndex;
+      _lastCount = widget.tabs.length;
       return;
     }
     if (widget.currentIndex == oldWidget.currentIndex) return;
     _from = _to;
     _to = widget.currentIndex;
+    if (widget.currentIndex >= 0) {
+      _lastIndex = widget.currentIndex;
+      _lastCount = widget.tabs.length;
+    }
     if (_reduce || _from < 0 || _to < 0) {
       _controller.value = 1;
     } else {
@@ -540,7 +575,8 @@ class _NavTrackState extends State<_NavTrack>
 
     return _horizontal
         ? Rect.fromLTRB(s, to.top + thin, math.max(e, s + 20), to.bottom - thin)
-        : Rect.fromLTRB(to.left + thin, s, to.right - thin, math.max(e, s + 20));
+        : Rect.fromLTRB(
+            to.left + thin, s, to.right - thin, math.max(e, s + 20));
   }
 }
 
@@ -606,9 +642,8 @@ class _NavItem extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     // In dark, deep2 is unreadable on the abyss glass; data is the teal that
     // survives there. In light, the mockup's ink teal.
-    final color = selected
-        ? (dark ? AppColors.data : AppColors.deep2)
-        : ink3On(context);
+    final color =
+        selected ? (dark ? AppColors.data : AppColors.deep2) : ink3On(context);
     final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final motion = reduce ? Duration.zero : const Duration(milliseconds: 220);
 
