@@ -32,10 +32,16 @@ class AppScaffold extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     // On the inner display the tabs become a rail beside the system column,
     // never a bar stretched across the bottom of a 951pt screen.
-    final rail = bottomNavigationBar != null && MainNavigationBar.useRail(context);
+    final rail =
+        bottomNavigationBar != null && MainNavigationBar.useRail(context);
 
     final scaffold = Scaffold(
       backgroundColor: backgroundColor,
+      // The tab bar floats. Without extendBody the body stops at the bar's
+      // top and the strip behind it paints the bare Scaffold ground, which
+      // reads as a band separating the bar from the page. With it the page
+      // runs under the glass; tab lists keep their own bottom padding.
+      extendBody: bottomNavigationBar != null && !rail,
       appBar: title == null
           ? null
           : AppBar(

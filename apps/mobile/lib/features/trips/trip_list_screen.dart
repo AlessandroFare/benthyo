@@ -156,8 +156,9 @@ class TripListScreen extends ConsumerWidget {
                   ).enter(context, order: index);
                 },
               ),
+              // Clears the floating tab bar, now that the body runs under it.
               const SliverToBoxAdapter(
-                child: SizedBox(height: AppSpacing.lg),
+                child: SizedBox(height: 116),
               ),
             ],
           ],

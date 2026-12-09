@@ -160,7 +160,7 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
               final lines = _linesByDay(items);
               return RefreshIndicator(
                 onRefresh: () async {
-                  HapticFeedback.selectionClick();
+                  await HapticFeedback.selectionClick();
                   if (searching) {
                     ref.invalidate(sightingsSearchProvider(_query));
                     return;
@@ -194,11 +194,12 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
                   child: ListView.builder(
                     controller: TabScrollRegistry.controllerFor('/species'),
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(
+                    padding: EdgeInsets.fromLTRB(
                       AppSpacing.md,
                       0,
                       AppSpacing.md,
-                      AppSpacing.xl * 2,
+                      // Clears the floating tab bar when embedded in Sea life.
+                      widget.embedded ? 104 : AppSpacing.xl * 2,
                     ),
                     itemCount: lines.length,
                     itemBuilder: (context, index) {

@@ -55,18 +55,20 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
   double? _height;
   bool _dragging = false;
 
+  /// The map Scaffold uses `extendBody`, so its body MediaQuery already
+  /// carries the floating tab bar's footprint (70 pill + 16 padding, plus
+  /// the system inset) as `padding.bottom`. Do not add it again: summing it
+  /// twice left an 86pt white void between the hint and the bar.
   double _bottom(BuildContext context) => MediaQuery.paddingOf(context).bottom;
 
   /// Collapsed: handle + hint row only — no tab buttons, no cards. The hint
   /// ("Nearby sites · pull up") disappears as soon as the sheet starts to
-  /// rise; it replaces the old invisible nudge. The peek height is exactly
-  /// the exposed content (handle + hint, ~36pt) plus the floating tab
-  /// bar's footprint (70 pill + 16 bottom padding): any taller leaves a
-  /// blank white void between the hint and the bar, any shorter hides the
-  /// handle under the bar where it cannot be grabbed.
-  static const _navClearance = 86.0;
-  double _peek(BuildContext context) => 36 + _navClearance + _bottom(context);
-  double _half(BuildContext context) => 188 + _navClearance + _bottom(context);
+  /// rise; it replaces the old invisible nudge. The peek is exactly the
+  /// exposed content (handle + hint, 34pt) plus the tab bar footprint, so
+  /// the hint sits 2pt above the bar. Any shorter hides the handle under
+  /// the bar where it cannot be grabbed.
+  double _peek(BuildContext context) => 34 + _bottom(context);
+  double _half(BuildContext context) => 188 + _bottom(context);
   double _full(BuildContext context) => MediaQuery.sizeOf(context).height * 0.6;
 
   @override

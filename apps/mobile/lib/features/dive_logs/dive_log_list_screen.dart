@@ -163,8 +163,9 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
             const SliverToBoxAdapter(child: SurfaceIntervalBanner()),
             const SliverToBoxAdapter(child: ConservationAlertsSection()),
             ..._contentSlivers(logsAsync, logs, siteNames, units, languageCode),
+            // Clears the floating tab bar, now that the body runs under it.
             const SliverToBoxAdapter(
-              child: SizedBox(height: AppSpacing.lg),
+              child: SizedBox(height: 116),
             ),
           ],
         ),
