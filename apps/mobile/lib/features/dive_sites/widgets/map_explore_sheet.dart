@@ -60,10 +60,12 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
   /// Collapsed: handle + hint row only — no tab buttons, no cards. The hint
   /// ("Nearby sites · pull up") disappears as soon as the sheet starts to
   /// rise; it replaces the old invisible nudge. The peek height includes
-  /// the floating tab bar's clearance: at 60pt total the bar would cover
-  /// the handle and the sheet could not be grabbed at all.
-  static const _navClearance = 92.0;
-  double _peek(BuildContext context) => 60 + _navClearance + _bottom(context);
+  /// the floating tab bar's footprint (70 pill + 16 bottom padding): at
+  /// 60pt of content the bar would cover the handle and the sheet could
+  /// not be grabbed, and any taller leaves a blank white void between the
+  /// hint and the bar. Content here is exactly handle + hint (~46pt).
+  static const _navClearance = 86.0;
+  double _peek(BuildContext context) => 46 + _navClearance + _bottom(context);
   double _half(BuildContext context) => 188 + _navClearance + _bottom(context);
   double _full(BuildContext context) => MediaQuery.sizeOf(context).height * 0.6;
 
@@ -209,7 +211,7 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
                       : _peek(context),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 8, bottom: 6),
+                  padding: const EdgeInsets.only(top: 6, bottom: 4),
                   child: Container(
                     width: 38,
                     height: 4,
@@ -236,7 +238,7 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
                 const SizedBox(height: 10),
               ] else
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
