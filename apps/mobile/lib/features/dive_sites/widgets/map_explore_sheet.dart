@@ -59,13 +59,13 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
 
   /// Collapsed: handle + hint row only — no tab buttons, no cards. The hint
   /// ("Nearby sites · pull up") disappears as soon as the sheet starts to
-  /// rise; it replaces the old invisible nudge. The peek height includes
-  /// the floating tab bar's footprint (70 pill + 16 bottom padding): at
-  /// 60pt of content the bar would cover the handle and the sheet could
-  /// not be grabbed, and any taller leaves a blank white void between the
-  /// hint and the bar. Content here is exactly handle + hint (~46pt).
+  /// rise; it replaces the old invisible nudge. The peek height is exactly
+  /// the exposed content (handle + hint, ~36pt) plus the floating tab
+  /// bar's footprint (70 pill + 16 bottom padding): any taller leaves a
+  /// blank white void between the hint and the bar, any shorter hides the
+  /// handle under the bar where it cannot be grabbed.
   static const _navClearance = 86.0;
-  double _peek(BuildContext context) => 46 + _navClearance + _bottom(context);
+  double _peek(BuildContext context) => 36 + _navClearance + _bottom(context);
   double _half(BuildContext context) => 188 + _navClearance + _bottom(context);
   double _full(BuildContext context) => MediaQuery.sizeOf(context).height * 0.6;
 
