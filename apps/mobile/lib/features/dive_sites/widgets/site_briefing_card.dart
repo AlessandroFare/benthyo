@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../dive_sites_providers.dart';
 
 /// The briefing a centre writes for a site: how to get in, how to get out,
@@ -17,25 +18,13 @@ class SiteBriefingCard extends ConsumerWidget {
     final briefing = ref.watch(siteBriefingProvider(siteId)).valueOrNull;
     if (briefing == null || !briefing.hasText) return const SizedBox.shrink();
 
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'BRIEFING',
-          style: textTheme.labelMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
-            letterSpacing: 1.2,
-          ),
-        ),
+        const Kicker('Briefing'),
         const SizedBox(height: 8),
-        Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: scheme.outline),
-          ),
+        AppCard(
+          padding: EdgeInsets.zero,
           child: Column(
             children: [
               if (briefing.entryNotes?.isNotEmpty ?? false)

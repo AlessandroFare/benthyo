@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../../../core/config/api_config.dart';
 import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../../../core/widgets/async_value_widget.dart';
 
 final conservationAlertsProvider =
@@ -46,22 +47,19 @@ class ConservationAlertsSection extends ConsumerWidget {
       isEmpty: (items) => items.isEmpty,
       empty: const SizedBox.shrink(),
       data: (alerts) {
-        final scheme = Theme.of(context).colorScheme;
-        final textTheme = Theme.of(context).textTheme;
-
-        return Container(
-          margin: const EdgeInsets.symmetric(
+        return Padding(
+          padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm,
           ),
-          decoration: BoxDecoration(
-            color: scheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(color: scheme.outline),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+          child: AppCard(
+            // A fixed pale amber in both themes, so the text inside is fixed
+            // dark ink: the scheme's inks turn light in dark mode.
+            color: AppColors.warnBg,
+            padding: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.md,
@@ -71,24 +69,30 @@ class ConservationAlertsSection extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.warning_amber_outlined,
                       size: 16,
-                      color: scheme.onSecondaryContainer,
+                      color: AppColors.warn,
                     ),
                     const SizedBox(width: AppSpacing.sm),
-                    Text(
+                    const Text(
                       'CONSERVATION ALERTS',
-                      style: textTheme.labelSmall?.copyWith(
-                        color: scheme.onSecondaryContainer,
+                      style: TextStyle(
+                        fontFamily: 'Barlow',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
                         letterSpacing: 0.8,
+                        color: AppColors.warn,
                       ),
                     ),
                   ],
                 ),
               ),
               for (final a in alerts.take(3)) ...[
-                Divider(height: 1, color: scheme.outline),
+                Divider(
+                  height: 1,
+                  color: AppColors.warn.withValues(alpha: 0.18),
+                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.md,
@@ -101,7 +105,12 @@ class ConservationAlertsSection extends ConsumerWidget {
                         a['common_name'] as String? ??
                             a['scientific_name'] as String? ??
                             'Species',
-                        style: textTheme.titleSmall,
+                        style: const TextStyle(
+                          fontFamily: 'Barlow',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -115,9 +124,10 @@ class ConservationAlertsSection extends ConsumerWidget {
                           else
                             'Nearby',
                         ].join(' · '),
-                        style: textTheme.labelSmall?.copyWith(
-                          color: scheme.onSecondaryContainer
-                              .withValues(alpha: 0.75),
+                        style: TextStyle(
+                          fontFamily: 'Barlow',
+                          fontSize: 12,
+                          color: AppColors.warn.withValues(alpha: 0.85),
                         ),
                       ),
                     ],
@@ -125,6 +135,7 @@ class ConservationAlertsSection extends ConsumerWidget {
                 ),
               ],
             ],
+          ),
           ),
         );
       },

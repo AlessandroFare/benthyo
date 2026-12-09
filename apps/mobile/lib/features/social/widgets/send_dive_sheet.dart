@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -106,7 +107,7 @@ class _SendDiveSheet extends ConsumerWidget {
                       leading: CircleAvatar(
                         backgroundColor: insetOn(context),
                         foregroundImage: thread.avatarUrl != null
-                            ? NetworkImage(thread.avatarUrl!)
+                            ? CachedNetworkImageProvider(thread.avatarUrl!)
                             : null,
                         child: Text(
                           thread.title.substring(0, 1).toUpperCase(),

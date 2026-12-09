@@ -1,26 +1,29 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/config/api_config.dart';
+import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/models/citizen_science_impact.dart';
 import '../../core/models/dive_log.dart';
 import '../../core/models/enums.dart';
+import '../../core/models/life_list.dart';
 import '../../core/models/user_profile.dart';
 import '../../core/settings/units.dart';
 import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_dialog.dart';
-import '../../core/utils/string_x.dart';
 import '../../core/widgets/edge_fade.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
-import '../../core/widgets/count_up.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/icon_chip.dart';
 import '../../core/widgets/main_navigation.dart';
+import '../../core/widgets/ui_kit.dart';
+import '../../core/widgets/wave_header.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../auth/auth_providers.dart';
 import '../dive_logs/dive_logs_providers.dart';
@@ -30,7 +33,7 @@ import '../sightings/sightings_providers.dart';
 import '../social/widgets/profile_qr_sheet.dart';
 import 'profile_providers.dart';
 
-// ─── Derived stats provider ───────────────────────────────────────────────────
+// --- Derived stats provider ---------------------------------------------------
 
 /// Computes quick stats from the user's dive log list: max depth, total
 /// bottom time (minutes), and the current consecutive-day dive streak.
@@ -112,7 +115,7 @@ class _DiveStats {
   final List<DiveLog> recentLogs;
 }
 
-// ─── Screen ───────────────────────────────────────────────────────────────────
+// --- Screen -------------------------------------------------------------------
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -127,24 +130,12 @@ class ProfileScreen extends ConsumerWidget {
     final units = ref.watch(unitsProvider);
 
     return AppScaffold(
-      title: 'Profile',
       scrollController: TabScrollRegistry.controllerFor('/profile'),
       showBack: false,
       bottomNavigationBar: const MainNavigationBar(currentRoute: '/profile'),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.qr_code_2),
-          tooltip: 'My diver card',
-          onPressed: () => showProfileQrSheet(context, ref),
-        ),
-        IconButton(
-          tooltip: 'Settings',
-          icon: const Icon(Icons.settings_outlined),
-          onPressed: () => context.push('/settings'),
-        ),
-      ],
       body: AsyncValueWidget(
         value: profileAsync,
+        onRetry: () => ref.invalidate(userProfileProvider),
         data: (profile) {
           if (profile == null) {
             return const EmptyState(
@@ -157,6 +148,9 @@ class ProfileScreen extends ConsumerWidget {
           final speciesCount =
               lifeListAsync.whenOrNull(data: (ll) => ll.length) ?? 0;
           final stats = statsAsync.whenOrNull(data: (s) => s);
+          final logs = stats?.recentLogs ?? const <DiveLog>[];
+          final lifeList = lifeListAsync.whenOrNull(data: (ll) => ll) ??
+              const <UserLifeListEntry>[];
 
           return ListView(
             controller: TabScrollRegistry.controllerFor('/profile'),
@@ -167,8 +161,9 @@ class ProfileScreen extends ConsumerWidget {
               _ProfileHeader(
                 profile: profile,
                 streakDays: stats?.streakDays ?? 0,
+                onQr: () => showProfileQrSheet(context, ref),
               ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.md),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 child: _StatsGrid(
@@ -177,6 +172,11 @@ class ProfileScreen extends ConsumerWidget {
                   maxDepthM: stats?.maxDepthM ?? 0,
                   units: units,
                   totalHours: ((stats?.totalMinutes ?? 0) / 60).floorToDouble(),
+                  diveDepths: _diveSeries(logs, (l) => l.maxDepthM),
+                  diveMinutes:
+                      _diveSeries(logs, (l) => l.durationMin.toDouble()),
+                  diveCounts: _countSeries(logs.length),
+                  speciesSeen: _speciesSeries(lifeList),
                 ),
               ),
               if (stats != null && stats.recentLogs.isNotEmpty) ...[
@@ -191,16 +191,16 @@ class ProfileScreen extends ConsumerWidget {
                   height: 112,
                   child: EdgeFade(
                     child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
+                      itemCount: stats.recentLogs.length,
+                      separatorBuilder: (_, __) =>
+                          const SizedBox(width: AppSpacing.sm),
+                      itemBuilder: (ctx, i) => _RecentDiveCard(
+                          log: stats.recentLogs[i], units: units),
                     ),
-                    itemCount: stats.recentLogs.length,
-                    separatorBuilder: (_, __) =>
-                        const SizedBox(width: AppSpacing.sm),
-                    itemBuilder: (ctx, i) =>
-                        _RecentDiveCard(log: stats.recentLogs[i], units: units),
-                  ),
                   ),
                 ),
               ],
@@ -291,6 +291,7 @@ class ProfileScreen extends ConsumerWidget {
               const SectionHeader(title: 'Badges'),
               AsyncValueWidget(
                 value: badgesAsync,
+                onRetry: () => ref.invalidate(userBadgesProvider),
                 isEmpty: (badges) => badges.isEmpty,
                 empty: const Padding(
                   padding: EdgeInsets.symmetric(
@@ -399,190 +400,231 @@ IconData _tierIcon(int tier) {
   };
 }
 
-// ─── Profile header ───────────────────────────────────────────────────────────
+// --- Profile header -----------------------------------------------------------
+
+List<double> _diveSeries(
+  List<DiveLog> logs,
+  double Function(DiveLog) value,
+) {
+  if (logs.length < 2) return const [];
+  final sorted = [...logs]..sort((a, b) => a.diveDate.compareTo(b.diveDate));
+  return [for (final log in sorted) value(log)];
+}
+
+/// Cumulative dive count: the line the logbook draws as it fills.
+List<double> _countSeries(int count) =>
+    count < 2 ? const [] : [for (var i = 1; i <= count; i++) i.toDouble()];
+
+/// New species per calendar month. One month is a dot, not a trend.
+List<double> _speciesSeries(List<UserLifeListEntry> entries) {
+  if (entries.length < 2) return const [];
+  final byMonth = <int, int>{};
+  for (final entry in entries) {
+    final key = entry.firstSeenAt.year * 12 + entry.firstSeenAt.month;
+    byMonth[key] = (byMonth[key] ?? 0) + 1;
+  }
+  if (byMonth.length < 2) return const [];
+  final keys = byMonth.keys.toList()..sort();
+  return [for (final key in keys) byMonth[key]!.toDouble()];
+}
+
+// --- Profile header -----------------------------------------------------------
 
 class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({required this.profile, required this.streakDays});
+  const _ProfileHeader({
+    required this.profile,
+    required this.streakDays,
+    required this.onQr,
+  });
 
   final UserProfile profile;
   final int streakDays;
+  final VoidCallback onQr;
+
+  /// The avatar plate when there is no (working) photo: initials on navy.
+  Widget _initialsPlate(String initials, TextTheme text) {
+    return ColoredBox(
+      color: AppColors.navy,
+      child: Center(
+        child: Text(
+          initials,
+          style: text.displayMedium?.copyWith(
+            color: Colors.white,
+            fontSize: 34,
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final headerButtonStyle = OutlinedButton.styleFrom(
-      foregroundColor: AppColors.chartInk,
-      side: const BorderSide(color: AppColors.chartRule),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      textStyle: textTheme.labelLarge?.copyWith(fontSize: 15),
-    );
+    final text = Theme.of(context).textTheme;
+    final topInset = MediaQuery.paddingOf(context).top;
     final cert = profile.certificationLevel == CertLevel.none
-        ? 'NOT CERTIFIED'
-        : '${profile.certificationLevel.dbValue.toUpperCase()} · '
-            '${profile.certificationAgency.dbValue.toUpperCase()}';
-    // A diver is known by their name, not by their handle's first letter.
+        ? 'Not certified'
+        : '${profile.certificationLevel.label} · '
+            '${profile.certificationAgency.dbValue}';
     final nameParts = (profile.fullName ?? '').trim().split(RegExp(r'\s+'));
     final initials = nameParts.first.isEmpty
         ? profile.username[0].toUpperCase()
         : nameParts.take(2).map((p) => p[0]).join().toUpperCase();
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-        0,
-      ),
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.chartPanel,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.data.withValues(alpha: 0.16)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: Container(
-                  width: 64,
-                  height: 64,
-                  color: AppColors.chartInset,
-                  child: profile.avatarUrl != null
-                      ? Image(
-                          image: CachedNetworkImageProvider(
-                            profile.avatarUrl!,
-                          ),
-                          width: 64,
-                          height: 64,
-                          fit: BoxFit.cover,
-                        )
-                      : Center(
-                          child: Text(
-                            initials,
-                            style: textTheme.headlineLarge?.copyWith(
-                              color: AppColors.chartInk,
-                            ),
-                          ),
-                        ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    Widget circleButton(IconData icon, String tooltip, VoidCallback onTap) {
+      return AppIconButton(
+        icon: icon,
+        tooltip: tooltip,
+        onTap: onTap,
+        dark: true,
+      );
+    }
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: WaveHeader(
+        deep: true,
+        padding: EdgeInsets.fromLTRB(20, topInset + 8, 20, 64),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Column(
+              children: [
+                Row(
                   children: [
-                    Text(
-                      'DIVER',
-                      style: textTheme.labelSmall?.copyWith(
-                        color: AppColors.data,
-                        letterSpacing: 1.4,
-                      ),
+                    circleButton(Icons.qr_code_2, 'My diver card', onQr),
+                    const Spacer(),
+                    circleButton(
+                      Icons.settings_outlined,
+                      'Settings',
+                      () => context.push('/settings'),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      profile.fullName ?? profile.username,
-                      style: textTheme.headlineLarge?.copyWith(
-                        color: AppColors.chartInk,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.sun, width: 3),
+                  ),
+                  child: ClipOval(
+                    child: SizedBox(
+                      width: 84,
+                      height: 84,
+                      child: profile.avatarUrl != null
+                          ? CachedNetworkImage(
+                              imageUrl: profile.avatarUrl!,
+                              fit: BoxFit.cover,
+                              placeholder: (_, __) => _initialsPlate(
+                                initials,
+                                text,
+                              ),
+                              errorWidget: (_, __, ___) => _initialsPlate(
+                                initials,
+                                text,
+                              ),
+                            )
+                          : _initialsPlate(initials, text),
                     ),
-                    Text(
-                      '@${profile.username}',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: AppColors.chartInk2,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  profile.fullName ?? profile.username,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.displayMedium?.copyWith(
+                    color: Colors.white,
+                    fontSize: 34,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '@${profile.username}',
+                  style: text.bodySmall?.copyWith(color: AppColors.mint),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    _HeaderPill(label: cert),
+                    if (streakDays > 0)
+                      _HeaderPill(
+                        label: '$streakDays-day streak',
+                        color: AppColors.sun,
+                        ink: AppColors.mintInk,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () => context.push('/dive-logs/quick'),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Quick log'),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    OutlinedButton.icon(
+                      onPressed: () => context.push('/profile/edit'),
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: const Text('Edit profile'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.5),
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          if (profile.bio.isUsable) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              profile.bio!,
-              style: textTheme.bodySmall?.copyWith(
-                color: AppColors.chartInk2,
-                height: 1.4,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-          const SizedBox(height: AppSpacing.md),
-          Container(
-            padding: const EdgeInsets.only(top: AppSpacing.sm),
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: AppColors.chartRule)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    cert,
-                    style: textTheme.labelSmall?.copyWith(
-                      color: AppColors.chartInk2,
-                      letterSpacing: 1.2,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (streakDays > 0) ...[
-                  const SizedBox(width: AppSpacing.sm),
-                  Container(
-                    width: 6,
-                    height: 6,
-                    color: AppColors.signal,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '$streakDays-DAY STREAK',
-                    style: textTheme.labelSmall?.copyWith(
-                      color: AppColors.chartInk,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ],
               ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              SizedBox(
-                height: 44,
-                child: OutlinedButton.icon(
-                  onPressed: () => context.push('/dive-logs/quick'),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Quick log'),
-                  style: headerButtonStyle,
-                ),
+            // Nudi rides the crest: the wave band is painted after this, so its
+            // foot disappears behind the water line where the page begins.
+            Positioned(
+              right: -6,
+              bottom: -40,
+              child: IgnorePointer(
+                child: BenthyoMascot(mood: MascotMood.idle, width: 96),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              SizedBox(
-                height: 44,
-                child: OutlinedButton.icon(
-                  onPressed: () => context.push('/profile/edit'),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text('Edit profile'),
-                  style: headerButtonStyle,
-                ),
-              ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-// ─── 4-stat grid ─────────────────────────────────────────────────────────────
+class _HeaderPill extends StatelessWidget {
+  const _HeaderPill({required this.label, this.color, this.ink});
+
+  final String label;
+  final Color? color;
+  final Color? ink;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: color ?? AppColors.mint,
+        borderRadius: BorderRadius.circular(AppRadius.full),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: ink ?? AppColors.mintInk,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.3,
+            ),
+      ),
+    );
+  }
+}
 
 class _StatsGrid extends StatelessWidget {
   const _StatsGrid({
@@ -591,6 +633,10 @@ class _StatsGrid extends StatelessWidget {
     required this.maxDepthM,
     required this.units,
     required this.totalHours,
+    required this.diveDepths,
+    required this.diveMinutes,
+    required this.diveCounts,
+    required this.speciesSeen,
   });
 
   final int totalDives;
@@ -598,97 +644,244 @@ class _StatsGrid extends StatelessWidget {
   final double maxDepthM;
   final Units units;
   final double totalHours;
+  final List<double> diveDepths;
+  final List<double> diveMinutes;
+  final List<double> diveCounts;
+  final List<double> speciesSeen;
 
   @override
   Widget build(BuildContext context) {
-    final tiles = [
-      _StatTile(label: 'DIVES', value: totalDives),
-      _StatTile(label: 'SPECIES', value: speciesCount),
-      _StatTile(
-        label: 'MAX DEPTH',
-        value: units.displayDepth(maxDepthM),
-        suffix: ' ${units.depthUnit}',
-        depthM: maxDepthM,
+    final depthValue = units.displayDepth(maxDepthM).toString();
+    final hero = _StatCard(
+      label: 'Dives logged',
+      value: '$totalDives',
+      series: diveCounts,
+      hero: true,
+    );
+    final cards = [
+      _StatCard(label: 'Species', value: '$speciesCount', series: speciesSeen),
+      _StatCard(
+        label: 'Max depth',
+        value: '$depthValue ${units.depthUnit}',
+        series: diveDepths,
       ),
-      _StatTile(label: 'HOURS', value: totalHours.toInt()),
+      _StatCard(
+        label: 'Hours',
+        value: '${totalHours.toInt()}',
+        series: diveMinutes,
+      ),
     ];
 
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.md),
-      child: Row(
-        children: [
-          for (var i = 0; i < tiles.length; i++) ...[
-            Expanded(child: tiles[i]),
-            if (i < tiles.length - 1) const SizedBox(width: AppSpacing.sm),
+    return Column(
+      children: [
+        hero,
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            for (var i = 0; i < cards.length; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(child: cards[i]),
+            ],
           ],
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-class _StatTile extends StatelessWidget {
-  const _StatTile({
+class _StatCard extends StatelessWidget {
+  const _StatCard({
     required this.label,
     required this.value,
-    this.suffix = '',
-    this.depthM,
+    required this.series,
+    this.hero = false,
   });
 
   final String label;
-  final int value;
-  final String suffix;
+  final String value;
+  final List<double> series;
 
-  /// Only depth carries a bar: it is the one stat with an honest scale
-  /// (shared _DepthBar, 40 m = full). The others have no denominator.
-  final double? depthM;
+  /// The one gradient card of the page, carrying the headline number.
+  final bool hero;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final fg = hero ? Colors.white : inkOn(context);
+    final sub = hero ? AppColors.mint : ink2On(context);
+    final bars =
+        hero ? AppColors.mint : Theme.of(context).colorScheme.secondary;
+
     return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: AppSpacing.md,
-        horizontal: AppSpacing.xs,
-      ),
+      padding: EdgeInsets.fromLTRB(14, hero ? 16 : 12, 14, hero ? 14 : 12),
       decoration: BoxDecoration(
-        color: cardOn(context),
+        gradient: hero ? AppColors.deepCtaGradient : null,
+        color: hero ? null : cardOn(context),
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: ruleOn(context)),
+        border: hero ? null : Border.all(color: ruleOn(context)),
+        boxShadow: softShadow(context),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: CountUp(
-              value: value,
-              suffix: suffix,
-              style: text.displayMedium,
+      child: hero
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        value,
+                        maxLines: 1,
+                        style: text.headlineLarge?.copyWith(
+                          fontFamily: 'Barlow Condensed',
+                          fontSize: 44,
+                          fontWeight: FontWeight.w700,
+                          height: 0.95,
+                          color: fg,
+                        ),
+                      ),
+                    ),
+                    _SparkArea(values: series, color: bars),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodySmall?.copyWith(
+                    fontFamily: 'Barlow',
+                    fontSize: 12.5,
+                    letterSpacing: 0.2,
+                    color: sub,
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    style: text.headlineLarge?.copyWith(
+                      fontFamily: 'Barlow Condensed',
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      height: 1,
+                      color: fg,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodySmall?.copyWith(
+                    fontFamily: 'Barlow',
+                    fontSize: 12,
+                    color: sub,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _SparkArea(values: series, color: bars, width: double.infinity),
+              ],
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            maxLines: 1,
-            style: text.labelSmall?.copyWith(
-              color: ink3On(context),
-              letterSpacing: 0.8,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 6),
-          if (depthM != null)
-            _DepthBar(depthM: depthM!)
-          else
-            const SizedBox(height: 2),
-        ],
-      ),
     );
   }
 }
 
-// ─── Recent dive card (horizontal scroll) ────────────────────────────────────
+/// A smoothed area sparkline with an end dot: the shape of the recent series,
+/// not a row of anonymous sticks.
+class _SparkArea extends StatelessWidget {
+  const _SparkArea({
+    required this.values,
+    required this.color,
+    this.width = 74,
+  });
+
+  final List<double> values;
+  final Color color;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final tail = values.length > 8 ? values.sublist(values.length - 8) : values;
+    if (tail.isEmpty) return SizedBox(width: width, height: 26);
+    return SizedBox(
+      width: width,
+      height: 26,
+      child: CustomPaint(painter: _SparkAreaPainter(tail, color)),
+    );
+  }
+}
+
+class _SparkAreaPainter extends CustomPainter {
+  _SparkAreaPainter(this.values, this.color);
+
+  final List<double> values;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    var max = 0.0;
+    for (final v in values) {
+      if (v > max) max = v;
+    }
+    final scale = max <= 0 ? 1.0 : max;
+    final step = values.length <= 1 ? 0.0 : size.width / (values.length - 1);
+    final points = [
+      for (var i = 0; i < values.length; i++)
+        Offset(
+          i * step,
+          size.height - 3 - (size.height - 6) * (values[i] / scale),
+        ),
+    ];
+
+    final line = Path()..moveTo(points.first.dx, points.first.dy);
+    for (var i = 1; i < points.length; i++) {
+      final prev = points[i - 1];
+      final point = points[i];
+      final midX = (prev.dx + point.dx) / 2;
+      line.cubicTo(midX, prev.dy, midX, point.dy, point.dx, point.dy);
+    }
+
+    final fill = Path.from(line)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(
+      fill,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [color.withValues(alpha: 0.30), color.withValues(alpha: 0)],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawPath(
+      line,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawCircle(points.last, 2.4, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_SparkAreaPainter oldDelegate) =>
+      oldDelegate.values != values || oldDelegate.color != color;
+}
+
+// --- Recent dive card (horizontal scroll) ------------------------------------
 
 class _RecentDiveCard extends StatelessWidget {
   const _RecentDiveCard({required this.log, required this.units});
@@ -708,8 +901,8 @@ class _RecentDiveCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.sm + 2),
       decoration: BoxDecoration(
         color: cardOn(context),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: ruleOn(context)),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        boxShadow: softShadow(context, y: 6, blur: 16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -765,7 +958,7 @@ class _DepthBar extends StatelessWidget {
   }
 }
 
-// ─── Nav item ─────────────────────────────────────────────────────────────────
+// --- Nav item -----------------------------------------------------------------
 
 class _NavItem extends StatelessWidget {
   const _NavItem({
@@ -797,7 +990,8 @@ class _NavItem extends StatelessWidget {
           child: Row(
             children: [
               IconChip(
-                child: Icon(icon, size: 18, color: AppColors.deep),
+                child: Icon(icon,
+                    size: 18, color: Theme.of(context).colorScheme.secondary),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
@@ -829,7 +1023,7 @@ class _NavItem extends StatelessWidget {
   }
 }
 
-// ─── Citizen science impact banner ────────────────────────────────────────────
+// --- Citizen science impact banner --------------------------------------------
 
 class _CitizenScienceBanner extends StatelessWidget {
   const _CitizenScienceBanner({required this.impact});
@@ -865,19 +1059,20 @@ class _CitizenScienceBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.chartPanel,
+        gradient: AppColors.deepCtaGradient,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.data.withValues(alpha: 0.16)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.deep.withValues(alpha: 0.35),
+            blurRadius: 26,
+            offset: const Offset(0, 12),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'CITIZEN SCIENCE',
-            style: textTheme.labelMedium?.copyWith(
-              color: AppColors.data,
-            ),
-          ),
+          const Kicker('Citizen science', color: AppColors.mint),
           const SizedBox(height: 8),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -885,7 +1080,7 @@ class _CitizenScienceBanner extends StatelessWidget {
               Text(
                 '${impact.totalSightings}',
                 style: textTheme.headlineLarge?.copyWith(
-                  color: AppColors.chartInk,
+                  color: Colors.white,
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -895,7 +1090,7 @@ class _CitizenScienceBanner extends StatelessWidget {
                   child: Text(
                     'marine sightings logged',
                     style: textTheme.bodySmall?.copyWith(
-                      color: AppColors.chartInk2,
+                      color: Colors.white.withValues(alpha: 0.78),
                     ),
                   ),
                 ),
@@ -912,7 +1107,7 @@ class _CitizenScienceBanner extends StatelessWidget {
                   'GBIF · ${impact.gbifContributed}',
               ].join('    '),
               style: textTheme.labelSmall?.copyWith(
-                color: AppColors.chartInk2,
+                color: Colors.white.withValues(alpha: 0.78),
                 letterSpacing: 0.4,
               ),
             )
@@ -920,29 +1115,21 @@ class _CitizenScienceBanner extends StatelessWidget {
             Text(
               'Enable data sharing in Settings to contribute to iNaturalist and GBIF.',
               style: textTheme.bodySmall?.copyWith(
-                color: AppColors.chartInk2,
+                color: Colors.white.withValues(alpha: 0.78),
               ),
             ),
           const SizedBox(height: AppSpacing.md),
-          SizedBox(
-            width: double.infinity,
-            height: 44,
-            child: OutlinedButton.icon(
-              onPressed: _share,
-              icon: const Icon(Icons.share_outlined, size: 16),
-              label: const Text('Share your impact'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.chartInk,
-                side: const BorderSide(color: AppColors.chartRule),
-                textStyle: textTheme.labelLarge?.copyWith(fontSize: 15),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-              ),
-            ),
+          AppGhostButton(
+            label: 'Share your impact',
+            icon: Icons.share_outlined,
+            glass: true,
+            onTap: _share,
           ),
         ],
       ),
     );
   }
 }
+
+/// Six soft bars instead of a one-pixel sparkline: at 22 px a line carries no
+/// information, a short bar run does (the last bar is the current value).

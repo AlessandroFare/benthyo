@@ -8,11 +8,11 @@ import '../../core/models/species.dart';
 import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/bottom_padding.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/ocean_tag.dart';
 import '../../core/widgets/species_thumb.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'species_api_repository.dart';
 import 'species_identify_providers.dart';
 import 'species_providers.dart';
@@ -50,78 +50,120 @@ class _SpeciesIdentifyScreenState extends ConsumerState<SpeciesIdentifyScreen> {
     if (_isPhotoMode) {
       final consent = ref.watch(photoIdentifyConsentProvider);
       if (consent != true) {
-        return AppScaffold(
-          title: 'Photo matches',
-          body: consent == null
-              ? const Center(child: CircularProgressIndicator())
-              : _PhotoConsent(
-                  onAccept: () =>
-                      ref.read(photoIdentifyConsentProvider.notifier).grant(),
-                  onCancel: () => Navigator.of(context).maybePop(),
-                ),
+        return Scaffold(
+          body: Column(
+            children: [
+              _IdentifyHeader(title: 'Photo matches', onBack: () => Navigator.of(context).maybePop()),
+              Expanded(
+                child: consent == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : _PhotoConsent(
+                        onAccept: () =>
+                            ref.read(photoIdentifyConsentProvider.notifier).grant(),
+                        onCancel: () => Navigator.of(context).maybePop(),
+                      ),
+              ),
+            ],
+          ),
         );
       }
       final photoAsync =
           ref.watch(speciesPhotoIdentifyProvider(widget.imagePath!));
-      return AppScaffold(
-        title: 'Photo matches',
-        body: AsyncValueWidget(
-          value: photoAsync,
-          onRetry: () =>
-              ref.invalidate(speciesPhotoIdentifyProvider(widget.imagePath!)),
-          data: (result) {
-            if (result.matches.isNotEmpty) {
-              return _SpeciesMatchView(
-                matches: result.matches,
-                units: ref.watch(unitsProvider),
-                heroImageUrl: result.imageUrl,
-                matchIndex: _matchIndex,
-                ai: result.ai,
-                created: result.created,
-                onMatchIndexChanged: (index) =>
-                    setState(() => _matchIndex = index),
-              );
-            }
-            if (result.inatResults.isNotEmpty) {
-              return _InatMatchView(
-                results: result.inatResults,
-                heroImageUrl: result.imageUrl,
-                matchIndex: _matchIndex,
-                ai: result.ai,
-                onMatchIndexChanged: (index) =>
-                    setState(() => _matchIndex = index),
-              );
-            }
-            return _EmptyPhotoResult(
-              imageUrl: result.imageUrl,
-              ai: result.ai,
-            );
-          },
+      return Scaffold(
+        body: Column(
+          children: [
+            _IdentifyHeader(title: 'Photo matches', onBack: () => Navigator.of(context).maybePop()),
+            Expanded(
+              child: AsyncValueWidget(
+                value: photoAsync,
+                onRetry: () => ref
+                    .invalidate(speciesPhotoIdentifyProvider(widget.imagePath!)),
+                data: (result) {
+                  if (result.matches.isNotEmpty) {
+                    return _SpeciesMatchView(
+                      matches: result.matches,
+                      units: ref.watch(unitsProvider),
+                      heroImageUrl: result.imageUrl,
+                      matchIndex: _matchIndex,
+                      ai: result.ai,
+                      created: result.created,
+                      onMatchIndexChanged: (index) =>
+                          setState(() => _matchIndex = index),
+                    );
+                  }
+                  if (result.inatResults.isNotEmpty) {
+                    return _InatMatchView(
+                      results: result.inatResults,
+                      heroImageUrl: result.imageUrl,
+                      matchIndex: _matchIndex,
+                      ai: result.ai,
+                      onMatchIndexChanged: (index) =>
+                          setState(() => _matchIndex = index),
+                    );
+                  }
+                  return _EmptyPhotoResult(
+                    imageUrl: result.imageUrl,
+                    ai: result.ai,
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       );
     }
 
     final matchesAsync = ref.watch(speciesSearchProvider(_query));
 
-    return AppScaffold(
-      title: 'Best matches',
-      body: AsyncValueWidget(
-        value: matchesAsync,
-        isEmpty: (matches) => matches.isEmpty,
-        empty: const EmptyState(
-          icon: Icons.search_off_outlined,
-          title: 'No matches found',
-          subtitle: 'Try a different common or scientific name.',
-        ),
-        data: (matches) => _SpeciesMatchView(
-          matches: matches,
-          units: ref.watch(unitsProvider),
-          matchIndex: _matchIndex,
-          onMatchIndexChanged: (index) => setState(() => _matchIndex = index),
-        ),
+    return Scaffold(
+      body: Column(
+        children: [
+          _IdentifyHeader(title: 'Best matches', onBack: () => Navigator.of(context).maybePop()),
+          Expanded(
+            child: AsyncValueWidget(
+              value: matchesAsync,
+              isEmpty: (matches) => matches.isEmpty,
+              empty: const EmptyState(
+                icon: Icons.search_off_outlined,
+                title: 'No matches found',
+                subtitle: 'Try a different common or scientific name.',
+              ),
+              data: (matches) => _SpeciesMatchView(
+                matches: matches,
+                units: ref.watch(unitsProvider),
+                matchIndex: _matchIndex,
+                onMatchIndexChanged: (index) =>
+                    setState(() => _matchIndex = index),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// The shared header of the identify flow: back control over the kicker/title.
+class _IdentifyHeader extends StatelessWidget {
+  const _IdentifyHeader({required this.title, required this.onBack});
+
+  final String title;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          MediaQuery.paddingOf(context).top + 12,
+          16,
+          8,
+        ),
+        child: PageHeader(
+          kicker: 'Identify',
+          title: title,
+          onBack: onBack,
+        ),
+      );
 }
 
 class _PhotoConsent extends StatelessWidget {
@@ -132,75 +174,76 @@ class _PhotoConsent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md).copyWith(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        8,
+        16,
+        BottomPadding.of(context, minimum: AppSpacing.xl),
       ),
       children: [
-        Container(
+        AppCard(
           padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: scheme.surface,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: scheme.outline),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'THIRD-PARTY AI',
-                style: textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  letterSpacing: 1.4,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
+              const Kicker('Third-party AI', color: AppColors.signal),
+              const SizedBox(height: 8),
               Text(
                 'Send this photo for identification?',
-                style: textTheme.headlineMedium,
+                style: TextStyle(
+                  fontFamily: 'Barlow Condensed',
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  height: 1.05,
+                  color: inkOn(context),
+                ),
               ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: 8),
               Text(
                 'To suggest a species, Benthyo uploads this photo and sends it '
                 'to Groq (AI vision) and iNaturalist. Both are third parties '
                 'outside Benthyo. The result is a suggestion, not a confirmed '
                 'identification.',
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                style: TextStyle(
+                  fontFamily: 'Barlow',
+                  fontSize: 13.5,
                   height: 1.5,
+                  color: ink2On(context),
                 ),
               ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: 10),
               Text(
                 'Only send a photo you have the right to share. Avoid sending '
                 'other people\'s faces unless they agreed.',
-                style: textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                style: TextStyle(
+                  fontFamily: 'Barlow',
+                  fontSize: 13,
                   height: 1.5,
+                  color: ink3On(context),
                 ),
               ),
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        FilledButton(
-          onPressed: onAccept,
-          child: const Text('Send photo and identify'),
+        AppCta(
+          label: 'Send photo and identify',
+          onTap: onAccept,
         ),
-        const SizedBox(height: AppSpacing.xs),
-        OutlinedButton(
-          onPressed: onCancel,
-          child: const Text('Cancel'),
+        const SizedBox(height: 10),
+        AppGhostButton(
+          label: 'Cancel',
+          onTap: onCancel,
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
           'Asked once per device.',
           textAlign: TextAlign.center,
-          style: textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
+          style: TextStyle(
+            fontFamily: 'Barlow',
+            fontSize: 12,
+            color: ink3On(context),
           ),
         ),
       ],
@@ -727,22 +770,18 @@ class _ChartSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title.toUpperCase(),
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-                letterSpacing: 1.2,
-              ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Kicker(title),
+            const SizedBox(height: 10),
+            child,
+          ],
         ),
-        const SizedBox(height: 6),
-        Container(height: 1, color: scheme.outline),
-        const SizedBox(height: AppSpacing.sm),
-        child,
-      ],
+      ),
     );
   }
 }
@@ -827,9 +866,9 @@ class _BottomActions extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: FilledButton(
-                  onPressed: onAddToLifeList,
-                  child: const Text('Add to life list'),
+                child: AppCta(
+                  label: 'Add to life list',
+                  onTap: onAddToLifeList,
                 ),
               ),
             ],

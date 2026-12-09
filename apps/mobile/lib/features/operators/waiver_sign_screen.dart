@@ -6,11 +6,9 @@ import 'package:http/http.dart' as http;
 
 import '../../core/config/api_config.dart';
 import '../../core/sound/app_sound.dart';
-import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/bottom_padding.dart';
-import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/ui_kit.dart';
 
 class WaiverSignScreen extends ConsumerStatefulWidget {
   const WaiverSignScreen({super.key, required this.operatorSlug});
@@ -110,68 +108,189 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
-      title: 'Digital waiver',
+    return Scaffold(
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _waiver == null
               ? Center(child: Text(_error ?? 'No active waiver'))
-              : ListView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.all(AppSpacing.lg).copyWith(
-                  bottom: BottomPadding.of(context, minimum: AppSpacing.lg),
-                ),
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      _operator?['name'] as String? ?? widget.operatorSlug,
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(_waiver!['title'] as String? ?? 'Liability waiver'),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(_waiver!['body'] as String? ?? ''),
-                    const SizedBox(height: AppSpacing.lg),
-                    TextField(
-                      controller: _nameController,
-                      decoration: const InputDecoration(
-                        labelText: 'Full legal name',
-                      ),
-                    ),
-                    MetaData(
-                      metaData: const SoundToggleMarker(),
-                      child: CheckboxListTile(
-                        value: _agreed,
-                        onChanged: (v) {
-                          AppSound.play(SoundMoment.toggle);
-                          setState(() => _agreed = v ?? false);
-                        },
-                        title: const Text('I have read and agree to this waiver'),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    FilledButton(
-                      onPressed: _signing || !_agreed
-                          ? null
-                          : () {
-                              if (_nameController.text.trim().length < 2) {
-                                setState(() => _error = 'Enter your full name');
-                                return;
-                              }
-                              _sign();
-                            },
-                      child: Text(_signing ? 'Signing…' : 'Sign waiver'),
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        _error!,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.error,
+                    Expanded(
+                      child: ListView(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          MediaQuery.paddingOf(context).top + 10,
+                          16,
+                          16,
+                        ),
+                        children: [
+                          Row(
+                            children: [
+                              AppIconButton(
+                                icon: Icons.arrow_back,
+                                tooltip: 'Back',
+                                onTap: () => Navigator.pop(context),
+                              ),
+                              const SizedBox(width: 12),
+                              Kicker(
+                                'Digital waiver',
+                                color: kickerOn(context),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          Text(
+                            _waiver!['title'] as String? ?? 'Liability waiver',
+                            style: TextStyle(
+                              fontFamily: 'Barlow Condensed',
+                              fontSize: 34,
+                              fontWeight: FontWeight.w700,
+                              height: 1.02,
+                              color: inkOn(context),
                             ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _operator?['name'] as String? ??
+                                widget.operatorSlug,
+                            style: TextStyle(
+                              fontFamily: 'Barlow',
+                              fontSize: 13,
+                              color: ink2On(context),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          AppCard(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.description_outlined,
+                                      size: 21,
+                                      color: kickerOn(context),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Standard recreational diving release',
+                                        style: TextStyle(
+                                          fontFamily: 'Barlow',
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          color: inkOn(context),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  _waiver!['body'] as String? ?? '',
+                                  style: TextStyle(
+                                    fontFamily: 'Barlow',
+                                    fontSize: 13.5,
+                                    height: 1.55,
+                                    color: ink2On(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          TextField(
+                            controller: _nameController,
+                            decoration: const InputDecoration(
+                              labelText: 'Full legal name',
+                              prefixIcon: Icon(Icons.person_outline),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          AppCard(
+                            padding: const EdgeInsets.all(14),
+                            onTap: () {
+                              AppSound.play(SoundMoment.toggle);
+                              setState(() => _agreed = !_agreed);
+                            },
+                            child: Row(
+                              children: [
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 150),
+                                  width: 24,
+                                  height: 24,
+                                  decoration: BoxDecoration(
+                                    color: _agreed
+                                        ? AppColors.deep
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: _agreed
+                                        ? null
+                                        : Border.all(
+                                            color: ruleOn(context),
+                                            width: 1.5,
+                                          ),
+                                  ),
+                                  child: _agreed
+                                      ? const Icon(
+                                          Icons.check,
+                                          size: 16,
+                                          color: Colors.white,
+                                        )
+                                      : null,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    'I have read and agree to this waiver',
+                                    style: TextStyle(
+                                      fontFamily: 'Barlow',
+                                      fontSize: 15,
+                                      color: inkOn(context),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_error != null) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              _error!,
+                              style: TextStyle(
+                                fontFamily: 'Barlow',
+                                fontSize: 13,
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                    ],
+                    ),
+                    SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                        child: AppCta(
+                          label: 'Sign waiver',
+                          icon: Icons.check,
+                          enabled: _agreed && !_signing,
+                          onTap: () {
+                            if (_nameController.text.trim().length < 2) {
+                              setState(
+                                () => _error = 'Enter your full name',
+                              );
+                              return;
+                            }
+                            _sign();
+                          },
+                        ),
+                      ),
+                    ),
                   ],
                 ),
     );

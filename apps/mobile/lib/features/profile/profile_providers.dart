@@ -46,6 +46,16 @@ final badgeProvider = FutureProvider.family<Badge?, String>((ref, id) {
   return ref.watch(profileRepositoryProvider).fetchBadgeById(id);
 });
 
+/// Every badge in the catalogue, for the dedicated badges page.
+final badgeCatalogueProvider = FutureProvider<List<Badge>>((ref) async {
+  final client = ref.watch(supabaseClientProvider);
+  final rows = await client.from('badges').select().order('tier').order('name');
+  return [
+    for (final row in rows as List)
+      Badge.fromJson(Map<String, dynamic>.from(row as Map)),
+  ];
+});
+
 enum AppThemeMode { system, light, dark, sunlight }
 
 class SettingsNotifier extends StateNotifier<AppThemeMode> {

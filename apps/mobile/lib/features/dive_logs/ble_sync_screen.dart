@@ -12,7 +12,7 @@ import '../../core/supabase/supabase_client.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_messenger.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'ble/ble_dive_sync_service.dart';
 import 'ble/dive_computer_catalog.dart';
 
@@ -153,66 +153,70 @@ class _BleSyncScreenState extends ConsumerState<BleSyncScreen> {
     final textTheme = Theme.of(context).textTheme;
     final languageCode = Localizations.localeOf(context).languageCode;
 
-    return AppScaffold(
-      title: 'BLE dive computer',
+    return Scaffold(
       body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          MediaQuery.paddingOf(context).top + 12,
+          16,
+          AppSpacing.xl,
+        ),
         children: [
-          Text(
-            'DIVE COMPUTER',
-            style: textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
+          PageHeader(
+            kicker: 'Dive computer',
+            title: 'BLE sync',
+            onBack: () =>
+                context.canPop() ? context.pop() : context.go('/dive-logs'),
+          ).enter(context),
+          const SizedBox(height: 16),
           Text(
             'Pair one of the $supportedDiveComputerCount dive computers in '
             'the catalogue and sync over Bluetooth. Every other computer '
             'comes in through a UDDF or CSV export — pick it below to see '
             'which.',
-            style: textTheme.bodyMedium?.copyWith(height: 1.45),
+            style: TextStyle(
+              fontFamily: 'Barlow',
+              fontSize: 14,
+              height: 1.45,
+              color: ink2On(context),
+            ),
           ),
-          const SizedBox(height: AppSpacing.md),
-          FilledButton.icon(
-            onPressed: _scanning ? null : _scan,
-            icon: _scanning
+          const SizedBox(height: 16),
+          AppCta(
+            label: 'Scan for devices',
+            enabled: !_scanning,
+            onTap: _scan,
+            child: _scanning
                 ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.onSignal,
+                    ),
                   )
-                : const Icon(Icons.bluetooth_searching),
-            label: const Text('Scan for devices'),
+                : null,
           ),
           if (_status != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.sm + 4),
-              decoration: BoxDecoration(
-                color: scheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(color: scheme.outline),
-              ),
+            const SizedBox(height: 10),
+            AppCard(
+              color: insetOn(context),
               child: Text(
                 _status!,
-                style: textTheme.bodySmall?.copyWith(
-                  color: scheme.onSecondaryContainer,
+                style: TextStyle(
+                  fontFamily: 'Barlow',
+                  fontSize: 13,
+                  height: 1.4,
+                  color: inkOn(context),
                 ),
               ),
             ),
           ],
           if (_scanResults.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              'NEARBY DEVICES',
-              style: textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                letterSpacing: 0.8,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            for (final (i, r) in _scanResults.indexed) ...[
+            const SizedBox(height: 22),
+            const SectionTitle('Nearby devices'),
+            const SizedBox(height: 10),
+            for (final r in _scanResults)
               _BleRow(
                 icon: Icons.watch_outlined,
                 title: matchDiveComputer(r.device.platformName)?.label ??
@@ -231,32 +235,25 @@ class _BleSyncScreenState extends ConsumerState<BleSyncScreen> {
                     ? () => _registerDevice(r)
                     : () => context.push('/dive-logs/import'),
               ),
-              if (i < _scanResults.length - 1)
-                Divider(height: 1, color: scheme.outlineVariant),
-            ],
           ],
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            'PAIRED DEVICES',
-            style: textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 22),
+          const SectionTitle('Paired devices'),
+          const SizedBox(height: 10),
           devicesAsync.when(
             data: (devices) {
               if (devices.isEmpty) {
                 return Text(
                   'No paired devices yet.',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 13,
+                    color: ink2On(context),
                   ),
                 );
               }
               return Column(
                 children: [
-                  for (final (i, d) in devices.indexed) ...[
+                  for (final d in devices)
                     _BleRow(
                       icon: Icons.scuba_diving,
                       title: matchDiveComputer(d['device_name'] as String? ?? '')
@@ -267,19 +264,20 @@ class _BleSyncScreenState extends ConsumerState<BleSyncScreen> {
                       onPressed: () =>
                           _syncDevice(d['device_uuid'] as String),
                     ),
-                    if (i < devices.length - 1)
-                      Divider(height: 1, color: scheme.outlineVariant),
-                  ],
                 ],
               );
             },
             loading: () => const LinearProgressIndicator(minHeight: 2),
             error: (_, __) => Text(
               'Could not load devices',
-              style: textTheme.bodySmall?.copyWith(color: scheme.error),
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 13,
+                color: errOn(context),
+              ),
             ),
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: 22),
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
             childrenPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -326,7 +324,6 @@ class _BleSyncScreenState extends ConsumerState<BleSyncScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xl),
         ],
       ),
     );
@@ -390,45 +387,55 @@ class _BleRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 4),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: scheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              border: Border.all(color: scheme.outline),
+      padding: const EdgeInsets.only(bottom: 9),
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.water,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(icon, size: 20, color: AppColors.deep),
             ),
-            child: Icon(icon, size: 20, color: scheme.onSecondaryContainer),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: textTheme.titleSmall),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: inkOn(context),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 12,
+                      color: ink2On(context),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          OutlinedButton(
-            onPressed: onPressed,
-            child: Text(actionLabel),
-          ),
-        ],
+            const SizedBox(width: 8),
+            AppChip(
+              label: actionLabel,
+              leading: const Icon(Icons.sync, size: 14, color: AppColors.deep),
+              onTap: onPressed,
+            ),
+          ],
+        ),
       ),
     );
   }

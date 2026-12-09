@@ -47,6 +47,9 @@ dependencies:
   package_info_plus: ^9.0.1
   pub_semver: ^2.2.1
   phone_numbers_parser: ^9.2.4
+  flutter_animate: ^4.5.2
+  skeletonizer: ^3.0.0
+  percent_indicator: ^4.2.5
 dev_dependencies:
   flutter_test:
     sdk: flutter

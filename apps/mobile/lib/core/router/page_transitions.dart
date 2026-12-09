@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:go_router/go_router.dart';
 
 /// Fade + slight vertical lift. Used for tab root pages.
@@ -124,18 +123,42 @@ CustomTransitionPage<T> drillDownPage<T>({
     key: key,
     name: name,
     child: child,
-    transitionDuration:
-        kIsWeb ? Duration.zero : const Duration(milliseconds: 300),
-    reverseTransitionDuration:
-        kIsWeb ? Duration.zero : const Duration(milliseconds: 240),
+    transitionDuration: const Duration(milliseconds: 300),
+    reverseTransitionDuration: const Duration(milliseconds: 240),
     transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-        kIsWeb
-            ? child
-            : _sharedAxisHorizontal(
-                animation: animation,
-                secondaryAnimation: secondaryAnimation,
-                child: child,
-              ),
+        _sharedAxisHorizontal(
+      animation: animation,
+      secondaryAnimation: secondaryAnimation,
+      child: child,
+    ),
+  );
+}
+
+/// Scale + fade for modal-like flows (quick log, create, booking): they are
+/// compositions, not places in a list, so they arrive from the centre instead
+/// of sliding in from the side.
+CustomTransitionPage<T> modalPage<T>({
+  required LocalKey key,
+  required Widget child,
+  String? name,
+}) {
+  return CustomTransitionPage<T>(
+    key: key,
+    name: name,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 260),
+    reverseTransitionDuration: const Duration(milliseconds: 200),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return ScaleTransition(
+        scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+        child: FadeTransition(opacity: curved, child: child),
+      );
+    },
   );
 }
 

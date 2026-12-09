@@ -9,94 +9,94 @@
 --------------------------------------------------------------------------- */
 @layer base {
   :root {
-    --background: 192 30% 96%;          /* #F2F7F8 salt ground */
-    --foreground: 195 71% 11%;          /* #08262E ink */
+    --background: 197 100% 97%;        /* #F1FBFF ground (app light) */
+    --foreground: 193 70% 11%;          /* #08262E ink */
 
     --card: 0 0% 100%;                  /* white sheet */
-    --card-foreground: 195 71% 11%;
+    --card-foreground: 193 70% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 195 71% 11%;
+    --popover-foreground: 193 70% 11%;
 
     --primary: 185 81% 29%;             /* #0E7C86 data teal */
     --primary-foreground: 0 0% 100%;
 
-    --signal: 12 100% 67%;              /* #FF7A55 coral */
-    --signal-foreground: 196 45% 11%;   /* #10202A on coral */
+    --signal: 13 100% 67%;              /* #FF7A55 coral */
+    --signal-foreground: 203 45% 11%;   /* #10202A on coral */
 
-    --secondary: 191 34% 92%;           /* #E4EFF1 shallow water */
-    --secondary-foreground: 195 71% 11%;
-    --muted: 192 26% 94%;
-    --muted-foreground: 192 23% 34%;    /* readable ink2 */
+    --secondary: 197 100% 95%;          /* #E6F8FF shallow water */
+    --secondary-foreground: 193 70% 11%;
+    --muted: 197 100% 98%;
+    --muted-foreground: 189 23% 34%;    /* readable ink2 */
 
-    --accent: 191 34% 92%;
-    --accent-foreground: 195 71% 11%;
+    --accent: 197 100% 95%;
+    --accent-foreground: 193 70% 11%;
 
-    --destructive: 12 100% 55%;
+    --destructive: 13 100% 55%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 187 27% 87%;              /* #D5E4E6 rule */
-    --input: 187 27% 87%;
+    --border: 194 45% 89%;              /* #D7EAF0 rule */
+    --input: 194 45% 89%;
     --ring: 185 81% 29%;
 
-    --water: 191 34% 92%;
-    --contour: 190 25% 70%;
+    --water: 197 100% 95%;
+    --contour: 186 26% 70%;
     --deep: 185 81% 29%;
-    --rule: 187 27% 87%;
+    --rule: 194 45% 89%;
 
     --sidebar-bg: 0 0% 100%;
-    --sidebar-fg: 195 71% 11%;
-    --sidebar-border: 187 27% 87%;
-    --sidebar-muted: 192 23% 40%;
-    --sidebar-active-bg: 191 34% 92%;
-    --sidebar-hover-bg: 192 26% 95%;
-    --sidebar-active-fg: 195 71% 11%;
+    --sidebar-fg: 193 70% 11%;
+    --sidebar-border: 194 45% 89%;
+    --sidebar-muted: 189 23% 40%;
+    --sidebar-active-bg: 197 100% 95%;
+    --sidebar-hover-bg: 197 100% 98%;
+    --sidebar-active-fg: 193 70% 11%;
 
     --radius: 10px;
     color-scheme: light;
   }
 
   .dark {
-    --background: 192 71% 7%;           /* #041820 abyss */
-    --foreground: 183 50% 94%;          /* #EAF6F7 */
+    --background: 194 100% 6%;          /* #00161D abyss (app dark) */
+    --foreground: 185 45% 94%;          /* #EAF6F7 */
 
-    --card: 192 61% 11%;                /* #07242F panel */
-    --card-foreground: 183 50% 94%;
-    --popover: 192 61% 11%;
-    --popover-foreground: 183 50% 94%;
+    --card: 193 79% 9%;                 /* #05232B panel */
+    --card-foreground: 185 45% 94%;
+    --popover: 193 79% 9%;
+    --popover-foreground: 185 45% 94%;
 
-    --primary: 172 69% 64%;             /* #67E0D2 data */
-    --primary-foreground: 192 71% 7%;
+    --primary: 173 66% 64%;             /* #67E0D2 data */
+    --primary-foreground: 194 100% 6%;
 
-    --signal: 12 100% 67%;              /* #FF7A55 */
-    --signal-foreground: 196 45% 11%;
+    --signal: 13 100% 67%;              /* #FF7A55 */
+    --signal-foreground: 203 45% 11%;
 
-    --secondary: 192 71% 13%;           /* #0A2E3A inset */
-    --secondary-foreground: 183 50% 94%;
-    --muted: 192 55% 15%;
-    --muted-foreground: 185 18% 55%;    /* #7B9C9F ink3 */
+    --secondary: 193 52% 14%;           /* #112E36 inset */
+    --secondary-foreground: 185 45% 94%;
+    --muted: 193 52% 14%;
+    --muted-foreground: 185 16% 55%;    /* #7B9C9F ink3 */
 
-    --accent: 192 71% 13%;
-    --accent-foreground: 183 50% 94%;
+    --accent: 193 52% 14%;
+    --accent-foreground: 185 45% 94%;
 
-    --destructive: 12 100% 67%;
-    --destructive-foreground: 196 45% 11%;
+    --destructive: 13 100% 67%;
+    --destructive-foreground: 203 45% 11%;
 
-    --border: 192 55% 17%;              /* #143A44 rule */
-    --input: 192 55% 17%;
-    --ring: 172 69% 64%;
+    --border: 192 55% 19%;              /* #16414C rule */
+    --input: 192 55% 19%;
+    --ring: 173 66% 64%;
 
-    --water: 192 71% 13%;
+    --water: 193 52% 14%;
     --contour: 193 56% 37%;
-    --deep: 172 69% 64%;
-    --rule: 192 55% 17%;
+    --deep: 173 66% 64%;
+    --rule: 192 55% 19%;
 
-    --sidebar-bg: 192 61% 11%;
-    --sidebar-fg: 183 50% 94%;
-    --sidebar-border: 192 55% 17%;
-    --sidebar-muted: 185 18% 55%;
-    --sidebar-active-bg: 192 71% 13%;
-    --sidebar-hover-bg: 192 55% 15%;
-    --sidebar-active-fg: 183 50% 94%;
+    --sidebar-bg: 193 79% 9%;
+    --sidebar-fg: 185 45% 94%;
+    --sidebar-border: 192 55% 19%;
+    --sidebar-muted: 185 16% 55%;
+    --sidebar-active-bg: 193 52% 14%;
+    --sidebar-hover-bg: 193 52% 14%;
+    --sidebar-active-fg: 185 45% 94%;
 
     color-scheme: dark;
   }

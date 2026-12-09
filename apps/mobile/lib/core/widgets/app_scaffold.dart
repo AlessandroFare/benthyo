@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../theme/app_theme.dart';
 import 'main_navigation.dart';
+import 'ui_kit.dart';
 
 class AppScaffold extends StatelessWidget {
   const AppScaffold({
@@ -52,19 +53,10 @@ class AppScaffold extends StatelessWidget {
               ),
               leading: showBack
                   ? Center(
-                      child: IconButton(
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          padding: EdgeInsets.zero,
-                          foregroundColor: scheme.onSurface,
-                          side: BorderSide(color: scheme.outline),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                          ),
-                        ),
-                        iconSize: 18,
-                        icon: const Icon(Icons.arrow_back),
-                        onPressed: () => context.pop(),
+                      child: AppIconButton(
+                        icon: Icons.arrow_back,
+                        tooltip: 'Back',
+                        onTap: () => context.pop(),
                       ),
                     )
                   : Padding(
@@ -103,7 +95,7 @@ class AppScaffold extends StatelessWidget {
   }
 }
 
-/// Chart section label: small uppercase Barlow over a full-width rule.
+/// Chart section label: the mockup's `.k` kicker over its content.
 class SectionHeader extends StatelessWidget {
   const SectionHeader({super.key, required this.title, this.trailing});
 
@@ -112,13 +104,6 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final labelStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: scheme.onSurfaceVariant,
-          letterSpacing: 1.2,
-        );
-    final ruleWidth = Theme.of(context).dividerTheme.thickness ?? 1;
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
@@ -126,27 +111,27 @@ class SectionHeader extends StatelessWidget {
         AppSpacing.md,
         AppSpacing.sm,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: labelStyle,
-                ),
+          Expanded(
+            child: Text(
+              title.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 1.4,
+                height: 1.3,
+                color: kickerOn(context),
               ),
-              if (trailing != null) ...[
-                const SizedBox(width: AppSpacing.sm),
-                trailing!,
-              ],
-            ],
+            ),
           ),
-          const SizedBox(height: 6),
-          Container(height: ruleWidth, color: scheme.outline),
+          if (trailing != null) ...[
+            const SizedBox(width: AppSpacing.sm),
+            trailing!,
+          ],
         ],
       ),
     );

@@ -10,7 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/num_x.dart';
-import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'import/import_parsers.dart';
 import 'dive_logs_providers.dart';
 
@@ -242,11 +242,13 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
   @override
   Widget build(BuildContext context) {
     final parsed = _parsed;
-    return AppScaffold(
-      title: 'Import dives',
+    return Scaffold(
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.md).copyWith(
-          bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          MediaQuery.paddingOf(context).top + 16,
+          16,
+          BottomPadding.of(context, minimum: AppSpacing.xl),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -256,16 +258,13 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
             if (parsed != null) ...[
               _preview(context, parsed),
               const SizedBox(height: AppSpacing.md),
-              FilledButton.icon(
-                onPressed: _busy ? null : _import,
-                icon: _busy
-                    ? const _Spinner()
-                    : const Icon(Icons.check),
-                label: Text(
-                  'Import ${parsed.length} dive${parsed.length == 1 ? '' : 's'}',
-                ),
+              AppCta(
+                enabled: !_busy,
+                onTap: _import,
+                label: 'Import ${parsed.length} '
+                    'dive${parsed.length == 1 ? '' : 's'}',
               ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: 4),
               TextButton(
                 onPressed: _busy ? null : () => setState(() => _parsed = null),
                 child: const Text('Choose a different file'),
@@ -289,9 +288,10 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
               const SizedBox(height: AppSpacing.md),
               _notice(context, _result!, isError: false),
               const SizedBox(height: AppSpacing.sm),
-              FilledButton(
-                onPressed: () => context.go('/dive-logs'),
-                child: const Text('View logbook'),
+              AppCta(
+                label: 'View logbook',
+                deep: true,
+                onTap: () => context.go('/dive-logs'),
               ),
             ],
           ],
@@ -301,20 +301,26 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
   }
 
   Widget _intro(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        AppIconButton(
+          icon: Icons.arrow_back,
+          tooltip: 'Back',
+          onTap: () =>
+              context.canPop() ? context.pop() : context.go('/dive-logs'),
+        ),
+        const SizedBox(height: 14),
+        const Kicker('Logbook'),
+        const SizedBox(height: 8),
         Row(
           children: [
             Container(
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: AppColors.deep.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(color: scheme.outline),
+                color: AppColors.water,
+                borderRadius: BorderRadius.circular(16),
               ),
               child: const Icon(
                 Icons.file_download_outlined,
@@ -322,23 +328,31 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
                 color: AppColors.deep,
               ),
             ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
+            const SizedBox(width: 14),
+            const Expanded(
               child: Text(
-                'Bring your logbook across',
-                style: textTheme.titleLarge,
+                'Import dives',
+                style: TextStyle(
+                  fontFamily: 'Barlow Condensed',
+                  fontSize: 30,
+                  fontWeight: FontWeight.w700,
+                  height: 1.02,
+                  color: AppColors.ink,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: 12),
         Text(
           'Export the file from your dive computer app, then pick the source '
           'below. Benthyo reads UDDF/UDCF and CSV and keeps the depth and '
           'temperature profile.',
-          style: textTheme.bodyMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
+          style: TextStyle(
+            fontFamily: 'Barlow',
+            fontSize: 14,
             height: 1.5,
+            color: ink2On(context),
           ),
         ),
       ],
@@ -346,69 +360,67 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
   }
 
   Widget _sourceTile(BuildContext context, _ImportSource source) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    return Material(
-      color: scheme.surface,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        onTap: _busy ? null : () => _pick(source),
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.sm + 4),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(color: scheme.outline),
+    return AppCard(
+      onTap: _busy ? null : () => _pick(source),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppColors.water,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(source.icon, size: 21, color: AppColors.deep),
           ),
-          child: Row(
-            children: [
-              Icon(source.icon, size: 22, color: AppColors.deep),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(source.name, style: textTheme.titleSmall),
-                    const SizedBox(height: 2),
-                    Text(
-                      source.hint,
-                      style: textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  source.name,
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: inkOn(context),
+                  ),
                 ),
-              ),
-              Text(
-                source.extensions
-                    .map((e) => '.$e')
-                    .toSet()
-                    .join(' '),
-                style: textTheme.labelSmall?.copyWith(color: ink3On(context)),
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  source.hint,
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 12,
+                    color: ink2On(context),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: 8),
+          Kicker(
+            source.extensions.map((e) => '.$e').toSet().join(' '),
+            color: ink3On(context),
+            fontSize: 9.5,
+          ),
+        ],
       ),
     );
   }
 
   Widget _preview(BuildContext context, List<ParsedDive> dives) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
     final languageCode = Localizations.localeOf(context).languageCode;
     final sorted = [...dives]..sort((a, b) => a.diveDate.compareTo(b.diveDate));
     final first = sorted.first.diveDate.formattedDate(languageCode);
     final last = sorted.last.diveDate.formattedDate(languageCode);
     final withProfile = dives.where((d) => d.profileSamples.length >= 2).length;
 
-    return Container(
+    return AppCard(
+      color: insetOn(context),
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: scheme.outline),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -420,7 +432,12 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
               Expanded(
                 child: Text(
                   '${dives.length.humanizedCount()} dive${dives.length == 1 ? '' : 's'} found',
-                  style: textTheme.titleSmall,
+                  style: const TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ink,
+                  ),
                 ),
               ),
             ],
@@ -428,23 +445,29 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
           const SizedBox(height: AppSpacing.sm),
           Text(
             _fileName ?? '',
-            style: textTheme.labelSmall?.copyWith(
-              color: scheme.onSecondaryContainer,
+            style: TextStyle(
+              fontFamily: 'Barlow',
+              fontSize: 12,
+              color: ink2On(context),
             ),
           ),
           const SizedBox(height: 2),
           Text(
             first == last ? first : '$first - $last',
-            style: textTheme.bodySmall?.copyWith(
-              color: scheme.onSecondaryContainer,
+            style: TextStyle(
+              fontFamily: 'Barlow',
+              fontSize: 12.5,
+              color: ink2On(context),
             ),
           ),
           if (withProfile > 0) ...[
             const SizedBox(height: 2),
             Text(
               '$withProfile with a depth/temperature profile',
-              style: textTheme.bodySmall?.copyWith(
-                color: scheme.onSecondaryContainer,
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 12.5,
+                color: ink2On(context),
               ),
             ),
           ],
@@ -454,25 +477,16 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
   }
 
   Widget _notice(BuildContext context, String message, {required bool isError}) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm + 2),
-      decoration: BoxDecoration(
-        color: isError ? scheme.errorContainer : scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(
-          color: isError
-              ? scheme.error.withValues(alpha: 0.4)
-              : scheme.outline,
-        ),
-      ),
+    return AppCard(
+      color: isError ? AppColors.errBg : AppColors.okBg,
       child: Text(
         message,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: isError
-                  ? scheme.onErrorContainer
-                  : scheme.onSecondaryContainer,
-            ),
+        style: TextStyle(
+          fontFamily: 'Barlow',
+          fontSize: 13,
+          height: 1.4,
+          color: isError ? AppColors.err : AppColors.ok,
+        ),
       ),
     );
   }

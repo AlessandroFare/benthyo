@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/settings/units.dart';
@@ -48,6 +49,7 @@ class DiveProfileChart extends StatelessWidget {
     this.pins = const [],
     this.onTapPin,
     this.height = 160,
+    this.showHeader = true,
   });
 
   final List<DiveProfileSample> samples;
@@ -57,6 +59,9 @@ class DiveProfileChart extends StatelessWidget {
   final List<DiveProfilePin> pins;
   final ValueChanged<DiveProfilePin>? onTapPin;
   final double height;
+
+  /// Off when the caller supplies its own card header around the plot.
+  final bool showHeader;
 
   @override
   Widget build(BuildContext context) {
@@ -94,29 +99,31 @@ class DiveProfileChart extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              'DIVE PROFILE',
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    letterSpacing: 1.2,
-                  ),
-            ),
-            const Spacer(),
-            if (hasTemp)
-              _LegendChip(
-                color: AppColors.signal,
-                label: units.isMetric ? 'TEMP °C' : 'TEMP °F',
+        if (showHeader) ...[
+          Row(
+            children: [
+              Text(
+                'DIVE PROFILE',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      letterSpacing: 1.2,
+                    ),
               ),
-            if (hasTemp) const SizedBox(width: AppSpacing.sm),
-            _LegendChip(
-              color: scheme.primary,
-              label: units.isMetric ? 'DEPTH M' : 'DEPTH FT',
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm),
+              const Spacer(),
+              if (hasTemp)
+                _LegendChip(
+                  color: AppColors.signal,
+                  label: units.isMetric ? 'TEMP °C' : 'TEMP °F',
+                ),
+              if (hasTemp) const SizedBox(width: AppSpacing.sm),
+              _LegendChip(
+                color: scheme.primary,
+                label: units.isMetric ? 'DEPTH M' : 'DEPTH FT',
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
         Semantics(
           label: profileSummary,
           textDirection: TextDirection.ltr,
@@ -141,6 +148,7 @@ class DiveProfileChart extends StatelessWidget {
                           lineColor: scheme.primary,
                           gridColor: scheme.outline,
                           tempColor: AppColors.signal,
+                          units: units,
                         ),
                       ),
                     ),
@@ -206,21 +214,25 @@ class _ChartMetrics {
     required this.maxDepth,
     required this.maxTime,
   })  : pad = 8,
-        chartW = size.width - 16,
-        chartH = size.height - 16;
+        leftPad = 34,
+        chartW = math.max(0, size.width - 42),
+        chartH = math.max(0, size.height - 16);
 
   final Size size;
   final List<DiveProfileSample> samples;
   final double maxDepth;
   final double maxTime;
   final double pad;
+
+  /// Room on the left for the depth labels of the axis.
+  final double leftPad;
   final double chartW;
   final double chartH;
 
   bool get isPlottable => maxDepth > 0 && maxTime > 0;
 
   Offset point(double timeSec, double depthM) => Offset(
-        pad + (timeSec / maxTime) * chartW,
+        leftPad + (timeSec / maxTime) * chartW,
         pad + (depthM / maxDepth) * chartH,
       );
 
@@ -252,7 +264,7 @@ class _ProfilePinTile extends StatelessWidget {
           shape: BoxShape.circle,
           border: Border.all(color: Colors.white, width: 2),
           image: DecorationImage(
-            image: NetworkImage(pin.url),
+            image: CachedNetworkImageProvider(pin.url),
             fit: BoxFit.cover,
           ),
         ),
@@ -293,12 +305,14 @@ class _ProfilePainter extends CustomPainter {
     required this.lineColor,
     required this.gridColor,
     required this.tempColor,
+    required this.units,
   });
 
   final List<DiveProfileSample> samples;
   final Color lineColor;
   final Color gridColor;
   final Color tempColor;
+  final Units units;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -323,38 +337,126 @@ class _ProfilePainter extends CustomPainter {
 
     for (var i = 0; i <= 4; i++) {
       final y = pad + chartH * i / 4;
-      canvas.drawLine(Offset(pad, y), Offset(pad + chartW, y), grid);
-      final x = pad + chartW * i / 4;
+      canvas.drawLine(
+        Offset(metrics.leftPad, y),
+        Offset(metrics.leftPad + chartW, y),
+        grid,
+      );
+      final x = metrics.leftPad + chartW * i / 4;
       canvas.drawLine(Offset(x, pad), Offset(x, pad + chartH), grid);
+      // The scale, not just the shape: 0 at the surface, max at the floor.
+      _paintText(
+        canvas,
+        units.depth(maxDepth * i / 4),
+        Offset(0, y - 5.5),
+        TextStyle(
+          fontFamily: monoFont,
+          fontSize: 9,
+          fontWeight: FontWeight.w500,
+          color: gridColor,
+        ),
+        maxWidth: metrics.leftPad - 6,
+      );
     }
 
-    final path = Path();
-    for (var i = 0; i < sorted.length; i++) {
-      final s = sorted[i];
-      final point = metrics.point(s.timeSec, s.depthM);
-      if (i == 0) {
-        path.moveTo(point.dx, point.dy);
-      } else {
-        path.lineTo(point.dx, point.dy);
-      }
-    }
+    final path = _smoothPath(metrics, sorted);
 
     final fill = Paint()
-      ..color = lineColor.withValues(alpha: 0.08)
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          lineColor.withValues(alpha: 0.20),
+          lineColor.withValues(alpha: 0.02),
+        ],
+      ).createShader(
+        Rect.fromLTWH(metrics.leftPad, pad, chartW, chartH),
+      )
       ..style = PaintingStyle.fill;
     final fillPath = Path.from(path)
-      ..lineTo(pad + chartW, pad + chartH)
-      ..lineTo(pad, pad + chartH)
+      ..lineTo(metrics.leftPad + chartW, pad + chartH)
+      ..lineTo(metrics.leftPad, pad + chartH)
       ..close();
     canvas.drawPath(fillPath, fill);
+
+    // Average depth: a dashed guide with its value, so the curve has a
+    // reference to read against.
+    final avgDepth =
+        sorted.map((s) => s.depthM).reduce((a, b) => a + b) / sorted.length;
+    final avgY = metrics.point(0, avgDepth).dy;
+    final dash = Paint()
+      ..color = lineColor.withValues(alpha: 0.55)
+      ..strokeWidth = 1;
+    for (var x = metrics.leftPad; x < metrics.leftPad + chartW; x += 10) {
+      canvas.drawLine(
+        Offset(x, avgY),
+        Offset(math.min(x + 6, metrics.leftPad + chartW), avgY),
+        dash,
+      );
+    }
+    _paintText(
+      canvas,
+      'AVG ${units.depth(avgDepth)}',
+      Offset(metrics.leftPad + 4, avgY - 11),
+      TextStyle(
+        fontFamily: monoFont,
+        fontSize: 8.5,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.4,
+        color: lineColor.withValues(alpha: 0.8),
+      ),
+    );
 
     final line = Paint()
       ..color = lineColor
       ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
     canvas.drawPath(path, line);
 
     _paintTemperature(canvas, metrics);
+  }
+
+  /// Catmull-Rom through the sample points: a dive profile is a continuous
+  /// curve, and the straight segments read as a polygon at small sizes.
+  Path _smoothPath(_ChartMetrics metrics, List<DiveProfileSample> sorted) {
+    final pts = [
+      for (final s in sorted) metrics.point(s.timeSec, s.depthM),
+    ];
+    final path = Path()..moveTo(pts.first.dx, pts.first.dy);
+    for (var i = 0; i < pts.length - 1; i++) {
+      final p0 = i == 0 ? pts[i] : pts[i - 1];
+      final p1 = pts[i];
+      final p2 = pts[i + 1];
+      final p3 = i + 2 < pts.length ? pts[i + 2] : p2;
+      final c1 = Offset(
+        p1.dx + (p2.dx - p0.dx) / 6,
+        p1.dy + (p2.dy - p0.dy) / 6,
+      );
+      final c2 = Offset(
+        p2.dx - (p3.dx - p1.dx) / 6,
+        p2.dy - (p3.dy - p1.dy) / 6,
+      );
+      path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, p2.dx, p2.dy);
+    }
+    return path;
+  }
+
+  void _paintText(
+    Canvas canvas,
+    String text,
+    Offset at,
+    TextStyle style, {
+    double? maxWidth,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+      ellipsis: '…',
+    )..layout(maxWidth: maxWidth ?? double.infinity);
+    painter.paint(canvas, at);
   }
 
   /// Temperature shares the time axis but has its own vertical scale, so it
@@ -374,7 +476,7 @@ class _ProfilePainter extends CustomPainter {
     final path = Path();
     for (var i = 0; i < temps.length; i++) {
       final s = temps[i];
-      final x = metrics.pad + (s.timeSec / metrics.maxTime) * metrics.chartW;
+      final x = metrics.leftPad + (s.timeSec / metrics.maxTime) * metrics.chartW;
       // Warm at the top of the band, cold at the bottom.
       final y = metrics.pad +
           (1 - (s.tempC! - minT) / span) * metrics.chartH;
@@ -397,5 +499,6 @@ class _ProfilePainter extends CustomPainter {
       oldDelegate.samples != samples ||
       oldDelegate.lineColor != lineColor ||
       oldDelegate.gridColor != gridColor ||
-      oldDelegate.tempColor != tempColor;
+      oldDelegate.tempColor != tempColor ||
+      oldDelegate.units != units;
 }

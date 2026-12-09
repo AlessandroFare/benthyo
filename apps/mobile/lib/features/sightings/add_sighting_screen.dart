@@ -14,7 +14,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/spring_sheet.dart';
 import '../../core/widgets/edge_fade.dart';
-import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../dive_sites/dive_sites_providers.dart';
 import '../dive_sites/widgets/site_picker_sheet.dart';
 import '../dive_sites/widgets/species_picker_sheet.dart';
@@ -228,16 +228,26 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
     final speciesAsync =
         _speciesId == null ? null : ref.watch(speciesProvider(_speciesId!));
 
-    return AppScaffold(
-      title: 'Report Sighting',
+    return Scaffold(
       body: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(AppSpacing.lg).copyWith(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.lg),
-      ),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          MediaQuery.paddingOf(context).top + 16,
+          20,
+          BottomPadding.of(context, minimum: AppSpacing.xl),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            PageHeader(
+              kicker: 'Sightings',
+              title: 'Report sighting',
+              onBack: () => context.canPop()
+                  ? context.pop()
+                  : context.go('/sightings'),
+            ).enter(context),
+            const SizedBox(height: 20),
             _PickerTile(
               icon: Icons.place_outlined,
               label: 'Dive site',
@@ -321,23 +331,33 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
             ],
             if (_error != null) ...[
               const SizedBox(height: AppSpacing.md),
-              Text(
-                _error!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+              AppCard(
+                color: AppColors.errBg,
+                child: Text(
+                  _error!,
+                  style: const TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 13,
+                    color: AppColors.err,
+                  ),
+                ),
               ),
             ],
             const SizedBox(height: AppSpacing.lg),
-            FilledButton(
-              onPressed: (_loading || _uploading) ? null : _submit,
+            AppCta(
+              enabled: !(_loading || _uploading),
+              onTap: _submit,
+              label: _loading ? null : 'Submit sighting',
               child: _loading
                   ? const SizedBox(
                       height: 24,
                       width: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.onSignal,
+                      ),
                     )
-                  : const Text('Submit sighting'),
+                  : null,
             ),
           ],
         ),

@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'dive_log_detail_screen.dart' show showVerificationQrSheet;
 import 'training_providers.dart';
 
@@ -206,29 +206,41 @@ class _SubmitForVerificationScreenState
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    return AppScaffold(
-      title: 'Submit for verification',
-      showBack: false,
+    return Scaffold(
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.xl,
+        padding: EdgeInsets.fromLTRB(
+          20,
+          MediaQuery.paddingOf(context).top + 16,
+          20,
+          MediaQuery.paddingOf(context).bottom + 24,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
+            PageHeader(
+              kicker: 'Training',
+              title: 'Submit for verification',
+              onBack: () => context.canPop()
+                  ? context.pop()
+                  : context.go('/dive-logs'),
+            ).enter(context),            const SizedBox(height: 22),
+            const Text(
               'You are sending this dive to your instructor for verification.',
-              style: text.headlineSmall,
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: AppColors.ink,
+              ),
             ),
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: 4),
             Text(
               'Choose how to send it.',
-              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 13.5,
+                color: ink2On(context),
+              ),
             ),
             const SizedBox(height: AppSpacing.xl),
             Center(
@@ -236,8 +248,8 @@ class _SubmitForVerificationScreenState
                 width: 92,
                 height: 92,
                 decoration: BoxDecoration(
-                  color: insetOn(context).withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  color: AppColors.water,
+                  borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Icon(
                   Icons.qr_code_2,
@@ -250,15 +262,17 @@ class _SubmitForVerificationScreenState
             Text(
               'Scan your instructor’s diver card',
               textAlign: TextAlign.center,
-              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 12.5,
+                color: ink2On(context),
+              ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              height: 50,
-              child: FilledButton(
-                onPressed: _busy ? null : _scanInstructor,
-                child: const Text('Verify by QR code'),
-              ),
+            AppCta(
+              label: 'Verify by QR code',
+              enabled: !_busy,
+              onTap: _scanInstructor,
             ),
             const SizedBox(height: AppSpacing.xl),
             Row(
@@ -268,19 +282,20 @@ class _SubmitForVerificationScreenState
                   padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                   child: Text(
                     'No code?',
-                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 12.5,
+                      color: ink2On(context),
+                    ),
                   ),
                 ),
                 const Expanded(child: Divider()),
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              height: 50,
-              child: OutlinedButton(
-                onPressed: _busy ? null : _plainSubmit,
-                child: const Text('Submit log for verification'),
-              ),
+            AppGhostButton(
+              label: 'Submit log for verification',
+              onTap: _busy ? null : _plainSubmit,
             ),
             const SizedBox(height: AppSpacing.xl),
             TextButton.icon(

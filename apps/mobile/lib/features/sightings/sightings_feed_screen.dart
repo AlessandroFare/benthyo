@@ -17,6 +17,7 @@ import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/utils/paging.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/main_navigation.dart';
 import '../dive_sites/widgets/species_picker_sheet.dart';
@@ -66,192 +67,200 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
         ? ref.watch(sightingsSearchProvider(_query))
         : ref.watch(sightingsFeedProvider);
     final total = ref.watch(sightingsTotalProvider).valueOrNull;
+    final searchCount = searching
+        ? ref.watch(sightingsSearchCountProvider(_query)).valueOrNull
+        : null;
     final currentUser = ref.watch(currentUserProvider);
     final scheme = Theme.of(context).colorScheme;
 
     final body = Column(
-        children: [
-          _SightingsHeader(
-            label: searching ? 'SEARCH' : 'WORLDWIDE',
-            count: searching ? feedAsync.valueOrNull?.length : total,
-            onReport: () => context.push('/sightings/add'),
+      children: [
+        _SightingsHeader(
+          label: searching ? 'SEARCH' : 'WORLDWIDE',
+          count: searching
+              ? (searchCount ?? feedAsync.valueOrNull?.length)
+              : total,
+          caption: searching ? 'sightings found' : null,
+          capped: searching &&
+              searchCount == null &&
+              (feedAsync.valueOrNull?.length ?? 0) >= sightingsPageSize,
+          onReport: () => context.push('/sightings/add'),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.sm,
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.md,
-              AppSpacing.sm,
+          child: TextField(
+            controller: _searchController,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Search species or dive site',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: searching
+                  ? IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchDebounce?.cancel();
+                        _searchController.clear();
+                        setState(() => _query = '');
+                      },
+                    )
+                  : null,
             ),
-            child: TextField(
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Search species or dive site',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: searching
-                    ? IconButton(
-                        tooltip: 'Clear search',
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchDebounce?.cancel();
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                      )
-                    : null,
-              ),
-              onChanged: _onSearchChanged,
-            ),
+            onChanged: _onSearchChanged,
           ),
-          Expanded(
-            child: AsyncValueWidget(
-              value: feedAsync,
-              onRetry: () => searching
-                  ? ref.invalidate(sightingsSearchProvider(_query))
-                  : ref.invalidate(sightingsFeedProvider),
-              loading: ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                itemCount: 4,
-                itemBuilder: (_, __) => Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.sm,
-                    AppSpacing.md,
-                    AppSpacing.sm,
-                  ),
-                  child: ShimmerSkeleton(
-                    child: Container(
-                      height: 120,
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                      ),
+        ),
+        Expanded(
+          child: AsyncValueWidget(
+            value: feedAsync,
+            onRetry: () => searching
+                ? ref.invalidate(sightingsSearchProvider(_query))
+                : ref.invalidate(sightingsFeedProvider),
+            loading: ListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              itemCount: 4,
+              itemBuilder: (_, __) => Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                ),
+                child: ShimmerSkeleton(
+                  child: Container(
+                    height: 120,
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
                   ),
                 ),
               ),
-              isEmpty: (items) => items.isEmpty,
-              empty: searching
-                  ? EmptyState(
-                      icon: Icons.search_off,
-                      title: 'No sightings match "$_query"',
-                      subtitle: 'Try a species name, or the site you dived.',
-                    )
-                  : EmptyState(
-                      mascot: MascotMood.hello,
-                      title: 'No sightings logged',
-                      subtitle:
-                          'The record is empty.\nLog the first underwater observation.',
-                      actionLabel: 'Report a sighting',
-                      onAction: () => context.push('/sightings/add'),
-                    ),
-              data: (items) {
-                final lines = _linesByDay(items);
-                return RefreshIndicator(
-                  onRefresh: () async {
-                    HapticFeedback.selectionClick();
-                    if (searching) {
-                      ref.invalidate(sightingsSearchProvider(_query));
-                      return;
-                    }
-                    ref.read(sightingsFeedPagesProvider.notifier).state = 1;
-                    ref.invalidate(sightingsFeedProvider);
-                    ref.invalidate(sightingsTotalProvider);
-                  },
-                  color: scheme.onSurface,
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: (notification) {
-                      // A search is one query, not a paged feed.
-                      if (searching) return false;
-                      // Load the next page of 50 as the end comes into view. The
-                      // feed used to stop at the first page; a diver who scrolls
-                      // now sees the whole table, a page at a time.
-                      final pages = ref.read(sightingsFeedPagesProvider);
-                      if (!feedAsync.isLoading &&
-                          shouldLoadNextPage(
-                            loaded: items.length,
-                            pages: pages,
-                            pageSize: sightingsPageSize,
-                            extentAfter: notification.metrics.extentAfter,
-                            maxPages: 40,
-                          )) {
-                        ref.read(sightingsFeedPagesProvider.notifier).state =
-                            pages + 1;
-                      }
-                      return false;
-                    },
-                    child: ListView.builder(
-            controller: TabScrollRegistry.controllerFor('/species'),
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.md,
-                        0,
-                        AppSpacing.md,
-                        AppSpacing.xl * 2,
-                      ),
-                      itemCount: lines.length,
-                      itemBuilder: (context, index) {
-                        final line = lines[index];
-                        return switch (line) {
-                          _DayLine() => _DayHeader(day: line.day),
-                          _SightingLine() => _AnimatedSightingCard(
-                              index: line.position,
-                              child: line.sighting.isRemoved
-                                  ? const _RemovedSightingCard()
-                                  : _SightingCardContent(
-                                      id: line.sighting.id,
-                                      imageUrl: line.sighting.speciesImageUrl,
-                                      title: line.sighting.speciesName ??
-                                          line.sighting
-                                              .speciesScientificName ??
-                                          'Unknown',
-                                      site: line.sighting.siteName,
-                                      count: line.sighting.count,
-                                      // Bulk imports carry a default `likely`
-                                      // on every row; a stamp that never changes
-                                      // is noise. Human records keep it.
-                                      confidence: line.sighting.source ==
-                                                  SightingSource.user ||
-                                              line.sighting.source ==
-                                                  SightingSource.manual
-                                          ? line.sighting.confidenceLevel
-                                          : null,
-                                      onTap: () => context.push(
-                                        '/species/${line.sighting.speciesId}',
-                                      ),
-                                      onLongPress: currentUser != null &&
-                                              line.sighting.userId !=
-                                                  currentUser.id
-                                          ? () async {
-                                              final species =
-                                                  await SpeciesPickerSheet.pick(
-                                                context,
-                                              );
-                                              if (species != null &&
-                                                  context.mounted) {
-                                                await showSuggestCorrectionSheet(
-                                                  context,
-                                                  ref,
-                                                  sightingId: line.sighting.id,
-                                                  proposedSpeciesId:
-                                                      species.id,
-                                                );
-                                              }
-                                            }
-                                          : null,
-                                    ),
-                            ),
-                        };
-                      },
-                    ),
-                  ),
-                );
-              },
             ),
+            isEmpty: (items) => items.isEmpty,
+            empty: searching
+                ? EmptyState(
+                    icon: Icons.search_off,
+                    title: 'No sightings match "$_query"',
+                    subtitle: 'Try a species name, or the site you dived.',
+                  )
+                : EmptyState(
+                    mascot: MascotMood.hello,
+                    title: 'No sightings logged',
+                    subtitle:
+                        'The record is empty.\nLog the first underwater observation.',
+                    actionLabel: 'Report a sighting',
+                    onAction: () => context.push('/sightings/add'),
+                  ),
+            data: (items) {
+              final lines = _linesByDay(items);
+              return RefreshIndicator(
+                onRefresh: () async {
+                  HapticFeedback.selectionClick();
+                  if (searching) {
+                    ref.invalidate(sightingsSearchProvider(_query));
+                    return;
+                  }
+                  ref.read(sightingsFeedPagesProvider.notifier).state = 1;
+                  ref.invalidate(sightingsFeedProvider);
+                  ref.invalidate(sightingsTotalProvider);
+                },
+                color: scheme.onSurface,
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (notification) {
+                    // A search is one query, not a paged feed.
+                    if (searching) return false;
+                    // Load the next page of 50 as the end comes into view. The
+                    // feed used to stop at the first page; a diver who scrolls
+                    // now sees the whole table, a page at a time.
+                    final pages = ref.read(sightingsFeedPagesProvider);
+                    if (!feedAsync.isLoading &&
+                        shouldLoadNextPage(
+                          loaded: items.length,
+                          pages: pages,
+                          pageSize: sightingsPageSize,
+                          extentAfter: notification.metrics.extentAfter,
+                          maxPages: 40,
+                        )) {
+                      ref.read(sightingsFeedPagesProvider.notifier).state =
+                          pages + 1;
+                    }
+                    return false;
+                  },
+                  child: ListView.builder(
+                    controller: TabScrollRegistry.controllerFor('/species'),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      0,
+                      AppSpacing.md,
+                      AppSpacing.xl * 2,
+                    ),
+                    itemCount: lines.length,
+                    itemBuilder: (context, index) {
+                      final line = lines[index];
+                      return switch (line) {
+                        _DayLine() => _DayHeader(day: line.day),
+                        _SightingLine() => _AnimatedSightingCard(
+                            index: line.position,
+                            child: line.sighting.isRemoved
+                                ? const _RemovedSightingCard()
+                                : _SightingCardContent(
+                                    id: line.sighting.id,
+                                    speciesId: line.sighting.speciesId,
+                                    imageUrl: line.sighting.speciesImageUrl,
+                                    title: line.sighting.speciesName ??
+                                        line.sighting.speciesScientificName ??
+                                        'Unknown',
+                                    site: line.sighting.siteName,
+                                    count: line.sighting.count,
+                                    // Bulk imports carry a default `likely`
+                                    // on every row; a stamp that never changes
+                                    // is noise. Human records keep it.
+                                    confidence: line.sighting.source ==
+                                                SightingSource.user ||
+                                            line.sighting.source ==
+                                                SightingSource.manual
+                                        ? line.sighting.confidenceLevel
+                                        : null,
+                                    onTap: () => context.push(
+                                      '/species/${line.sighting.speciesId}',
+                                    ),
+                                    onLongPress: currentUser != null &&
+                                            line.sighting.userId !=
+                                                currentUser.id
+                                        ? () async {
+                                            final species =
+                                                await SpeciesPickerSheet.pick(
+                                              context,
+                                            );
+                                            if (species != null &&
+                                                context.mounted) {
+                                              await showSuggestCorrectionSheet(
+                                                context,
+                                                ref,
+                                                sightingId: line.sighting.id,
+                                                proposedSpeciesId: species.id,
+                                              );
+                                            }
+                                          }
+                                        : null,
+                                  ),
+                          ),
+                      };
+                    },
+                  ),
+                ),
+              );
+            },
           ),
-        ],
-      );
+        ),
+      ],
+    );
 
     if (widget.embedded) return body;
 
@@ -269,75 +278,71 @@ class _SightingsHeader extends StatelessWidget {
     required this.label,
     required this.count,
     required this.onReport,
+    this.capped = false,
+    this.caption,
   });
 
   final String label;
   final int? count;
   final VoidCallback onReport;
 
+  /// Overrides the line under the number ("sightings found" for a search).
+  final String? caption;
+
+  /// The search returned at most one page and the real total is unknown: a
+  /// count at the cap is "50+", not the real total, so it must not read as one.
+  final bool capped;
+
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.sm,
-      ),
-      child: Column(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: text.labelMedium?.copyWith(
-                        color: ink3On(context),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      count == null
-                          ? 'Sightings'
-                          : '${NumberFormat.decimalPattern().format(count)} '
-                              '${count == 1 ? 'sighting' : 'sightings'}',
-                      style: text.titleSmall?.copyWith(color: ink2On(context)),
-                    ),
-                  ],
-                ),
-              ),
-              FilledButton(
-                onPressed: onReport,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  backgroundColor: AppColors.signal,
-                  foregroundColor: AppColors.onSignal,
-                  textStyle: text.labelLarge?.copyWith(
-                    fontSize: 15,
-                    color: AppColors.onSignal,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Kicker(label, color: ink2On(context)),
+                const SizedBox(height: 6),
+                Text(
+                  count == null
+                      ? 'Sightings'
+                      : '${NumberFormat.decimalPattern().format(count)}'
+                          '${capped ? '+' : ''}',
+                  style: TextStyle(
+                    fontFamily: 'Barlow Condensed',
+                    fontSize: count == null ? 34 : 46,
+                    fontWeight: FontWeight.w700,
+                    height: 0.95,
+                    color: inkOn(context),
                   ),
                 ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.add_a_photo_outlined, size: 18),
-                    SizedBox(width: 6),
-                    Text('Report'),
-                  ],
-                ),
-              ),
-            ],
+                if (count != null) ...[
+                  const SizedBox(height: 4),
+                  Kicker(
+                    caption ??
+                        (capped ? 'sightings shown' : 'sightings reported'),
+                    color: ink2On(context),
+                  ),
+                ],
+              ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Container(height: 1, color: ruleOn(context)),
+          const SizedBox(width: 12),
+          AppChip(
+            label: 'Report',
+            selected: true,
+            coral: true,
+            height: 40,
+            leading: const Icon(
+              Icons.add_a_photo_outlined,
+              size: 16,
+              color: AppColors.onSignal,
+            ),
+            onTap: onReport,
+          ),
         ],
       ),
     );
@@ -480,6 +485,7 @@ class _AnimatedSightingCardState extends State<_AnimatedSightingCard>
 class _SightingCardContent extends StatelessWidget {
   const _SightingCardContent({
     required this.id,
+    required this.speciesId,
     required this.imageUrl,
     required this.title,
     required this.site,
@@ -490,6 +496,7 @@ class _SightingCardContent extends StatelessWidget {
   });
 
   final String id;
+  final String speciesId;
   final String? imageUrl;
   final String title;
   final String? site;
@@ -518,15 +525,18 @@ class _SightingCardContent extends StatelessWidget {
         focusColor: AppColors.data.withValues(alpha: 0.12),
         hoverColor: AppColors.data.withValues(alpha: 0.08),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          margin: const EdgeInsets.only(bottom: 9),
+          padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: ruleOn(context))),
+            color: cardOn(context),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            boxShadow: softShadow(context, y: 5, blur: 14),
           ),
           child: Row(
             children: [
               if (imageUrl != null) ...[
                 Hero(
-                  tag: 'sighting-photo-$id',
+                  tag: 'species-$speciesId',
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                     child: SizedBox(

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
@@ -12,11 +13,11 @@ import '../../core/widgets/app_dialog.dart';
 import '../../core/widgets/app_messenger.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_network_image.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/photo_viewer.dart';
 import '../../core/widgets/spring_sheet.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../uploads/uploads_repository.dart';
 import 'trip_album.dart';
 
@@ -46,8 +47,8 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(
-      () =>
-          _showPhotoHint = !(prefs.getBool('hint_longpress_photo_seen') ?? false),
+      () => _showPhotoHint =
+          !(prefs.getBool('hint_longpress_photo_seen') ?? false),
     );
   }
 
@@ -93,6 +94,9 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
     try {
       await deleteTripAlbumPhoto(photo.id);
       ref.invalidate(tripAlbumProvider(widget.slotId));
+      if (mounted) {
+        AppMessenger.success(context, 'Photo removed.');
+      }
     } catch (error) {
       if (mounted) {
         AppMessenger.error(context, "Couldn't remove the photo. Try again.");
@@ -107,19 +111,7 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
     final albumAsync = ref.watch(tripAlbumProvider(widget.slotId));
     final signedIn = ref.watch(currentUserProvider) != null;
 
-    return AppScaffold(
-      title: 'Trip album',
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.qr_code_2),
-          tooltip: 'Share album',
-          onPressed: () => showTripAlbumQrSheet(
-            context,
-            slotId: widget.slotId,
-            title: albumAsync.valueOrNull?.siteName ?? 'Trip album',
-          ),
-        ),
-      ],
+    return Scaffold(
       floatingActionButton: signedIn
           ? FloatingActionButton.extended(
               onPressed: _busy ? null : _add,
@@ -135,6 +127,7 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
           : null,
       body: AsyncValueWidget(
         value: albumAsync,
+        onRetry: () => ref.invalidate(tripAlbumProvider(widget.slotId)),
         data: (album) {
           if (album == null) {
             return const EmptyState(
@@ -146,7 +139,14 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _AlbumHeader(album: album),
+              _AlbumHeader(
+                album: album,
+                onQr: () => showTripAlbumQrSheet(
+                  context,
+                  slotId: widget.slotId,
+                  title: album.siteName,
+                ),
+              ),
               if (_showPhotoHint && signedIn && album.photos.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -171,12 +171,17 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
                             'departure.',
                       )
                     : GridView.builder(
-                        padding: const EdgeInsets.all(2),
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          0,
+                          16,
+                          MediaQuery.paddingOf(context).bottom + 12,
+                        ),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 3,
-                          crossAxisSpacing: 2,
-                          mainAxisSpacing: 2,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
                         ),
                         itemCount: album.photos.length,
                         itemBuilder: (context, i) {
@@ -192,20 +197,22 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
                                 ),
                               ),
                             ),
-                            onLongPress: signedIn
-                                ? () => _confirmDelete(photo)
-                                : null,
-                            child: AppNetworkImage(
-                              photo.url,
-                              cacheWidth: 600,
-                              fit: BoxFit.cover,
-                              webHtmlElementStrategy:
-                                  WebHtmlElementStrategy.fallback,
-                              errorBuilder: (_, __, ___) => Container(
-                                color: insetOn(context),
-                                child: Icon(
-                                  Icons.broken_image_outlined,
-                                  color: ink3On(context),
+                            onLongPress:
+                                signedIn ? () => _confirmDelete(photo) : null,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(15),
+                              child: AppNetworkImage(
+                                photo.url,
+                                cacheWidth: 600,
+                                fit: BoxFit.cover,
+                                webHtmlElementStrategy:
+                                    WebHtmlElementStrategy.fallback,
+                                errorBuilder: (_, __, ___) => Container(
+                                  color: insetOn(context),
+                                  child: Icon(
+                                    Icons.broken_image_outlined,
+                                    color: ink3On(context),
+                                  ),
                                 ),
                               ),
                             ),
@@ -235,42 +242,74 @@ class _TripAlbumScreenState extends ConsumerState<TripAlbumScreen> {
 }
 
 class _AlbumHeader extends StatelessWidget {
-  const _AlbumHeader({required this.album});
+  const _AlbumHeader({required this.album, required this.onQr});
 
   final TripAlbum album;
+  final VoidCallback onQr;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
     final date = album.tripDate != null
         ? album.tripDate!
             .formattedDate(Localizations.localeOf(context).languageCode)
         : '';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        AppSpacing.sm,
+      padding: EdgeInsets.fromLTRB(
+        16,
+        MediaQuery.paddingOf(context).top + 10,
+        16,
+        10,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(album.siteName, style: text.titleMedium),
-          if (date.isNotEmpty || album.operatorName != null)
-            Text(
-              [
-                if (date.isNotEmpty) date,
-                if (album.operatorName != null) album.operatorName!,
-              ].join(' · '),
-              style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          const SizedBox(height: 2),
+          Row(
+            children: [
+              AppIconButton(
+                icon: Icons.arrow_back,
+                tooltip: 'Back',
+                onTap: () =>
+                    context.canPop() ? context.pop() : context.go('/trips'),
+              ),
+              const Spacer(),
+              AppIconButton(
+                icon: Icons.qr_code_2,
+                tooltip: 'Share album',
+                onTap: onQr,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
           Text(
+            album.siteName,
+            style: TextStyle(
+              fontFamily: 'Barlow Condensed',
+              fontSize: 30,
+              fontWeight: FontWeight.w700,
+              height: 1.05,
+              color: inkOn(context),
+            ),
+          ),
+          if (date.isNotEmpty || album.operatorName != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                [
+                  if (date.isNotEmpty) date,
+                  if (album.operatorName != null) album.operatorName!,
+                ].join(' · '),
+                style: TextStyle(
+                  fontFamily: 'Barlow',
+                  fontSize: 12.5,
+                  color: ink2On(context),
+                ),
+              ),
+            ),
+          const SizedBox(height: 4),
+          Kicker(
             '${album.photos.length} '
             '${album.photos.length == 1 ? 'photo' : 'photos'}',
-            style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+            color: ink3On(context),
           ),
         ],
       ),
@@ -333,17 +372,13 @@ Future<void> showTripAlbumQrSheet(
                 style: text.labelSmall?.copyWith(color: ink3On(context)),
               ),
               const SizedBox(height: AppSpacing.md),
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: OutlinedButton.icon(
-                  onPressed: () => SharePlus.instance.share(
-                    ShareParams(
-                      text: 'Photos from our dive — add yours: $url',
-                    ),
+              AppGhostButton(
+                label: 'Share album',
+                icon: Icons.share_outlined,
+                onTap: () => SharePlus.instance.share(
+                  ShareParams(
+                    text: 'Photos from our dive — add yours: $url',
                   ),
-                  icon: const Icon(Icons.share_outlined, size: 18),
-                  label: const Text('Share album'),
                 ),
               ),
             ],

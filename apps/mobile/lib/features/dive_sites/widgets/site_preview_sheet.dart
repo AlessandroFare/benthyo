@@ -39,37 +39,42 @@ class SitePreviewSheet extends ConsumerWidget {
     final seaAsync = ref.watch(seaConditionsProvider(site.location));
     final units = ref.watch(unitsProvider);
 
-    return Container(
-      constraints: docked
-          ? const BoxConstraints()
-          : BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.76,
-            ),
-      decoration: BoxDecoration(
-        color: AppColors.chartPanel,
-        borderRadius: docked
-            ? const BorderRadius.horizontal(
-                left: Radius.circular(AppRadius.xl),
-              )
-            : const BorderRadius.vertical(
-                top: Radius.circular(AppRadius.xl),
+    // The preview lives on the chart, which is dark in every app theme, but
+    // its inner widgets read Theme.of(context): in light mode they painted
+    // dark ink on the dark panel. Force the dark scheme for the subtree.
+    return Theme(
+      data: AppTheme.darkTheme,
+      child: Container(
+        constraints: docked
+            ? const BoxConstraints()
+            : BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.76,
               ),
-        border: Border(
-          left: docked
-              ? const BorderSide(color: Color(0x2E67E0D2))
-              : BorderSide.none,
-          top: docked
-              ? BorderSide.none
-              : const BorderSide(color: Color(0x2E67E0D2)),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0x8C000000),
-            blurRadius: 28,
-            offset: docked ? const Offset(-8, 0) : const Offset(0, -8),
+        decoration: BoxDecoration(
+          color: AppColors.chartPanel,
+          borderRadius: docked
+              ? const BorderRadius.horizontal(
+                  left: Radius.circular(AppRadius.xl),
+                )
+              : const BorderRadius.vertical(
+                  top: Radius.circular(AppRadius.xl),
+                ),
+          border: Border(
+            left: docked
+                ? const BorderSide(color: Color(0x2E67E0D2))
+                : BorderSide.none,
+            top: docked
+                ? BorderSide.none
+                : const BorderSide(color: Color(0x2E67E0D2)),
           ),
-        ],
-      ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0x8C000000),
+              blurRadius: 28,
+              offset: docked ? const Offset(-8, 0) : const Offset(0, -8),
+            ),
+          ],
+        ),
       child: SafeArea(
         // The docked panel is a page beside the system column: its top needs
         // the status inset, but the column inset is already handled by the map
@@ -270,6 +275,7 @@ class SitePreviewSheet extends ConsumerWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

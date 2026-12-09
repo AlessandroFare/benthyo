@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +10,7 @@ import '../icons/benthyo_icons.dart';
 import '../navigation/tab_scroll_registry.dart';
 import '../supabase/supabase_client.dart';
 import '../theme/app_theme.dart';
+import 'press_scale.dart';
 
 class MainNavigationBar extends ConsumerWidget {
   const MainNavigationBar({super.key, required this.currentRoute});
@@ -69,33 +72,15 @@ class MainNavigationBar extends ConsumerWidget {
       glyph: BenthyoGlyph.profile,
       label: 'Sign in',
       tooltip: 'Sign in to log dives',
-      route: '/login',
+      route: '/welcome',
     ),
   ];
 
-  /// The nav keeps its dark chart colour; glass only adds the refraction and
-  /// rim the map chrome already has, so the two dark surfaces read as one
-  /// material. Slightly more opaque than the map panels, which sit over a busy
-  /// map rather than over readable page content.
-  static const _glass = LiquidGlassSettings(
-    // Opaque enough that the bar stays the same dark chart material over a
-    // white page as it does over the map; thinner glass turned milky there.
-    glassColor: Color(0xDB07242F),
-    thickness: 20,
-    blur: 10,
-    frost: 1.5,
-    frostOpacity: 0.35,
-    blurWeight: 1.0,
-    refractiveIndex: 1.16,
-    chromaticAberration: 0.004,
-    saturation: 1.2,
-    lightIntensity: 0.4,
-    rimShade: 0.6,
-    rimShadeEnds: 0.2,
-    rimLight: 0.5,
-    bodyShade: 0.15,
-    shadowElevation: 1,
-  );
+  /// The bar is one glass surface in both themes: frosted white with the
+  /// app's teal over the pale pages, deep abyss glass over the chart. It
+  /// floats, so the selected tab is a glass pill that slides between cells.
+  static bool _isDark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
 
   void _go(BuildContext context, _NavTab tab) {
     HapticFeedback.selectionClick();
@@ -103,9 +88,9 @@ class MainNavigationBar extends ConsumerWidget {
       TabScrollRegistry.reselect(tab.route);
       return;
     }
-    if (tab.route == '/login') {
+    if (tab.route == '/login' || tab.route == '/welcome') {
       // Push, so the chart stays behind and back returns to it.
-      context.push('/login?next=${Uri.encodeComponent(currentRoute)}');
+      context.push('/welcome');
       return;
     }
     context.go(tab.route);
@@ -134,41 +119,22 @@ class MainNavigationBar extends ConsumerWidget {
           fontWeight: FontWeight.w600,
         );
 
-    // A floating instrument panel, not a bar pinned to the screen edge: the
-    // same dark chart material as the map chrome, so the light pages get one
-    // deliberate dark object instead of a second white surface.
-    //
-    // The current tab is marked the way iOS marks it — a filled icon and one
-    // accent colour — instead of a block parked behind it. Five tabs on a phone
-    // still leave each item narrow, so a selection block reads as a ball, and
-    // the bar stops looking like a tab bar.
     if (useRail(context)) {
       final inset = MediaQuery.paddingOf(context).right;
       return Padding(
         padding: EdgeInsets.fromLTRB(8, 16, inset, 16),
         child: Center(
           child: SizedBox(
-            width: 70,
-            child: GlassContainer(
-              useOwnLayer: true,
-              height: tabs.length * 54.0 + 12,
-              clipBehavior: Clip.antiAlias,
-              shape: const LiquidRoundedSuperellipse(borderRadius: 28),
-              settings: _glass,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 0; i < tabs.length; i++)
-                    SizedBox(
-                      height: 54,
-                      child: _NavItem(
-                        tab: tabs[i],
-                        selected: i == currentIndex,
-                        labelStyle: labelStyle,
-                        onTap: () => _go(context, tabs[i]),
-                      ),
-                    ),
-                ],
+            width: 74,
+            child: _NavSurface(
+              radius: AppRadius.hero,
+              height: 56.0 * tabs.length,
+              child: _NavTrack(
+                tabs: tabs,
+                currentIndex: currentIndex,
+                axis: Axis.vertical,
+                labelStyle: labelStyle,
+                onTap: (tab) => _go(context, tab),
               ),
             ),
           ),
@@ -179,27 +145,444 @@ class MainNavigationBar extends ConsumerWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        child: GlassContainer(
-          useOwnLayer: true,
-          height: 62,
-          clipBehavior: Clip.antiAlias,
-          shape: const LiquidRoundedSuperellipse(borderRadius: 28),
-          settings: _glass,
-          child: Row(
-            children: [
-              for (var i = 0; i < tabs.length; i++)
-                Expanded(
-                  child: _NavItem(
-                    tab: tabs[i],
-                    selected: i == currentIndex,
-                    labelStyle: labelStyle,
-                    onTap: () => _go(context, tabs[i]),
-                  ),
-                ),
-            ],
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+        child: _NavSurface(
+          radius: AppRadius.xl,
+          height: 70,
+          child: _NavTrack(
+            tabs: tabs,
+            currentIndex: currentIndex,
+            axis: Axis.horizontal,
+            labelStyle: labelStyle,
+            onTap: (tab) => _go(context, tab),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The floating glass platter. `GlassTheme` is pinned to dark app-wide, so the
+/// tint is explicit per theme and the floating shadow is painted by us (the
+/// package only draws its drop shadow on a light glass theme).
+class _NavSurface extends StatelessWidget {
+  const _NavSurface({
+    required this.radius,
+    required this.child,
+    this.height,
+  });
+
+  final double radius;
+  final Widget child;
+  final double? height;
+
+  // Light: frosted white with the app's teal. bodyMode.clear keeps the white
+  // exact over the dark chart; adaptive would hold the backdrop's luminance
+  // and the "light" bar would come out dark.
+  static const _frostGlass = LiquidGlassSettings(
+    glassColor: Color(0xE8FBFDFD),
+    bodyMode: GlassBodyMode.clear,
+    thickness: 24,
+    blur: 6,
+    refractiveIndex: 1.18,
+    chromaticAberration: 0.002,
+    saturation: 1.15,
+    lightAngle: 1.5707963267948966,
+    lightIntensity: 0.2,
+    ambientStrength: 0.1,
+    fresnelStrength: 0.35,
+    rimShade: 0.5,
+    rimShadeEnds: 0.3,
+    rimLight: 0.8,
+    shadowElevation: 0,
+  );
+
+  // Dark: deep abyss glass, the app's abyss tint instead of neutral black.
+  static const _abyssGlass = LiquidGlassSettings(
+    glassColor: Color(0xC70A2D3A),
+    thickness: 28,
+    blur: 5,
+    frost: 8,
+    frostOpacity: 0.65,
+    frostClamp: -0.45,
+    frostWeight: 0.5,
+    blurWeight: 2.5,
+    refractiveIndex: 1.24,
+    lensModel: GlassLensModel.paraxial,
+    chromaticAberration: 0,
+    edgeAbsorption: 0.035,
+    lightAngle: -1.5707963267948966,
+    lightIntensity: 0,
+    ambientStrength: 0.05,
+    fresnelStrength: 0,
+    rimShade: 1.0,
+    rimShadeEnds: 0.0,
+    rimLight: 1.15,
+    bodyShade: 0.28,
+    sizeAdaptive: true,
+    shadowElevation: 0,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = MainNavigationBar._isDark(context);
+    return SizedBox(
+      height: height,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(radius),
+                  boxShadow: dark
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            blurRadius: 36,
+                            offset: const Offset(0, 16),
+                          ),
+                        ]
+                      : [
+                          BoxShadow(
+                            color: AppColors.ink.withValues(alpha: 0.18),
+                            blurRadius: 36,
+                            offset: const Offset(0, 16),
+                          ),
+                          BoxShadow(
+                            color: AppColors.ink.withValues(alpha: 0.06),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                ),
+                child: GlassContainer(
+                  useOwnLayer: true,
+                  quality: GlassQuality.standard,
+                  clipBehavior: Clip.antiAlias,
+                  shape: LiquidRoundedSuperellipse(borderRadius: radius),
+                  settings: dark ? _abyssGlass : _frostGlass,
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(radius),
+              child: child,
+            ),
+          ),
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: _RimHighlight(radius: radius, dark: dark),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A hairline of light along the glass edge: on the Standard quality path the
+/// package does not draw its own rim light.
+class _RimHighlight extends StatelessWidget {
+  const _RimHighlight({required this.radius, required this.dark});
+
+  final double radius;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: CustomPaint(
+        painter: _RimPainter(
+          radius: radius,
+          colors: dark
+              ? [
+                  Colors.white.withValues(alpha: 0.18),
+                  Colors.white.withValues(alpha: 0.02),
+                ]
+              : [
+                  Colors.white.withValues(alpha: 0.90),
+                  Colors.white.withValues(alpha: 0.25),
+                ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RimPainter extends CustomPainter {
+  const _RimPainter({required this.radius, required this.colors});
+
+  final double radius;
+  final List<Color> colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(0.4);
+    final rrect = RRect.fromRectAndRadius(
+      rect,
+      Radius.circular(math.max(0, radius - 0.4)),
+    );
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: colors,
+      ).createShader(rect);
+    canvas.drawRRect(rrect, paint);
+  }
+
+  @override
+  bool shouldRepaint(_RimPainter oldDelegate) =>
+      oldDelegate.radius != radius || oldDelegate.colors != colors;
+}
+
+/// The row/column of tabs plus the one sliding indicator they share. The pill
+/// lives here, not in each item, so it travels from the old tab to the new.
+class _NavTrack extends StatefulWidget {
+  const _NavTrack({
+    required this.tabs,
+    required this.currentIndex,
+    required this.axis,
+    required this.labelStyle,
+    required this.onTap,
+  });
+
+  final List<_NavTab> tabs;
+  final int currentIndex;
+  final Axis axis;
+  final TextStyle? labelStyle;
+  final ValueChanged<_NavTab> onTap;
+
+  @override
+  State<_NavTrack> createState() => _NavTrackState();
+}
+
+class _NavTrackState extends State<_NavTrack>
+    with SingleTickerProviderStateMixin {
+  // Slower than AppDurations.slow so a multi-cell jump reads as liquid, faster
+  // than the native trailing settle so the bar never lags a tap.
+  static const _travel = Duration(milliseconds: 480);
+
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: _travel,
+  )..value = 1;
+
+  int _from = 0;
+  int _to = 0;
+  bool _reduce = false;
+
+  bool get _horizontal => widget.axis == Axis.horizontal;
+
+  @override
+  void initState() {
+    super.initState();
+    _from = _to = widget.currentIndex;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  }
+
+  @override
+  void didUpdateWidget(_NavTrack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.tabs.length != oldWidget.tabs.length) {
+      // Sign-in/out swaps 5 tabs for 3: snap instead of sliding to a gone cell.
+      _from = _to = widget.currentIndex;
+      _controller.value = 1;
+      return;
+    }
+    if (widget.currentIndex == oldWidget.currentIndex) return;
+    _from = _to;
+    _to = widget.currentIndex;
+    if (_reduce || _from < 0 || _to < 0) {
+      _controller.value = 1;
+    } else {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.tabs.length;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final extent =
+            _horizontal ? constraints.maxWidth : constraints.maxHeight;
+        final cell = n == 0 ? 0.0 : extent / n;
+
+        // Bottom: 70 tall -> 56 x (cell-10) pill at y 7. Rail: 56 cell ->
+        // 48 x 62 pill at x 6.
+        Rect rectFor(int i) {
+          final index = i.clamp(0, n - 1);
+          return _horizontal
+              ? Rect.fromLTWH(
+                  index * cell + 5,
+                  7,
+                  cell - 10,
+                  constraints.maxHeight - 14,
+                )
+              : Rect.fromLTWH(
+                  6,
+                  index * cell + 4,
+                  constraints.maxWidth - 12,
+                  cell - 8,
+                );
+        }
+
+        final index = widget.currentIndex;
+        final hasSelection = index >= 0 && index < n;
+
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            if (hasSelection)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: RepaintBoundary(
+                    child: AnimatedBuilder(
+                      animation: _controller,
+                      builder: (context, _) => Stack(
+                        children: [
+                          Positioned.fromRect(
+                            rect: _animRect(
+                              from: rectFor(_from),
+                              to: rectFor(_to),
+                              t: _reduce ? 1 : _controller.value,
+                            ),
+                            child: _IndicatorPill(
+                              dark: dark,
+                              radius: _horizontal ? 20 : 16,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (_horizontal)
+              Row(
+                children: [
+                  for (var i = 0; i < n; i++)
+                    Expanded(
+                      child: _NavItem(
+                        tab: widget.tabs[i],
+                        selected: i == index,
+                        labelStyle: widget.labelStyle,
+                        onTap: () => widget.onTap(widget.tabs[i]),
+                      ),
+                    ),
+                ],
+              )
+            else
+              Column(
+                children: [
+                  for (var i = 0; i < n; i++)
+                    SizedBox(
+                      height: 56,
+                      child: _NavItem(
+                        tab: widget.tabs[i],
+                        selected: i == index,
+                        labelStyle: widget.labelStyle,
+                        onTap: () => widget.onTap(widget.tabs[i]),
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Animated as two independent edges: the edge facing the destination leads
+  /// with emphasized easing, the trailing edge follows with the spring curve,
+  /// lagging then overshooting. The gap between them is the stretch, and the
+  /// pill thins at mid-flight: the jelly.
+  Rect _animRect({
+    required Rect from,
+    required Rect to,
+    required double t,
+  }) {
+    if (t >= 1) return to;
+
+    final forward = _horizontal
+        ? to.center.dx >= from.center.dx
+        : to.center.dy >= from.center.dy;
+    final lead = AppCurves.emphasized.transform(t);
+    final trail = AppCurves.spring.transform(t);
+
+    double start(Rect r) => _horizontal ? r.left : r.top;
+    double end(Rect r) => _horizontal ? r.right : r.bottom;
+    double lerp(double a, double b, double x) => a + (b - a) * x;
+
+    final s = lerp(start(from), start(to), forward ? trail : lead);
+    final e = lerp(end(from), end(to), forward ? lead : trail);
+    final thin = 2 * math.sin(math.pi * t);
+
+    return _horizontal
+        ? Rect.fromLTRB(s, to.top + thin, math.max(e, s + 20), to.bottom - thin)
+        : Rect.fromLTRB(to.left + thin, s, to.right - thin, math.max(e, s + 20));
+  }
+}
+
+/// The sliding selection pill: a plain gradient overlay on the glass, never a
+/// nested glass control (the package degrades nested glass by design).
+class _IndicatorPill extends StatelessWidget {
+  const _IndicatorPill({required this.dark, required this.radius});
+
+  final bool dark;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: dark
+              ? [
+                  AppColors.data.withValues(alpha: 0.16),
+                  Colors.white.withValues(alpha: 0.04),
+                ]
+              : [
+                  Colors.white.withValues(alpha: 0.55),
+                  AppColors.deep.withValues(alpha: 0.13),
+                ],
+        ),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: dark ? 0.14 : 0.85),
+          width: 0.8,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: dark
+                ? Colors.black.withValues(alpha: 0.25)
+                : AppColors.ink.withValues(alpha: 0.07),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
     );
   }
@@ -220,9 +603,14 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // One pale ink for both surfaces the bar floats over: the map, and a white
-    // page where the glass picks up light and the chart grey goes muddy.
-    final color = selected ? AppColors.data : const Color(0xFFB6CCCE);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // In dark, deep2 is unreadable on the abyss glass; data is the teal that
+    // survives there. In light, the mockup's ink teal.
+    final color = selected
+        ? (dark ? AppColors.data : AppColors.deep2)
+        : ink3On(context);
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final motion = reduce ? Duration.zero : const Duration(milliseconds: 220);
 
     return Semantics(
       button: true,
@@ -234,37 +622,48 @@ class _NavItem extends StatelessWidget {
           onTap: onTap,
           containedInkWell: true,
           highlightShape: BoxShape.rectangle,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedScale(
-                scale: selected ? 1.06 : 1,
-                duration: const Duration(milliseconds: 220),
-                // A touch of overshoot: the tab lands rather than glides.
-                curve: AppCurves.spring,
-                child: BenthyoIcon(
-                  glyph: tab.glyph,
-                  size: 21,
-                  color: color,
-                  strokeWidth: selected ? 2.15 : 1.85,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: AnimatedDefaultTextStyle(
-                    duration: const Duration(milliseconds: 220),
-                    style: (labelStyle ?? const TextStyle()).copyWith(
-                      color: color,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          child: PressScale(
+            scale: 0.96,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(end: selected ? 2.15 : 1.85),
+                    duration: motion,
+                    curve: AppCurves.spring,
+                    builder: (context, weight, _) => AnimatedScale(
+                      scale: selected ? 1.06 : 1,
+                      duration: motion,
+                      curve: AppCurves.spring,
+                      child: BenthyoIcon(
+                        glyph: tab.glyph,
+                        size: 21,
+                        color: color,
+                        strokeWidth: weight,
+                      ),
                     ),
-                    child: Text(tab.label, maxLines: 1),
                   ),
-                ),
+                  const SizedBox(height: 3),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: AnimatedDefaultTextStyle(
+                        duration: motion,
+                        curve: AppCurves.standard,
+                        style: (labelStyle ?? const TextStyle()).copyWith(
+                          color: color,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w500,
+                        ),
+                        child: Text(tab.label, maxLines: 1),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

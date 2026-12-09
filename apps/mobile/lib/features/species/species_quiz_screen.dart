@@ -3,11 +3,12 @@ import 'dart:math';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/ui_kit.dart';
 
 final quizSpeciesProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
   final user = ref.watch(currentUserProvider);
@@ -63,37 +64,57 @@ class _SpeciesQuizScreenState extends ConsumerState<SpeciesQuizScreen> {
   Widget build(BuildContext context) {
     final speciesAsync = ref.watch(quizSpeciesProvider);
 
-    return AppScaffold(
-      title: 'Species quiz',
-      body: AsyncValueWidget(
-        value: speciesAsync,
-        isEmpty: (items) => items.length < 4,
-        empty: const Center(
-          child: Text('Log at least 4 species in your life list to play.'),
+    return Scaffold(
+      body: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          MediaQuery.paddingOf(context).top + 16,
+          20,
+          20,
         ),
-        data: (pool) {
-          if (_question == null) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _nextQuestion(pool);
-            });
-          }
+        child: AsyncValueWidget(
+          value: speciesAsync,
+          isEmpty: (items) => items.length < 4,
+          empty: const Center(
+            child: Text('Log at least 4 species in your life list to play.'),
+          ),
+          data: (pool) {
+            if (_question == null) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _nextQuestion(pool);
+              });
+            }
 
-          return Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
+            final correct = _feedback == 'Correct!';
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Round $_round · Score $_score'),
-                const SizedBox(height: AppSpacing.lg),
+                PageHeader(
+                  kicker: 'Species',
+                  title: 'Species quiz',
+                  onBack: () => context.pop(),
+                  actions: [
+                    AppBadge(
+                      label: '$_score / $_round',
+                      icon: Icons.star_outline,
+                    ),
+                  ],
+                ).enter(context),
+                const SizedBox(height: 20),
                 if (_question != null)
                   Text(
                     'Which species is this?',
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: TextStyle(
+                      fontFamily: 'Barlow Condensed',
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: inkOn(context),
+                    ),
                   ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: 12),
                 if (_question?['image_url'] != null)
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderRadius: BorderRadius.circular(15),
                     child: CachedNetworkImage(
                       imageUrl: _question!['image_url'] as String,
                       height: 200,
@@ -106,35 +127,53 @@ class _SpeciesQuizScreenState extends ConsumerState<SpeciesQuizScreen> {
                       ),
                     ),
                   ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: 16),
                 ..._choices.map(
                   (c) => Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    child: OutlinedButton(
-                      onPressed: _feedback != null
-                          ? null
-                          : () => _answer(c),
-                      child: Text(c['common_name'] as String? ?? c['scientific_name'] as String),
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: AppGhostButton(
+                      label: c['common_name'] as String? ??
+                          c['scientific_name'] as String,
+                      onTap: _feedback != null ? null : () => _answer(c),
                     ),
                   ),
                 ),
                 if (_feedback != null) ...[
-                  Text(
-                    _feedback!,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.primary,
+                  AppCard(
+                    color: correct ? AppColors.okBg : AppColors.errBg,
+                    child: Row(
+                      children: [
+                        Icon(
+                          correct ? Icons.check_circle : Icons.cancel,
+                          size: 20,
+                          color: correct ? AppColors.ok : AppColors.err,
                         ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _feedback!,
+                            style: TextStyle(
+                              fontFamily: 'Barlow',
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: correct ? AppColors.ok : AppColors.err,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  FilledButton(
-                    onPressed: () => _nextQuestion(pool),
-                    child: const Text('Next'),
+                  const SizedBox(height: 12),
+                  AppCta(
+                    label: 'Next',
+                    deep: true,
+                    onTap: () => _nextQuestion(pool),
                   ),
                 ],
               ],
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

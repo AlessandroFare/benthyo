@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,19 +13,19 @@ import '../../core/supabase/supabase_client.dart';
 import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
-import '../../core/utils/num_x.dart';
 import '../../core/widgets/app_scaffold.dart';
-import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/main_navigation.dart';
-import '../../core/widgets/ocean_card.dart';
 import '../../core/widgets/shimmer_skeleton.dart';
-import '../../core/widgets/staggered_list_animation.dart';
+import '../../core/widgets/sparkline.dart';
+import '../../core/widgets/ui_kit.dart';
+import '../../core/widgets/wave_header.dart';
 import '../discovery/widgets/conservation_alerts_section.dart';
 import '../sync/dead_letter_providers.dart';
 import 'dive_logs_providers.dart';
 import 'export/dive_export_service.dart';
 import 'paper_logbook_providers.dart';
+import 'widgets/dive_profile_chart.dart';
 import 'widgets/surface_interval_banner.dart';
 
 enum _LogSort { newest, oldest, deepest, longest }
@@ -71,12 +73,14 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
                 log.diveDate.toIso8601String().contains(q);
           }).toList();
 
-    visible.sort((a, b) => switch (_sort) {
-          _LogSort.newest => b.diveDate.compareTo(a.diveDate),
-          _LogSort.oldest => a.diveDate.compareTo(b.diveDate),
-          _LogSort.deepest => b.maxDepthM.compareTo(a.maxDepthM),
-          _LogSort.longest => b.durationMin.compareTo(a.durationMin),
-        },);
+    visible.sort(
+      (a, b) => switch (_sort) {
+        _LogSort.newest => b.diveDate.compareTo(a.diveDate),
+        _LogSort.oldest => a.diveDate.compareTo(b.diveDate),
+        _LogSort.deepest => b.maxDepthM.compareTo(a.maxDepthM),
+        _LogSort.longest => b.durationMin.compareTo(a.durationMin),
+      },
+    );
     return visible;
   }
 
@@ -101,138 +105,539 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
     };
     final languageCode = Localizations.localeOf(context).languageCode;
     final scheme = Theme.of(context).colorScheme;
+    final paperMinutes = paper.priorBottomTimeMinutes;
+    final loggedMinutes =
+        logs.fold<int>(0, (sum, log) => sum + log.durationMin);
+    final lifetimeDives = paper.priorDives + logs.length;
+    final lifetimeHours = ((paperMinutes + loggedMinutes) / 60).round();
+    final maxDepth =
+        logs.isEmpty ? 0.0 : logs.map((l) => l.maxDepthM).reduce(math.max);
 
     return AppScaffold(
-      title: 'My Dives',
-      scrollController: TabScrollRegistry.controllerFor('/dive-logs'),
       showBack: false,
+      scrollController: TabScrollRegistry.controllerFor('/dive-logs'),
       bottomNavigationBar: const MainNavigationBar(currentRoute: '/dive-logs'),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.flash_on_outlined),
-          tooltip: 'Quick log',
-          onPressed: () => context.push('/dive-logs/quick'),
-        ),
-        IconButton(
-          icon: const Icon(Icons.upload_file_outlined),
-          tooltip: 'Import dives',
-          onPressed: () => context.push('/dive-logs/import'),
-        ),
-        IconButton(
-          icon: const Icon(Icons.watch_outlined),
-          tooltip: 'From dive computer',
-          onPressed: () => context.push('/dive-logs/ble'),
-        ),
-        IconButton(
-          icon: const Icon(Icons.download_outlined),
-          tooltip: 'Export logbook (CSV)',
-          onPressed: () async {
-            if (logs.isEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('No dives to export yet.')),
-              );
-              return;
-            }
-            await DiveExportService.shareCsv(logs, siteNames: siteNames);
-          },
-        ),
-      ],
-      body: Column(
-        children: [
-          _SearchRow(
-            controller: _searchController,
-            onChanged: (value) => setState(() => _query = value),
-            onClear: _query.isEmpty ? null : _clearSearch,
-            sort: _sort,
-            onSortChanged: (value) => setState(() => _sort = value),
-          ),
-          const _OfflineStrip(),
-          const SurfaceIntervalBanner(),
-          const ConservationAlertsSection(),
-          Expanded(
-            child: AsyncValueWidget(
-              value: logsAsync,
-              error: (error, _) => _LogbookError(
-                message: 'Check your connection and try again.',
-                onRetry: () => ref.invalidate(diveLogsProvider),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          // iOS answers the pull with a click; without it the indicator spins
+          // in silence.
+          await HapticFeedback.selectionClick();
+          ref.invalidate(diveLogsProvider);
+        },
+        color: scheme.onSurface,
+        child: CustomScrollView(
+          controller: TabScrollRegistry.controllerFor('/dive-logs'),
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: _DivesHero(
+                dives: lifetimeDives,
+                hours: lifetimeHours,
+                maxDepth: '${units.displayDepth(maxDepth)}',
+                maxDepthUnit: units.isMetric ? 'M' : 'FT',
+                monthCounts: _monthCounts(logs),
+                onImport: () => context.push('/dive-logs/import'),
+                onLogDive: () => context.push('/dive-logs/create'),
+                onQuickLog: () => context.push('/dive-logs/quick'),
+                onExport: () async {
+                  if (logs.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('No dives to export yet.')),
+                    );
+                    return;
+                  }
+                  await DiveExportService.shareCsv(logs, siteNames: siteNames);
+                },
               ),
-              loading: ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                itemCount: 6,
-                itemBuilder: (_, __) => Padding(
+            ),
+            SliverToBoxAdapter(
+              child: _SearchRow(
+                controller: _searchController,
+                onChanged: (value) => setState(() => _query = value),
+                onClear: _query.isEmpty ? null : _clearSearch,
+                sort: _sort,
+                onSortChanged: (value) => setState(() => _sort = value),
+              ),
+            ),
+            const SliverToBoxAdapter(child: _OfflineStrip()),
+            const SliverToBoxAdapter(child: SurfaceIntervalBanner()),
+            const SliverToBoxAdapter(child: ConservationAlertsSection()),
+            ..._contentSlivers(logsAsync, logs, siteNames, units, languageCode),
+            const SliverToBoxAdapter(
+              child: SizedBox(height: AppSpacing.lg),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _contentSlivers(
+    AsyncValue<List<DiveLog>> logsAsync,
+    List<DiveLog> logs,
+    Map<String, String> siteNames,
+    Units units,
+    String languageCode,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+
+    if (logsAsync.isLoading && logs.isEmpty) {
+      return [
+        SliverToBoxAdapter(
+          child: Column(
+            children: [
+              for (var i = 0; i < 6; i++)
+                Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.md,
-                    AppSpacing.sm,
+                    AppSpacing.xs,
                     AppSpacing.md,
-                    AppSpacing.sm,
+                    AppSpacing.xs,
                   ),
                   child: ShimmerSkeleton(
                     child: Container(
-                      height: 84,
+                      height: 92,
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                        borderRadius: BorderRadius.circular(AppRadius.list),
                       ),
                     ),
                   ),
                 ),
-              ),
-              isEmpty: (logs) => logs.isEmpty,
-              empty: EmptyState(
-                mascot: MascotMood.hello,
-                title: 'No dives logged yet',
-                subtitle:
-                    'Start tracking your underwater adventures.\nEvery dive tells a story.',
-                actionLabel: 'Log your first dive',
-                onAction: () => context.push('/dive-logs/create'),
-              ),
-              data: (logs) {
-                final visible = _filterAndSort(logs, siteNames);
-                if (visible.isEmpty) {
-                  return _NoMatches(onClear: _clearSearch);
-                }
-                return RefreshIndicator(
-                  onRefresh: () async {
-                    // iOS answers the pull with a click; without it the
-                    // indicator spins in silence.
-                    HapticFeedback.selectionClick();
-                    ref.invalidate(diveLogsProvider);
-                  },
-                  color: scheme.onSurface,
-                  child: StaggeredListAnimation(
-                    controller: TabScrollRegistry.controllerFor('/dive-logs'),
-                    children: [
-                      _LogbookHeader(
-                        count: visible.length,
-                        total: logs.length,
-                        priorDives: paper.priorDives,
-                        priorMinutes: paper.priorBottomTimeMinutes,
-                        loggedMinutes: logs.fold<int>(
-                          0,
-                          (sum, log) => sum + log.durationMin,
-                        ),
-                        onLogDive: () => context.push('/dive-logs/create'),
-                      ),
-                      ...visible.map((log) {
-                        return _DiveLogRow(
-                          key: ValueKey(log.id),
-                          units: units,
-                          date: log.diveDate.formattedDate(languageCode),
-                          siteName: log.siteName,
-                          depth: log.maxDepthM,
-                          duration: log.durationMin,
-                          diveType: log.diveType,
-                          gasMix: log.gasMix.label,
-                          rating: log.rating,
-                          synced: log.syncedAt != null,
-                          onTap: () => context.push('/dive-logs/${log.id}'),
-                        );
-                      }),
-                    ],
-                  ),
-                );
-              },
+            ],
+          ),
+        ),
+      ];
+    }
+
+    if (logsAsync.hasError && logs.isEmpty) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: _LogbookError(
+            message: 'Check your connection and try again.',
+            onRetry: () => ref.invalidate(diveLogsProvider),
+          ),
+        ),
+      ];
+    }
+
+    if (logs.isEmpty) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: EmptyState(
+            mascot: MascotMood.hello,
+            title: 'No dives logged yet',
+            subtitle:
+                'Start tracking your underwater adventures.\nEvery dive tells a story.',
+            actionLabel: 'Log your first dive',
+            onAction: () => context.push('/dive-logs/create'),
+          ),
+        ),
+      ];
+    }
+
+    final visible = _filterAndSort(logs, siteNames);
+    if (visible.isEmpty) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: _NoMatches(onClear: _clearSearch),
+        ),
+      ];
+    }
+
+    final slivers = <Widget>[];
+    DateTime? month;
+    for (var i = 0; i < visible.length; i++) {
+      final log = visible[i];
+      final m = DateTime(log.diveDate.year, log.diveDate.month);
+      if (month == null || m != month) {
+        month = m;
+        final count = visible
+            .where(
+              (l) => l.diveDate.year == m.year && l.diveDate.month == m.month,
+            )
+            .length;
+        slivers.add(
+          SliverToBoxAdapter(
+            child: _MonthHeader(
+              label: _monthLabel(m, languageCode),
+              count: count,
             ),
+          ),
+        );
+      }
+      final samples = log.profileSamples
+          .map(DiveProfileSample.fromJson)
+          .where((s) => s.depthM >= 0)
+          .toList();
+      slivers.add(
+        SliverToBoxAdapter(
+          child: _DiveLogRow(
+            key: ValueKey(log.id),
+            units: units,
+            date: log.diveDate.formattedDate(languageCode),
+            siteName: log.siteName,
+            depth: log.maxDepthM,
+            duration: log.durationMin,
+            diveType: log.diveType,
+            gasMix: log.gasMix.label,
+            rating: log.rating,
+            synced: log.syncedAt != null,
+            profile: samples.length >= 2
+                ? samples.map((s) => s.depthM).toList()
+                : const [],
+            onTap: () => context.push('/dive-logs/${log.id}'),
+          ).enter(context, order: i),
+        ),
+      );
+    }
+    return slivers;
+  }
+
+  static String _monthLabel(DateTime m, String languageCode) {
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    return '${months[m.month - 1]} ${m.year}';
+  }
+
+  /// Dives per month over the last twelve months, oldest first.
+  static List<int> _monthCounts(List<DiveLog> logs) {
+    final now = DateTime.now();
+    return List.generate(12, (i) {
+      final month = DateTime(now.year, now.month - 11 + i);
+      return logs
+          .where(
+            (l) =>
+                l.diveDate.year == month.year &&
+                l.diveDate.month == month.month,
+          )
+          .length;
+    });
+  }
+}
+
+class _DivesHero extends StatelessWidget {
+  const _DivesHero({
+    required this.dives,
+    required this.hours,
+    required this.maxDepth,
+    required this.maxDepthUnit,
+    required this.monthCounts,
+    required this.onImport,
+    required this.onLogDive,
+    required this.onQuickLog,
+    required this.onExport,
+  });
+
+  final int dives;
+  final int hours;
+  final String maxDepth;
+  final String maxDepthUnit;
+  final List<int> monthCounts;
+  final VoidCallback onImport;
+  final VoidCallback onLogDive;
+  final VoidCallback onQuickLog;
+  final VoidCallback onExport;
+
+  @override
+  Widget build(BuildContext context) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    final text = Theme.of(context).textTheme;
+
+    return WaveHeader(
+      deep: true,
+      waveHeight: 40,
+      padding: EdgeInsets.fromLTRB(20, topInset + 14, 20, 40 + AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'My Dives',
+                  style: text.displayLarge?.copyWith(
+                    color: Colors.white,
+                    fontSize: 34,
+                    height: 1,
+                  ),
+                ),
+              ),
+              _GlassChip(
+                icon: Icons.cloud_upload_outlined,
+                label: 'Import',
+                onTap: onImport,
+              ),
+              const SizedBox(width: 8),
+              _GlassChip(
+                icon: Icons.ios_share,
+                label: 'Export',
+                onTap: onExport,
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              _HeroStat(value: '$dives', label: 'Dives'),
+              const SizedBox(width: 22),
+              _HeroStat(value: '${hours}h', label: 'Bottom time'),
+              const SizedBox(width: 22),
+              _HeroStat(value: '$maxDepth $maxDepthUnit', label: 'Max depth'),
+            ],
+          ),
+          const SizedBox(height: 18),
+          _ActivityBars(counts: monthCounts),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: AppGhostButton(
+                  label: 'Log a dive',
+                  icon: Icons.add,
+                  glass: true,
+                  onTap: onLogDive,
+                ),
+              ),
+              const SizedBox(width: 10),
+              // The forty-second entry for a dive already in the water.
+              AppIconButton(
+                icon: Icons.bolt,
+                tooltip: 'Quick log',
+                dark: true,
+                size: 54,
+                onTap: onQuickLog,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroStat extends StatelessWidget {
+  const _HeroStat({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: text.displayMedium?.copyWith(
+            color: Colors.white,
+            fontSize: 40,
+            height: 1,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label.toUpperCase(),
+          style: text.labelSmall?.copyWith(
+            color: AppColors.mint,
+            letterSpacing: 1.1,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GlassChip extends StatelessWidget {
+  const _GlassChip({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.16),
+      shape: StadiumBorder(
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: Colors.white),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Twelve quiet bars with their months: the shape of the year, readable.
+class _ActivityBars extends StatelessWidget {
+  const _ActivityBars({required this.counts});
+
+  final List<int> counts;
+
+  static const _initials = [
+    'J',
+    'F',
+    'M',
+    'A',
+    'M',
+    'J',
+    'J',
+    'A',
+    'S',
+    'O',
+    'N',
+    'D',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final maxCount = counts.isEmpty ? 0 : counts.reduce(math.max);
+    final now = DateTime.now().month - 1;
+    return Column(
+      children: [
+        SizedBox(
+          height: 46,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (var i = 0; i < counts.length; i++) ...[
+                if (i > 0) const SizedBox(width: 5),
+                Expanded(
+                  child: Tooltip(
+                    message:
+                        '${counts[i]} ${counts[i] == 1 ? 'dive' : 'dives'}',
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (counts[i] > 0)
+                          Text(
+                            '${counts[i]}',
+                            style: TextStyle(
+                              fontFamily: monoFont,
+                              fontSize: 7.5,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white.withValues(
+                                alpha: i == now ? 0.95 : 0.6,
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 2),
+                        Container(
+                          height: maxCount == 0
+                              ? 6
+                              : 6 + (counts[i] / maxCount) * 28,
+                          decoration: BoxDecoration(
+                            color: i == now
+                                ? Colors.white
+                                : Colors.white.withValues(
+                                    alpha: counts[i] == 0 ? 0.16 : 0.35,
+                                  ),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 5),
+        Row(
+          children: [
+            for (var i = 0; i < counts.length; i++) ...[
+              if (i > 0) const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  _initials[i % 12],
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 8.5,
+                    fontWeight: i == now ? FontWeight.w700 : FontWeight.w500,
+                    color:
+                        Colors.white.withValues(alpha: i == now ? 0.9 : 0.45),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _MonthHeader extends StatelessWidget {
+  const _MonthHeader({required this.label, required this.count});
+
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label.toUpperCase(),
+              style: text.labelSmall?.copyWith(
+                color: ink3On(context),
+                letterSpacing: 1.2,
+              ),
+            ),
+          ),
+          Text(
+            '$count ${count == 1 ? 'dive' : 'dives'}',
+            style: text.labelSmall?.copyWith(color: ink3On(context)),
           ),
         ],
       ),
@@ -257,11 +662,10 @@ class _SearchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
-        AppSpacing.sm,
+        AppSpacing.md,
         AppSpacing.md,
         0,
       ),
@@ -302,28 +706,9 @@ class _SearchRow extends StatelessWidget {
               for (final option in _LogSort.values)
                 PopupMenuItem(value: option, child: Text(option.label)),
             ],
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: BoxDecoration(
-                border: Border.all(color: scheme.outline),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.sort,
-                    size: 16,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    sort.label,
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
-                ],
-              ),
+            child: AppChip(
+              label: sort.label,
+              leading: Icon(Icons.sort, size: 15, color: ink2On(context)),
             ),
           ),
         ],
@@ -456,107 +841,11 @@ class _NoMatches extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             OutlinedButton(
-                onPressed: onClear, child: const Text('Clear search'),),
+              onPressed: onClear,
+              child: const Text('Clear search'),
+            ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _LogbookHeader extends StatelessWidget {
-  const _LogbookHeader({
-    required this.count,
-    required this.total,
-    required this.priorDives,
-    required this.priorMinutes,
-    required this.loggedMinutes,
-    required this.onLogDive,
-  });
-
-  final int count;
-  final int total;
-  final int priorDives;
-  final int priorMinutes;
-  final int loggedMinutes;
-  final VoidCallback onLogDive;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final countLabel = count == total
-        ? '${count.humanizedCount()} ${count == 1 ? 'dive' : 'dives'}'
-        : '${count.humanizedCount()} of ${total.humanizedCount()} dives';
-    // A paper logbook counts towards the lifetime total, so a diver moving
-    // from paper sees their real number and not just the Benthyo dives.
-    final lifetimeDives = priorDives + total;
-    final lifetimeHours = ((priorMinutes + loggedMinutes) / 60).round();
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.sm,
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'DIVE LOG',
-                      style: text.labelMedium?.copyWith(
-                        color: ink3On(context),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      countLabel,
-                      style: text.titleSmall?.copyWith(color: ink2On(context)),
-                    ),
-                    if (priorDives > 0 || priorMinutes > 0)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          'Lifetime · $lifetimeDives dives · $lifetimeHours h',
-                          style: text.labelSmall?.copyWith(
-                            color: ink3On(context),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              FilledButton(
-                onPressed: onLogDive,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  backgroundColor: AppColors.signal,
-                  foregroundColor: AppColors.onSignal,
-                  textStyle: text.labelLarge?.copyWith(
-                    fontSize: 15,
-                    color: AppColors.onSignal,
-                  ),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.add, size: 18),
-                    SizedBox(width: 4),
-                    Text('Log a dive'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Container(height: 1, color: ruleOn(context)),
-        ],
       ),
     );
   }
@@ -572,6 +861,7 @@ class _DiveLogRow extends StatelessWidget {
     required this.diveType,
     required this.gasMix,
     required this.synced,
+    required this.profile,
     this.siteName,
     this.rating,
     this.onTap,
@@ -586,6 +876,7 @@ class _DiveLogRow extends StatelessWidget {
   final String gasMix;
   final int? rating;
   final bool synced;
+  final List<double> profile;
   final VoidCallback? onTap;
 
   @override
@@ -604,86 +895,81 @@ class _DiveLogRow extends StatelessWidget {
         AppSpacing.md,
         AppSpacing.xs,
       ),
-      child: Material(
-        color: cardOn(context),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          side: BorderSide(color: ruleOn(context)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              14,
-              AppSpacing.md,
-              14,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        date.toUpperCase(),
-                        style: text.labelSmall?.copyWith(
-                          color: ink3On(context),
-                          letterSpacing: 1,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        siteName ?? 'Unnamed dive',
-                        style: text.headlineLarge?.copyWith(fontSize: 20),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        meta.join('  ·  '),
-                        style: text.labelSmall?.copyWith(color: ink2On(context)),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (!synced) ...[
-                        const SizedBox(height: 6),
-                        const OceanBadge(
-                          label: 'Pending sync',
-                          color: AppColors.deep,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+      child: AppCard(
+        onTap: onTap,
+        padding: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      '${units.displayDepth(depth)}',
-                      style: text.displayMedium,
-                    ),
-                    Text(
-                      units.isMetric ? 'M' : 'FT',
+                      date.toUpperCase(),
                       style: text.labelSmall?.copyWith(
                         color: ink3On(context),
-                        letterSpacing: 1.2,
+                        letterSpacing: 1,
                       ),
                     ),
+                    const SizedBox(height: 3),
+                    Text(
+                      siteName ?? 'Unnamed dive',
+                      style: text.headlineLarge?.copyWith(fontSize: 23),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      meta.join('  ·  '),
+                      style: text.labelSmall?.copyWith(color: ink2On(context)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (profile.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.only(right: AppSpacing.md),
+                        child: Sparkline(
+                          values: profile,
+                          height: 28,
+                          color: AppColors.deep,
+                        ),
+                      ),
+                    ],
+                    if (!synced) ...[
+                      const SizedBox(height: 6),
+                      const AppBadge(label: 'Pending sync'),
+                    ],
                   ],
                 ),
-                const SizedBox(width: 2),
-                Icon(
-                  Icons.chevron_right,
-                  size: 18,
-                  color: ink3On(context),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${units.displayDepth(depth)}',
+                    style: text.displayMedium?.copyWith(fontSize: 40),
+                  ),
+                  Text(
+                    units.isMetric ? 'M' : 'FT',
+                    style: text.labelSmall?.copyWith(
+                      color: ink3On(context),
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ],
+              ),
+              Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: ink3On(context),
+              ),
+            ],
           ),
         ),
       ),

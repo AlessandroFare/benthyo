@@ -9,7 +9,7 @@ import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_messenger.dart';
 import '../../core/widgets/app_network_image.dart';
-import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../auth/auth_providers.dart';
 import '../uploads/uploads_repository.dart';
 
@@ -191,8 +191,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
-      title: 'Edit profile',
+    return Scaffold(
       body: _loadFailed
           ? Center(
               child: Padding(
@@ -211,13 +210,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Try again'),
-                      onPressed: () {
-                        setState(() => _loadFailed = false);
-                        _seed();
-                      },
+                    SizedBox(
+                      width: 220,
+                      child: AppGhostButton(
+                        label: 'Try again',
+                        icon: Icons.refresh,
+                        onTap: () {
+                          setState(() => _loadFailed = false);
+                          _seed();
+                        },
+                      ),
                     ),
                   ],
                 ),
@@ -228,10 +230,22 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               : Form(
                   key: _formKey,
                   child: ListView(
-                    padding: const EdgeInsets.all(AppSpacing.md),
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      MediaQuery.paddingOf(context).top + 12,
+                      16,
+                      MediaQuery.paddingOf(context).bottom + 24,
+                    ),
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     children: [
+                      PageHeader(
+                        kicker: 'Your profile',
+                        title: 'Edit profile',
+                        onBack: () =>
+                            context.canPop() ? context.pop() : context.go('/profile'),
+                      ).enter(context),
+                      const SizedBox(height: 20),
                       Center(child: _avatarPreview()),
                       const SizedBox(height: AppSpacing.sm),
                       Row(
@@ -310,8 +324,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xl),
-                      FilledButton(
-                        onPressed: _saving ? null : _save,
+                      AppCta(
+                        enabled: !_saving,
+                        onTap: _save,
+                        label: _saving ? null : 'Save changes',
                         child: _saving
                             ? const SizedBox(
                                 width: 18,
@@ -321,7 +337,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                   color: AppColors.onSignal,
                                 ),
                               )
-                            : const Text('Save changes'),
+                            : null,
                       ),
                     ],
                   ),

@@ -12,6 +12,7 @@ class SpeciesThumb extends StatelessWidget {
     this.variant = 0,
     this.color,
     this.radius = 0,
+    this.group,
   });
 
   final double width;
@@ -22,15 +23,71 @@ class SpeciesThumb extends StatelessWidget {
   final Color? color;
   final double radius;
 
+  /// The critter group ("Sharks", "Corals"...). When given, the mark matches
+  /// the kind of animal instead of a random slot.
+  final String? group;
+
   static const _gradients = [
     [Color(0xFF0B2A3A), Color(0xFF12556B)],
-    [Color(0xFF10333F), Color(0xFF1C6B6E)],
+    [Color(0xFF122E2A), Color(0xFF1C6B5E)],
+    [Color(0xFF14243A), Color(0xFF3A5A8A)],
+    [Color(0xFF102E3D), Color(0xFF1B6B7A)],
+    [Color(0xFF0C3B4D), Color(0xFF146B7D)],
     [Color(0xFF0A2436), Color(0xFF175A7A)],
   ];
 
+  /// One mark per palette, so a wall of placeholder tiles reads as a mix of
+  /// sea life instead of the same bubble everywhere.
+  static const _glyphs = [
+    Icons.bubble_chart,
+    Icons.waves,
+    Icons.spa,
+    Icons.cyclone,
+    Icons.grass,
+    Icons.pets,
+  ];
+
+  /// Keyword in the critter group name -> the mark that reads as that kind of
+  /// animal. First match wins, so the order runs from specific to general.
+  static const _groupGlyphs = [
+    ('shark', Icons.set_meal),
+    ('ray', Icons.waves),
+    ('turtle', Icons.pets),
+    ('whale', Icons.pets),
+    ('dolphin', Icons.pets),
+    ('seal', Icons.pets),
+    ('octopus', Icons.cyclone),
+    ('squid', Icons.cyclone),
+    ('nudibranch', Icons.cyclone),
+    ('crab', Icons.cyclone),
+    ('shrimp', Icons.cyclone),
+    ('coral', Icons.spa),
+    ('anemone', Icons.spa),
+    ('jelly', Icons.bubble_chart),
+    ('fish', Icons.phishing),
+    ('eel', Icons.phishing),
+    ('grouper', Icons.phishing),
+    ('wrasse', Icons.phishing),
+    ('seahorse', Icons.phishing),
+    ('algae', Icons.grass),
+    ('seagrass', Icons.grass),
+    ('plant', Icons.grass),
+  ];
+
+  IconData _glyphFor(int slot) {
+    final name = group?.toLowerCase();
+    if (name != null) {
+      for (final entry in _groupGlyphs) {
+        if (name.contains(entry.$1)) return entry.$2;
+      }
+    }
+    return _glyphs[slot];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = _gradients[variant % _gradients.length];
+    final slot = variant.abs() % _gradients.length;
+    final colors = _gradients[slot];
     final iconSize = (width < height ? width : height) * 0.42;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
@@ -48,7 +105,7 @@ class SpeciesThumb extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             Positioned(
-              left: width * 0.18 + (variant % 5) * 3,
+              left: width * 0.18 + (variant % 5).abs() * 3,
               top: height * 0.22,
               child: _Bubble(size: iconSize * 0.12),
             ),
@@ -58,9 +115,9 @@ class SpeciesThumb extends StatelessWidget {
               child: _Bubble(size: iconSize * 0.08),
             ),
             Icon(
-              Icons.bubble_chart,
+              _glyphFor(slot),
               size: iconSize,
-              color: Colors.white.withValues(alpha: 0.28),
+              color: Colors.white.withValues(alpha: 0.30),
             ),
           ],
         ),

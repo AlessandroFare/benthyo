@@ -278,16 +278,19 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final ink = selected ? AppColors.deep : scheme.onSurface;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // Dark keeps the teal but on a light-enough ink; light is unchanged.
+    final selectedInk = dark ? scheme.secondary : AppColors.deep;
+    final ink = selected ? selectedInk : scheme.onSurface;
     final tile = PressScale(
       child: Material(
         color: selected
-            ? AppColors.deep.withValues(alpha: 0.10)
+            ? selectedInk.withValues(alpha: dark ? 0.16 : 0.10)
             : insetOn(context).withValues(alpha: 0.55),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
           side: BorderSide(
-            color: selected ? AppColors.deep : ruleOn(context),
+            color: selected ? selectedInk : ruleOn(context),
             width: selected ? 1.5 : 1,
           ),
         ),

@@ -9,10 +9,11 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/phone_x.dart';
 import '../../core/utils/string_x.dart';
 import '../../core/widgets/app_messenger.dart';
+import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/bottom_padding.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../bookings/bookings_providers.dart';
 import '../bookings/slot_rows.dart';
 import '../social/feed_providers.dart';
@@ -29,106 +30,104 @@ class OperatorDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final operatorAsync = ref.watch(operatorProvider(operatorId));
 
-    return AppScaffold(
-      title: 'Operator',
+    return Scaffold(
       body: AsyncValueWidget(
         value: operatorAsync,
+        onRetry: () => ref.invalidate(operatorProvider(operatorId)),
         data: (op) {
           if (op == null) {
-            return const Center(child: Text('Operator not found'));
+            return EmptyState(
+              icon: Icons.storefront_outlined,
+              title: 'Operator not found',
+              subtitle: 'This centre may have been delisted.',
+              actionLabel: 'Go back',
+              onAction: () => context.canPop() ? context.pop() : null,
+            );
           }
-          final scheme = Theme.of(context).colorScheme;
-          final textTheme = Theme.of(context).textTheme;
+          final hasContact = op.address.isUsable ||
+              op.email.isUsable ||
+              op.phone.isUsable ||
+              op.website.isUsable;
           return ListView(
-            padding: const EdgeInsets.all(AppSpacing.md).copyWith(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
-      ),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              MediaQuery.paddingOf(context).top + 12,
+              16,
+              BottomPadding.of(context, minimum: AppSpacing.xl),
+            ),
             children: [
-              Text(op.name, style: textTheme.headlineMedium),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      border: Border.all(color: scheme.outline),
-                    ),
-                    child: Text(
-                      op.operatorType.label.toUpperCase(),
-                      style: textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  _FollowCentre(operatorId: operatorId),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              _MessageCentre(operatorId: operatorId, operatorName: op.name),
+              PageHeader(
+                kicker: op.operatorType.label,
+                title: op.name,
+                onBack: () =>
+                    context.canPop() ? context.pop() : context.go('/explore'),
+                actions: [_FollowCentre(operatorId: operatorId)],
+              ).enter(context),
+              const SizedBox(height: 18),
+              _MessageCentre(operatorId: operatorId, operatorName: op.name)
+                  .enter(context, order: 1),
               if ((op.description?.trim()).isUsable) ...[
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: 14),
                 Text(
                   op.description!,
-                  style: textTheme.bodyMedium?.copyWith(height: 1.5),
-                ),
-              ],
-              const SizedBox(height: AppSpacing.lg),
-              _Departures(operatorId: operatorId),
-              if (op.address.isUsable ||
-                  op.email.isUsable ||
-                  op.phone.isUsable ||
-                  op.website.isUsable) ...[
-                const SizedBox(height: AppSpacing.lg),
-                Text(
-                  'CONTACT',
-                  style: textTheme.labelMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    letterSpacing: 1.2,
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 14.5,
+                    height: 1.5,
+                    color: ink2On(context),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Container(height: 1, color: scheme.outline),
+                ).enter(context, order: 2),
               ],
-              if (op.address.isUsable)
-                _ContactRow(
-                  icon: Icons.location_on_outlined,
-                  text: op.address!,
-                  uri: Uri.https('www.google.com', '/maps/search/', {
-                    'api': '1',
-                    'query': op.address!,
-                  }),
-                ),
-              if (op.email.isUsable)
-                _ContactRow(
-                  icon: Icons.email_outlined,
-                  text: op.email!,
-                  uri: Uri(scheme: 'mailto', path: op.email!),
-                ),
-              if (op.phone.isUsable)
-                _ContactRow(
-                  icon: Icons.phone_outlined,
-                  text: formatPhoneForDisplay(op.phone!) ?? op.phone!,
-                  uri: Uri(
-                    scheme: 'tel',
-                    path: op.phone!.replaceAll(RegExp(r'[^+0-9]'), ''),
+              const SizedBox(height: 22),
+              _Departures(operatorId: operatorId).enter(context, order: 3),
+              if (hasContact) ...[
+                const SizedBox(height: 22),
+                const SectionTitle('Contact'),
+                const SizedBox(height: 10),
+                AppCard(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  child: Column(
+                    children: [
+                      if (op.address.isUsable)
+                        _ContactRow(
+                          icon: Icons.location_on_outlined,
+                          text: op.address!,
+                          uri: Uri.https('www.google.com', '/maps/search/', {
+                            'api': '1',
+                            'query': op.address!,
+                          }),
+                        ),
+                      if (op.email.isUsable)
+                        _ContactRow(
+                          icon: Icons.email_outlined,
+                          text: op.email!,
+                          uri: Uri(scheme: 'mailto', path: op.email!),
+                        ),
+                      if (op.phone.isUsable)
+                        _ContactRow(
+                          icon: Icons.phone_outlined,
+                          text: formatPhoneForDisplay(op.phone!) ?? op.phone!,
+                          uri: Uri(
+                            scheme: 'tel',
+                            path: op.phone!.replaceAll(RegExp(r'[^+0-9]'), ''),
+                          ),
+                        ),
+                      if (op.website.isUsable)
+                        _ContactRow(
+                          icon: Icons.language_outlined,
+                          text: op.website!,
+                          uri: _websiteUri(op.website!),
+                        ),
+                    ],
                   ),
-                ),
-              if (op.website.isUsable)
-                _ContactRow(
-                  icon: Icons.language_outlined,
-                  text: op.website!,
-                  uri: _websiteUri(op.website!),
-                ),
-              const SizedBox(height: AppSpacing.lg),
-              _Updates(operatorId: operatorId),
-              const SizedBox(height: AppSpacing.lg),
-              _ClaimListing(operatorId: operatorId, operatorName: op.name),
+                ).enter(context, order: 4),
+              ],
+              const SizedBox(height: 22),
+              _Updates(operatorId: operatorId).enter(context, order: 5),
+              const SizedBox(height: 22),
+              _ClaimListing(operatorId: operatorId, operatorName: op.name)
+                  .enter(context, order: 6),
             ],
           );
         },
@@ -174,37 +173,17 @@ class _FollowCentre extends ConsumerWidget {
     final state = ref.watch(operatorFollowStateProvider(operatorId));
     final following = state.valueOrNull?.following ?? false;
     final followers = state.valueOrNull?.followers ?? 0;
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (followers > 0) ...[
-          Text(
-            '$followers ${followers == 1 ? 'follower' : 'followers'}',
-            style: textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-        ],
-        OutlinedButton.icon(
-          onPressed: () => _toggle(context, ref, following),
-          icon: Icon(
-            following ? Icons.notifications_active : Icons.notifications_none,
-            size: 15,
-          ),
-          label: Text(following ? 'Following' : 'Follow'),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 34),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.compact,
-            textStyle: textTheme.labelMedium,
-          ),
-        ),
-      ],
+    return AppChip(
+      label: following ? 'Following' : 'Follow',
+      selected: following,
+      leading: Icon(
+        following ? Icons.notifications_active : Icons.notifications_none,
+        size: 15,
+        color: following ? Colors.white : ink2On(context),
+      ),
+      trailingText: followers > 0 ? '$followers' : null,
+      onTap: () => _toggle(context, ref, following),
     );
   }
 }
@@ -218,8 +197,11 @@ class _MessageCentre extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return FilledButton.tonalIcon(
-      onPressed: () {
+    return AppCta(
+      label: 'Message $operatorName',
+      icon: Icons.forum_outlined,
+      deep: true,
+      onTap: () {
         if (ref.read(currentUserProvider) == null) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Sign in to message a dive centre')),
@@ -228,11 +210,6 @@ class _MessageCentre extends ConsumerWidget {
         }
         context.push('/messages/op/$operatorId');
       },
-      icon: const Icon(Icons.forum_outlined, size: 18),
-      label: Text('Message $operatorName'),
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(AppSpacing.minTapTarget),
-      ),
     );
   }
 }
@@ -253,24 +230,20 @@ class _Departures extends ConsumerWidget {
     final waitlisted = waitlistedSlotIds(
       ref.watch(myWaitlistProvider).valueOrNull ?? const [],
     );
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final quiet =
-        textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
+    final quiet = TextStyle(
+      fontFamily: 'Barlow',
+      fontSize: 13.5,
+      color: ink2On(context),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'UPCOMING TRIPS',
-          style: textTheme.labelMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
-            letterSpacing: 1.2,
-          ),
-        ),
-        const SizedBox(height: 6),
+        const SectionTitle('Upcoming trips'),
+        const SizedBox(height: 10),
         AsyncValueWidget(
           value: slotsAsync,
+          onRetry: () => ref.invalidate(availableSlotsProvider(operatorId)),
           loading: const Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
             child: Align(
@@ -298,9 +271,11 @@ class _Departures extends ConsumerWidget {
                     try {
                       await joinWaitlist(slotId);
                       ref.invalidate(myWaitlistProvider);
-                      messenger.showSnackBar(const SnackBar(
-                        content: Text('On the waitlist for this trip.'),
-                      ),);
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text('On the waitlist for this trip.'),
+                        ),
+                      );
                     } catch (error) {
                       AppMessenger.errorWithMessenger(
                         messenger,
@@ -338,10 +313,11 @@ class _Updates extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final postsAsync = ref.watch(operatorFeedProvider(operatorId));
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final quiet =
-        textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
+    final quiet = TextStyle(
+      fontFamily: 'Barlow',
+      fontSize: 13.5,
+      color: ink2On(context),
+    );
 
     final posts = postsAsync.valueOrNull ?? const [];
     // Nothing to say and nothing to load: keep a centre page quiet.
@@ -350,16 +326,11 @@ class _Updates extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'UPDATES',
-          style: textTheme.labelMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
-            letterSpacing: 1.2,
-          ),
-        ),
-        const SizedBox(height: 6),
+        const SectionTitle('Updates'),
+        const SizedBox(height: 10),
         AsyncValueWidget(
           value: postsAsync,
+          onRetry: () => ref.invalidate(operatorFeedProvider(operatorId)),
           loading: const Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
             child: Align(
@@ -392,32 +363,30 @@ class _UpdateTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
     final photoUrl = post['photo_url'] as String?;
     final author =
         (post['user'] as Map<String, dynamic>?)?['username'] as String?;
     final createdAt = DateTime.tryParse(post['created_at'] as String? ?? '');
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(color: scheme.outline),
-        ),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: AppCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               post['body'] as String? ?? '',
-              style: textTheme.bodyMedium?.copyWith(height: 1.4),
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 14.5,
+                height: 1.45,
+                color: inkOn(context),
+              ),
             ),
             if (photoUrl != null && photoUrl.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.xs),
+              const SizedBox(height: 10),
               ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.sm),
+                borderRadius: BorderRadius.circular(13),
                 child: AppNetworkImage(
                   photoUrl,
                   cacheWidth: 900,
@@ -429,13 +398,13 @@ class _UpdateTile extends StatelessWidget {
                 ),
               ),
             ],
-            const SizedBox(height: 4),
-            Text(
+            const SizedBox(height: 8),
+            Kicker(
               [
                 if (author != null && author.isNotEmpty) '@$author',
                 if (createdAt != null) _agoShort(createdAt),
               ].join(' · '),
-              style: textTheme.labelSmall?.copyWith(color: ink3On(context)),
+              color: ink3On(context),
             ),
           ],
         ),
@@ -465,8 +434,6 @@ class _ClaimListing extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final member = ref.watch(operatorMembershipProvider(operatorId));
     final claim = ref.watch(myOperatorClaimProvider(operatorId));
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
 
     // Nothing to offer while the answer is unknown, or to someone who already
     // manages this centre.
@@ -492,27 +459,31 @@ class _ClaimListing extends ConsumerWidget {
             title: 'Claim not approved',
             body: current.reviewNote ?? 'You can file a new claim.',
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 10),
         ],
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: scheme.outline)),
-          ),
+        AppCard(
           child: Row(
             children: [
-              Icon(
+              const Icon(
                 Icons.verified_user_outlined,
-                size: 18,
-                color: scheme.onSurfaceVariant,
+                size: 20,
+                color: AppColors.deep,
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 12),
               Expanded(
-                child: Text('Run this centre?', style: textTheme.bodyMedium),
+                child: Text(
+                  'Run this centre?',
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w500,
+                    color: inkOn(context),
+                  ),
+                ),
               ),
-              TextButton(
-                onPressed: () => context.push('/operators/$operatorId/claim'),
-                child: const Text('Claim'),
+              AppChip(
+                label: 'Claim',
+                onTap: () => context.push('/operators/$operatorId/claim'),
               ),
             ],
           ),
@@ -535,31 +506,34 @@ class _ClaimNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm + 2),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: scheme.outline),
-      ),
+    return AppCard(
+      color: insetOn(context),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: scheme.onSurfaceVariant),
-          const SizedBox(width: AppSpacing.sm),
+          Icon(icon, size: 20, color: AppColors.deep),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: textTheme.titleSmall),
-                const SizedBox(height: 2),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: inkOn(context),
+                  ),
+                ),
+                const SizedBox(height: 3),
                 Text(
                   body,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 13,
                     height: 1.4,
+                    color: ink2On(context),
                   ),
                 ),
               ],
@@ -572,10 +546,11 @@ class _ClaimNote extends StatelessWidget {
 }
 
 /// Normalise a centre's website into something `launchUrl` can open. The
-/// listing may store "example.com" without a scheme.
+/// listing may store a bare domain without a scheme.
 Uri _websiteUri(String value) {
   final trimmed = value.trim();
-  final hasScheme = RegExp(r'^https?://', caseSensitive: false).hasMatch(trimmed);
+  final hasScheme =
+      RegExp(r'^https?://', caseSensitive: false).hasMatch(trimmed);
   final parsed = Uri.tryParse(hasScheme ? trimmed : 'https://$trimmed');
   return parsed ?? Uri.https('www.google.com', '/search/', {'q': value});
 }
@@ -601,7 +576,8 @@ class _ContactRow extends StatelessWidget {
       final opened =
           await launchUrl(target, mode: LaunchMode.externalApplication);
       if (!opened) {
-        messenger.showSnackBar(SnackBar(content: Text('No app can open $text')));
+        messenger
+            .showSnackBar(SnackBar(content: Text('No app can open $text')));
       }
     } catch (_) {
       messenger.showSnackBar(SnackBar(content: Text('Could not open $text')));
@@ -610,38 +586,43 @@ class _ContactRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final linkStyle = textTheme.bodyMedium?.copyWith(
-      color: scheme.primary,
+    final linkStyle = TextStyle(
+      fontFamily: 'Barlow',
+      fontSize: 14.5,
+      color: AppColors.deep,
       decoration: TextDecoration.underline,
-      decorationColor: scheme.primary.withValues(alpha: 0.45),
+      decorationColor: AppColors.deep.withValues(alpha: 0.4),
     );
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: scheme.outline)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: scheme.onSurfaceVariant),
-          const SizedBox(width: AppSpacing.sm),
+          Icon(icon, size: 20, color: kickerOn(context)),
+          const SizedBox(width: 12),
           Expanded(
             child: uri == null
-                ? Text(text, style: textTheme.bodyMedium)
-                : InkWell(
+                ? Text(
+                    text,
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 14.5,
+                      color: inkOn(context),
+                    ),
+                  )
+                : GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: () => _open(context),
                     child: Text(text, style: linkStyle),
                   ),
           ),
           if (uri != null)
             Padding(
-              padding: const EdgeInsets.only(left: AppSpacing.xs),
+              padding: const EdgeInsets.only(left: 8),
               child: Icon(
                 Icons.open_in_new,
-                size: 14,
-                color: scheme.onSurfaceVariant,
+                size: 15,
+                color: ink3On(context),
               ),
             ),
         ],

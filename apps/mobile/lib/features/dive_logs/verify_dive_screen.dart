@@ -8,6 +8,7 @@ import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_messenger.dart';
 import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'training_providers.dart';
 
 /// The instructor's side of a training dive. Scan the diver's code, read what
@@ -185,9 +186,9 @@ class _ScannerView extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                FilledButton(
-                  onPressed: onRescan,
-                  child: const Text('Scan another code'),
+                AppCta(
+                  label: 'Scan another code',
+                  onTap: onRescan,
                 ),
               ],
             ),
@@ -283,7 +284,6 @@ class _PreviewViewState extends State<_PreviewView> {
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
                   labelText: 'Your name',
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -292,7 +292,6 @@ class _PreviewViewState extends State<_PreviewView> {
                 enabled: !_alreadyResolved,
                 decoration: const InputDecoration(
                   labelText: 'Instructor number (optional)',
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -302,21 +301,16 @@ class _PreviewViewState extends State<_PreviewView> {
                   style: text.bodySmall?.copyWith(color: ink2On(context)),
                 )
               else ...[
-                SizedBox(
-                  height: 48,
-                  child: FilledButton.icon(
-                    onPressed: widget.busy ? null : _confirm,
-                    icon: const Icon(Icons.verified_outlined, size: 18),
-                    label: const Text('Confirm verification'),
-                  ),
+                AppCta(
+                  label: 'Confirm verification',
+                  icon: Icons.verified_outlined,
+                  enabled: !widget.busy,
+                  onTap: _confirm,
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                SizedBox(
-                  height: 48,
-                  child: OutlinedButton(
-                    onPressed: widget.busy ? null : _sendBack,
-                    child: const Text('Send back for resubmit'),
-                  ),
+                const SizedBox(height: 10),
+                AppGhostButton(
+                  label: 'Send back for resubmit',
+                  onTap: widget.busy ? null : _sendBack,
                 ),
               ],
               const SizedBox(height: AppSpacing.sm),
@@ -372,9 +366,13 @@ class _DoneView extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           Text(message, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: AppSpacing.lg),
-          FilledButton(
-            onPressed: onAgain,
-            child: const Text('Verify another dive'),
+          SizedBox(
+            width: 240,
+            child: AppCta(
+              label: 'Verify another dive',
+              deep: true,
+              onTap: onAgain,
+            ),
           ),
         ],
       ),

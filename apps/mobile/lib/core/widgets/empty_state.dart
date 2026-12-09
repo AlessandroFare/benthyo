@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../mascot/benthyo_mascot.dart';
 import '../theme/app_theme.dart';
+import 'ui_kit.dart';
 
 /// Ruled plate empty state with a short fade + scale entrance.
 ///
@@ -60,14 +61,14 @@ class EmptyState extends StatelessWidget {
                   width: 72,
                   height: 72,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    border: Border.all(color: theme.colorScheme.outline),
+                    color: insetOn(context),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: softShadow(context),
                   ),
                   child: Icon(
                     icon,
                     size: 30,
-                    color: theme.colorScheme.onSurface,
+                    color: theme.colorScheme.secondary,
                   ),
                 ),
               const SizedBox(height: AppSpacing.lg),
@@ -84,8 +85,7 @@ class EmptyState extends StatelessWidget {
                     subtitle!,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurface
-                          .withValues(alpha: 0.6),
+                      color: ink2On(context),
                       height: 1.5,
                     ),
                   ),
@@ -93,9 +93,12 @@ class EmptyState extends StatelessWidget {
               ],
               if (actionLabel != null && onAction != null) ...[
                 const SizedBox(height: AppSpacing.lg),
-                FilledButton(
-                  onPressed: onAction,
-                  child: Text(actionLabel!),
+                SizedBox(
+                  width: 240,
+                  child: AppCta(
+                    label: actionLabel!,
+                    onTap: onAction,
+                  ),
                 ),
               ],
             ],

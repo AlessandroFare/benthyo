@@ -12,12 +12,11 @@ import '../../core/sound/app_sound.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/utils/num_x.dart';
 import '../../core/widgets/bottom_padding.dart';
-import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/geo_utils.dart';
 import '../../core/widgets/app_messenger.dart';
-import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'bookings_providers.dart';
 import 'slot_rows.dart';
 
@@ -43,8 +42,8 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
   /// stays on the boat. Only the fun diver needs the documents.
   String _participantKind = 'diver';
 
-  /// A paid seat is held, not paid: the API returns a Stripe client secret and
-  /// the webhook confirms it, but the app has no card entry yet.
+  /// A paid seat is held, not paid: the API returns a payment client secret
+  /// and the webhook confirms it, but the app has no card entry yet.
   bool _paymentPending = false;
   String? _bookingId;
   String _paymentMode = 'centre';
@@ -110,7 +109,10 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
         _paymentMode = mode;
       });
       if (checkoutUrl != null) {
-        await launchUrl(Uri.parse(checkoutUrl), mode: LaunchMode.externalApplication);
+        await launchUrl(
+          Uri.parse(checkoutUrl),
+          mode: LaunchMode.externalApplication,
+        );
       }
     } catch (e) {
       AppSound.play(SoundMoment.error);
@@ -120,8 +122,8 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
     }
   }
 
-  /// Coming back from the centre's Stripe page. The redirect proves nothing,
-  /// so the API asks Stripe whether the session was paid.
+  /// Coming back from the centre's payment page. The redirect proves nothing,
+  /// so the API asks the payment provider whether the session was paid.
   Future<void> _checkPayment() async {
     final token =
         ref.read(supabaseClientProvider).auth.currentSession?.accessToken;
@@ -138,16 +140,16 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
       final body = jsonDecode(res.body) as Map<String, dynamic>;
       final paid = body['status'] == 'confirmed';
       if (!paid) {
-        throw Exception('Stripe has not received the payment yet');
+        throw Exception('The payment has not been confirmed yet');
       }
       ref.invalidate(myBookingsProvider);
       setState(() => _paymentPending = false);
     } catch (e) {
       if (mounted) {
         AppMessenger.error(
-        context,
-        '$e'.replaceFirst('Exception: ', ''),
-      );
+          context,
+          '$e'.replaceFirst('Exception: ', ''),
+        );
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -208,8 +210,6 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
     // A seat already held for this departure (from a previous visit or
     // another device) opens straight into the joined state, so the diver
     // cannot book a second seat.
@@ -220,20 +220,20 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
 
     // Usable packages and vouchers; a credit caps the seats at its own dives.
     final credits = [
-      for (final c in ref.watch(myCreditsProvider).valueOrNull ??
-          const <DiverCredit>[])
+      for (final c
+          in ref.watch(myCreditsProvider).valueOrNull ?? const <DiverCredit>[])
         if (c.usable) c,
     ];
     DiverCredit? selectedCredit;
     for (final c in credits) {
       if (c.id == _creditId) selectedCredit = c;
     }
-    final maxSeats = selectedCredit == null
-        ? 8
-        : selectedCredit.divesLeft.clamp(1, 8);
+    final maxSeats =
+        selectedCredit == null ? 8 : selectedCredit.divesLeft.clamp(1, 8);
     final seats = _seats.clamp(1, maxSeats);
     final warnings = _participantKind == 'diver'
-        ? (ref.watch(slotWarningsProvider(widget.slotId)).valueOrNull ?? const [])
+        ? (ref.watch(slotWarningsProvider(widget.slotId)).valueOrNull ??
+            const [])
         : const <Map<String, dynamic>>[];
 
     // The sea on the trip date, when the slot is pinned to a site inside the
@@ -255,352 +255,379 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
     final sea = siteLat == null || siteLng == null || tripDate == null
         ? null
         : ref
-            .watch(departureSeaProvider(
-                DepartureSeaRequest(siteLat, siteLng, tripDate),),)
+            .watch(
+              departureSeaProvider(
+                DepartureSeaRequest(siteLat, siteLng, tripDate),
+              ),
+            )
             .valueOrNull;
 
-    return AppScaffold(
-      title: 'Join this dive',
-      body: Center(
-        child: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(AppSpacing.md).copyWith(
-            bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+    return Scaffold(
+      body: Column(
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              MediaQuery.paddingOf(context).top + 12,
+              16,
+              0,
+            ),
+            child: PageHeader(
+              kicker: 'Departure',
+              title: !joined
+                  ? 'Join this dive'
+                  : _paymentPending
+                      ? 'Seat held'
+                      : 'Seat confirmed',
+              onBack: () =>
+                  context.canPop() ? context.pop() : context.go('/trips'),
+            ),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    border: Border.all(color: scheme.outline),
-                  ),
-                  child: Icon(
+          Expanded(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.fromLTRB(
+                16,
+                18,
+                16,
+                BottomPadding.of(context, minimum: AppSpacing.xl),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 76,
+                      height: 76,
+                      decoration: BoxDecoration(
+                        color: !joined
+                            ? AppColors.water
+                            : _paymentPending
+                                ? AppColors.warnBg
+                                : AppColors.okBg,
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                      child: Icon(
+                        !joined
+                            ? Icons.scuba_diving_outlined
+                            : _paymentPending
+                                ? Icons.schedule_outlined
+                                : Icons.check,
+                        size: 34,
+                        color: !joined
+                            ? AppColors.deep
+                            : _paymentPending
+                                ? AppColors.warn
+                                : AppColors.ok,
+                      ),
+                    ),
+                  ).enter(context),
+                  const SizedBox(height: 18),
+                  Text(
                     !joined
-                        ? Icons.scuba_diving_outlined
+                        ? 'A free departure is confirmed straight away. A paid '
+                            'one is settled at the centre, or on its card page '
+                            'when it takes payment online.'
                         : _paymentPending
-                            ? Icons.schedule_outlined
-                            : Icons.check,
-                    size: 30,
-                    color: !joined
-                        ? scheme.onSurface
-                        : _paymentPending
-                            ? scheme.onSurfaceVariant
-                            : scheme.primary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                !joined
-                    ? 'Join this dive?'
-                    : _paymentPending
-                        ? 'Seat held'
-                        : 'You are in',
-                style: textTheme.headlineSmall,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                !joined
-                    ? 'A free departure is confirmed straight away. A paid one '
-                        'is settled at the centre, or on its card page when it '
-                        'takes payment online.'
-                    : _paymentPending
-                        ? 'Your seat is held while Stripe confirms the payment. '
-                            'Come back here and tap Check payment.'
-                        : _paymentMode == 'centre'
-                            ? 'Your seat is confirmed. Pay the dive centre on '
-                                'the day.'
-                            : 'Your seat is confirmed. You will find it under '
-                                'My bookings.',
-                textAlign: TextAlign.center,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              if (!joined && sea?.verdict != null) ...[
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.sm + 2),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    border: Border.all(color: scheme.outline),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        sea!.verdict == 'good'
-                            ? Icons.waves
-                            : sea.verdict == 'choppy'
-                                ? Icons.water
-                                : Icons.thunderstorm_outlined,
-                        size: 18,
-                        color: scheme.onSurfaceVariant,
+                            ? 'Your seat is held while the payment is '
+                                'confirmed. Come back here and tap Check payment.'
+                            : _paymentMode == 'centre'
+                                ? 'Your seat is confirmed. Pay the dive centre '
+                                    'on the day.'
+                                : 'Your seat is confirmed. You will find it '
+                                    'under My bookings.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 14,
+                      height: 1.5,
+                      color: ink2On(context),
+                    ),
+                  ).enter(context, order: 1),
+                  const SizedBox(height: 22),
+                  if (!joined && sea?.verdict != null) ...[
+                    AppCard(
+                      color: insetOn(context),
+                      child: Row(
+                        children: [
+                          Icon(
+                            sea!.verdict == 'good'
+                                ? Icons.waves
+                                : sea.verdict == 'choppy'
+                                    ? Icons.water
+                                    : Icons.thunderstorm_outlined,
+                            size: 20,
+                            color: AppColors.deep,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Sea on ${tripDate!.formattedWeekdayDate(Localizations.localeOf(context).languageCode)}: '
+                              '${sea.verdict == 'good' ? 'calm' : sea.verdict == 'choppy' ? 'choppy' : 'rough'}'
+                              '${sea.maxWaveM != null ? ' · waves up to ${sea.maxWaveM!.humanizedCount(decimalDigits: 1)} m' : ''}'
+                              '${sea.maxWindKmh != null ? ' · wind ${sea.maxWindKmh!.round()} km/h' : ''}',
+                              style: TextStyle(
+                                fontFamily: 'Barlow',
+                                fontSize: 13,
+                                height: 1.4,
+                                color: inkOn(context),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          'Sea on ${tripDate!.formattedWeekdayDate(Localizations.localeOf(context).languageCode)}: '
-                          '${sea.verdict == 'good' ? 'calm' : sea.verdict == 'choppy' ? 'choppy' : 'rough'}'
-                          '${sea.maxWaveM != null ? ' · waves up to ${sea.maxWaveM!.humanizedCount(decimalDigits: 1)} m' : ''}'
-                          '${sea.maxWindKmh != null ? ' · wind ${sea.maxWindKmh!.round()} km/h' : ''}',
-                          style: textTheme.bodySmall,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-              ],
-              if (DepartureDetails.has(slot)) ...[
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.sm + 2),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    border: Border.all(color: scheme.outline),
-                  ),
-                  child: DepartureDetails(slot: slot!, title: true),
-                ),
-                const SizedBox(height: AppSpacing.md),
-              ],
-              if (joined)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  if (DepartureDetails.has(slot)) ...[
+                    AppCard(
+                      color: insetOn(context),
+                      child: DepartureDetails(slot: slot!, title: true),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  if (joined) ...[
                     if (_paymentPending) ...[
-                      FilledButton(
-                        onPressed: _loading ? null : _checkPayment,
-                        child: const Text('Check payment'),
+                      AppCta(
+                        label: 'Check payment',
+                        deep: true,
+                        enabled: !_loading,
+                        onTap: _checkPayment,
                       ),
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: 10),
                     ],
-                    OutlinedButton(
-                      onPressed: () => context.go('/bookings'),
-                      child: const Text('View my bookings'),
+                    AppGhostButton(
+                      label: 'View my bookings',
+                      icon: Icons.event_available_outlined,
+                      onTap: () => context.go('/bookings'),
                     ),
-                  ],
-                )
-              else ...[
-                Text(
-                  'Who is diving?',
-                  style: textTheme.titleSmall,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    for (final entry in const {
-                      'diver': 'Fun dive',
-                      'discover': 'Discover Scuba',
-                      'companion': 'Companion',
-                    }.entries)
-                      SoundToggleRegion(
-                        child: ChoiceChip(
-                          label: Text(entry.value),
-                          selected: _participantKind == entry.key,
-                          onSelected: (_) {
-                            AppSound.play(SoundMoment.toggle);
-                            setState(() => _participantKind = entry.key);
-                          },
+                  ] else ...[
+                    const SectionTitle('Who is diving?'),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final entry in const {
+                          'diver': 'Fun dive',
+                          'discover': 'Discover Scuba',
+                          'companion': 'Companion',
+                        }.entries)
+                          AppChip(
+                            label: entry.value,
+                            selected: _participantKind == entry.key,
+                            onTap: () {
+                              AppSound.play(SoundMoment.toggle);
+                              setState(() => _participantKind = entry.key);
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    // Seats: book the buddy pair or the family on one departure.
+                    AppCard(
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.groups_outlined,
+                            size: 20,
+                            color: AppColors.deep,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Seats',
+                              style: TextStyle(
+                                fontFamily: 'Barlow',
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: inkOn(context),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: seats > 1
+                                ? () => setState(() => _seats = seats - 1)
+                                : null,
+                            icon: const Icon(Icons.remove_circle_outline),
+                            tooltip: 'One fewer seat',
+                          ),
+                          Text(
+                            '$seats',
+                            style: TextStyle(
+                              fontFamily: 'Barlow Condensed',
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                              color: inkOn(context),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: seats < maxSeats
+                                ? () => setState(() => _seats = seats + 1)
+                                : null,
+                            icon: const Icon(Icons.add_circle_outline),
+                            tooltip: 'One more seat',
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (credits.isNotEmpty) ...[
+                      DropdownButtonFormField<String?>(
+                        initialValue: selectedCredit?.id,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Pay with a package or voucher',
                         ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('No — settle with the centre'),
+                          ),
+                          for (final c in credits)
+                            DropdownMenuItem<String?>(
+                              value: c.id,
+                              child: Text(
+                                '${c.label} · ${c.divesLeft.humanizedCount()} left',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (value) => setState(() {
+                          _creditId = value;
+                          var cap = 8;
+                          for (final c in credits) {
+                            if (c.id == value) cap = c.divesLeft.clamp(1, 8);
+                          }
+                          if (_seats > cap) _seats = cap;
+                        }),
                       ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                // Seats: book the buddy pair or the family on one departure.
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    border: Border.all(color: scheme.outline),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.groups_outlined, size: 20),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text('Seats', style: textTheme.titleSmall),
-                      ),
-                      IconButton(
-                        onPressed: seats > 1
-                            ? () => setState(() => _seats = seats - 1)
-                            : null,
-                        icon: const Icon(Icons.remove_circle_outline),
-                        tooltip: 'One fewer seat',
-                      ),
-                      Text('$seats', style: textTheme.titleMedium),
-                      IconButton(
-                        onPressed: seats < maxSeats
-                            ? () => setState(() => _seats = seats + 1)
-                            : null,
-                        icon: const Icon(Icons.add_circle_outline),
-                        tooltip: 'One more seat',
-                      ),
+                      const SizedBox(height: 10),
                     ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                if (credits.isNotEmpty) ...[
-                  DropdownButtonFormField<String?>(
-                    initialValue: selectedCredit?.id,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Pay with a package or voucher',
-                    ),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('No — settle with the centre'),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _redeemCode,
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.deep,
+                        ),
+                        icon: const Icon(
+                          Icons.confirmation_number_outlined,
+                          size: 18,
+                        ),
+                        label: const Text('Redeem a package or voucher code'),
                       ),
-                      for (final c in credits)
-                        DropdownMenuItem<String?>(
-                          value: c.id,
-                          child: Text(
-                            '${c.label} · ${c.divesLeft.humanizedCount()} left',
-                            overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 6),
+                    if (_error != null) ...[
+                      AppCard(
+                        color: AppColors.errBg,
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(
+                            fontFamily: 'Barlow',
+                            fontSize: 13,
+                            height: 1.4,
+                            color: AppColors.err,
                           ),
                         ),
+                      ),
+                      const SizedBox(height: 12),
                     ],
-                    onChanged: (value) => setState(() {
-                      _creditId = value;
-                      var cap = 8;
-                      for (final c in credits) {
-                        if (c.id == value) cap = c.divesLeft.clamp(1, 8);
-                      }
-                      if (_seats > cap) _seats = cap;
-                    }),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                ],
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: _redeemCode,
-                    icon: const Icon(
-                      Icons.confirmation_number_outlined,
-                      size: 18,
-                    ),
-                    label: const Text('Redeem a package or voucher code'),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                if (_error != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.sm + 2),
-                    decoration: BoxDecoration(
-                      color: scheme.errorContainer,
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      border: Border.all(
-                        color: scheme.error.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: Text(
-                      _error!,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: scheme.onErrorContainer,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-                if (warnings.isNotEmpty) ...[
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.sm + 2),
-                    decoration: BoxDecoration(
-                      color: scheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      border: Border.all(color: scheme.outline),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                    if (warnings.isNotEmpty) ...[
+                      AppCard(
+                        color: AppColors.warnBg,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(
-                              Icons.fact_check_outlined,
-                              size: 18,
-                              color: scheme.onSecondaryContainer,
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.fact_check_outlined,
+                                  size: 18,
+                                  color: AppColors.warn,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Before you dive',
+                                  style: TextStyle(
+                                    fontFamily: 'Barlow',
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: inkOn(context),
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: AppSpacing.xs),
+                            const SizedBox(height: 8),
+                            for (final warning in warnings)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 3),
+                                child: Text(
+                                  '• ${warning['message'] ?? _warningFallback(warning['code'])}',
+                                  style: const TextStyle(
+                                    fontFamily: 'Barlow',
+                                    fontSize: 12.5,
+                                    height: 1.4,
+                                    color: AppColors.warn,
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: 4),
                             Text(
-                              'Before you dive',
-                              style: textTheme.titleSmall?.copyWith(
-                                color: scheme.onSecondaryContainer,
+                              'The centre will check the originals at the boat. '
+                              'You can update these in Settings.',
+                              style: TextStyle(
+                                fontFamily: 'Barlow',
+                                fontSize: 12,
+                                height: 1.4,
+                                color: AppColors.warn.withValues(alpha: 0.9),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: AppSpacing.xs),
-                        for (final warning in warnings)
-                          Text(
-                            '• ${warning['message'] ?? _warningFallback(warning['code'])}',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: scheme.onSecondaryContainer,
-                            ),
-                          ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'The centre will check the originals at the boat. '
-                          'You can update these in Settings.',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: scheme.onSecondaryContainer,
-                          ),
-                        ),
-                      ],
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    // The centre's WhatsApp link needs a number; it is optional
+                    // and only used to reach the diver about the trip.
+                    TextField(
+                      controller: _phoneController,
+                      keyboardType: TextInputType.phone,
+                      autofillHints: const [AutofillHints.telephoneNumber],
+                      inputFormatters: const [PhoneInputFormatter()],
+                      decoration: const InputDecoration(
+                        labelText: 'Mobile for the centre (optional)',
+                        helperText:
+                            'So the centre can reach you if the boat changes.',
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: 22),
+                    AppCta(
+                      enabled: !_loading,
+                      onTap: _book,
+                      label: _loading ? null : 'Confirm booking',
+                      child: _loading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.onSignal,
+                              ),
+                            )
+                          : null,
+                    ),
+                  ],
                 ],
-                const SizedBox(height: AppSpacing.md),
-                // The centre's WhatsApp link needs a number; it is optional and
-                // only used to reach the diver about the trip.
-                TextField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  autofillHints: const [AutofillHints.telephoneNumber],
-                  inputFormatters: const [PhoneInputFormatter()],
-                  decoration: const InputDecoration(
-                    labelText: 'Mobile for the centre (optional)',
-                    helperText: 'So the centre can reach you if the boat changes.',
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                FilledButton(
-                  onPressed: _loading ? null : _book,
-                  child: _loading
-                      ? SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: scheme.onTertiary,
-                          ),
-                        )
-                      : const Text('Confirm booking'),
-                ),
-              ],
-            ],
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
-
 
 /// Human copy for a readiness warning when the server omits its message.
 String _warningFallback(Object? code) {

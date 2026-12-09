@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,13 +13,15 @@ import '../../core/models/dive_log.dart';
 import '../../core/settings/units.dart';
 import '../../core/sound/app_sound.dart';
 import '../../core/widgets/app_messenger.dart';
-import '../../core/sound/tap_sound_region.dart';
+import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/app_dialog.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/bottom_padding.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../dive_sites/widgets/site_picker_sheet.dart';
+import '../social/widgets/diver_search_sheet.dart';
 import 'trip_providers.dart';
 import 'trip_route_map.dart';
 
@@ -43,15 +46,20 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
     final divesAsync = ref.watch(tripDivesProvider(_tripId));
     final speciesAsync = ref.watch(tripSpeciesProvider(_tripId));
     final dateFormat = DateFormat.yMMMd();
-    final text = Theme.of(context).textTheme;
 
-    return AppScaffold(
-      title: 'Trip',
+    return Scaffold(
       body: AsyncValueWidget(
         value: tripAsync,
+        onRetry: () => ref.invalidate(tripDetailProvider(_tripId)),
         data: (trip) {
           if (trip == null) {
-            return const Center(child: Text('Trip not found'));
+            return EmptyState(
+              icon: Icons.explore_outlined,
+              title: 'Trip not found',
+              subtitle: 'This trip may have been deleted.',
+              actionLabel: 'Go back',
+              onAction: () => context.canPop() ? context.pop() : null,
+            );
           }
           final dives = divesAsync.valueOrNull ?? const [];
           final speciesCount = speciesAsync.valueOrNull?.length;
@@ -65,57 +73,44 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           for (var i = 0; i < trip.sites.length; i++) {
             final site = trip.sites[i];
             if (site.latitude == null || site.longitude == null) continue;
-            stops.add((
-              index: i + 1,
-              point: LatLng(site.latitude!, site.longitude!),
-              site: site,
-            ),);
+            stops.add(
+              (
+                index: i + 1,
+                point: LatLng(site.latitude!, site.longitude!),
+                site: site,
+              ),
+            );
           }
 
           return ListView(
             padding: EdgeInsets.only(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.xl),
-      ),
+              top: MediaQuery.paddingOf(context).top + 12,
+              bottom: BottomPadding.of(context, minimum: AppSpacing.xl),
+            ),
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'TRIP',
-                      style: text.labelMedium?.copyWith(
-                        color: ink3On(context),
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(trip.name, style: text.displaySmall),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      '${dateFormat.format(trip.startDate)} – '
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: PageHeader(
+                  kicker: 'Trip',
+                  title: trip.name,
+                  subtitle: '${dateFormat.format(trip.startDate)} – '
                       '${dateFormat.format(trip.endDate)}'
                       '${trip.region != null ? ' · ${trip.region}' : ''}',
-                      style: text.bodySmall?.copyWith(color: ink2On(context)),
-                    ),
-                    if (buddies.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'with ${buddies.join(', ')}',
-                        style: text.bodyMedium?.copyWith(color: inkOn(context)),
-                      ),
-                    ],
-                  ],
-                ),
+                  onBack: () =>
+                      context.canPop() ? context.pop() : context.go('/trips'),
+                ).enter(context),
               ),
+              if (buddies.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Kicker(
+                    'with ${buddies.join(', ')}',
+                    color: ink2On(context),
+                  ),
+                ),
               if (stops.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                   child: TripRouteMap(
                     points: [
                       for (final s in stops) (index: s.index, point: s.point),
@@ -130,72 +125,85 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                   dives: dives,
                   speciesCount: speciesCount,
                 ),
-              const SizedBox(height: AppSpacing.md),
-              _SegmentedSwitch(
-                labels: const ['Plan', 'Timeline'],
-                selected: _view,
-                onSelected: (i) => setState(() => _view = i),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                child: AppSegmented(
+                  items: const ['Plan', 'Timeline'],
+                  index: _view,
+                  expand: true,
+                  onChanged: (i) {
+                    AppSound.play(SoundMoment.toggle);
+                    setState(() => _view = i);
+                  },
+                ),
               ),
-              if (_view == 0)
-                _PlanTab(
-                  trip: trip,
-                  isLeader: trip.isLeader,
-                  onOpenSite: (id) => _openSite(context, id),
-                  onAddStop: _addStop,
-                  onRemoveStop: (siteId) =>
-                      ref.read(tripRepositoryProvider).removeSite(_tripId, siteId),
-                )
-              else
-                _TimelineTab(
-                  dives: dives,
-                  loading: divesAsync.isLoading,
-                  dateFormat: dateFormat,
-                  onOpenDive: (id) => context.push('/dive-logs/$id'),
+              AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : AppDurations.base,
+                switchInCurve: AppCurves.standard,
+                switchOutCurve: AppCurves.standard,
+                layoutBuilder: (currentChild, previousChildren) => Stack(
+                  alignment: Alignment.topCenter,
+                  children: [
+                    for (final child in previousChildren) child,
+                    if (currentChild != null) currentChild,
+                  ],
                 ),
-              SectionHeader(
-                title: 'Divers',
-                trailing: Text(
-                  '${trip.members.length}',
-                  style: text.labelMedium?.copyWith(
-                    color: ink3On(context),
-                    letterSpacing: 0,
-                  ),
+                child: KeyedSubtree(
+                  key: ValueKey(_view),
+                  child: _view == 0
+                      ? _PlanTab(
+                          trip: trip,
+                          isLeader: trip.isLeader,
+                          onOpenSite: (id) => _openSite(context, id),
+                          onAddStop: _addStop,
+                          onRemoveStop: (siteId) =>
+                              _removeStop(context, siteId),
+                        )
+                      : _TimelineTab(
+                          dives: dives,
+                          loading: divesAsync.isLoading,
+                          dateFormat: dateFormat,
+                          onOpenDive: (id) => context.push('/dive-logs/$id'),
+                        ),
                 ),
+              ),
+              _SectionLabel(
+                'Divers',
+                trailing:
+                    Kicker('${trip.members.length}', color: ink3On(context)),
               ),
               if (trip.members.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.sm,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                   child: Text(
                     'No divers added yet.',
-                    style: text.bodySmall?.copyWith(color: ink3On(context)),
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 13,
+                      color: ink3On(context),
+                    ),
                   ),
                 ),
-              for (final m in trip.members)
-                _CrewRow(member: m, isMe: _isMe(m)),
+              for (final m in trip.members) _CrewRow(member: m, isMe: _isMe(m)),
               Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  0,
-                ),
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: () => _addToCalendar(trip),
-                      icon: const Icon(Icons.calendar_month, size: 18),
-                      label: const Text('Add to calendar'),
+                    AppGhostButton(
+                      label: 'Add to calendar',
+                      icon: Icons.calendar_month,
+                      onTap: () => _addToCalendar(trip),
                     ),
                     if (trip.isLeader) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      OutlinedButton.icon(
-                        onPressed: _inviteMember,
-                        icon: const Icon(Icons.person_add, size: 18),
-                        label: const Text('Invite a diver'),
+                      const SizedBox(height: 10),
+                      AppCta(
+                        label: 'Invite a diver',
+                        icon: Icons.person_add,
+                        deep: true,
+                        onTap: _inviteMember,
                       ),
                     ],
                   ],
@@ -231,40 +239,52 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
     }
   }
 
-  Future<void> _inviteMember() async {
-    final controller = TextEditingController();
-    final username = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerHighest,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.xl),
-        ),
-        title: const Text('Invite diver'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Username'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Invite'),
-          ),
-        ],
-      ),
+  Future<void> _removeStop(BuildContext context, String siteId) async {
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Remove this stop?',
+      message:
+          'The site leaves the trip plan. Logged dives stay in the logbook.',
+      confirmLabel: 'Remove stop',
+      destructive: true,
     );
-    if (username == null || username.isEmpty) return;
+    if (confirmed != true || !context.mounted) return;
     try {
+      await ref.read(tripRepositoryProvider).removeSite(_tripId, siteId);
+      if (context.mounted) AppMessenger.success(context, 'Stop removed.');
+    } catch (error) {
+      if (context.mounted) {
+        AppMessenger.error(context, "Couldn't remove the stop. Try again.");
+      }
+    }
+  }
+
+  Future<void> _inviteMember() async {
+    final userId = await DiverSearchSheet.pick(
+      context,
+      kicker: 'TRIP',
+      title: 'Invite a diver',
+    );
+    if (userId == null) return;
+    try {
+      final client = ref.read(supabaseClientProvider);
+      final row = await client
+          .from('users')
+          .select('username')
+          .eq('id', userId)
+          .maybeSingle();
+      final username = (row?['username'] as String?)?.trim();
+      if (username == null || username.isEmpty) {
+        if (mounted) {
+          AppMessenger.error(context, 'This diver has no username yet.');
+        }
+        return;
+      }
       await ref.read(tripRepositoryProvider).invite(_tripId, username);
       if (mounted) {
         AppSound.play(SoundMoment.success);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Invited @${username.replaceFirst('@', '')}')),
+          SnackBar(content: Text('Invited @$username')),
         );
       }
     } catch (error) {
@@ -311,66 +331,18 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
 String _escapeIcs(String value) =>
     value.replaceAll(r'\', r'\\').replaceAll(',', r'\,').replaceAll(';', r'\;');
 
-/// Plan / Timeline toggle, matching the store panels.
-class _SegmentedSwitch extends StatelessWidget {
-  const _SegmentedSwitch({
-    required this.labels,
-    required this.selected,
-    required this.onSelected,
-  });
+/// A `.k` section label with the mockup's 22/10 rhythm.
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.title, {this.trailing});
 
-  final List<String> labels;
-  final int selected;
-  final ValueChanged<int> onSelected;
+  final String title;
+  final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      child: Container(
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(color: ruleOn(context)),
-        ),
-        child: Row(
-          children: [
-            for (var i = 0; i < labels.length; i++)
-              Expanded(
-                child: SoundToggleRegion(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      AppSound.play(SoundMoment.toggle);
-                      onSelected(i);
-                    },
-                    child: Container(
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color:
-                            i == selected ? scheme.primary : Colors.transparent,
-                        borderRadius: BorderRadius.circular(AppRadius.sm - 2),
-                      ),
-                      child: Text(
-                        labels[i],
-                        style:
-                            Theme.of(context).textTheme.labelMedium?.copyWith(
-                                  color: i == selected
-                                      ? scheme.onPrimary
-                                      : scheme.onSurface,
-                                ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 10),
+        child: SectionTitle(title, trailing: trailing),
+      );
 }
 
 class _RecapCard extends ConsumerWidget {
@@ -386,11 +358,9 @@ class _RecapCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final text = Theme.of(context).textTheme;
     final units = ref.watch(unitsProvider);
-    final maxDepth = dives
-        .map((d) => d.maxDepthM)
-        .fold<double>(0, (a, b) => a > b ? a : b);
+    final maxDepth =
+        dives.map((d) => d.maxDepthM).fold<double>(0, (a, b) => a > b ? a : b);
     final minutes =
         dives.map((d) => d.durationMin).fold<int>(0, (a, b) => a + b);
     final summary = '${dives.length} ${dives.length == 1 ? 'dive' : 'dives'}, '
@@ -400,48 +370,28 @@ class _RecapCard extends ConsumerWidget {
         '${ApiConfig.shareLink('/trips/$tripId')}';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-        0,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: AppColors.chartPanel,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: AppColors.chartRule),
-        ),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: AppCard(
+        color: insetOn(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'TRIP RECAP',
-              style: text.labelMedium?.copyWith(
-                color: AppColors.data,
-                letterSpacing: 1.2,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
+            Kicker('Trip recap', color: kickerOn(context)),
+            const SizedBox(height: 8),
             Text(
               summary,
-              style: text.bodyMedium?.copyWith(
-                color: AppColors.chartInk2,
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 13.5,
                 height: 1.5,
+                color: inkOn(context),
               ),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            OutlinedButton.icon(
-              onPressed: () =>
-                  SharePlus.instance.share(ShareParams(text: summary)),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.chartInk,
-                side: const BorderSide(color: AppColors.chartRule),
-                minimumSize: const Size(0, 44),
-              ),
-              icon: const Icon(Icons.share, size: 18),
-              label: const Text('Share recap'),
+            const SizedBox(height: 12),
+            AppChip(
+              label: 'Share recap',
+              leading: const Icon(Icons.share, size: 15, color: AppColors.deep),
+              onTap: () => SharePlus.instance.share(ShareParams(text: summary)),
             ),
           ],
         ),
@@ -467,37 +417,35 @@ class _PlanTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final dateFormat = DateFormat.yMMMd();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(
-          title: 'Itinerary',
+        _SectionLabel(
+          'Itinerary',
           trailing: isLeader
-              ? TextButton.icon(
-                  onPressed: onAddStop,
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add stop'),
+              ? AppChip(
+                  label: 'Add stop',
+                  leading:
+                      const Icon(Icons.add, size: 15, color: AppColors.deep),
+                  onTap: onAddStop,
                 )
-              : Text(
+              : Kicker(
                   '${trip.sites.length} '
                   '${trip.sites.length == 1 ? 'site' : 'sites'}',
-                  style: text.labelMedium?.copyWith(
-                    color: ink3On(context),
-                    letterSpacing: 0,
-                  ),
+                  color: ink3On(context),
                 ),
         ),
         if (trip.sites.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
             child: Text(
               'No sites added yet.',
-              style: text.bodySmall?.copyWith(color: ink3On(context)),
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 13,
+                color: ink3On(context),
+              ),
             ),
           ),
         for (var i = 0; i < trip.sites.length; i++)
@@ -508,9 +456,8 @@ class _PlanTab extends StatelessWidget {
                 ? 'Planned ${dateFormat.format(trip.sites[i].plannedDate!)}'
                 : trip.sites[i].region,
             onTap: () => onOpenSite(trip.sites[i].siteId),
-            onRemove: isLeader
-                ? () => onRemoveStop(trip.sites[i].siteId)
-                : null,
+            onRemove:
+                isLeader ? () => onRemoveStop(trip.sites[i].siteId) : null,
           ),
       ],
     );
@@ -532,7 +479,6 @@ class _TimelineTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final text = Theme.of(context).textTheme;
     final units = ref.watch(unitsProvider);
     if (loading && dives.isEmpty) {
       return const Padding(
@@ -542,16 +488,20 @@ class _TimelineTab extends ConsumerWidget {
     }
     if (dives.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.fromLTRB(16, 42, 16, 4),
         child: Text(
           'No dives logged in this window yet. Log one and it lands here.',
-          style: text.bodySmall?.copyWith(color: ink3On(context)),
+          style: TextStyle(
+            fontFamily: 'Barlow',
+            fontSize: 13,
+            color: ink3On(context),
+          ),
         ),
       );
     }
     return Column(
       children: [
-        const SectionHeader(title: 'Dives logged'),
+        const _SectionLabel('Dives logged'),
         for (final d in dives)
           _TimelineRow(
             date: dateFormat.format(d.diveDate),
@@ -582,45 +532,44 @@ class _TimelineRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
+      child: AppCard(
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm + 2,
-          ),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: ruleOn(context))),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(date, style: text.bodyMedium),
-                    if (buddy != null)
-                      Text(
-                        'with $buddy',
-                        style: text.labelSmall?.copyWith(
-                          color: ink3On(context),
-                        ),
-                      ),
-                  ],
-                ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    date,
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: inkOn(context),
+                    ),
+                  ),
+                  if (buddy != null)
+                    Kicker('with $buddy', color: ink3On(context)),
+                ],
               ),
-              Text(depth, style: text.titleMedium),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                '$minutes min',
-                style: text.labelSmall?.copyWith(color: ink3On(context)),
+            ),
+            Text(
+              depth,
+              style: const TextStyle(
+                fontFamily: 'Barlow Condensed',
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: AppColors.deep,
               ),
-              Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            Kicker('$minutes min', color: ink3On(context)),
+            Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
+          ],
         ),
       ),
     );
@@ -644,55 +593,54 @@ class _StopRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
+      child: AppCard(
         onTap: onTap,
-        focusColor: AppColors.data.withValues(alpha: 0.12),
-        hoverColor: AppColors.data.withValues(alpha: 0.08),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm + 2,
-          ),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: ruleOn(context))),
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 28,
-                child: Text(
-                  '$index',
-                  style: text.displaySmall?.copyWith(
-                    fontSize: 20,
-                    color: ink3On(context),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 26,
+              child: Text(
+                '$index',
+                style: TextStyle(
+                  fontFamily: 'Barlow Condensed',
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: kickerOn(context),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w600,
+                      color: inkOn(context),
+                    ),
                   ),
+                  if (subtitle != null)
+                    Kicker(subtitle!, color: ink3On(context)),
+                ],
+              ),
+            ),
+            if (onRemove != null)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onRemove,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Icon(Icons.close, size: 18, color: ink3On(context)),
                 ),
               ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name, style: text.headlineMedium),
-                    if (subtitle != null)
-                      Text(
-                        subtitle!,
-                        style: text.labelSmall?.copyWith(color: ink3On(context)),
-                      ),
-                  ],
-                ),
-              ),
-              if (onRemove != null)
-                IconButton(
-                  tooltip: 'Remove stop',
-                  icon: const Icon(Icons.close, size: 18),
-                  onPressed: onRemove,
-                ),
-              Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
-            ],
-          ),
+            Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
+          ],
         ),
       ),
     );
@@ -707,67 +655,64 @@ class _CrewRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final name = member.name ?? member.username ?? 'Diver';
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: ruleOn(context))),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            alignment: Alignment.center,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: insetOn(context),
-              shape: BoxShape.circle,
-              image: member.avatarUrl != null
-                  ? DecorationImage(
-                      image: NetworkImage(member.avatarUrl!),
-                      fit: BoxFit.cover,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: AppColors.water,
+                shape: BoxShape.circle,
+                image: member.avatarUrl != null
+                    ? DecorationImage(
+                        image: CachedNetworkImageProvider(member.avatarUrl!),
+                        fit: BoxFit.cover,
+                      )
+                    : null,
+              ),
+              child: member.avatarUrl == null
+                  ? Text(
+                      name.substring(0, 1).toUpperCase(),
+                      style: TextStyle(
+                        fontFamily: 'Barlow',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: kickerOn(context),
+                      ),
                     )
                   : null,
             ),
-            child: member.avatarUrl == null
-                ? Text(
-                    name.substring(0, 1).toUpperCase(),
-                    style: text.labelMedium?.copyWith(color: AppColors.deep),
-                  )
-                : null,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              isMe ? '$name (you)' : name,
-              style: text.bodyMedium,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          if (member.role == 'leader')
-            Padding(
-              padding: const EdgeInsets.only(right: AppSpacing.sm),
+            const SizedBox(width: 12),
+            Expanded(
               child: Text(
-                'LEADER',
-                style: text.labelSmall?.copyWith(
-                  color: AppColors.data,
-                  letterSpacing: 0.8,
+                isMe ? '$name (you)' : name,
+                style: TextStyle(
+                  fontFamily: 'Barlow',
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w500,
+                  color: inkOn(context),
                 ),
               ),
             ),
-          Text(
-            'Waiver ${member.waiverSigned ? '✓' : '—'} · '
-            'Medical ${member.medicalComplete ? '✓' : '—'}',
-            style: text.labelSmall?.copyWith(
+            if (member.role == 'leader') ...[
+              const AppBadge(label: 'Leader'),
+              const SizedBox(width: 8),
+            ],
+            Kicker(
+              'Waiver ${member.waiverSigned ? '✓' : '—'} · '
+              'Medical ${member.medicalComplete ? '✓' : '—'}',
               color: ink3On(context),
+              fontSize: 9.5,
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

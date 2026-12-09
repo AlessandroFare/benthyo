@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,9 +9,9 @@ import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/country_names.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'dive_sites_providers.dart';
 
 class SavedSitesScreen extends ConsumerWidget {
@@ -20,39 +21,118 @@ class SavedSitesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sitesAsync = ref.watch(savedDiveSitesProvider);
     final units = ref.watch(unitsProvider);
+    final topInset = MediaQuery.paddingOf(context).top;
 
-    return AppScaffold(
-      title: 'Saved sites',
+    return Scaffold(
       body: AsyncValueWidget(
         value: sitesAsync,
+        onRetry: () => ref.invalidate(savedDiveSitesProvider),
         data: (list) {
-          if (list.isEmpty) {
-            return EmptyState(
-              mascot: MascotMood.idle,
-              title: 'No saved sites',
-              subtitle:
-                  'Open a dive site and tap the bookmark\nto keep it here for later.',
-              actionLabel: 'Explore the map',
-              onAction: () => context.go('/map'),
-            );
-          }
-
-          return ListView.builder(
-            padding: EdgeInsets.only(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.xl),
-      ),
-            itemCount: list.length,
-            itemBuilder: (context, index) {
-              final site = list[index];
-              return _SavedSiteRow(
-                name: site.name,
-                subtitle:
-                    '${site.region ?? countryName(site.countryCode)} · ${units.depthRange(site.depthMin, site.depthMax)}',
-                onOpen: () => context.push('/dive-sites/${site.id}'),
-                onRemove: () =>
-                    ref.read(savedSitesProvider.notifier).toggle(site.id),
-              );
+          return RefreshIndicator(
+            color: Theme.of(context).colorScheme.secondary,
+            onRefresh: () async {
+              await HapticFeedback.selectionClick();
+              ref.invalidate(savedDiveSitesProvider);
             },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                topInset + 12,
+                16,
+                BottomPadding.of(context, minimum: AppSpacing.xl),
+              ),
+              children: [
+                PageHeader(
+                  kicker: 'Bookmarks',
+                  title: 'Saved sites',
+                  onBack: () =>
+                      context.canPop() ? context.pop() : context.go('/map'),
+                ),
+                const SizedBox(height: 20),
+                if (list.isEmpty)
+                  EmptyState(
+                    mascot: MascotMood.idle,
+                    title: 'No saved sites',
+                    subtitle:
+                        'Open a dive site and tap the bookmark\nto keep it here for later.',
+                    actionLabel: 'Explore the map',
+                    onAction: () => context.go('/map'),
+                  )
+                else ...[
+                  for (var i = 0; i < list.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: AppCard(
+                        key: ValueKey(list[i].id),
+                        padding: const EdgeInsets.all(10),
+                        onTap: () => context.push('/dive-sites/${list[i].id}'),
+                        child: Row(
+                          children: [
+                            _SiteThumb(seed: list[i].name.hashCode),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    list[i].name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: 'Barlow',
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: inkOn(context),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    '${list[i].region ?? countryName(list[i].countryCode)}'
+                                    ' · ${units.depthRange(list[i].depthMin, list[i].depthMax)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: 'Barlow',
+                                      fontSize: 12.5,
+                                      color: ink2On(context),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 7),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: AppBadge(
+                                      label:
+                                          '${list[i].siteType.name[0].toUpperCase()}'
+                                          '${list[i].siteType.name.substring(1)}',
+                                      icon: Icons.waves,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove from saved sites',
+                              icon: const Icon(Icons.bookmark),
+                              color: Theme.of(context).colorScheme.secondary,
+                              onPressed: () => ref
+                                  .read(savedSitesProvider.notifier)
+                                  .toggle(list[i].id),
+                            ),
+                          ],
+                        ),
+                      ).enter(context, order: i),
+                    ),
+                  const SizedBox(height: 8),
+                  AppGhostButton(
+                    label: 'Explore the map',
+                    icon: Icons.explore_outlined,
+                    onTap: () => context.go('/map'),
+                  ),
+                ],
+              ],
+            ),
           );
         },
       ),
@@ -60,71 +140,43 @@ class SavedSitesScreen extends ConsumerWidget {
   }
 }
 
-class _SavedSiteRow extends StatelessWidget {
-  const _SavedSiteRow({
-    required this.name,
-    required this.subtitle,
-    required this.onOpen,
-    required this.onRemove,
-  });
+/// Dive sites carry no photo yet, so the cover is one of the deep-water
+/// gradients the chart covers use - picked by [seed] so a list of sites reads
+/// as different places instead of identical squares.
+class _SiteThumb extends StatelessWidget {
+  const _SiteThumb({this.seed = 0});
 
-  final String name;
-  final String subtitle;
-  final VoidCallback onOpen;
-  final VoidCallback onRemove;
+  final int seed;
+
+  static const _gradients = [
+    AppColors.deepCtaGradient,
+    LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFF1C6B6E), Color(0xFF0A2436)],
+    ),
+    LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFF3A5A8A), Color(0xFF14243A)],
+    ),
+    LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFF7A3A2A), Color(0xFF2E1A14)],
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onOpen,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.sm,
-            AppSpacing.sm,
-          ),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: scheme.outline)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      name,
-                      style: Theme.of(context).textTheme.titleMedium,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'Remove from saved sites',
-                icon: const Icon(Icons.bookmark),
-                color: scheme.primary,
-                onPressed: onRemove,
-              ),
-            ],
-          ),
-        ),
+    return Container(
+      width: 58,
+      height: 58,
+      decoration: BoxDecoration(
+        gradient: _gradients[seed.abs() % _gradients.length],
+        borderRadius: BorderRadius.circular(14),
       ),
+      child: const Icon(Icons.scuba_diving, color: Colors.white, size: 24),
     );
   }
 }

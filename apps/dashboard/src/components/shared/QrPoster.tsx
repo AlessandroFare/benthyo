@@ -23,7 +23,7 @@ export function QrPoster({ slug, name }: { slug: string; name: string }) {
 
   useEffect(() => {
     let alive = true;
-    QRCode.toDataURL(url, { margin: 1, width: 720, color: { dark: "#041820", light: "#F2F7F8" } })
+    QRCode.toDataURL(url, { margin: 1, width: 720, color: { dark: "#00161D", light: "#F1FBFF" } })
       .then((data) => alive && setQr(data))
       .catch(() => alive && setQr(null));
     return () => {
@@ -43,22 +43,22 @@ export function QrPoster({ slug, name }: { slug: string; name: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="mx-auto w-full max-w-sm border border-border bg-[#041820] p-8 text-center text-[#F2F7F8]">
+      <div className="mx-auto w-full max-w-sm border border-border bg-[#00161D] p-8 text-center text-[#EAF6F7]">
         <p className="font-display text-xs tracking-[0.3em] text-[#67E0D2]">
           BENTHYO
         </p>
         <h3 className="mt-4 font-display text-3xl leading-none">
           Sign our waiver
         </h3>
-        <p className="mt-2 text-sm text-[#9DC0C6]">{name}</p>
-        <div className="mx-auto mt-6 w-52 bg-[#F2F7F8] p-3">
+        <p className="mt-2 text-sm text-[#A9C7CA]">{name}</p>
+        <div className="mx-auto mt-6 w-52 bg-[#F1FBFF] p-3">
           {qr ? (
             <img src={qr} alt={`Waiver QR code: ${url}`} className="w-full" />
           ) : (
-            <div className="aspect-square w-full animate-pulse bg-[#E4EFF1]" />
+            <div className="aspect-square w-full animate-pulse bg-[#E6F8FF]" />
           )}
         </div>
-        <p className="mt-6 text-sm leading-snug text-[#9DC0C6]">
+        <p className="mt-6 text-sm leading-snug text-[#A9C7CA]">
           Scan with your camera to sign before you dive.
         </p>
         <p className="mt-2 break-all text-xs text-[#FF7A55]">{url}</p>
@@ -78,15 +78,15 @@ function posterHtml(name: string, url: string, qr: string): string {
 <style>
   @page { size: A4 portrait; margin: 0; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Barlow", system-ui, sans-serif; background: #041820; color: #F2F7F8; }
+  body { margin: 0; font-family: "Barlow", system-ui, sans-serif; background: #00161D; color: #EAF6F7; }
   .sheet { width: 210mm; height: 297mm; padding: 24mm; display: flex; flex-direction: column;
     align-items: center; justify-content: center; text-align: center; }
   .brand { font-family: "Barlow Condensed", sans-serif; letter-spacing: 0.35em; font-size: 16px; color: #67E0D2; }
   h1 { font-family: "Barlow Condensed", sans-serif; font-size: 72px; line-height: 1; margin: 24px 0 8px; text-transform: uppercase; }
-  h2 { font-size: 20px; font-weight: 500; color: #9DC0C6; margin: 0 0 40px; }
-  .qr { background: #F2F7F8; padding: 16px; width: 120mm; height: 120mm; }
+  h2 { font-size: 20px; font-weight: 500; color: #A9C7CA; margin: 0 0 40px; }
+  .qr { background: #F1FBFF; padding: 16px; width: 120mm; height: 120mm; }
   .qr img { width: 100%; height: 100%; display: block; }
-  .hint { font-size: 20px; color: #9DC0C6; margin-top: 32px; }
+  .hint { font-size: 20px; color: #A9C7CA; margin-top: 32px; }
   .link { font-size: 16px; color: #FF7A55; margin-top: 12px; word-break: break-all; }
 </style></head>
 <body><div class="sheet">

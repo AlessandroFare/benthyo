@@ -33,9 +33,9 @@
   };
 
   var KIND_COLOR = {
-    dive_site: '#7ad6d0',
-    wreck_registry: '#ff9d6e',
-    operators: '#5cbfb8',
+    dive_site: '#67E0D2',
+    wreck_registry: '#FF7A55',
+    operators: '#A8E6DD',
   };
 
   var REGION_NAMES = (function () {
@@ -246,7 +246,7 @@
     var marker = L.circleMarker([row[0], row[1]], {
       radius: 7,
       weight: 2,
-      color: '#eef4f3',
+      color: '#EAF6F7',
       fillColor: KIND_COLOR[kind],
       fillOpacity: 1,
       renderer: state.renderer,
@@ -264,8 +264,8 @@
       className: 'pin-label',
       opacity: 0.92,
     });
-    marker.on('popupopen', function () { marker.setStyle({ color: '#7ad6d0', weight: 3 }); });
-    marker.on('popupclose', function () { marker.setStyle({ color: '#eef4f3', weight: 2 }); });
+    marker.on('popupopen', function () { marker.setStyle({ color: '#67E0D2', weight: 3 }); });
+    marker.on('popupclose', function () { marker.setStyle({ color: '#EAF6F7', weight: 2 }); });
     return marker;
   }
 

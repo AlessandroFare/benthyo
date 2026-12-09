@@ -1,16 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/sound/app_sound.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_network_image.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/photo_viewer.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../../core/widgets/video_player_screen.dart';
 
 /// Every photo the signed-in diver has: dive logs, feed posts and sightings, in
@@ -77,11 +78,12 @@ class _MyPhotosScreenState extends ConsumerState<MyPhotosScreen> {
   @override
   Widget build(BuildContext context) {
     final photosAsync = ref.watch(myPhotosProvider);
+    final topInset = MediaQuery.paddingOf(context).top;
 
-    return AppScaffold(
-      title: 'Photos',
+    return Scaffold(
       body: AsyncValueWidget(
         value: photosAsync,
+        onRetry: () => ref.invalidate(myPhotosProvider),
         isEmpty: (items) => items.isEmpty,
         empty: const EmptyState(
           icon: Icons.photo_library_outlined,
@@ -102,41 +104,39 @@ class _MyPhotosScreenState extends ConsumerState<MyPhotosScreen> {
                   if (isVideoUrl(url)) url,
               ],
           };
-          // Position of a grid item among the images only: videos sit in the
-          // grid but not in the photo viewer.
           int imageIndex(int i) =>
               shown.take(i).where((u) => !isVideoUrl(u)).length;
 
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.all(AppSpacing.sm),
+                padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 0),
+                child: PageHeader(
+                  kicker: 'Media',
+                  title: 'Photos',
+                  subtitle: '${images.length} photos · '
+                      '${urls.length - images.length} videos',
+                  onBack: () =>
+                      context.canPop() ? context.pop() : context.go('/profile'),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: SoundToggleRegion(
-                  child: SegmentedButton<_MediaFilter>(
-                    segments: const [
-                      ButtonSegment(
-                        value: _MediaFilter.all,
-                        label: Text('All'),
-                      ),
-                      ButtonSegment(
-                        value: _MediaFilter.photos,
-                        icon: Icon(Icons.photo_outlined, size: 18),
-                        label: Text('Photos'),
-                      ),
-                      ButtonSegment(
-                        value: _MediaFilter.videos,
-                        icon: Icon(Icons.videocam_outlined, size: 18),
-                        label: Text('Videos'),
-                      ),
-                    ],
-                    selected: {_filter},
-                    onSelectionChanged: (set) {
+                  child: AppSegmented(
+                    items: const ['All', 'Photos', 'Videos'],
+                    index: _filter.index,
+                    expand: true,
+                    onChanged: (i) {
                       AppSound.play(SoundMoment.toggle);
-                      setState(() => _filter = set.first);
+                      setState(() => _filter = _MediaFilter.values[i]);
                     },
                   ),
                 ),
               ),
+              const SizedBox(height: 14),
               Expanded(
                 child: shown.isEmpty
                     ? const EmptyState(
@@ -145,14 +145,17 @@ class _MyPhotosScreenState extends ConsumerState<MyPhotosScreen> {
                         subtitle: 'This filter has no media yet.',
                       )
                     : GridView.builder(
-                        padding: const EdgeInsets.all(2).copyWith(
-                          bottom: BottomPadding.of(context, minimum: 16),
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          0,
+                          16,
+                          BottomPadding.of(context, minimum: 16),
                         ),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 3,
-                          crossAxisSpacing: 2,
-                          mainAxisSpacing: 2,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
                         ),
                         itemCount: shown.length,
                         itemBuilder: (context, i) => GestureDetector(
@@ -166,29 +169,34 @@ class _MyPhotosScreenState extends ConsumerState<MyPhotosScreen> {
                                     ),
                             ),
                           ),
-                          child: isVideoUrl(shown[i])
-                              ? Container(
-                                  color: AppColors.deep,
-                                  child: const Icon(
-                                    Icons.play_circle_fill,
-                                    color: Colors.white,
-                                    size: 36,
-                                  ),
-                                )
-                              : AppNetworkImage(
-                                  shown[i],
-                                  cacheWidth: 600,
-                                  fit: BoxFit.cover,
-                                  webHtmlElementStrategy:
-                                      WebHtmlElementStrategy.fallback,
-                                  errorBuilder: (_, __, ___) => Container(
-                                    color: insetOn(context),
-                                    child: Icon(
-                                      Icons.broken_image_outlined,
-                                      color: ink3On(context),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(15),
+                            child: isVideoUrl(shown[i])
+                                ? Container(
+                                    color: AppColors.abyss,
+                                    child: const Center(
+                                      child: Icon(
+                                        Icons.play_circle_fill,
+                                        color: Colors.white,
+                                        size: 34,
+                                      ),
+                                    ),
+                                  )
+                                : AppNetworkImage(
+                                    shown[i],
+                                    cacheWidth: 600,
+                                    fit: BoxFit.cover,
+                                    webHtmlElementStrategy:
+                                        WebHtmlElementStrategy.fallback,
+                                    errorBuilder: (_, __, ___) => Container(
+                                      color: insetOn(context),
+                                      child: Icon(
+                                        Icons.broken_image_outlined,
+                                        color: ink3On(context),
+                                      ),
                                     ),
                                   ),
-                                ),
+                          ),
                         ),
                       ),
               ),

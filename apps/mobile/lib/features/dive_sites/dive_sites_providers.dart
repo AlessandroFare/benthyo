@@ -190,6 +190,29 @@ class DiveSitesRepository {
     return data.cast<Map<String, dynamic>>().map(NearbySite.fromJson).toList();
   }
 
+  /// Site ids ranked by community sightings, summed over every species.
+  /// Reads the aggregate table the species pages already use, so the ranking
+  /// costs one request instead of one per site. The pair list is capped, so a
+  /// site outside the cap can rank lower than it would on the full table.
+  Future<Map<String, int>> fetchTopSightingSites({int limit = 6}) async {
+    final data = await _client
+        .from('species_dive_site_stats')
+        .select('dive_site_id, sighting_count')
+        .gt('sighting_count', 0)
+        .order('sighting_count', ascending: false)
+        .limit(1000);
+    final totals = <String, int>{};
+    for (final row in (data as List).cast<Map<String, dynamic>>()) {
+      final id = row['dive_site_id'] as String?;
+      if (id == null) continue;
+      totals[id] =
+          (totals[id] ?? 0) + ((row['sighting_count'] as num?)?.toInt() ?? 0);
+    }
+    final ranked = totals.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return {for (final entry in ranked.take(limit)) entry.key: entry.value};
+  }
+
   Future<List<SpeciesHeatmapRow>> fetchSpeciesHeatmap(String speciesId) async {
     final data = await _client.rpc<List<Map<String, dynamic>>>(
       'species_sighting_heatmap',
@@ -491,6 +514,14 @@ final savedDiveSitesProvider = FutureProvider<List<DiveSite>>((ref) {
   return ref.watch(diveSitesRepositoryProvider).fetchByIds(ids);
 });
 
+/// Full site rows for a set of ids, keyed by a sorted comma-joined list so the
+/// Explore sheet makes one request per visible set, not one per card.
+final diveSitesByIdsProvider =
+    FutureProvider.family<List<DiveSite>, String>((ref, ids) {
+  if (ids.isEmpty) return Future.value(const <DiveSite>[]);
+  return ref.watch(diveSitesRepositoryProvider).fetchByIds(ids.split(','));
+});
+
 /// Curated marine-life groups with their site counts. Backs the "Marine life"
 /// section of the filter sheet.
 final critterGroupsProvider = FutureProvider<List<CritterGroup>>((ref) {
@@ -527,6 +558,27 @@ final sitePublicCardProvider =
 final nearbySitesProvider =
     FutureProvider.family<List<NearbySite>, LatLng>((ref, point) {
   return ref.watch(diveSitesRepositoryProvider).fetchNearbySites(point);
+});
+
+/// A site with the community sightings recorded against it.
+class TopSite {
+  const TopSite({required this.site, required this.sightings});
+
+  final DiveSite site;
+  final int sightings;
+}
+
+/// The most-sighted sites, for the directory's "Best dive sites" section.
+final topSitesProvider = FutureProvider<List<TopSite>>((ref) async {
+  final repository = ref.watch(diveSitesRepositoryProvider);
+  final totals = await repository.fetchTopSightingSites();
+  final sites = await repository.fetchByIds(totals.keys.toList());
+  final byId = {for (final site in sites) site.id: site};
+  return [
+    for (final entry in totals.entries)
+      if (byId[entry.key] != null)
+        TopSite(site: byId[entry.key]!, sightings: entry.value),
+  ];
 });
 
 final nearbyWrecksProvider =

@@ -42,4 +42,10 @@ class ApiConfig {
     'LANDING_URL',
     defaultValue: 'https://benthyo.pages.dev',
   );
+
+  /// Hosted legal pages, served by the landing site. The live URLs are
+  /// https://benthyo.pages.dev/privacy and https://benthyo.pages.dev/terms;
+  /// both are also linked from the sign-up notice and from Settings.
+  static const String privacyPolicyUrl = '$landingUrl/privacy';
+  static const String termsUrl = '$landingUrl/terms';
 }

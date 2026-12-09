@@ -2,7 +2,6 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/theme/app_theme.dart';
 
 /// Matches the handles the database notifies (migration 080).
 final _mention = RegExp(r'@([A-Za-z0-9_]{3,30})');
@@ -42,7 +41,7 @@ class _MentionTextState extends State<MentionText> {
     final base = widget.style ??
         Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.45);
     final link = base?.copyWith(
-      color: AppColors.deep,
+      color: Theme.of(context).colorScheme.secondary,
       fontWeight: FontWeight.w600,
     );
 

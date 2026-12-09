@@ -6,9 +6,10 @@ import 'package:web/web.dart' as web;
 
 /// Web copy of [SiteCatalogCache], in IndexedDB.
 ///
-/// IndexedDB rather than localStorage: the chart answer is ~5 MB of JSON and
-/// localStorage stops at about 5 MB per origin. Values are stored as JSON
-/// strings, one record per cache file, so the shape matches the disk cache.
+/// IndexedDB rather than a simple key-value store: the chart answer is ~5 MB
+/// of JSON and the key-value store stops at about 5 MB per origin. Values are
+/// stored as JSON strings, one record per cache file, so the shape matches the
+/// disk cache.
 /// Reads and writes are best effort: private mode, a blocked store or a full
 /// quota returns null and the caller falls back to the network.
 class SiteCatalogCache {
@@ -176,6 +177,18 @@ class SiteCatalogCache {
   static void _trimOldest(Map<String, dynamic> all) {
     while (all.length > _maxRows) {
       all.remove(all.keys.first);
+    }
+  }
+
+  /// Wipes the cache. Called on sign-out so nothing outlives the session.
+  static Future<void> clear() async {
+    try {
+      final db = await _open();
+      final tx = db.transaction(_store.toJS, 'readwrite');
+      tx.objectStore(_store).clear();
+      await _commit(tx);
+    } catch (_) {
+      // Best effort: a blocked store must not block sign-out.
     }
   }
 }

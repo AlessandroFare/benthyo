@@ -16,6 +16,7 @@ import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_dialog.dart';
+import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/app_messenger.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/spring_sheet.dart';
@@ -27,6 +28,7 @@ import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/species_thumb.dart';
 import '../../core/widgets/video_player_screen.dart';
 import '../../core/widgets/wheel_picker_sheet.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../dive_sites/dive_sites_providers.dart';
 import '../gear/gear_providers.dart';
 import '../operators/operators_providers.dart';
@@ -96,45 +98,284 @@ class DiveLogDetailScreen extends ConsumerWidget {
 
     final me = ref.watch(currentUserProvider);
 
-    return AppScaffold(
-      title: 'Dive Log',
-      actions: [
-        logAsync.when(
-          data: (log) => log == null
-              ? const SizedBox.shrink()
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Share dive',
-                      icon: const Icon(Icons.ios_share),
-                      onPressed: () => _shareDive(context, ref, log),
+    return Scaffold(
+      body: AsyncValueWidget(
+        value: logAsync,
+        onRetry: () => ref.invalidate(diveLogProvider(logId)),
+        data: (log) {
+          if (log == null) {
+            return EmptyState(
+              icon: Icons.scuba_diving_outlined,
+              title: 'Dive log not found',
+              subtitle: 'This dive is not in your logbook.',
+              actionLabel: 'Go back',
+              onAction: () => context.canPop() ? context.pop() : null,
+            );
+          }
+          final sac = _sacLpm(log);
+          final gearNames = ref
+                  .watch(gearItemsProvider)
+                  .valueOrNull
+                  ?.where((g) => log.gearItemIds.contains(g.id))
+                  .map((g) => g.name)
+                  .toList() ??
+              const <String>[];
+          // The log stores only the site id; the name belongs in the header.
+          final site = log.diveSiteId == null
+              ? null
+              : ref.watch(diveSiteProvider(log.diveSiteId!)).valueOrNull;
+          final diveCenter = log.operatorId == null
+              ? null
+              : ref.watch(operatorProvider(log.operatorId!)).valueOrNull;
+          final topInset = MediaQuery.paddingOf(context).top;
+          return Stack(
+            children: [
+              ListView(
+                padding: EdgeInsets.only(
+                  top: topInset + 64,
+                  bottom: BottomPadding.of(context, minimum: AppSpacing.xl),
+                ),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          [
+                            log.diveDate
+                                .formattedLongDate(languageCode)
+                                .toUpperCase(),
+                            if (log.entryTime != null) _hm(log.entryTime!),
+                          ].join(' · '),
+                          style: textTheme.labelSmall?.copyWith(
+                            color: ink3On(context),
+                            letterSpacing: 1.1,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          site?.name ?? 'Dive log',
+                          style: textTheme.displayLarge?.copyWith(
+                            fontSize: 36,
+                            height: 1.02,
+                          ),
+                        ),
+                        if (site?.region != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              site!.region!,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: ink2On(context),
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            if (log.diveNumber != null)
+                              _MetaPill(label: 'Dive #${log.diveNumber}'),
+                            if (log.loggedByOperatorId != null)
+                              const _MetaPill(
+                                label: 'Entered by the centre',
+                                icon: Icons.edit_note,
+                              )
+                            else if (log.verifiedAt != null)
+                              const _MetaPill(
+                                label: 'Verified by the centre',
+                                icon: Icons.verified,
+                              ),
+                          ],
+                        ),
+                      ],
                     ),
-                    // Edit, export and delete belong to the diver who wrote
-                    // the log; a shared public log shows the dive alone.
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    child: _ProfileCard(log: log, units: units),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    child: _FactGrid(log: log, units: units),
+                  ),
+                  _MediaSection(log: log),
+                  _MarineLifeSection(log: log),
+                  _DetailCard(
+                    title: 'Dive',
+                    icon: Icons.scuba_diving_outlined,
+                    entries: [
+                      ('Type', log.diveType.label),
+                      if (log.logKind == LogKind.training) ('Log', 'Training'),
+                      if (diveCenter != null) ('Dive center', diveCenter.name),
+                      if (log.waterEntry != null)
+                        ('Water entry', log.waterEntry!.label),
+                      if (log.entryTime != null) ('Entry', _hm(log.entryTime!)),
+                      if (log.exitTime != null) ('Exit', _hm(log.exitTime!)),
+                      if (log.entryLat != null && log.entryLng != null)
+                        (
+                          'Entry GPS',
+                          '${log.entryLat!.toStringAsFixed(5)}, '
+                              '${log.entryLng!.toStringAsFixed(5)}',
+                        ),
+                      if (log.exitLat != null && log.exitLng != null)
+                        (
+                          'Exit GPS',
+                          '${log.exitLat!.toStringAsFixed(5)}, '
+                              '${log.exitLng!.toStringAsFixed(5)}',
+                        ),
+                      if (log.avgDepthM != null)
+                        ('Avg depth', units.depth(log.avgDepthM!)),
+                      ('Duration', '${log.durationMin} min'),
+                      if (log.diveType == DiveType.scuba) ...[
+                        ('Gas mix', log.gasMix.label),
+                        if (log.tankSizeL != null)
+                          ('Tank', units.volume(log.tankSizeL!)),
+                        if (log.cylinderMaterial != null)
+                          ('Cylinder', log.cylinderMaterial!.label),
+                        if (log.o2Pct != null) ('Oxygen', '${log.o2Pct}%'),
+                        if (log.n2Pct != null) ('Nitrogen', '${log.n2Pct}%'),
+                        if (log.hePct != null) ('Helium', '${log.hePct}%'),
+                      ],
+                    ],
+                  ),
+                  _TrainingSection(log: log),
+                  _DetailCard(
+                    title: 'Conditions',
+                    icon: Icons.waves,
+                    entries: [
+                      if (log.waterType != null)
+                        ('Water type', log.waterType!.label),
+                      if (log.bodyOfWater != null)
+                        ('Body of water', log.bodyOfWater!.label),
+                      if (log.visibilityM != null)
+                        ('Visibility', units.depth(log.visibilityM!)),
+                      if (log.currentStrength != null)
+                        ('Current', log.currentStrength!.label),
+                      if (log.surgeStrength != null)
+                        ('Surge', log.surgeStrength!.label),
+                      if (log.waterTempSurfaceC != null)
+                        (
+                          'Surface temp',
+                          units.temperature(log.waterTempSurfaceC!),
+                        ),
+                      if (log.waterTempBottomC != null)
+                        (
+                          'Bottom temp',
+                          units.temperature(log.waterTempBottomC!),
+                        ),
+                      if (log.diveType == DiveType.scuba) ...[
+                        if (log.tankStartBar != null)
+                          ('Start pressure', units.pressure(log.tankStartBar!)),
+                        if (log.tankEndBar != null)
+                          ('End pressure', units.pressure(log.tankEndBar!)),
+                        if (sac != null) ('SAC / RMV', units.sac(sac)),
+                      ],
+                    ],
+                  ),
+                  _DetailCard(
+                    title: 'Weather',
+                    icon: Icons.wb_sunny_outlined,
+                    entries: [
+                      if (log.sky != null) ('Sky', log.sky!.label),
+                      if (log.airTempC != null)
+                        ('Air temp', units.temperature(log.airTempC!)),
+                      if (log.windStrength != null)
+                        ('Wind', log.windStrength!.label),
+                      if (log.swellM != null)
+                        ('Swell', units.waveHeight(log.swellM!)),
+                    ],
+                  ),
+                  _DetailCard(
+                    title: 'Exposure & gear',
+                    icon: Icons.checkroom,
+                    entries: [
+                      if (log.suitType != null) ('Suit', log.suitType!.label),
+                      if (log.weightKg != null)
+                        ('Weight', units.weight(log.weightKg!)),
+                      if (log.weightFeel != null)
+                        ('Weight feel', log.weightFeel!.label),
+                      if (gearNames.isNotEmpty) ('Gear', gearNames.join(', ')),
+                    ],
+                  ),
+                  _DetailCard(
+                    title: 'Buddy & rating',
+                    icon: Icons.people_outline,
+                    entries: [
+                      if (log.buddyName != null) ('Buddy', log.buddyName!),
+                      if (log.rating != null) ('Rating', '${log.rating}/5'),
+                    ],
+                  ),
+                  _DetailCard(
+                    title: 'Notes',
+                    icon: Icons.notes,
+                    child: log.notes == null
+                        ? null
+                        : Text(
+                            log.notes!,
+                            style: textTheme.bodyMedium?.copyWith(height: 1.5),
+                          ),
+                  ),
+                  if (log.syncedAt == null) const _PendingSyncNotice(),
+                ],
+              ),
+              Positioned(
+                left: AppSpacing.md,
+                right: AppSpacing.md,
+                top: topInset + 6,
+                child: Row(
+                  children: [
+                    _HeaderButton(
+                      icon: Icons.arrow_back,
+                      tooltip: 'Back',
+                      onTap: () => context.pop(),
+                    ),
+                    const Spacer(),
+                    _HeaderButton(
+                      icon: Icons.ios_share,
+                      tooltip: 'Share dive',
+                      onTap: () => _shareDive(context, ref, log),
+                    ),
                     if (me != null && log.userId == me.id) ...[
-                      IconButton(
-                        tooltip: 'Edit dive log',
-                        icon: const Icon(Icons.edit_outlined),
-                        onPressed: () =>
-                            context.push('/dive-logs/${log.id}/edit'),
-                      ),
-                      IconButton(
-                        tooltip: 'Export dive log',
-                        icon: const Icon(Icons.upload_file_outlined),
-                        onPressed: () => _showExportSheet(context, ref, log),
-                      ),
+                      const SizedBox(width: AppSpacing.sm),
                       PopupMenuButton<String>(
                         tooltip: 'More actions',
+                        offset: const Offset(0, 46),
                         onSelected: (value) {
-                          if (value == 'delete') {
-                            _confirmDelete(context, ref, log);
+                          if (value == 'edit') {
+                            context.push('/dive-logs/${log.id}/edit');
+                          }
+                          if (value == 'export') {
+                            _showExportSheet(context, ref, log);
                           }
                           if (value == 'send') {
                             _sendToBuddy(context, ref, log);
                           }
+                          if (value == 'delete') {
+                            _confirmDelete(context, ref, log);
+                          }
                         },
                         itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Text('Edit dive log'),
+                          ),
+                          PopupMenuItem(
+                            value: 'export',
+                            child: Text('Export dive log'),
+                          ),
                           PopupMenuItem(
                             value: 'send',
                             child: Text('Send to a buddy'),
@@ -144,278 +385,12 @@ class DiveLogDetailScreen extends ConsumerWidget {
                             child: Text('Delete dive'),
                           ),
                         ],
+                        child: const _HeaderCircle(icon: Icons.more_horiz),
                       ),
                     ],
                   ],
                 ),
-          loading: () => const SizedBox.shrink(),
-          error: (_, __) => const SizedBox.shrink(),
-        ),
-      ],
-      body: AsyncValueWidget(
-        value: logAsync,
-        data: (log) {
-          if (log == null) {
-            return const Center(child: Text('Dive log not found'));
-          }
-          final sac = _sacLpm(log);
-          final gearNames = ref
-              .watch(gearItemsProvider)
-              .valueOrNull
-              ?.where((g) => log.gearItemIds.contains(g.id))
-              .map((g) => g.name)
-              .toList() ??
-              const <String>[];
-          // The log stores only the site id; the name belongs in the header.
-          final site = log.diveSiteId == null
-              ? null
-              : ref.watch(diveSiteProvider(log.diveSiteId!)).valueOrNull;
-          final diveCenter = log.operatorId == null
-              ? null
-              : ref.watch(operatorProvider(log.operatorId!)).valueOrNull;
-          return ListView(
-            padding: EdgeInsets.only(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.xl),
-      ),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            log.diveDate.formattedLongDate(languageCode),
-                            style: textTheme.displaySmall,
-                          ),
-                          if (site != null)
-                            Padding(
-                              padding:
-                                  const EdgeInsets.only(top: AppSpacing.xs),
-                              child: Text(
-                                site.name,
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: ink2On(context),
-                                ),
-                              ),
-                            ),
-                          if (log.diveNumber != null)
-                            Text(
-                              'DIVE #${log.diveNumber}',
-                              style: textTheme.labelMedium?.copyWith(
-                                color: ink3On(context),
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                          if (log.loggedByOperatorId != null)
-                            Padding(
-                              padding:
-                                  const EdgeInsets.only(top: AppSpacing.xs),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.edit_note,
-                                    size: 14,
-                                    color: Theme.of(context).colorScheme.primary,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Entered by the centre',
-                                    style: textTheme.labelSmall?.copyWith(
-                                      color: ink3On(context),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          else if (log.verifiedAt != null)
-                            Padding(
-                              padding:
-                                  const EdgeInsets.only(top: AppSpacing.xs),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.verified,
-                                    size: 14,
-                                    color: Theme.of(context).colorScheme.primary,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Verified by the centre',
-                                    style: textTheme.labelSmall?.copyWith(
-                                      color: ink3On(context),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          '${units.displayDepth(log.maxDepthM)}',
-                          style: textTheme.displayLarge,
-                        ),
-                        Text(
-                          units.isMetric ? 'M MAX' : 'FT MAX',
-                          style: textTheme.labelSmall?.copyWith(
-                            color: ink3On(context),
-                            letterSpacing: 1.2,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Container(height: 1, color: ruleOn(context)),
-              ),
-              if (log.profileSamples.length >= 2)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    0,
-                  ),
-                  child: DiveProfileChart(
-                    samples: log.profileSamples
-                        .map(DiveProfileSample.fromJson)
-                        .toList(),
-                    units: units,
-                    pins: _pinsFor(log),
-                    onTapPin: (pin) => showDiveMedia(context, pin.url),
-                  ),
-                ),
-              _MediaSection(log: log),
-              _MarineLifeSection(log: log),
-              const SectionHeader(title: 'Dive'),
-              _DetailRow('Type', log.diveType.label),
-              if (log.logKind == LogKind.training)
-                const _DetailRow('Log', 'Training'),
-              if (diveCenter != null)
-                _DetailRow('Dive center', diveCenter.name),
-              if (log.waterEntry != null)
-                _DetailRow('Water entry', log.waterEntry!.label),
-              if (log.entryTime != null)
-                _DetailRow('Entry', _hm(log.entryTime!)),
-              if (log.exitTime != null) _DetailRow('Exit', _hm(log.exitTime!)),
-              if (log.entryLat != null && log.entryLng != null)
-                _DetailRow(
-                  'Entry GPS',
-                  '${log.entryLat!.toStringAsFixed(5)}, '
-                      '${log.entryLng!.toStringAsFixed(5)}',
-                ),
-              if (log.exitLat != null && log.exitLng != null)
-                _DetailRow(
-                  'Exit GPS',
-                  '${log.exitLat!.toStringAsFixed(5)}, '
-                      '${log.exitLng!.toStringAsFixed(5)}',
-                ),
-              if (log.avgDepthM != null)
-                _DetailRow('Avg depth', units.depth(log.avgDepthM!)),
-              _DetailRow('Duration', '${log.durationMin} min'),
-              if (log.diveType == DiveType.scuba) ...[
-                _DetailRow('Gas mix', log.gasMix.label),
-                if (log.tankSizeL != null)
-                  _DetailRow('Tank', units.volume(log.tankSizeL!)),
-                if (log.cylinderMaterial != null)
-                  _DetailRow('Cylinder', log.cylinderMaterial!.label),
-                if (log.o2Pct != null)
-                  _DetailRow('Oxygen', '${log.o2Pct}%'),
-                if (log.n2Pct != null)
-                  _DetailRow('Nitrogen', '${log.n2Pct}%'),
-                if (log.hePct != null) _DetailRow('Helium', '${log.hePct}%'),
-              ],
-              _TrainingSection(log: log),
-              const SectionHeader(title: 'Conditions'),
-              if (log.waterType != null)
-                _DetailRow('Water type', log.waterType!.label),
-              if (log.bodyOfWater != null)
-                _DetailRow('Body of water', log.bodyOfWater!.label),
-              if (log.visibilityM != null)
-                _DetailRow('Visibility', units.depth(log.visibilityM!)),
-              if (log.currentStrength != null)
-                _DetailRow('Current', log.currentStrength!.label),
-              if (log.surgeStrength != null)
-                _DetailRow('Surge', log.surgeStrength!.label),
-              if (log.waterTempSurfaceC != null)
-                _DetailRow(
-                  'Surface temp',
-                  units.temperature(log.waterTempSurfaceC!),
-                ),
-              if (log.waterTempBottomC != null)
-                _DetailRow(
-                  'Bottom temp',
-                  units.temperature(log.waterTempBottomC!),
-                ),
-              if (log.diveType == DiveType.scuba) ...[
-                if (log.tankStartBar != null)
-                  _DetailRow(
-                    'Start pressure',
-                    units.pressure(log.tankStartBar!),
-                  ),
-                if (log.tankEndBar != null)
-                  _DetailRow('End pressure', units.pressure(log.tankEndBar!)),
-                if (sac != null) _DetailRow('SAC / RMV', units.sac(sac)),
-              ],
-              if (log.sky != null ||
-                  log.airTempC != null ||
-                  log.windStrength != null ||
-                  log.swellM != null)
-                const SectionHeader(title: 'Weather'),
-              if (log.sky != null) _DetailRow('Sky', log.sky!.label),
-              if (log.airTempC != null)
-                _DetailRow('Air temp', units.temperature(log.airTempC!)),
-              if (log.windStrength != null)
-                _DetailRow('Wind', log.windStrength!.label),
-              if (log.swellM != null)
-                _DetailRow('Swell', units.waveHeight(log.swellM!)),
-              if (log.suitType != null ||
-                  log.weightKg != null ||
-                  log.weightFeel != null ||
-                  gearNames.isNotEmpty)
-                const SectionHeader(title: 'Exposure & gear'),
-              if (log.suitType != null)
-                _DetailRow('Suit', log.suitType!.label),
-              if (log.weightKg != null)
-                _DetailRow('Weight', units.weight(log.weightKg!)),
-              if (log.weightFeel != null)
-                _DetailRow('Weight feel', log.weightFeel!.label),
-              if (gearNames.isNotEmpty)
-                _DetailRow('Gear', gearNames.join(', ')),
-              if (log.buddyName != null || log.rating != null)
-                const SectionHeader(title: 'Buddy & rating'),
-              if (log.buddyName != null) _DetailRow('Buddy', log.buddyName!),
-              if (log.rating != null) _DetailRow('Rating', '${log.rating}/5'),
-              if (log.syncedAt == null) const _PendingSyncNotice(),
-              if (log.notes != null) ...[
-                const SectionHeader(title: 'Notes'),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
-                  child: Text(
-                    log.notes!,
-                    style: textTheme.bodyMedium?.copyWith(height: 1.5),
-                  ),
-                ),
-              ],
             ],
           );
         },
@@ -436,7 +411,7 @@ Future<void> _shareDive(
   if (!context.mounted) return;
   final units = ref.read(unitsProvider);
   final where = site?.name ?? 'a dive';
-  SharePlus.instance.share(
+  await SharePlus.instance.share(
     ShareParams(
       text: 'I logged $where \u00b7 ${units.depth(log.maxDepthM)} \u00b7 '
           '${log.durationMin} min \u00b7 '
@@ -577,6 +552,7 @@ Future<void> _confirmDelete(
     ref.invalidate(diveLogsProvider);
     ref.invalidate(diveLogProvider(log.id));
     if (!context.mounted) return;
+    AppMessenger.success(context, 'Dive deleted.');
     if (context.canPop()) {
       context.pop();
     } else {
@@ -607,11 +583,307 @@ double? _sacLpm(DiveLog log) {
   );
 }
 
+class _MetaPill extends StatelessWidget {
+  const _MetaPill({required this.label, this.icon});
+
+  final String label;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.deep.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppRadius.full),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: AppColors.deep),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: Theme.of(context).colorScheme.secondary,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Depth profile in a data card: the curve when the computer recorded one,
+/// otherwise the summary alone.
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({required this.log, required this.units});
+
+  final DiveLog log;
+  final Units units;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final samples = log.profileSamples.map(DiveProfileSample.fromJson).toList();
+    final hasProfile = samples.length >= 2;
+    final maxTimeSec = samples.isEmpty
+        ? 0.0
+        : samples.map((s) => s.timeSec).reduce((a, b) => a > b ? a : b);
+    final durationMin =
+        maxTimeSec > 0 ? (maxTimeSec / 60).round() : log.durationMin;
+    final maxLabel = units.depth(log.maxDepthM);
+    final avgLabel = log.avgDepthM == null ? null : units.depth(log.avgDepthM!);
+
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      radius: AppRadius.lg,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'DEPTH / TIME',
+                style: textTheme.labelMedium?.copyWith(
+                  color: ink3On(context),
+                  letterSpacing: 1.2,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'Max $maxLabel${avgLabel == null ? '' : ' · Avg $avgLabel'}',
+                style: textTheme.bodySmall?.copyWith(color: ink2On(context)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (hasProfile) ...[
+            DiveProfileChart(
+              samples: samples,
+              units: units,
+              pins: _pinsFor(log),
+              height: 190,
+              showHeader: false,
+              onTapPin: (pin) => showDiveMedia(context, pin.url),
+            ),
+            const SizedBox(height: 2),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  for (final label in [
+                    '0',
+                    '${(durationMin / 3).round()}',
+                    '${(durationMin * 2 / 3).round()}',
+                    '$durationMin min',
+                  ])
+                    Text(
+                      label,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: ink3On(context),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 26),
+              child: Center(
+                child: Text(
+                  'No depth profile recorded for this dive.',
+                  style: textTheme.bodySmall?.copyWith(color: ink3On(context)),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The four facts a diver checks first: gas (or type), temperature,
+/// visibility and buddy.
+class _FactGrid extends StatelessWidget {
+  const _FactGrid({required this.log, required this.units});
+
+  final DiveLog log;
+  final Units units;
+
+  @override
+  Widget build(BuildContext context) {
+    final scuba = log.diveType == DiveType.scuba;
+    final gas = scuba
+        ? '${log.gasMix.label}'
+            '${log.o2Pct == null ? '' : ' ${log.o2Pct}%'}'
+        : log.diveType.label;
+    final waterTemp = log.waterTempBottomC ?? log.waterTempSurfaceC;
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _FactCard(
+                icon: Icons.air,
+                value: gas,
+                label: scuba ? 'Gas' : 'Dive type',
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm + 2),
+            Expanded(
+              child: _FactCard(
+                icon: Icons.thermostat_outlined,
+                value: waterTemp == null ? '—' : units.temperature(waterTemp),
+                label: 'Temperature',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm + 2),
+        Row(
+          children: [
+            Expanded(
+              child: _FactCard(
+                icon: Icons.visibility_outlined,
+                value: log.visibilityM == null
+                    ? '—'
+                    : units.depth(log.visibilityM!),
+                label: 'Visibility',
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm + 2),
+            Expanded(
+              child: _FactCard(
+                icon: Icons.person_outline,
+                value: log.buddyName ?? '—',
+                label: 'Buddy',
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _FactCard extends StatelessWidget {
+  const _FactCard({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      radius: AppRadius.lg,
+      child: Row(
+        children: [
+          Icon(icon, size: 22, color: AppColors.deep),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.displaySmall?.copyWith(
+                    fontSize: 21,
+                    height: 1.05,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: ink3On(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderCircle extends StatelessWidget {
+  const _HeaderCircle({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: cardOn(context),
+        shape: BoxShape.circle,
+        border: Border.all(color: ruleOn(context)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.ink.withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Icon(icon, size: 20, color: inkOn(context)),
+    );
+  }
+}
+
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: _HeaderCircle(icon: icon),
+      ),
+    );
+  }
+}
+
 class _DetailRow extends StatelessWidget {
-  const _DetailRow(this.label, this.value);
+  const _DetailRow(this.label, this.value, {this.border = true});
 
   final String label;
   final String value;
+  final bool border;
 
   @override
   Widget build(BuildContext context) {
@@ -620,9 +892,11 @@ class _DetailRow extends StatelessWidget {
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm + 4,
       ),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: ruleOn(context))),
-      ),
+      decoration: border
+          ? BoxDecoration(
+              border: Border(bottom: BorderSide(color: ruleOn(context))),
+            )
+          : null,
       child: Row(
         children: [
           Expanded(
@@ -643,6 +917,78 @@ class _DetailRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A labelled group of detail rows in its own card, the way the log's
+/// sections read on the detail screen. Renders nothing when it has no rows,
+/// so every entry can be listed conditionally.
+class _DetailCard extends StatelessWidget {
+  const _DetailCard({
+    required this.title,
+    required this.icon,
+    this.entries = const [],
+    this.child,
+  });
+
+  final String title;
+  final IconData icon;
+  final List<(String, String)> entries;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (entries.isEmpty && child == null) return const SizedBox.shrink();
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        0,
+      ),
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        radius: AppRadius.lg,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+              child: Row(
+                children: [
+                  Icon(icon, size: 16, color: AppColors.deep),
+                  const SizedBox(width: 8),
+                  Text(
+                    title.toUpperCase(),
+                    style: textTheme.labelMedium?.copyWith(
+                      color: ink3On(context),
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, thickness: 1, color: ruleOn(context)),
+            for (var i = 0; i < entries.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  indent: 14,
+                  endIndent: 14,
+                  color: ruleOn(context),
+                ),
+              _DetailRow(entries[i].$1, entries[i].$2, border: false),
+            ],
+            if (child != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                child: child!,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -684,6 +1030,7 @@ class _MarineLifeSection extends ConsumerWidget {
         ),
         AsyncValueWidget(
           value: sightingsAsync,
+          onRetry: () => ref.invalidate(sightingsForDiveProvider(log.id)),
           isEmpty: (items) => items.isEmpty,
           empty: Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -719,89 +1066,103 @@ class _MarineLifeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final imageUrl = sighting.speciesImageUrl;
-    final title = sighting.speciesName ?? sighting.speciesScientificName ?? 'Species';
-    final (confidenceLabel, color) =
-        switch (sighting.confidenceLevel) {
+    final title =
+        sighting.speciesName ?? sighting.speciesScientificName ?? 'Species';
+    final (confidenceLabel, color) = switch (sighting.confidenceLevel) {
       ConfidenceLevel.certain => ('CERTAIN', AppColors.deep),
       ConfidenceLevel.likely => ('LIKELY', AppColors.deep),
       ConfidenceLevel.uncertain => ('UNCERTAIN', ink3On(context)),
     };
     final verified = sighting.verifiedBy != null;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm + 2,
-      ),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: ruleOn(context))),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            child: SizedBox(
-              width: 48,
-              height: 48,
-              child: imageUrl != null
-                  ? CachedNetworkImage(
-                      imageUrl: imageUrl,
-                      fit: BoxFit.cover,
-                      // R2 has no CORS headers yet, so web needs the <img>
-                      // fallback rather than a CanvasKit fetch.
-                      placeholder: (_, __) =>
-                          SpeciesThumb(width: 48, height: 48, variant: variant),
-                      errorWidget: (_, __, ___) =>
-                          SpeciesThumb(width: 48, height: 48, variant: variant),
-                    )
-                  : SpeciesThumb(width: 48, height: 48, variant: variant),
+    return InkWell(
+      onTap: () => context.push('/species/${sighting.speciesId}'),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm + 2,
+        ),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: ruleOn(context))),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: imageUrl != null
+                    ? CachedNetworkImage(
+                        imageUrl: imageUrl,
+                        fit: BoxFit.cover,
+                        // R2 has no CORS headers yet, so web needs the <img>
+                        // fallback rather than a CanvasKit fetch.
+                        placeholder: (_, __) => SpeciesThumb(
+                          width: 48,
+                          height: 48,
+                          variant: variant,
+                        ),
+                        errorWidget: (_, __, ___) => SpeciesThumb(
+                          width: 48,
+                          height: 48,
+                          variant: variant,
+                        ),
+                      )
+                    : SpeciesThumb(width: 48, height: 48, variant: variant),
+              ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: textTheme.bodyMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (sighting.speciesScientificName != null &&
-                    sighting.speciesName != null)
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    sighting.speciesScientificName!,
-                    style: textTheme.labelSmall?.copyWith(
-                      color: ink3On(context),
-                      fontStyle: FontStyle.italic,
-                    ),
+                    title,
+                    style: textTheme.bodyMedium,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    if (sighting.count > 1) ...[
-                      Text(
-                        '×${sighting.count.humanizedCount()}',
-                        style: textTheme.labelSmall?.copyWith(color: color),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                    ],
+                  if (sighting.speciesScientificName != null &&
+                      sighting.speciesName != null)
                     Text(
-                      verified ? 'VERIFIED' : confidenceLabel,
+                      sighting.speciesScientificName!,
                       style: textTheme.labelSmall?.copyWith(
-                        color: verified ? AppColors.signal : color,
-                        letterSpacing: 0.8,
+                        color: ink3On(context),
+                        fontStyle: FontStyle.italic,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ],
-                ),
-              ],
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      if (sighting.count > 1) ...[
+                        Text(
+                          '×${sighting.count.humanizedCount()}',
+                          style: textTheme.labelSmall?.copyWith(color: color),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                      ],
+                      Text(
+                        verified ? 'VERIFIED' : confidenceLabel,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: verified ? AppColors.signal : color,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: ink3On(context),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -834,7 +1195,7 @@ class _PendingSyncNotice extends StatelessWidget {
               child: Text(
                 'Saved on device — will sync when online.',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.deep,
+                      color: Theme.of(context).colorScheme.secondary,
                     ),
               ),
             ),
@@ -876,7 +1237,8 @@ class _MediaTile extends StatelessWidget {
                 left: 4,
                 bottom: 4,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   color: AppColors.chartGround.withValues(alpha: 0.82),
                   child: Text(
                     '$minutes min',
@@ -1107,9 +1469,8 @@ class _MediaSectionState extends ConsumerState<_MediaSection> {
                     onTap: () => _open(context, urls[i]),
                     // Only a still can go on the profile; a video has no
                     // single moment to pin.
-                    onLongPress: isVideoUrl(urls[i])
-                        ? null
-                        : () => _placeOnProfile(i),
+                    onLongPress:
+                        isVideoUrl(urls[i]) ? null : () => _placeOnProfile(i),
                   ),
               ],
             ),
@@ -1150,9 +1511,8 @@ class _MediaSectionState extends ConsumerState<_MediaSection> {
       options: [if (placed != null) 'clear', 'place'],
       labelBuilder: (option) => switch (option) {
         'clear' => 'Remove from the profile',
-        _ => placed == null
-            ? 'Place on the profile'
-            : 'Move from minute $placed',
+        _ =>
+          placed == null ? 'Place on the profile' : 'Move from minute $placed',
       },
     );
     if (action == null || !mounted) return;
@@ -1256,7 +1616,8 @@ class _VerificationCardState extends ConsumerState<_VerificationCard> {
 
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _submit() async {
@@ -1322,13 +1683,9 @@ class _VerificationCardState extends ConsumerState<_VerificationCard> {
 
     final canShowCode = v != null && v.status != VerificationStatus.verified;
 
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: cardOn(context),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: ruleOn(context)),
-      ),
+      radius: AppRadius.lg,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1358,34 +1715,32 @@ class _VerificationCardState extends ConsumerState<_VerificationCard> {
           Text(body, style: text.bodySmall?.copyWith(color: ink2On(context))),
           const SizedBox(height: AppSpacing.md),
           if (v == null)
-            SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: FilledButton.icon(
-                onPressed: _busy ? null : _submit,
-                icon: const Icon(Icons.send_outlined, size: 18),
-                label: const Text('Submit for verification'),
-              ),
+            AppCta(
+              label: 'Submit for verification',
+              icon: Icons.send_outlined,
+              enabled: !_busy,
+              onTap: _submit,
             )
           else
             Row(
               children: [
                 if (canShowCode)
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _busy
+                    child: AppGhostButton(
+                      label: 'Show code',
+                      icon: Icons.qr_code_2,
+                      onTap: _busy
                           ? null
                           : () => showVerificationQrSheet(context, v),
-                      icon: const Icon(Icons.qr_code_2, size: 18),
-                      label: const Text('Show code'),
                     ),
                   ),
                 if (v.status == VerificationStatus.resubmit) ...[
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: 10),
                   Expanded(
-                    child: FilledButton(
-                      onPressed: _busy ? null : () => _resubmit(v),
-                      child: const Text('Resubmit'),
+                    child: AppCta(
+                      label: 'Resubmit',
+                      enabled: !_busy,
+                      onTap: () => _resubmit(v),
                     ),
                   ),
                 ],
@@ -1476,7 +1831,7 @@ class _VerificationQrSheet extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              'Show this to your instructor. They open Profile → Verify a '
+              'Show this to your instructor. They open Profile ? Verify a '
               'dive and scan it.',
               textAlign: TextAlign.center,
               style: text.bodySmall?.copyWith(color: ink2On(context)),

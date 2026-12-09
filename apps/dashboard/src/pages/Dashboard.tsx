@@ -111,7 +111,7 @@ export function DashboardPage() {
         {
           label: "Customers",
           value: kpis.total_customers,
-          sub: "Active divers",
+          sub: "Registered divers",
           icon: Users,
           accent: "warning" as const,
         },

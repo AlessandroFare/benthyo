@@ -13,36 +13,36 @@
  * coral wreck, sea-glass centre. Nothing else gets a third colour.
  *
  * Tokens follow the dark scheme in apps/mobile/lib/core/theme/app_theme.dart
- * (darkGround / darkInk / darkRule…); the landing tones are nudged for a wide
- * screen, so the hexes are close but deliberately not identical.
+ * (darkGround / darkInk / darkRule…), kept in step with it on purpose so the
+ * site, the dashboard and the app read as one product.
  */
 
 :root {
   /* Water — the only ground */
-  --ground: #04161c;
-  --raised: #0a2028;
-  --inset: #0e2a33;
-  --ink: #eef4f3;
-  --ink2: #b3c6c4;
-  --ink3: #93aaa9;
-  --rule-dark: #1b3a42;
-  --data: #eef4f3;
-  --link: #7ad6d0;
+  --ground: #00161d;
+  --raised: #05232b;
+  --inset: #112e36;
+  --ink: #eaf6f7;
+  --ink2: #a9c7ca;
+  --ink3: #7b9c9f;
+  --rule-dark: #16414c;
+  --data: #67e0d2;
+  --link: #67e0d2;
 
   /* Raised ground — what used to be "salt paper" bands */
-  --paper: #071e25;
-  --sheet: #0a2028;
-  --ink-on-paper: #eef4f3;
-  --ink2-on-paper: #b3c6c4;
-  --ink3-on-paper: #93aaa9;
-  --rule: #1b3a42;
-  --water: #0e2a33;
-  --deep: #eef4f3;
-  --operator: #7ad6d0;
+  --paper: #00161d;
+  --sheet: #05232b;
+  --ink-on-paper: #eaf6f7;
+  --ink2-on-paper: #a9c7ca;
+  --ink3-on-paper: #7b9c9f;
+  --rule: #16414c;
+  --water: #112e36;
+  --deep: #eaf6f7;
+  --operator: #67e0d2;
 
   /* The accent, and only it */
   --signal: #ff7a55;
-  --on-signal: #16232a;
+  --on-signal: #10202a;
 
   --display: "Barlow Condensed", system-ui, sans-serif;
   --body: "Barlow", system-ui, sans-serif;
@@ -519,18 +519,19 @@ section[id] { scroll-margin-top: 80px; }
 }
 .depth-credit { margin-top: 16px; font-size: 12px; color: var(--ink2); }
 
-/* The operator side gets one light band, the gauge face of the site. */
+/* The operator side gets one light band, the gauge face of the site. Its
+   tones are the app's light scheme (app_theme.dart light tokens). */
 .section-surface {
-  background: #dfe9e7;
-  color: #0a2229;
+  background: #f1fbff;
+  color: #08262e;
 }
-.section-surface .eyebrow { color: #1e6a68; }
+.section-surface .eyebrow { color: #0e7c86; }
 /* The quiet link sits on the light band here, so it takes that band's ink. */
-.section-surface .quiet-link { color: #2c4a4f; }
-.section-surface .quiet-link a { color: #1e6a68; }
-.section-surface .quiet-link a:hover { border-bottom-color: #1e6a68; }
-.section-surface .prose p { color: #2c4a4f; }
-.section-surface .section-head p { color: #2c4a4f; }
+.section-surface .quiet-link { color: #42646a; }
+.section-surface .quiet-link a { color: #0e7c86; }
+.section-surface .quiet-link a:hover { border-bottom-color: #0e7c86; }
+.section-surface .prose p { color: #42646a; }
+.section-surface .section-head p { color: #42646a; }
 .brief-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -541,13 +542,13 @@ section[id] { scroll-margin-top: 80px; }
   display: grid;
   gap: 4px;
   padding: 18px 20px;
-  background: #f2f7f5;
-  border: 1px solid #b9ccca;
+  background: #ffffff;
+  border: 1px solid #d7eaf0;
   border-radius: 12px;
 }
-.brief-card b { font-size: 16px; color: #0a2229; }
-.brief-card span { font-size: 14px; line-height: 1.5; color: #3a5a5e; }
-.operator-note { margin: 0 0 4px; font-size: 14px; color: #3a5a5e; max-width: 60ch; }
+.brief-card b { font-size: 16px; color: #08262e; }
+.brief-card span { font-size: 14px; line-height: 1.5; color: #42646a; }
+.operator-note { margin: 0 0 4px; font-size: 14px; color: #42646a; max-width: 60ch; }
 .operator-cta { margin: 26px 0 0; }
 .operator-cta + .quiet-link { margin-top: 14px; }
 .operator {
@@ -557,20 +558,20 @@ section[id] { scroll-margin-top: 80px; }
 }
 .operator-copy { max-width: 640px; }
 .operator h2 { font-size: clamp(32px, 4.4vw, 50px); margin-top: 12px; max-width: 16ch; }
-.operator .lede { margin-top: 16px; max-width: 44ch; font-size: 18px; color: #2c4a4f; }
-.operator-list { list-style: none; margin: 26px 0 30px; padding: 0; display: grid; gap: 0; border-top: 1px solid #b9ccca; }
-.operator-list li { display: grid; gap: 3px; padding: 13px 0; border-bottom: 1px solid #b9ccca; }
+.operator .lede { margin-top: 16px; max-width: 44ch; font-size: 18px; color: #42646a; }
+.operator-list { list-style: none; margin: 26px 0 30px; padding: 0; display: grid; gap: 0; border-top: 1px solid #d7eaf0; }
+.operator-list li { display: grid; gap: 3px; padding: 13px 0; border-bottom: 1px solid #d7eaf0; }
 .operator-list b { font-size: 16px; }
-.operator-list span { font-size: 14px; color: #3a5a5e; }
+.operator-list span { font-size: 14px; color: #42646a; }
 .operator-shot { margin: 0; }
 .operator-shot img {
   width: 100%;
   height: auto;
   border-radius: 10px;
-  border: 1px solid #b9ccca;
-  box-shadow: 0 24px 60px rgba(10, 34, 41, 0.18);
+  border: 1px solid #d7eaf0;
+  box-shadow: 0 24px 60px rgba(8, 38, 46, 0.18);
 }
-.operator-shot figcaption { margin-top: 10px; font-size: 12px; color: #47676a; }
+.operator-shot figcaption { margin-top: 10px; font-size: 12px; color: #52737a; }
 
 
 /* The closing rule: the app's own chart rule with the coral scale tick. */
@@ -1150,7 +1151,7 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
   box-shadow: 0 0 0 4px rgba(122, 214, 208, 0.14);
 }
 .cluster-m { min-width: 38px; height: 38px; font-size: 13px; border-color: rgba(122, 214, 208, 0.9); box-shadow: 0 0 0 5px rgba(122, 214, 208, 0.17); }
-.cluster-l { min-width: 48px; height: 48px; font-size: 15px; border-width: 2px; border-color: #7ad6d0; box-shadow: 0 0 0 6px rgba(122, 214, 208, 0.2); }
+.cluster-l { min-width: 48px; height: 48px; font-size: 15px; border-width: 2px; border-color: #67E0D2; box-shadow: 0 0 0 6px rgba(122, 214, 208, 0.2); }
 .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background: rgba(122, 214, 208, 0.16); }
 
 /* Tooltip on a marker: dark chip, readable over any basemap. */

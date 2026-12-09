@@ -38,6 +38,9 @@ class PrepCardSection extends ConsumerWidget {
 
     return AsyncValueWidget(
       value: prepAsync,
+      // Secondary content on a page that already has the site: an endless
+      // spinner here reads as a broken page. Nothing until it arrives.
+      loading: const SizedBox.shrink(),
       data: (prep) {
         if (prep == null) return const SizedBox.shrink();
         final site = prep['site'] as Map<String, dynamic>? ?? {};

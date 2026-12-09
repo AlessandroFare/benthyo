@@ -35,7 +35,8 @@ class SiteCatalogCache {
     try {
       final file = File('${dir.path}/$name');
       if (!await file.exists()) return null;
-      final decoded = jsonDecode(utf8.decode(gzip.decode(await file.readAsBytes())));
+      final decoded =
+          jsonDecode(utf8.decode(gzip.decode(await file.readAsBytes())));
       return decoded is Map<String, dynamic> ? decoded : null;
     } catch (_) {
       return null;
@@ -114,6 +115,18 @@ class SiteCatalogCache {
   static void _trimOldest(Map<String, dynamic> all) {
     while (all.length > _maxRows) {
       all.remove(all.keys.first);
+    }
+  }
+
+  /// Wipes the cache. Called on sign-out so nothing outlives the session.
+  static Future<void> clear() async {
+    final dir = await _dirOrNull();
+    if (dir == null) return;
+    try {
+      await dir.delete(recursive: true);
+      _dir = null;
+    } catch (_) {
+      // Best effort: a locked file must not block sign-out.
     }
   }
 }

@@ -10,14 +10,24 @@ class AppMessenger {
   static void success(BuildContext context, String message) {
     AppSound.play(SoundMoment.success);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 4)),
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+      ),
     );
   }
 
   static void error(BuildContext context, String message) {
     AppSound.play(SoundMoment.error);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 4)),
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+      ),
     );
   }
 
@@ -29,7 +39,12 @@ class AppMessenger {
   ) {
     AppSound.play(SoundMoment.error);
     messenger.showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 4)),
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+      ),
     );
   }
 
@@ -44,6 +59,8 @@ class AppMessenger {
       SnackBar(
         content: Text(message),
         duration: const Duration(seconds: 5),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 88),
         action: SnackBarAction(label: undoLabel, onPressed: onUndo),
       ),
     );

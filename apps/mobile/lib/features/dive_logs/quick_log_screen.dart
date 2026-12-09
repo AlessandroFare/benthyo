@@ -12,8 +12,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/app_messenger.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/sounding.dart';
+import '../../core/widgets/ui_kit.dart';
+import '../../core/widgets/wheel_picker_sheet.dart';
 import '../dive_sites/dive_sites_providers.dart';
 import '../dive_sites/widgets/site_picker_sheet.dart';
 import 'dive_logs_providers.dart';
@@ -141,7 +142,6 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final units = ref.watch(unitsProvider);
     final siteLabel = _siteId == null
         ? 'Optional'
@@ -154,64 +154,70 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
       DiveType.freedive => units.isMetric ? (0.0, 40.0, 8) : (0.0, 130.0, 13),
     };
 
-    return AppScaffold(
-      title: 'Quick log',
+    return Scaffold(
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.lg).copyWith(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.lg),
-      ),
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.fromLTRB(
+                16,
+                MediaQuery.paddingOf(context).top + 10,
+                16,
+                BottomPadding.of(context, minimum: AppSpacing.lg),
+              ),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
+                Row(
+                  children: [
+                    AppIconButton(
+                      icon: Icons.arrow_back,
+                      tooltip: 'Back',
+                      onTap: () => context.canPop()
+                          ? context.pop()
+                          : context.go('/dive-logs'),
+                    ),
+                    const SizedBox(width: 12),
+                    Kicker('Quick log', color: kickerOn(context)),
+                  ],
+                ),
+                const SizedBox(height: 18),
                 Text(
                   'Log a dive in seconds',
-                  style: textTheme.headlineLarge,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                InkWell(
-                  onTap: _pickDate,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.sm + 4,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'DIVE DATE',
-                                style: textTheme.labelSmall?.copyWith(
-                                  color: ink3On(context),
-                                  letterSpacing: 0.8,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                _diveDate.formattedDate(
-                                    Localizations.localeOf(context).languageCode,
-                                  ),
-                                style: textTheme.titleMedium,
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(
-                          Icons.calendar_today_outlined,
-                          size: 18,
-                          color: ink3On(context),
-                        ),
-                      ],
-                    ),
+                  style: TextStyle(
+                    fontFamily: 'Barlow Condensed',
+                    fontSize: 38,
+                    fontWeight: FontWeight.w700,
+                    height: 1,
+                    color: inkOn(context),
                   ),
                 ),
-                Divider(height: 1, color: ruleOn(context)),
-                InkWell(
+                const SizedBox(height: 6),
+                Text(
+                  'Forty seconds, offline on the boat — it syncs when you '
+                  'surface.',
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 14,
+                    height: 1.4,
+                    color: ink2On(context),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                AppField(
+                  label: 'Dive date',
+                  value: _diveDate.formattedDate(
+                    Localizations.localeOf(context).languageCode,
+                  ),
+                  icon: Icons.calendar_today_outlined,
+                  onTap: _pickDate,
+                  chevron: false,
+                ),
+                const SizedBox(height: 10),
+                AppField(
+                  label: 'Dive site',
+                  value: siteLabel,
+                  icon: Icons.place_outlined,
                   onTap: () async {
                     final site = await SitePickerSheet.pick(context);
                     if (site != null && mounted) {
@@ -221,49 +227,37 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
                       });
                     }
                   },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.sm + 4,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'DIVE SITE',
-                                style: textTheme.labelSmall?.copyWith(
-                                  color: ink3On(context),
-                                  letterSpacing: 0.8,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                siteLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.titleMedium,
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(
-                          Icons.place_outlined,
-                          size: 18,
-                          color: ink3On(context),
-                        ),
-                      ],
-                    ),
-                  ),
                 ),
-                Divider(height: 1, color: ruleOn(context)),
                 const SizedBox(height: AppSpacing.lg),
                 _DiveTypeRow(value: _diveType, onChanged: _setDiveType),
                 const SizedBox(height: AppSpacing.lg),
                 _Metric(
                   label: 'MAX DEPTH',
                   value: units.depth(_depthM),
+                  onTapValue: () async {
+                    final values = [
+                      for (var v = depthMin.ceil(); v <= depthMax; v++)
+                        if (v > 0) v,
+                    ];
+                    final display =
+                        units.isMetric ? _depthM : _depthM * 3.28084;
+                    final picked = await showWheelPickerSheet<int>(
+                      context: context,
+                      title: 'Max depth',
+                      values: values,
+                      initialValue: display.round().clamp(
+                            values.first,
+                            values.last,
+                          ),
+                      labelBuilder: (v) => units.isMetric ? '$v m' : '$v ft',
+                    );
+                    if (picked != null && mounted) {
+                      setState(
+                        () =>
+                            _depthM = units.depthFromDisplay(picked.toDouble()),
+                      );
+                    }
+                  },
                   child: Slider(
                     value: units.isMetric ? _depthM : _depthM * 3.28084,
                     min: depthMin,
@@ -279,11 +273,23 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
                 _Metric(
                   label: 'DURATION',
                   value: '$_durationMin min',
+                  onTapValue: () async {
+                    final picked = await showWheelPickerSheet<int>(
+                      context: context,
+                      title: 'Duration',
+                      values: [for (var v = 1; v <= 180; v++) v],
+                      initialValue: _durationMin,
+                      labelBuilder: (v) => '$v min',
+                    );
+                    if (picked != null && mounted) {
+                      setState(() => _durationMin = picked);
+                    }
+                  },
                   child: Slider(
-                    value: _durationMin.toDouble(),
-                    min: 10,
-                    max: 120,
-                    divisions: 22,
+                    value: _durationMin.toDouble().clamp(5, 180),
+                    min: 5,
+                    max: 180,
+                    divisions: 35,
                     label: '$_durationMin min',
                     onChanged: (v) => setState(() => _durationMin = v.round()),
                   ),
@@ -293,25 +299,33 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
           ),
           Container(
             decoration: BoxDecoration(
-              color: groundOn(context),
-              border: Border(top: BorderSide(color: ruleOn(context))),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  groundOn(context).withValues(alpha: 0),
+                  groundOn(context),
+                  groundOn(context),
+                ],
+                stops: const [0, 0.35, 1],
+              ),
             ),
             child: SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: SizedBox(
-                  height: 48,
-                  child: FilledButton(
-                    onPressed: _loading ? null : _submit,
-                    child: _loading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Save dive'),
-                  ),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                child: AppCta(
+                  label: 'Save dive',
+                  icon: Icons.check,
+                  enabled: !_loading,
+                  onTap: _submit,
+                  child: _loading
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : null,
                 ),
               ),
             ),
@@ -330,79 +344,11 @@ class _DiveTypeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'DIVE TYPE',
-          style: textTheme.labelSmall?.copyWith(
-            color: ink3On(context),
-            letterSpacing: 0.8,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs + 2),
-        Row(
-          children: [
-            for (final type in DiveType.values) ...[
-              if (type != DiveType.values.first)
-                const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: _TypeSegment(
-                  label: type.label,
-                  selected: type == value,
-                  onTap: () => onChanged(type),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _TypeSegment extends StatelessWidget {
-  const _TypeSegment({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = selected ? inkOn(context) : ink2On(context);
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: Container(
-          height: 44,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: selected ? inkOn(context) : ruleOn(context),
-              width: selected ? 1.5 : 1,
-            ),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          child: Text(
-            label.toUpperCase(),
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: color,
-                  letterSpacing: 1,
-                ),
-          ),
-        ),
-      ),
+    return AppSegmented(
+      items: [for (final type in DiveType.values) type.label],
+      index: DiveType.values.indexOf(value),
+      expand: true,
+      onChanged: (i) => onChanged(DiveType.values[i]),
     );
   }
 }
@@ -412,37 +358,57 @@ class _Metric extends StatelessWidget {
     required this.label,
     required this.value,
     required this.child,
+    this.onTapValue,
   });
 
   final String label;
   final String value;
   final Widget child;
 
+  /// When set, the big value opens an exact-value picker.
+  final VoidCallback? onTapValue;
+
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: textTheme.labelSmall?.copyWith(
-                  color: ink3On(context),
-                  letterSpacing: 0.8,
+    final number = Text(
+      value,
+      style: TextStyle(
+        fontFamily: 'Barlow Condensed',
+        fontSize: 28,
+        fontWeight: FontWeight.w700,
+        height: 1,
+        color: kickerOn(context),
+      ),
+    );
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(child: Kicker(label, color: ink2On(context))),
+              if (onTapValue == null)
+                number
+              else
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onTapValue,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      number,
+                      const SizedBox(width: 4),
+                      Icon(Icons.tune, size: 15, color: ink3On(context)),
+                    ],
+                  ),
                 ),
-              ),
-            ),
-            Text(value, style: textTheme.displayMedium),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        child,
-      ],
+            ],
+          ),
+          const SizedBox(height: 2),
+          child,
+        ],
+      ),
     );
   }
 }

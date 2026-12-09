@@ -5,15 +5,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/mascot/benthyo_mascot.dart';
+import '../../core/models/dive_site.dart';
 import '../../core/models/enums.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/utils/num_x.dart';
 import '../../core/widgets/bottom_padding.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/species_thumb.dart';
+import '../../core/widgets/ui_kit.dart';
+import '../dive_sites/dive_sites_providers.dart';
 import 'life_list_filter_sheet.dart';
 import 'life_list_providers.dart';
 
@@ -28,10 +30,12 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
   final _searchController = TextEditingController();
   Set<SiteType> _filters = {};
   String _query = '';
+  final _searchFocus = FocusNode();
 
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -47,65 +51,123 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
   Widget build(BuildContext context) {
     final lifeListAsync = ref.watch(lifeListProvider);
     final languageCode = Localizations.localeOf(context).languageCode;
-    final scheme = Theme.of(context).colorScheme;
+    final topInset = MediaQuery.paddingOf(context).top;
+    final collected = lifeListAsync.valueOrNull?.length ?? 0;
 
-    return AppScaffold(
-      title: 'Life List',
-      actions: [
-        IconButton(
-          tooltip: 'Filters',
-          icon: const Icon(Icons.tune),
-          onPressed: _openFilters,
-        ),
-      ],
+    return Scaffold(
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.sm,
-            ),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Search your life list',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _query.isNotEmpty
-                    ? IconButton(
-                        tooltip: 'Clear search',
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                      )
-                    : null,
-              ),
-              onChanged: (value) => setState(() => _query = value.trim()),
+            padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 0),
+            child: PageHeader(
+              kicker: 'Your collection',
+              title: 'Life List',
+              onBack: () =>
+                  context.canPop() ? context.pop() : context.go('/species'),
+              actions: [
+                AppChip(
+                  label: '$collected ${collected == 1 ? 'species' : 'species'}',
+                  leading: Icon(
+                    Icons.emoji_events_outlined,
+                    size: 15,
+                    color: kickerOn(context),
+                  ),
+                  onTap: () => context.push('/species'),
+                ),
+              ],
             ),
           ),
-          if (_filters.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
-                  children: _filters
-                      .map(
-                        (type) => Chip(
-                          label: Text(type.label),
-                          onDeleted: () =>
-                              setState(() => _filters.remove(type)),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Container(
+              height: 50,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: cardOn(context),
+                borderRadius: BorderRadius.circular(25),
+                boxShadow: softShadow(context, y: 8, blur: 20),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.search, size: 20, color: ink2On(context)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchController,
+                      focusNode: _searchFocus,
+                      style: TextStyle(
+                        fontFamily: 'Barlow',
+                        fontSize: 15,
+                        color: inkOn(context),
+                      ),
+                      cursorColor: AppColors.deep,
+                      decoration: InputDecoration(
+                        isCollapsed: true,
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        hintText: 'Search your life list',
+                        hintStyle: TextStyle(
+                          fontFamily: 'Barlow',
+                          fontSize: 15,
+                          color: ink3On(context),
                         ),
-                      )
-                      .toList(),
-                ),
+                      ),
+                      onChanged: (value) =>
+                          setState(() => _query = value.trim()),
+                    ),
+                  ),
+                  if (_query.isNotEmpty)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        _searchController.clear();
+                        setState(() => _query = '');
+                      },
+                      child:
+                          Icon(Icons.close, size: 18, color: ink3On(context)),
+                    ),
+                ],
               ),
             ),
+          ),
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  AppChip(
+                    label: 'Filters',
+                    selected: _filters.isNotEmpty,
+                    leading: Icon(
+                      Icons.tune,
+                      size: 15,
+                      color:
+                          _filters.isNotEmpty ? Colors.white : ink2On(context),
+                    ),
+                    onTap: _openFilters,
+                  ),
+                  for (final type in _filters)
+                    AppChip(
+                      label: type.label,
+                      trailing: Icon(
+                        Icons.close,
+                        size: 14,
+                        color: ink2On(context),
+                      ),
+                      onTap: () => setState(() => _filters.remove(type)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
           Expanded(
             child: AsyncValueWidget(
               value: lifeListAsync,
@@ -119,6 +181,24 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
                 onAction: () => context.push('/species/identify'),
               ),
               data: (entries) {
+                // The filter is by habitat (site type), and an entry only
+                // stores the sites where it was seen: resolve those to types.
+                final siteIds = <String>{
+                  for (final e in entries) ...e.siteIds,
+                }.toList()
+                  ..sort();
+                final siteRowsAsync = _filters.isEmpty || siteIds.isEmpty
+                    ? null
+                    : ref.watch(diveSitesByIdsProvider(siteIds.join(',')));
+                final typeBySiteId = {
+                  for (final row
+                      in siteRowsAsync?.valueOrNull ?? const <DiveSite>[])
+                    row.id: row.siteType,
+                };
+                final filterReady = _filters.isEmpty ||
+                    siteIds.isEmpty ||
+                    (siteRowsAsync != null && !siteRowsAsync.isLoading);
+
                 final filtered = entries.where((entry) {
                   final species = entry.species;
                   if (species == null) return false;
@@ -129,39 +209,69 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
                             species.scientificName.toLowerCase().contains(q);
                     if (!matchesName) return false;
                   }
+                  if (_filters.isNotEmpty && filterReady) {
+                    final matchesType = entry.siteIds.any(
+                      (id) => _filters.contains(typeBySiteId[id]),
+                    );
+                    if (!matchesType) return false;
+                  }
                   return true;
                 }).toList();
+
+                if (filtered.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: Text(
+                        _filters.isNotEmpty
+                            ? 'No species match these filters.'
+                            : 'No species match this search.',
+                        style: TextStyle(
+                          fontFamily: 'Barlow',
+                          fontSize: 14,
+                          color: ink2On(context),
+                        ),
+                      ),
+                    ),
+                  );
+                }
 
                 return RefreshIndicator(
                   onRefresh: () async {
                     HapticFeedback.selectionClick();
                     ref.invalidate(lifeListProvider);
                   },
-                  color: scheme.onSurface,
+                  color: AppColors.deep,
                   child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      0,
-                      AppSpacing.md,
-                      AppSpacing.xl,
-                    ).copyWith(
-                      bottom: BottomPadding.of(context, minimum: AppSpacing.xl),
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      10,
+                      16,
+                      BottomPadding.of(context, minimum: AppSpacing.xl),
                     ),
                     itemCount: filtered.length,
                     itemBuilder: (context, index) {
                       final entry = filtered[index];
                       final species = entry.species!;
-                      return _LifeListRow(
-                        key: ValueKey(species.id),
-                        imageUrl: species.imageUrl,
-                        displayName: species.displayName(),
-                        scientificName: species.scientificName,
-                        meta:
-                            'First seen ${entry.firstSeenAt.formattedDate(languageCode)} · '
-                            '${entry.totalSightings.humanizedCount()} '
-                            '${entry.totalSightings == 1 ? 'sighting' : 'sightings'}',
-                        onTap: () => context.push('/species/${species.id}'),
-                      );
+                      final isNew =
+                          DateTime.now().difference(entry.firstSeenAt).inDays <=
+                              30;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 9),
+                        child: _LifeListRow(
+                          key: ValueKey(species.id),
+                          imageUrl: species.imageUrl,
+                          displayName: species.displayName(),
+                          scientificName: species.scientificName,
+                          meta:
+                              'First seen ${entry.firstSeenAt.formattedDate(languageCode)} · '
+                              '${entry.totalSightings.humanizedCount()} '
+                              '${entry.totalSightings == 1 ? 'sighting' : 'sightings'}',
+                          isNew: isNew,
+                          heroTag: 'species-${species.id}',
+                          onTap: () => context.push('/species/${species.id}'),
+                        ),
+                      ).enter(context, order: index);
                     },
                   ),
                 );
@@ -181,109 +291,106 @@ class _LifeListRow extends StatelessWidget {
     required this.displayName,
     required this.scientificName,
     required this.meta,
+    this.isNew = false,
     this.onTap,
+    this.heroTag,
   });
 
   final String? imageUrl;
   final String displayName;
   final String scientificName;
   final String meta;
+  final bool isNew;
   final VoidCallback? onTap;
+
+  /// Shared with the species detail hero, so the thumb flies into place.
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: scheme.outline)),
+    return AppCard(
+      padding: const EdgeInsets.all(10),
+      radius: AppRadius.md,
+      onTap: onTap,
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(13),
+            child: heroTag == null
+                ? _speciesImage(context)
+                : Hero(tag: heroTag!, child: _speciesImage(context)),
           ),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: speciesImageUrl(context),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
                   children: [
-                    Text(
-                      displayName,
-                      style: textTheme.titleMedium,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      scientificName,
-                      style: textTheme.labelSmall?.copyWith(
-                        fontStyle: FontStyle.italic,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      meta,
-                      style: textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                    if (isNew) ...[
+                      const AppBadge(label: 'New', tone: BadgeTone.ok),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(
+                        displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Barlow',
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
+                          color: inkOn(context),
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Icon(
-                Icons.chevron_right,
-                color: scheme.onSurfaceVariant,
-                size: 18,
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  scientificName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 12.5,
+                    fontStyle: FontStyle.italic,
+                    color: ink2On(context),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 11.5,
+                    color: ink3On(context),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: 8),
+          Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
+        ],
       ),
     );
   }
 
-  Widget speciesImageUrl(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget _speciesImage(BuildContext context) {
     if (imageUrl != null) {
       return CachedNetworkImage(
         imageUrl: imageUrl!,
-        width: 56,
-        height: 56,
+        width: 54,
+        height: 54,
         fit: BoxFit.cover,
-        placeholder: (_, __) => Container(
-          width: 56,
-          height: 56,
-          color: scheme.surfaceContainerHighest,
-          child: const Center(
-            child: SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-          ),
-        ),
-        errorWidget: (_, __, ___) => Container(
-          width: 56,
-          height: 56,
-          color: scheme.surfaceContainerHighest,
-          child: Icon(
-            Icons.image_not_supported_outlined,
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
+        placeholder: (_, __) => const SpeciesThumb(width: 54, height: 54),
+        errorWidget: (_, __, ___) => const SpeciesThumb(width: 54, height: 54),
       );
     }
-    return const SpeciesThumb(width: 56, height: 56);
+    return const SpeciesThumb(width: 54, height: 54);
   }
 }

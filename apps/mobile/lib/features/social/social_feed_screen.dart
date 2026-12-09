@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,9 +16,9 @@ import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/press_scale.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/animated_fab.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../uploads/uploads_repository.dart';
 import 'feed_providers.dart';
 import 'notifications_screen.dart';
@@ -30,19 +31,10 @@ class SocialFeedScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final feedAsync = ref.watch(socialFeedProvider);
-    final interactions =
-        ref.watch(feedInteractionsProvider).valueOrNull ?? FeedInteractions.empty;
+    final interactions = ref.watch(feedInteractionsProvider).valueOrNull ??
+        FeedInteractions.empty;
 
-    return AppScaffold(
-      title: 'Dive feed',
-      actions: [
-        const NotificationBell(),
-        IconButton(
-          icon: const Icon(Icons.forum_outlined),
-          tooltip: 'Messages',
-          onPressed: () => context.push('/messages'),
-        ),
-      ],
+    return Scaffold(
       floatingActionButton: AnimatedFab(
         icon: const Icon(Icons.edit_outlined),
         tooltip: 'Share a highlight',
@@ -50,6 +42,7 @@ class SocialFeedScreen extends ConsumerWidget {
       ),
       body: AsyncValueWidget(
         value: feedAsync,
+        onRetry: () => ref.invalidate(socialFeedProvider),
         isEmpty: (items) => items.isEmpty,
         empty: const EmptyState(
           icon: Icons.forum_outlined,
@@ -61,17 +54,34 @@ class SocialFeedScreen extends ConsumerWidget {
             ref.invalidate(socialFeedProvider);
             ref.invalidate(feedInteractionsProvider);
           },
-          child: ListView.separated(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xxl).copyWith(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.xxl),
-      ),
-            itemCount: items.length,
-            separatorBuilder: (_, __) =>
-                Divider(height: 1, color: ruleOn(context)),
-            itemBuilder: (context, index) => FeedCard(
-              post: items[index],
-              interactions: interactions,
+          child: ListView(
+            padding: EdgeInsets.only(
+              top: MediaQuery.paddingOf(context).top + 12,
+              bottom: BottomPadding.of(context, minimum: AppSpacing.xxl),
             ),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: PageHeader(
+                  kicker: 'Community',
+                  title: 'Dive feed',
+                  onBack: () =>
+                      context.canPop() ? context.pop() : context.go('/profile'),
+                  actions: [
+                    const NotificationBell(),
+                    AppIconButton(
+                      icon: Icons.forum_outlined,
+                      tooltip: 'Messages',
+                      onTap: () => context.push('/messages'),
+                    ),
+                  ],
+                ),
+              ),
+              for (final item in items) ...[
+                FeedCard(post: item, interactions: interactions),
+                const SizedBox(height: 10),
+              ],
+            ],
           ),
         ),
       ),
@@ -122,136 +132,139 @@ class FeedCard extends ConsumerWidget {
     final commentCount = interactions.commentCount(postId);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.sm,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _Avatar(name: name, avatarUrl: user['avatar_url'] as String?),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+      child: AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _Avatar(name: name, avatarUrl: user['avatar_url'] as String?),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: PressScale(
+                    scale: 0.98,
+                    child: GestureDetector(
+                      onTap: operator?['id'] == null
+                          ? null
+                          : () => context.push('/operators/${operator!['id']}'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          if (meta.isNotEmpty)
+                            Text(
+                              meta,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(
+                                    color: ink3On(context),
+                                  ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert, size: 18),
+                  tooltip: 'Post options',
+                  onSelected: (value) async {
+                    if (value == 'delete') {
+                      await ref.read(feedRepositoryProvider).deletePost(postId);
+                      if (context.mounted) {
+                        AppMessenger.success(context, 'Post deleted.');
+                      }
+                    } else {
+                      final authorId = user['id'] as String?;
+                      if (authorId == null) return;
+                      await showModerationSheet(
+                        context,
+                        ref: ref,
+                        userId: authorId,
+                        postId: postId,
+                      );
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    if (isMine)
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Delete post'),
+                      ),
+                    const PopupMenuItem(
+                      value: 'report',
+                      child: Text('Report or block'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            MentionText(
+              post['body'] as String? ?? '',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(height: 1.45),
+            ),
+            if (photoUrl != null && photoUrl.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 child: PressScale(
                   scale: 0.98,
                   child: GestureDetector(
-                  onTap: operator?['id'] == null
-                      ? null
-                      : () => context.push('/operators/${operator!['id']}'),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(name, style: Theme.of(context).textTheme.titleSmall),
-                      if (meta.isNotEmpty)
-                        Text(
-                          meta,
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: ink3On(context),
-                                  ),
+                    onTap: () => _openPhoto(context, photoUrl),
+                    child: AppNetworkImage(
+                      photoUrl,
+                      cacheWidth: 900,
+                      height: 220,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                      errorBuilder: (_, __, ___) => Container(
+                        height: 220,
+                        color: insetOn(context),
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          color: ink3On(context),
                         ),
-                    ],
-                  ),
-                ),
-                ),
-              ),
-              PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert, size: 18),
-                tooltip: 'Post options',
-                onSelected: (value) async {
-                  if (value == 'delete') {
-                    await ref
-                        .read(feedRepositoryProvider)
-                        .deletePost(postId);
-                  } else {
-                    final authorId = user['id'] as String?;
-                    if (authorId == null) return;
-                    await showModerationSheet(
-                      context,
-                      ref: ref,
-                      userId: authorId,
-                      postId: postId,
-                    );
-                  }
-                },
-                itemBuilder: (context) => [
-                  if (isMine)
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Delete post'),
+                      ),
                     ),
-                  const PopupMenuItem(
-                    value: 'report',
-                    child: Text('Report or block'),
                   ),
-                ],
+                ),
               ),
             ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          MentionText(
-            post['body'] as String? ?? '',
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
-                ?.copyWith(height: 1.45),
-          ),
-          if (photoUrl != null && photoUrl.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: PressScale(
-                scale: 0.98,
-                child: GestureDetector(
-                onTap: () => _openPhoto(context, photoUrl),
-                child: AppNetworkImage(
-                  photoUrl,
-                  cacheWidth: 900,
-                  height: 220,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-                  errorBuilder: (_, __, ___) => Container(
-                    height: 220,
-                    color: insetOn(context),
-                    child: Icon(
-                      Icons.broken_image_outlined,
-                      color: ink3On(context),
-                    ),
-                  ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                _ActionButton(
+                  icon: liked ? Icons.favorite : Icons.favorite_border,
+                  label: '$likeCount',
+                  active: liked,
+                  onTap: () =>
+                      ref.read(feedRepositoryProvider).setLiked(postId, !liked),
                 ),
+                _ActionButton(
+                  icon: Icons.mode_comment_outlined,
+                  label: '$commentCount',
+                  onTap: () => showCommentsSheet(context, postId),
                 ),
-              ),
+                _ActionButton(
+                  icon: Icons.ios_share,
+                  label: 'Share',
+                  onTap: () => _share(name, post),
+                ),
+              ],
             ),
           ],
-          const SizedBox(height: AppSpacing.xs),
-          Row(
-            children: [
-              _ActionButton(
-                icon: liked ? Icons.favorite : Icons.favorite_border,
-                label: '$likeCount',
-                active: liked,
-                onTap: () =>
-                    ref.read(feedRepositoryProvider).setLiked(postId, !liked),
-              ),
-              _ActionButton(
-                icon: Icons.mode_comment_outlined,
-                label: '$commentCount',
-                onTap: () => showCommentsSheet(context, postId),
-              ),
-              _ActionButton(
-                icon: Icons.ios_share,
-                label: 'Share',
-                onTap: () => _share(name, post),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -282,17 +295,34 @@ class FeedPostScreen extends ConsumerWidget {
         ref.watch(feedPostInteractionsProvider(postId)).valueOrNull ??
             FeedInteractions.empty;
 
-    return AppScaffold(
-      title: 'Dive highlight',
+    return Scaffold(
       body: AsyncValueWidget(
         value: postAsync,
+        onRetry: () => ref.invalidate(feedPostProvider(postId)),
         data: (post) => post == null
-            ? const Center(child: Text('Post not found'))
+            ? EmptyState(
+                icon: Icons.article_outlined,
+                title: 'Post not found',
+                subtitle: 'This post may have been removed.',
+              )
             : ListView(
-                padding: const EdgeInsets.only(bottom: AppSpacing.xxl).copyWith(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.xxl),
-      ),
-                children: [FeedCard(post: post, interactions: interactions)],
+                padding: EdgeInsets.only(
+                  top: MediaQuery.paddingOf(context).top + 12,
+                  bottom: BottomPadding.of(context, minimum: AppSpacing.xxl),
+                ),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: PageHeader(
+                      kicker: 'Community',
+                      title: 'Dive highlight',
+                      onBack: () => context.canPop()
+                          ? context.pop()
+                          : context.go('/feed'),
+                    ).enter(context),
+                  ),
+                  FeedCard(post: post, interactions: interactions),
+                ],
               ),
       ),
     );
@@ -318,7 +348,7 @@ class _Avatar extends StatelessWidget {
         border: Border.all(color: ruleOn(context)),
         image: avatarUrl != null
             ? DecorationImage(
-                image: NetworkImage(avatarUrl!),
+                image: CachedNetworkImageProvider(avatarUrl!),
                 fit: BoxFit.cover,
               )
             : null,
@@ -455,6 +485,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
             parentId: _replyToId,
           );
       _controller.clear();
+      AppSound.play(SoundMoment.send);
       setState(() {
         _replyToId = null;
         _replyToName = null;
@@ -470,8 +501,8 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final interactions =
-        ref.watch(feedInteractionsProvider).valueOrNull ?? FeedInteractions.empty;
+    final interactions = ref.watch(feedInteractionsProvider).valueOrNull ??
+        FeedInteractions.empty;
     final threads = buildFeedThreads(interactions.comments(widget.postId));
     final me = ref.watch(currentUserProvider);
 
@@ -514,9 +545,17 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                                 thread.comment.id,
                                 thread.comment.displayName,
                               ),
-                              onDelete: () => ref
-                                  .read(feedRepositoryProvider)
-                                  .deleteComment(thread.comment.id),
+                              onDelete: () async {
+                                await ref
+                                    .read(feedRepositoryProvider)
+                                    .deleteComment(thread.comment.id);
+                                if (context.mounted) {
+                                  AppMessenger.success(
+                                    context,
+                                    'Comment deleted.',
+                                  );
+                                }
+                              },
                             ),
                             for (final reply in thread.replies)
                               Padding(
@@ -530,9 +569,17 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                                     thread.comment.id,
                                     reply.displayName,
                                   ),
-                                  onDelete: () => ref
-                                      .read(feedRepositoryProvider)
-                                      .deleteComment(reply.id),
+                                  onDelete: () async {
+                                    await ref
+                                        .read(feedRepositoryProvider)
+                                        .deleteComment(reply.id);
+                                    if (context.mounted) {
+                                      AppMessenger.success(
+                                        context,
+                                        'Comment deleted.',
+                                      );
+                                    }
+                                  },
                                 ),
                               ),
                           ],
@@ -605,16 +652,31 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
-                    IconButton.filled(
-                      onPressed: _busy ? null : _submit,
-                      icon: _busy
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.send),
-                      tooltip: 'Send',
+                    // Same send affordance as Messages: deep circle, white icon.
+                    Material(
+                      color: AppColors.deep,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: _busy ? null : _submit,
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: _busy
+                              ? const Padding(
+                                  padding: EdgeInsets.all(14),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.send,
+                                  size: 19,
+                                  color: Colors.white,
+                                ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -682,7 +744,10 @@ class _CommentTile extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Text(
-                      _ago(comment.createdAt, Localizations.localeOf(context).languageCode),
+                      _ago(
+                        comment.createdAt,
+                        Localizations.localeOf(context).languageCode,
+                      ),
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                             color: ink3On(context),
                           ),
@@ -708,15 +773,18 @@ class _CommentTile extends StatelessWidget {
                       child: const Text('Reply'),
                     ),
                     if (isMine)
-                      TextButton(
-                        onPressed: onDelete,
-                        style: TextButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          minimumSize: const Size(0, 28),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          foregroundColor: AppColors.signal,
+                      Padding(
+                        padding: const EdgeInsets.only(left: AppSpacing.md),
+                        child: TextButton(
+                          onPressed: onDelete,
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(0, 28),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            foregroundColor: AppColors.signal,
+                          ),
+                          child: const Text('Delete'),
                         ),
-                        child: const Text('Delete'),
                       ),
                   ],
                 ),
@@ -815,8 +883,11 @@ Future<void> _showComposeSheet(BuildContext context, WidgetRef ref) async {
                 padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                 child: Row(
                   children: [
-                    const Icon(Icons.photo_outlined,
-                        size: 18, color: AppColors.deep,),
+                    const Icon(
+                      Icons.photo_outlined,
+                      size: 18,
+                      color: AppColors.deep,
+                    ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(

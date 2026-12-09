@@ -1,14 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/utils/num_x.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/empty_state.dart';
-import '../../core/widgets/shimmer_skeleton.dart';
+import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'challenges_providers.dart';
 
 class ChallengesScreen extends ConsumerWidget {
@@ -18,223 +20,144 @@ class ChallengesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final leaderboardAsync = ref.watch(monthlyLeaderboardProvider);
     final currentUser = ref.watch(currentUserProvider);
-    final monthLabel = DateFormat('MMMM yyyy').format(DateTime.now());
-    final scheme = Theme.of(context).colorScheme;
+    final monthLabel =
+        DateFormat('MMMM yyyy').format(DateTime.now()).toUpperCase();
+    final topInset = MediaQuery.paddingOf(context).top;
 
-    return AppScaffold(
-      title: 'Challenges',
-      body: leaderboardAsync.when(
-        loading: () => ListView.builder(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-          itemCount: 5,
-          itemBuilder: (_, __) => Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.md,
-              AppSpacing.sm,
+    return Scaffold(
+      body: AsyncValueWidget(
+        value: leaderboardAsync,
+        onRetry: () => ref.invalidate(monthlyLeaderboardProvider),
+        data: (entries) {
+          var order = 0;
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              topInset + 12,
+              16,
+              BottomPadding.of(context, minimum: AppSpacing.xl),
             ),
-            child: ShimmerSkeleton(
-              child: Container(
-                height: 72,
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppIconButton(
+                    icon: Icons.arrow_back,
+                    tooltip: 'Back',
+                    onTap: () => context.canPop()
+                        ? context.pop()
+                        : context.go('/profile'),
+                  ),
+                  const SizedBox(height: 14),
+                  Kicker('This month · $monthLabel'),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Most species\nthis month',
+                    style: TextStyle(
+                      fontFamily: 'Barlow Condensed',
+                      fontSize: 34,
+                      fontWeight: FontWeight.w700,
+                      height: 1.02,
+                      color: inkOn(context),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Log dives, report sightings, climb the board. '
+                    'Resets the 1st of each month.',
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 14,
+                      height: 1.4,
+                      color: ink2On(context),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ),
-        ),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.cloud_off_outlined,
-                  size: 48,
-                  color: scheme.onSurfaceVariant,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  'Could not load leaderboard',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Check your connection and try again.',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Retry'),
-                  onPressed: () => ref.invalidate(monthlyLeaderboardProvider),
-                ),
-              ],
-            ),
-          ),
-        ),
-        data: (entries) => CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: _ChallengeHeader(monthLabel: monthLabel),
-            ),
-            if (entries.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: EmptyState(
-                  icon: Icons.emoji_events_outlined,
-                  title: 'No dives logged yet this month',
-                  subtitle:
-                      'Report a sighting or log a dive to appear on the $monthLabel leaderboard.',
-                ),
-              )
-            else ...[
-              if (entries.length >= 3)
-                SliverToBoxAdapter(
-                  child: _Podium(
+              if (entries.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 40),
+                  child: EmptyState(
+                    icon: Icons.emoji_events_outlined,
+                    title: 'No dives logged yet this month',
+                    subtitle:
+                        'Report a sighting or log a dive to appear on the leaderboard.',
+                  ),
+                )
+              else ...[
+                const SizedBox(height: 26),
+                if (entries.length >= 3)
+                  _Podium(
                     entries: entries.take(3).toList(),
                     currentUserId: currentUser?.id,
+                  )
+                else
+                  for (final entry in entries)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 9),
+                      child: _LeaderboardRow(
+                        entry: entry,
+                        isCurrentUser: entry.userId == currentUser?.id,
+                      ).enter(context, order: order++),
+                    ),
+                if (entries.length >= 3) ...[
+                  const SizedBox(height: 20),
+                  for (final entry in entries.skip(3))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 9),
+                      child: _LeaderboardRow(
+                        entry: entry,
+                        isCurrentUser: entry.userId == currentUser?.id,
+                      ).enter(context, order: order++),
+                    ),
+                  const SizedBox(height: 4),
+                  Center(
+                    child: Text(
+                      'Ranking resets each month · dive + sighting = species logged',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Barlow',
+                        fontSize: 12,
+                        color: ink3On(context),
+                      ),
+                    ),
                   ),
-                ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  104,
-                ),
-                sliver: SliverList.separated(
-                  itemCount: entries.length,
-                  separatorBuilder: (_, __) => Divider(
-                    height: 1,
-                    color: scheme.outline,
-                  ),
-                  itemBuilder: (context, index) {
-                    final entry = entries[index];
-                    final isMe = entry.userId == currentUser?.id;
-                    return _LeaderboardRow(
-                      entry: entry,
-                      isCurrentUser: isMe,
-                    );
-                  },
-                ),
-              ),
+                ],
+              ],
             ],
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 }
 
-// ─── Header card ─────────────────────────────────────────────────────────────
-
-class _ChallengeHeader extends StatelessWidget {
-  const _ChallengeHeader({required this.monthLabel});
-
-  final String monthLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Container(
-      margin: const EdgeInsets.all(AppSpacing.md),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: scheme.outline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                'THIS MONTH',
-                style: textTheme.labelMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                monthLabel.toUpperCase(),
-                style: textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  letterSpacing: 1.2,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Most species this month',
-            style: textTheme.headlineSmall,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Log dives, report sightings, and climb the leaderboard. '
-            'The ranking resets at the start of each month.',
-            style: textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              height: 1.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Podium ──────────────────────────────────────────────────────────────────
-
+/// The gold / silver / bronze podium: 2nd — 1st — 3rd, bars growing to the
+/// winner's height.
 class _Podium extends StatelessWidget {
   const _Podium({required this.entries, this.currentUserId});
 
   final List<LeaderboardEntry> entries;
   final String? currentUserId;
 
+  static const _heights = <int, double>{0: 96, 1: 74, 2: 62};
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    // Visual podium order: 2nd — 1st — 3rd
-    final orderedIndices = entries.length == 3 ? [1, 0, 2] : [0];
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: scheme.outline),
-          bottom: BorderSide(color: scheme.outline),
-        ),
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < orderedIndices.length; i++) ...[
-              Expanded(
-                child: _PodiumEntry(
-                  entry: entries[orderedIndices[i]],
-                  first: orderedIndices[i] == 0,
-                  isMe: entries[orderedIndices[i]].userId == currentUserId,
-                ),
-              ),
-              if (i < orderedIndices.length - 1)
-                Container(width: 1, color: scheme.outline),
-            ],
-          ],
-        ),
-      ),
+    final order = [1, 0, 2];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (final rank in order)
+          Expanded(
+            child: _PodiumEntry(
+              entry: entries[rank],
+              first: rank == 0,
+              isMe: entries[rank].userId == currentUserId,
+              barHeight: _heights[rank]!,
+            ),
+          ),
+      ],
     );
   }
 }
@@ -244,184 +167,182 @@ class _PodiumEntry extends StatelessWidget {
     required this.entry,
     required this.first,
     required this.isMe,
+    required this.barHeight,
   });
 
   final LeaderboardEntry entry;
   final bool first;
   final bool isMe;
+  final double barHeight;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final gradient = switch (entry.rank) {
+      1 => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFF7C75A), AppColors.amber],
+        ),
+      2 => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFC9DEE2), Color(0xFFB7CFD4)],
+        ),
+      _ => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFE2B49C), Color(0xFFD99B7E)],
+        ),
+    };
+    final onBar =
+        entry.rank == 1 ? const Color(0xFF3D2B02) : const Color(0xFF3E5B63);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: AppSpacing.md,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            '#${entry.rank}',
-            style: textTheme.labelMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-              letterSpacing: 1.2,
-            ),
+          SizedBox(
+            height: 30,
+            child: first
+                ? const Icon(Icons.emoji_events,
+                    size: 26, color: AppColors.amber)
+                : null,
           ),
-          const SizedBox(height: AppSpacing.xs),
-          _Avatar(
+          _RankAvatar(
             url: entry.avatarUrl,
             username: entry.username,
             size: first ? 52 : 44,
             highlight: isMe,
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            entry.username,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: textTheme.labelSmall?.copyWith(
-              fontWeight: isMe ? FontWeight.w700 : FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 8),
           Text(
             entry.speciesCount.humanizedCount(),
-            style: textTheme.headlineSmall,
-          ),
-          Text(
-            'SPECIES',
-            style: textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              letterSpacing: 1,
+            style: TextStyle(
+              fontFamily: 'Barlow Condensed',
+              fontSize: first ? 30 : 26,
+              fontWeight: FontWeight.w700,
+              height: 1,
+              color: inkOn(context),
             ),
           ),
-          if (isMe) ...[
-            const SizedBox(height: 4),
-            const _YouStamp(),
-          ],
+          const SizedBox(height: 3),
+          Kicker(isMe ? 'Species · you' : 'Species', fontSize: 9),
+          const SizedBox(height: 8),
+          Container(
+            height: barHeight,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: gradient,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(16),
+              ),
+            ),
+            child: Text(
+              '${entry.rank}',
+              style: TextStyle(
+                fontFamily: 'Barlow Condensed',
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: onBar,
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _YouStamp extends StatelessWidget {
-  const _YouStamp();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: scheme.outline),
-      ),
-      child: Text(
-        'YOU',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              fontSize: 9,
-              letterSpacing: 1,
-            ),
-      ),
-    );
-  }
-}
-
-// ─── Row ─────────────────────────────────────────────────────────────────────
-
 class _LeaderboardRow extends StatelessWidget {
-  const _LeaderboardRow({
-    required this.entry,
-    required this.isCurrentUser,
-  });
+  const _LeaderboardRow({required this.entry, required this.isCurrentUser});
 
   final LeaderboardEntry entry;
   final bool isCurrentUser;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
     return Container(
-      color: isCurrentUser ? scheme.secondaryContainer : null,
-      padding: const EdgeInsets.symmetric(
-        vertical: AppSpacing.sm,
-        horizontal: AppSpacing.xs,
+      padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
+      decoration: BoxDecoration(
+        color: isCurrentUser
+            ? AppColors.deep.withValues(alpha: 0.10)
+            : cardOn(context),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: isCurrentUser
+            ? Border.all(color: AppColors.deep, width: 1.5)
+            : null,
+        boxShadow: isCurrentUser ? null : softShadow(context, y: 5, blur: 14),
       ),
       child: Row(
         children: [
           SizedBox(
-            width: 36,
+            width: 30,
             child: Text(
               '#${entry.rank}',
-              textAlign: TextAlign.center,
-              style: textTheme.titleMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
+              style: TextStyle(
+                fontFamily: 'Barlow Condensed',
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: isCurrentUser ? kickerOn(context) : ink2On(context),
               ),
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          _Avatar(url: entry.avatarUrl, username: entry.username, size: 36),
-          const SizedBox(width: AppSpacing.sm),
+          _RankAvatar(
+            url: entry.avatarUrl,
+            username: entry.username,
+            size: 32,
+            highlight: isCurrentUser,
+          ),
+          const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   entry.username,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodyMedium?.copyWith(
-                    fontWeight:
-                        isCurrentUser ? FontWeight.w700 : FontWeight.w500,
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: isCurrentUser ? kickerOn(context) : inkOn(context),
                   ),
                 ),
                 if (entry.newToLifelist > 0)
                   Text(
-                    '+${entry.newToLifelist.humanizedCount()} new species',
-                    style: textTheme.labelSmall?.copyWith(
-                      color: scheme.primary,
+                    '+${entry.newToLifelist.humanizedCount()} new species'
+                    '${isCurrentUser ? ' · you' : ''}',
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 11.5,
+                      color: ink2On(context),
                     ),
                   ),
               ],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                entry.speciesCount.humanizedCount(),
-                style: textTheme.headlineSmall,
-              ),
-              Text(
-                'SPECIES',
-                style: textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  letterSpacing: 1,
-                ),
-              ),
-            ],
+          Text(
+            entry.speciesCount.humanizedCount(),
+            style: TextStyle(
+              fontFamily: 'Barlow Condensed',
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: kickerOn(context),
+            ),
           ),
-          if (isCurrentUser) ...[
-            const SizedBox(width: AppSpacing.xs),
-            const _YouStamp(),
-          ],
+          const SizedBox(width: 6),
+          const Kicker('Spec', fontSize: 8.5),
         ],
       ),
     );
   }
 }
 
-// ─── Shared avatar ────────────────────────────────────────────────────────────
-
-class _Avatar extends StatelessWidget {
-  const _Avatar({
+class _RankAvatar extends StatelessWidget {
+  const _RankAvatar({
     this.url,
     required this.username,
     this.size = 40,
@@ -435,21 +356,18 @@ class _Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final initials = username.isNotEmpty ? username[0].toUpperCase() : '?';
-
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(
-          color: highlight ? scheme.primary : scheme.outline,
-          width: highlight ? 2 : 1,
-        ),
+        shape: BoxShape.circle,
+        border: highlight
+            ? Border.all(color: AppColors.deep, width: 2)
+            : Border.all(color: Colors.white, width: 1.5),
+        boxShadow: softShadow(context, y: 4, blur: 12),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: ClipOval(
         child: url != null
             ? AppNetworkImage(
                 url!,
@@ -457,10 +375,8 @@ class _Avatar extends StatelessWidget {
                 width: size,
                 height: size,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _AvatarInitial(
-                  initials: initials,
-                  size: size,
-                ),
+                errorBuilder: (_, __, ___) =>
+                    _AvatarInitial(initials: initials, size: size),
               )
             : _AvatarInitial(initials: initials, size: size),
       ),
@@ -476,18 +392,19 @@ class _AvatarInitial extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: size,
       height: size,
-      color: scheme.secondaryContainer,
       alignment: Alignment.center,
+      color: AppColors.deep,
       child: Text(
         initials,
-        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              color: scheme.onSecondaryContainer,
-              fontSize: size * 0.4,
-            ),
+        style: TextStyle(
+          fontFamily: 'Barlow Condensed',
+          fontSize: size * 0.42,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
       ),
     );
   }

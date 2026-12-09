@@ -2,15 +2,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Benthyo is a hydrographic chart: deep water, drawn contours and soundings,
-/// Barlow Condensed for depths and site names, Barlow for everything else, one
-/// coral action.
+/// Numbers that must line up (depths, counts, distances, GPS) wear JetBrains
+/// Mono: the mockups set every figure in it so a column of telemetry reads as
+/// an instrument, not as prose.
+final monoFont = GoogleFonts.getFont('JetBrains Mono').fontFamily;
+
+/// Benthyo is a descent: light at the surface, deep water below. Barlow
+/// Condensed carries depths and names, Barlow everything else, one coral
+/// action, one mint data hue.
 ///
-/// Two grounds. [AppColors.ground] is sea salt (log, forms, day); the chart
-/// itself is [AppColors.chartGround] and is always the deep layer, in either
-/// system theme. Legacy names are kept because screens still reference them:
-/// [primary] is the data teal, [accent] the non-action teal used for links and
-/// contour lines, [signal] the one coral action.
+/// [AppColors.ground] is the page; [chartGround] stays the dark instrument
+/// material used by the map and the depth panels. Legacy names are kept because
+/// screens still reference them: [primary] is the data teal, [accent] the
+/// non-action teal used for links and contour lines, [signal] the one coral
+/// action.
 class AppColors {
   /// Deliberate literal text sizes remain on chart (dark-water) surfaces and
   /// display overrides: chart labels use bare `TextStyle`s at 9-15 px against
@@ -18,30 +23,55 @@ class AppColors {
   /// the condensed face. Those are exceptions, not drift — do not "tokenise"
   /// them into text-theme roles, which would change family and colour.
   static const mapPanel = Color(0xFFD9E7EC);
-  // Salt — light ground
-  static const ground = Color(0xFFF2F7F8);
+  // Surface — light ground
+  static const ground = Color(0xFFF1FBFF);
   static const raised = Color(0xFFFFFFFF);
   static const ink = Color(0xFF08262E);
   static const ink2 = Color(0xFF42646A);
   static const ink3 = Color(0xFF6A8B90);
-  static const rule = Color(0xFFD5E4E6);
+  static const rule = Color(0xFFD7EAF0);
   static const signal = Color(0xFFFF7A55);
   static const onSignal = Color(0xFF10202A);
-  static const water = Color(0xFFE4EFF1);
+  static const water = Color(0xFFE6F8FF);
   static const contour = Color(0xFF9FC3C7);
   static const deep = Color(0xFF0E7C86);
   static const onDeep = Color(0xFFFFFFFF);
 
+  // Premium layer — the same water, used by wave headers and hero covers.
+  static const mint = Color(0xFFA8E6DD);
+  static const mintInk = Color(0xFF063B3B);
+  static const seaGlow = Color(0xFF67E0D2);
+  static const navy = Color(0xFF0A5F68);
+  static const abyss = Color(0xFF0B3F52);
+  static const sun = Color(0xFFF2B632);
+  static const seaTop = Color(0xFFE6F8FF);
+  static const seaMid = Color(0xFFC3E3EE);
+  static const seaHeaderGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [seaTop, seaMid],
+  );
+  static const deepHeaderGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFF12979F), deep, abyss],
+  );
+  static const darkHeaderGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFF0E7C86), Color(0xFF07242F)],
+  );
+
   // Water — dark ground, the chart
-  static const darkGround = Color(0xFF041820);
-  static const darkRaised = Color(0xFF07242F);
+  static const darkGround = Color(0xFF00161D);
+  static const darkRaised = Color(0xFF05232B);
   static const darkInk = Color(0xFFEAF6F7);
   static const darkInk2 = Color(0xFFA9C7CA);
   static const darkInk3 = Color(0xFF7B9C9F);
-  static const darkRule = Color(0xFF143A44);
+  static const darkRule = Color(0xFF16414C);
   static const darkSignal = Color(0xFFFF7A55);
   static const darkOnSignal = Color(0xFF10202A);
-  static const darkWater = Color(0xFF0A2E3A);
+  static const darkWater = Color(0xFF112E36);
   static const darkContour = Color(0xFF2A7F95);
 
   /// The chart is the same water in light and dark system themes.
@@ -57,8 +87,34 @@ class AppColors {
   /// Cave markers on the chart: a violet reserved for overhead
   /// environments. Caves are rare on the chart, so the hue never becomes
   /// map noise; wreck markers use [signal], everything else [data].
-  static const markerCave = Color(0xFFA78BFA);
+  static const markerCave = Color(0xFF8E5BD0);
   static const onCoral = onSignal;
+
+  // Coral action palette and the status pills of the premium redesign.
+  static const coral = signal;
+  static const coralDark = Color(0xFFE8603C);
+  static const deep2 = Color(0xFF0A5F68);
+  static const cyan = Color(0xFF67E0D2);
+  static const amber = Color(0xFFF2B632);
+  static const lav = Color(0xFF8E5BD0);
+  static const sand = Color(0xFFEFEADB);
+  static const night = Color(0xFF052430);
+  static const ok = Color(0xFF0A6B47);
+  static const okBg = Color(0xFFDCF3E8);
+  static const warn = Color(0xFF8A5A00);
+  static const warnBg = Color(0xFFFCEBD3);
+  static const err = Color(0xFFB3261E);
+  static const errBg = Color(0xFFFBE2DF);
+  static const coralGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFFFF8A66), signal],
+  );
+  static const deepCtaGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFF12979F), deep],
+  );
 
   /// Depth scale, 0 → 60 m. Dark is deep.
   static const depthScale = <Color>[
@@ -72,34 +128,33 @@ class AppColors {
 
   // Legacy names used by the screens.
   static const primary = deep;
-  static const accent = Color(0xFF0E7C86);
+  static const accent = deep;
   static const accentDark = data;
   static const backgroundDark = darkGround;
   static const surfaceDark = darkRaised;
   static const surfaceLight = ground;
   static const error = Color(0xFFB3261E);
-  static const success = deep;
-  static const textSecondary = Color(0xFF42646A);
+  static const success = ok;
+  static const textSecondary = ink2;
   static const warning = Color(0xFF8A5A00);
   static const info = deep;
   static const oceanShallow = Color(0xFF6CCBC9);
   static const oceanMid = Color(0xFF2A7F95);
   static const oceanDeep = Color(0xFF0B3F52);
   static const oceanAbyss = darkGround;
-  static const surfaceDarkHigh = Color(0xFF0A2E3A);
+  static const surfaceDarkHigh = Color(0xFF0B303A);
   static const borderDark = darkRule;
 
-  /// The direction refuses ocean gradients. Kept as a flat tonal wash for
-  /// callers that still pass a gradient.
+  /// The descent used by hero covers and welcome screens.
   static const oceanGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [deep, deep],
+    colors: [seaGlow, deep, abyss],
   );
   static const accentGradient = LinearGradient(
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
-    colors: [deep, deep],
+    colors: [deep, Color(0xFF0E968E)],
   );
 
   /// Tonal depth scale: shallow contour to abyss. [on] picks the ink that the
@@ -164,6 +219,35 @@ Color insetOn(BuildContext context) =>
     Theme.of(context).colorScheme.primaryContainer;
 Color inkOn(BuildContext context) => Theme.of(context).colorScheme.onSurface;
 
+/// Section-label ink: the mockup's deep teal on the light pages, a light teal
+/// on the dark ground (deep2 there is 2.05:1, effectively invisible).
+Color kickerOn(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? AppColors.data
+        : AppColors.deep2;
+
+/// Interactive borders (fields, ghost buttons): the plain rule is too faint
+/// on the dark ground (1.32:1), so dark gets a stronger edge.
+Color fieldRuleOn(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFF3E7280)
+        : ruleOn(context);
+
+/// Status inks for text drawn straight on the page: the light-theme status
+/// colours fall to ~2.5:1 on the dark ground, so dark gets lighter variants.
+/// On the fixed light status pills (okBg/warnBg/errBg) keep the constants.
+Color okOn(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFF6FD3A8)
+        : AppColors.ok;
+
+Color warnOn(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFFF2C36B)
+        : AppColors.warn;
+
+Color errOn(BuildContext context) => Theme.of(context).colorScheme.error;
+
 class AppSpacing {
   static const minTapTarget = 48.0;
   static const xxs = 4.0;
@@ -175,14 +259,24 @@ class AppSpacing {
   static const xxl = 48.0;
 }
 
-/// 10 px for small controls, 14 for buttons and inputs, 18 for cards,
-/// 26 for sheets and dialogs.
+/// Three card weights (list 16, data 20, hero 28) plus controls, sheets and
+/// dialogs. The old 10/14/18/26 scale stays for existing callers.
 class AppRadius {
   static const sm = 10.0;
   static const md = 14.0;
   static const lg = 18.0;
   static const xl = 26.0;
+  static const list = 16.0;
+  static const data = 20.0;
+  static const hero = 28.0;
   static const full = 999.0;
+
+  /// Controls of the premium system: fields and icon buttons 15, the one CTA
+  /// 16, chips 17, sheets 30. Cards use [lg] (18).
+  static const field = 15.0;
+  static const cta = 16.0;
+  static const chip = 17.0;
+  static const sheet = 30.0;
 }
 
 class AppDurations {
@@ -199,7 +293,7 @@ class AppCurves {
 }
 
 class AppTheme {
-static TextTheme _textTheme(Brightness brightness, Color ink) {
+  static TextTheme _textTheme(Brightness brightness, Color ink) {
     final base = brightness == Brightness.dark
         ? ThemeData.dark(useMaterial3: true).textTheme
         : ThemeData.light(useMaterial3: true).textTheme;
@@ -360,8 +454,12 @@ static TextTheme _textTheme(Brightness brightness, Color ink) {
     );
 
     final textTheme = _textTheme(brightness, ink);
-    final buttonHeight = sunlight ? 56.0 : 48.0;
+    final buttonHeight = sunlight ? 56.0 : 54.0;
     final stroke = sunlight ? 1.5 : 1.0;
+    // Fields and other interactive outlines: the plain rule drops to 1.32:1
+    // on the dark ground, under the 3:1 non-text minimum.
+    final interactiveRule =
+        brightness == Brightness.dark ? const Color(0xFF3E7280) : rule;
     final textButtonColor = brightness == Brightness.light ? deep : ink2;
     final controlColor = brightness == Brightness.light ? deep : accent;
     final snackAction = brightness == Brightness.light ? ground : deep;
@@ -376,7 +474,8 @@ static TextTheme _textTheme(Brightness brightness, Color ink) {
       scaffoldBackgroundColor: ground,
       canvasColor: ground,
       textTheme: textTheme,
-      primaryTextTheme: textTheme.apply(bodyColor: onDeep, displayColor: onDeep),
+      primaryTextTheme:
+          textTheme.apply(bodyColor: onDeep, displayColor: onDeep),
       appBarTheme: AppBarTheme(
         backgroundColor: ground,
         foregroundColor: ink,
@@ -394,11 +493,11 @@ static TextTheme _textTheme(Brightness brightness, Color ink) {
       ),
       cardTheme: CardThemeData(
         color: raised,
-        elevation: 0,
+        elevation: 2,
+        shadowColor: ink.withValues(alpha: 0.10),
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          side: BorderSide(color: rule, width: stroke),
         ),
         clipBehavior: Clip.antiAlias,
       ),
@@ -410,7 +509,9 @@ static TextTheme _textTheme(Brightness brightness, Color ink) {
           textStyle: textTheme.labelLarge,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.cta),
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -420,12 +521,15 @@ static TextTheme _textTheme(Brightness brightness, Color ink) {
           side: BorderSide(color: rule, width: stroke),
           textStyle: textTheme.labelLarge,
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.cta),
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          minimumSize: const Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget),
+          minimumSize:
+              const Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget),
           foregroundColor: textButtonColor,
           textStyle: textTheme.labelLarge,
           shape: const StadiumBorder(),
@@ -433,7 +537,8 @@ static TextTheme _textTheme(Brightness brightness, Color ink) {
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
-          minimumSize: const Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget),
+          minimumSize:
+              const Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget),
           foregroundColor: ink,
         ),
       ),
@@ -443,24 +548,24 @@ static TextTheme _textTheme(Brightness brightness, Color ink) {
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          borderSide: BorderSide(color: rule, width: stroke),
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          borderSide: BorderSide(color: interactiveRule, width: 1.5),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          borderSide: BorderSide(color: rule, width: stroke),
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          borderSide: BorderSide(color: interactiveRule, width: 1.5),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          borderSide: BorderSide(color: ink, width: stroke + 0.5),
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          borderSide: BorderSide(color: ink, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          borderSide: BorderSide(color: error, width: stroke),
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          borderSide: BorderSide(color: error, width: 1.5),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          borderSide: BorderSide(color: error, width: stroke + 0.5),
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          borderSide: BorderSide(color: error, width: 2),
         ),
         hintStyle: textTheme.bodyMedium?.copyWith(color: ink3),
         labelStyle: textTheme.bodyMedium?.copyWith(color: ink2),
@@ -468,24 +573,65 @@ static TextTheme _textTheme(Brightness brightness, Color ink) {
         prefixIconColor: ink2,
         suffixIconColor: ink2,
       ),
+      // The month calendar of every date picker (trips, dive logs, gear): the
+      // default dark picker reads muddy, so the header and the selected day
+      // use the brand teal with an explicit on-colour.
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: raised,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+        ),
+        headerBackgroundColor: deep,
+        headerForegroundColor: onDeep,
+        dayStyle: textTheme.bodyMedium,
+        dayForegroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? onDeep : ink,
+        ),
+        dayBackgroundColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ? deep : Colors.transparent,
+        ),
+        todayForegroundColor: WidgetStatePropertyAll(
+          brightness == Brightness.dark ? AppColors.mint : deep,
+        ),
+        todayBorder: BorderSide(
+          color: brightness == Brightness.dark ? AppColors.mint : deep,
+        ),
+        weekdayStyle: textTheme.labelSmall?.copyWith(
+          color: ink2,
+          fontWeight: FontWeight.w600,
+        ),
+        dividerColor: rule,
+        dayOverlayColor: WidgetStatePropertyAll(
+          deep.withValues(alpha: 0.14),
+        ),
+        yearForegroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? onDeep : ink,
+        ),
+        yearBackgroundColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ? deep : Colors.transparent,
+        ),
+      ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: ground,
         indicatorColor: water,
         selectedIconTheme: IconThemeData(color: ink),
         unselectedIconTheme: IconThemeData(color: ink2),
-        selectedLabelTextStyle:
-            textTheme.labelMedium?.copyWith(color: ink),
-        unselectedLabelTextStyle:
-            textTheme.labelMedium?.copyWith(color: ink2),
+        selectedLabelTextStyle: textTheme.labelMedium?.copyWith(color: ink),
+        unselectedLabelTextStyle: textTheme.labelMedium?.copyWith(color: ink2),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: signal,
         foregroundColor: onSignal,
-        elevation: 0,
-        focusElevation: 0,
-        hoverElevation: 0,
-        highlightElevation: 0,
-        shape: const StadiumBorder(),
+        elevation: 4,
+        focusElevation: 4,
+        hoverElevation: 4,
+        highlightElevation: 4,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(19),
+        ),
       ),
       dividerTheme: DividerThemeData(
         color: rule,
@@ -498,7 +644,9 @@ static TextTheme _textTheme(Brightness brightness, Color ink) {
         secondarySelectedColor: signal,
         checkmarkColor: onSignal,
         showCheckmark: false,
-        side: BorderSide(color: rule, width: stroke),
+        side: BorderSide.none,
+        elevation: 1,
+        shadowColor: ink.withValues(alpha: 0.10),
         shape: const StadiumBorder(),
         labelStyle: textTheme.bodyMedium?.copyWith(
           color: ink2,
@@ -537,7 +685,9 @@ static TextTheme _textTheme(Brightness brightness, Color ink) {
         dragHandleSize: const Size(38, 4),
         // A scrim tinted with the app's ink instead of pure black: the sheet
         // sits on the same water, it is not a hole cut in it.
-        modalBarrierColor: ink.withValues(alpha: 0.32),
+        modalBarrierColor: brightness == Brightness.dark
+            ? Colors.black.withValues(alpha: 0.55)
+            : ink.withValues(alpha: 0.32),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(AppRadius.xl),

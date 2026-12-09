@@ -58,6 +58,24 @@ class SeasonalForecast {
   ];
 
   String bestSeasonLabel() {
+    // The monthly counts are computed live for this species (and site, when
+    // scoped); the server's best_months comes from one arbitrary per-site
+    // stats row, so the headline could name a month the bars contradict
+    // ("Sep" over a March peak). Trust the counts when there are any.
+    if (monthlyCounts.isNotEmpty) {
+      var peak = 0;
+      for (final value in monthlyCounts.values) {
+        if (value > peak) peak = value;
+      }
+      final best = monthlyCounts.entries
+          .where((e) => e.value == peak)
+          .map((e) => e.key)
+          .toList()
+        ..sort();
+      if (best.isNotEmpty) {
+        return best.take(3).map((m) => monthNames[m.clamp(1, 12)]).join(', ');
+      }
+    }
     if (bestMonths.isEmpty) return 'Not enough sightings yet';
     return bestMonths.map((m) => monthNames[m.clamp(1, 12)]).join(', ');
   }

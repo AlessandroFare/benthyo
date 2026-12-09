@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -76,7 +77,7 @@ class _ProfileQrSheet extends ConsumerWidget {
                               shape: BoxShape.circle,
                               image: profile.avatarUrl != null
                                   ? DecorationImage(
-                                      image: NetworkImage(profile.avatarUrl!),
+                                      image: CachedNetworkImageProvider(profile.avatarUrl!),
                                       fit: BoxFit.cover,
                                     )
                                   : null,

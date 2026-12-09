@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'auth_messages.dart';
 import 'auth_providers.dart';
 
@@ -28,8 +28,13 @@ class _CheckEmailScreenState extends ConsumerState<CheckEmailScreen> {
       _message = null;
     });
     try {
-      await ref.read(authRepositoryProvider).resendSignupConfirmation(widget.email);
-      setState(() => _message = 'Confirmation email sent. Check your inbox and spam folder.');
+      await ref
+          .read(authRepositoryProvider)
+          .resendSignupConfirmation(widget.email);
+      setState(
+        () => _message =
+            'Confirmation email sent. Check your inbox and spam folder.',
+      );
     } catch (e) {
       setState(() => _error = friendlyAuthMessage(e));
     } finally {
@@ -39,96 +44,108 @@ class _CheckEmailScreenState extends ConsumerState<CheckEmailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return AppScaffold(
-      title: 'Confirm email',
-      showBack: false,
-      body: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(color: scheme.outline),
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 76,
+                  height: 76,
+                  decoration: BoxDecoration(
+                    color: insetOn(context),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: ruleOn(context)),
+                  ),
+                  child: Icon(
+                    Icons.mark_email_unread_outlined,
+                    size: 34,
+                    color: Theme.of(context).colorScheme.secondary,
+                  ),
                 ),
-                child: Icon(
-                  Icons.mark_email_unread_outlined,
-                  size: 30,
-                  color: scheme.onSurface,
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              'Check your email',
-              style: textTheme.headlineSmall,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'We sent a confirmation link to:',
-              style: textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              widget.email,
-              style: textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'Open the link in the email to activate your account. After '
-              'confirming, return here and sign in with the same password '
-              'you chose during registration.',
-              style: textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-                height: 1.5,
-              ),
-            ),
-            if (_message != null) ...[
-              const SizedBox(height: AppSpacing.md),
+              ).enter(context),
+              const SizedBox(height: 20),
               Text(
-                _message!,
-                style: textTheme.bodySmall?.copyWith(color: scheme.primary),
+                'Check your email',
+                style: TextStyle(
+                  fontFamily: 'Barlow Condensed',
+                  fontSize: 30,
+                  fontWeight: FontWeight.w700,
+                  height: 1.05,
+                  color: inkOn(context),
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'We sent a confirmation link to:',
+                style: TextStyle(
+                  fontFamily: 'Barlow',
+                  fontSize: 14,
+                  color: ink2On(context),
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                widget.email,
+                style: TextStyle(
+                  fontFamily: 'Barlow',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: inkOn(context),
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              AppCard(
+                color: insetOn(context),
+                child: Text(
+                  'Open the link in the email to activate your account. After '
+                  'confirming, return here and sign in with the same password '
+                  'you chose during registration.',
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 13.5,
+                    height: 1.5,
+                    color: ink2On(context),
+                  ),
+                ),
+              ),
+              if (_message != null) ...[
+                const SizedBox(height: 14),
+                Kicker(_message!, color: okOn(context)),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 14),
+                Kicker(_error!, color: errOn(context)),
+              ],
+              const Spacer(),
+              AppCta(
+                enabled: !_sending,
+                onTap: _resend,
+                label: _sending ? null : 'Resend confirmation email',
+                child: _sending
+                    ? const SizedBox(
+                        height: 24,
+                        width: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.onSignal,
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(height: 10),
+              AppGhostButton(
+                label: 'Back to sign in',
+                onTap: () => context.go('/login'),
               ),
             ],
-            if (_error != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                _error!,
-                style: textTheme.bodySmall?.copyWith(color: scheme.error),
-              ),
-            ],
-            const Spacer(),
-            FilledButton(
-              onPressed: _sending ? null : _resend,
-              child: _sending
-                  ? const SizedBox(
-                      height: 24,
-                      width: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Resend confirmation email'),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            OutlinedButton(
-              onPressed: () => context.go('/login'),
-              child: const Text('Back to sign in'),
-            ),
-          ],
+          ),
         ),
       ),
     );

@@ -2,7 +2,8 @@
 # and optionally refreshes keys from `supabase status`.
 param(
   [string]$EnvFile = (Join-Path (Join-Path $PSScriptRoot "..") ".env"),
-  [switch]$FromSupabaseStatus
+  [switch]$FromSupabaseStatus,
+  [switch]$LocalApi
 )
 
 $mobileDir = Join-Path (Join-Path $PSScriptRoot "..") "apps\mobile"
@@ -24,7 +25,14 @@ $url = $vars['SUPABASE_URL']
 $key = $vars['SUPABASE_ANON_KEY']
 if (-not $key) { $key = $vars['SUPABASE_PUBLISHABLE_KEY'] }
 $api = $vars['API_URL']
-if (-not $api) { $api = 'http://localhost:3000/api/v1' }
+if (-not $api) { $api = 'https://benthyo-api.onrender.com/api/v1' }
+# A localhost API in the generated file reads as a staging backend to store
+# pre-submission scanners, so it is opt-in: pass -LocalApi when testing the
+# local server, otherwise the app talks to the live API.
+if (-not $LocalApi -and $api -match '127\.0\.0\.1|localhost') {
+  Write-Warning "API_URL points at localhost; writing the live API instead. Use -LocalApi to keep it."
+  $api = 'https://benthyo-api.onrender.com/api/v1'
+}
 $web = $vars['WEB_BASE_URL']
 if (-not $web) {
   if ($url -match '127\.0\.0\.1|localhost') { $web = 'http://localhost:5173' }

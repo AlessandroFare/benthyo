@@ -1,94 +1,103 @@
-# DIRECTION — Benthyo mobile (evolution, not a redesign)
+# DIRECTION — Benthyo mobile (premium field guide)
 
-Self-authored from the codebase, 2026-12-05. The owner asked for improvement
-*inside* the current style, so this is not a replacement direction and no
-three-direction exploration was run. The current look is the contract.
+Adopted 2026-12-07 from the owner's two mockups (`benthyo-light.html`,
+`Benthyo Premium Redesign.html`). It replaces the earlier "hydrographic chart"
+direction: the chart is still the product, but the interface around it is now a
+warm, photographic field guide rather than an instrument panel. Every screen is
+measured against the light mockup; the dark mockup fixes the night language.
 
-## Brief (from the code and the product)
+## Brief
 
-- **What it is:** a dive logbook and chart for scuba divers. Explore dive
-  sites on a nautical chart, log dives with marine life, follow species and
-  sightings, plan trips and bookings, claim a dive centre.
-- **Core action in ten seconds:** open the chart and find a dive site; or, after
+- **What it is:** a dive logbook and field guide. Find a site, log the dive,
+  keep a life list of what you saw, plan the next trip.
+- **Core action in ten seconds:** open Explore and tap a site; or, after
   surfacing, log the dive you just did.
-- **What must not change:** calm, instrument-like, offline-first. No paywall,
-  no ads, no invented gamification.
+- **What must not change:** calm, offline-first, honest data. No paywall, no
+  ads, no invented gamification. Nudi (the mascot) stays.
 
-## Current app — audit (keep / lose / unknown)
+## Contract (every screen preserves these)
 
-### Keep (contract — every plan preserves these)
+1. **Waves are the signature.** Headers open with a layered wave band (three
+   slow layers, 8–12 s), the front layer always the page ground. Waves are
+   still under reduced motion and in the sunlight theme.
+2. **Depth, not flatness.** The page has a ground (`ground`) and raised cards
+   (`card`); the header is the water above it. A rounded sheet may overlap the
+   hero by ~28 pt.
+3. **Three card weights.** Hero 28, data 20, list 16 (`AppRadius.hero/data/list`).
+   Cards carry a hairline rule and a soft shadow, never a heavy border.
+4. **Glass only where the world shows through:** over the map, over photos, and
+   on the hero controls. Never on body cards.
+5. **A number gets a chart.** Trend numbers use `Sparkline`; distributions use
+   bars; depth uses the vertical water column; climate uses twelve monthly bars.
+6. **Photos tell the truth.** Full-bleed hero photos get a two-stop scrim and a
+   licence credit where the source requires it. Missing photos fall back to
+   drawn `SpeciesThumb` bubbles, never a broken-image box.
+7. **Nudi belongs to the water.** The mascot sits on the wave crest in the
+   Profile header and beside the collection progress in Sea life. It is drawn,
+   not emoji, and respects reduced motion.
+8. **Data honesty.** Sources stay on the row; model values are labelled as
+   models; estimates carry `~`; unverified wrecks are labelled unverified.
 
-1. **The chart metaphor.** Salt ground `#F2F7F8`, ink `#08262E`, dark chart
-   ground `#041820`, deep teal `#0E7C86`, one coral signal `#FF7A55`. Soundings,
-   contour lines and ruled sections are the richness source, not decoration.
-2. **Type.** Barlow Condensed for display and numerals, Barlow for the
-   interface. Negative tracking on display sizes stays.
-3. **The dark glass bottom bar** with Benthyo's own glyphs, pinned to the dark
-   chart material in both themes.
-4. **Stamped controls:** square-ish chips/tags with letterspaced labels, hairline
-   rules, `SectionHeader` with a full-width rule.
-5. **Sound + haptics as one language** (`AppSound` moments), including the
-   reduced-motion respect already in `PressScale` and `CountUp`.
-6. **Designed emptiness:** `SpeciesThumb` bubbles and `ContourPainter` instead
-   of broken-image boxes; the spring sheet for the review sheet.
-7. **Data honesty:** sources stay on the row (`metadata.source`), unverified
-   registry wrecks are labelled unverified, estimates are flagged, never
-   presented as measurements.
+## Tokens
 
-### Lose (what the plans below remove)
+- Light: `ground #F3FAFA`, `card #FFFFFF`, `ink #0B2733`, `ink2 #4C6B76`,
+  `ink3 #6F8B92`, `rule #DCE9EC`, `deep #0B7A75`, `signal #CE421D` (white on
+  signal), `mint #BFEDE6`, `mintInk #063B3B`, `navy #07494F`, `abyss #052F3A`,
+  `sun #F2B632`.
+- Dark: `ground #051C24`, `card #0A2A33`, ink lightened to mint-white, rule
+  dimmed; the same deep teal and coral signal.
+- Sunlight: flat, maximum contrast, no blur, no animation; the same roles.
+- Gradients: `seaHeaderGradient`, `deepHeaderGradient`, `darkHeaderGradient`;
+  `oceanGradient` for the downward water column; `depthScale` for rulers.
+- Type: Barlow Condensed 40/34/28/24/22 display and numerals; Barlow 20/17/15/13
+  for the interface; 11 labels, +0.9–1.2 tracking.
+- Spacing: 4 / 8 / 12 / 16 / 24 / 32. Radii: 16 list, 20 data, 28 hero, full.
+- Motion: 200–350 ms, `easeOutCubic`; reduced motion is respected in the shared
+  widgets (`WaveHeader`, `Sparkline`, `CountUp`, `PressScale`).
 
-- Mechanical Material sheets/dialogs where a small modal should move with the
-  finger; spinner placeholders where a flat tile belongs.
-- Raw technical error text (`'$e'`) in snackbars.
-- Token drift: one-off `fontSize`, radii and colours invented per screen
-  instead of the shared scales.
-- Two icon hands on primary surfaces (custom glyphs on the bar and log form,
-  stock Material icons elsewhere).
+## Navigation
 
-### Unknown (decisions for the owner, listed — not decided here)
+Floating, theme-aware: white surface with a teal edge in light, deep teal in
+dark, a pill behind the active item. On iPhone Duo the bar becomes a side rail.
+Settings live in the Profile header, not in the bar.
 
-- Whether a "Reefs" layer should follow the Wrecks layer, or reefs should be
-  promoted to dive sites individually. (The registry now distinguishes kinds,
-  so either is cheap to add later.)
-- Whether destructive deletes (dive, photo, booking) should gain swipe actions
-  at all. The plan below teaches the existing long-press instead of adding
-  swipes.
-- Whether the ink ripple stays. **Decided 2026-12-04: it stays.** The plan
-  `plans-implemented-2026-12-04/strip-material-tap-effects.md` is closed as
-  kept-on-purpose and must not be executed.
+## Keep
 
-## Category default refused
+- The chart: one catalogue download, on-device clustering, free pan.
+- `PressScale`, the spring review sheet, count-up totals.
+- Sound + haptics as one language (`AppSound`), including its reduced-motion
+  respect.
+- `SectionHeader` for long reference pages; premium pages compose cards instead.
 
-Dive apps default to a blue-gradient hero, a card grid of stock underwater
-photos, and a generic "Good morning, diver" home. Benthyo refuses all three:
-the home is a working nautical chart, the ground is salt/paper with ink rules,
-and richness comes from soundings and the chart itself, not stock photography.
+## Lose
 
-## Tokens (current, to be enforced — not changed)
+- The dark "instrument panel" cards on public pages (site detail, preview).
+- One-off radii, fonts and colours per screen; use the three card weights.
+- Blur on body cards; glass is for the map, photos and hero controls only.
+- Emoji or stock glyphs standing in for Nudi or a species photo.
 
-- Colour roles: `ground #F2F7F8`, `raised #FFFFFF`, `ink #08262E`,
-  `ink2 #42646A`, `ink3 #6A8B90`, `rule #D5E4E6`, `signal #FF7A55`,
-  `deep #0E7C86`, `water #E4EFF1`; dark chart `#041820/#07242F/#0A2E3A` with
-  ink `#EAF6F7` and data teal `#67E0D2`. One accent (signal), one data hue
-  (teal), semantic error only.
-- Type: Barlow Condensed 38/30 (600, −1.2/−0.8 tracking), Barlow 20 (700),
-  17 (600), 15/13 body, 11 labels (500/600, +0.2/+0.9 tracking).
-- Spacing: 4 / 8 / 16 / 24 / 32 / 48. Radius: 10 / 14 / 18 / 26 / full.
-- Motion: fast 150 ms, base 250 ms, slow 400 ms; press sinks fast and springs
-  back slower. Reduced motion is respected in the shared widgets.
+## References
 
-## Signature interactions already in the app (keep, extend consistently)
+- Light mockup, 13 screens: `benthyo-light.html` at the repo root.
+- Dark/light premium views: `Benthyo Premium Redesign.html` at the repo root.
+- Direction of record for code: `lib/core/theme/app_theme.dart`.
 
-- The chart: one catalogue download, on-device clustering, pan is free.
-- `PressScale`: sinks on press, springs back slower.
-- The spring review sheet: follows the finger, fling velocity carries over.
-- Count-up profile totals with tabular figures.
-- The sound+haptic pair on taps, submits and errors.
+## Audit 2026-12-09 (app-designer pass)
 
-## Feel tone (for the `feel` plans)
+Screenshot audit of the shipped app (guest + logged-in demo) with a
+fresh-eyes critic over three rounds; full log in CRITIQUE.md next to this
+file. Scores final: Concept/Richness/Signature/Fidelity 4, rest 3.
 
-**Crisp, with a soft edge.** It is a logbook instrument divers use with wet
-hands between dives: feedback must be instant and legible, never playful
-bouncy. Tone lives where it already lives: `AppDurations`/`AppCurves` in
-`lib/core/theme/app_theme.dart`. Changing the feel later is a token change,
-not a sweep.
+Kept and defended: hydrographic chart as home surface, teal = data /
+coral = action, mono telemetry, Nudi mascot, the Sounding save moment.
+Category default refused again: stock-photo dive apps.
+
+Fixed from pixels this pass: welcome logo lockup unified
+(`BenthyoLockup`, hero flight welcome->login), avatar initials fallback
+on broken photo URLs, stretched hero pills, PageHeader subtitle collision,
+best-season label derived from monthly counts, junk-prefix site names,
+"0 cm" -> em dash, floating toasts docked above CTAs, sounding contour
+rings + mono numeral + bigger bubbles, press feedback + staggered list
+entrances + drill-down/modal route motion on web, medical form requiring
+every answer, confirm dialogs on destructive actions.
+

@@ -17,11 +17,13 @@ import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_dialog.dart';
+import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/choice_cards.dart';
 import '../../core/widgets/sounding.dart';
 import '../../core/widgets/spring_sheet.dart';
 import '../../core/widgets/sound_toggles.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../../core/widgets/wheel_picker_sheet.dart';
 import '../auth/auth_providers.dart';
 import '../dive_sites/dive_sites_providers.dart';
@@ -426,13 +428,15 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
       setState(() {
         _skills
           ..clear()
-          ..addAll(saved.map(
-            (s) => DiveLogSkillInput(
-              skillId: s.skillId,
-              name: s.skillName,
-              completed: s.completed,
+          ..addAll(
+            saved.map(
+              (s) => DiveLogSkillInput(
+                skillId: s.skillId,
+                name: s.skillName,
+                completed: s.completed,
+              ),
             ),
-          ),);
+          );
       });
     } catch (_) {
       // Offline: the checklist will fill in when the providers refresh.
@@ -466,9 +470,11 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
       _courseName = courses.firstWhere((c) => c.id == picked).name;
       _skills
         ..clear()
-        ..addAll(catalogue.map(
-          (s) => DiveLogSkillInput(skillId: s.id, name: s.name),
-        ),);
+        ..addAll(
+          catalogue.map(
+            (s) => DiveLogSkillInput(skillId: s.id, name: s.name),
+          ),
+        );
     });
   }
 
@@ -696,7 +702,8 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
                       lat.abs() > 90 ||
                       lng.abs() > 180) {
                     setDialogState(
-                      () => error = 'Enter a latitude -90..90 and longitude -180..180.',
+                      () => error =
+                          'Enter a latitude -90..90 and longitude -180..180.',
                     );
                     return;
                   }
@@ -842,8 +849,10 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
               '${units.isMetric ? 'm' : 'ft'}',
     );
     if (picked == null) return;
-    setState(() => _swellM =
-        picked == 0 ? null : (units.isMetric ? picked : picked / 3.28084),);
+    setState(
+      () => _swellM =
+          picked == 0 ? null : (units.isMetric ? picked : picked / 3.28084),
+    );
   }
 
   Future<void> _pickTime({required bool entry}) async {
@@ -893,7 +902,8 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Location permission is needed to record the point.'),
+              content:
+                  Text('Location permission is needed to record the point.'),
             ),
           );
         }
@@ -1044,10 +1054,12 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
       AppSound.play(SoundMoment.error);
       // Keep the raw exception out of the diver's face; the entry is not lost.
       debugPrint('dive log submit failed: $e');
-      setState(() => _errors = {
-            'general': "Couldn't save this dive. Your entries are still here — "
-                'check your connection and try again.',
-          },);
+      setState(
+        () => _errors = {
+          'general': "Couldn't save this dive. Your entries are still here — "
+              'check your connection and try again.',
+        },
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1163,761 +1175,794 @@ class _DiveLogCreateScreenState extends ConsumerState<DiveLogCreateScreen> {
       canPop: !_hasUnsavedInput,
       onPopInvokedWithResult: _onPopInvoked,
       child: AppScaffold(
-      title: widget.isEditing ? 'Edit Dive' : 'Add Dive',
-      body: _logKind == LogKind.training && !_trainingIntroSeen
-          ? SingleChildScrollView(
-              child: TrainingIntroStep(
-                onNext: () => setState(() => _trainingIntroSeen = true),
-              ),
-            )
-          : Column(
-        children: [
-          _StepBar(
-            step: _step,
-            titles: _stepTitles,
-            onTap: (i) => setState(() => _step = i),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        title: widget.isEditing ? 'Edit Dive' : 'Add Dive',
+        body: _logKind == LogKind.training && !_trainingIntroSeen
+            ? SingleChildScrollView(
+                child: TrainingIntroStep(
+                  onNext: () => setState(() => _trainingIntroSeen = true),
+                ),
+              )
+            : Column(
                 children: [
-                  if (isGuest) const _GuestNotice(),
-                  if (_step == 0)
-                    _KindStep(
-                      kind: _logKind,
-                      onPick: (kind) => setState(() {
-                        _logKind = kind;
-                        if (kind == LogKind.recreational) {
-                          // Course and checklist belong to a training dive.
-                          _courseId = null;
-                          _courseName = null;
-                          _skills.clear();
-                        }
-                        _step = 1;
-                      }),
-                    ),
-                  if (_step == 1) ...[
-                    const SectionHeader(title: 'Basics'),
-                    _FormRow(
-                      label: 'Date',
-                      value:
-                          '${_diveDate.year}-${_diveDate.month.toString().padLeft(2, '0')}-${_diveDate.day.toString().padLeft(2, '0')}',
-                      onTap: _pickDate,
-                    ),
-                    _FormRow(
-                      label: 'Site',
-                      value: _siteName ?? 'Optional',
-                      onTap: () => _pickSite(),
-                    ),
-                    // The dive centre is who took the diver out, which is not
-                    // the same as the site. PADI's form has it; the column was
-                    // here but the form never offered it.
-                    _FormRow(
-                      label: 'Dive center',
-                      value: _operatorName ?? 'Optional',
-                      onTap: _pickOperator,
-                    ),
-                    _FormRow(
-                      label: 'Log type',
-                      value: _logKind.label,
-                      onTap: () async {
-                        final picked = await showOptionSheet<LogKind>(
-                          context: context,
-                          title: 'Log type',
-                          options: LogKind.values,
-                          selected: _logKind,
-                          labelBuilder: (k) => k.label,
-                        );
-                        if (picked == null || picked == _logKind) return;
-                        setState(() {
-                          _logKind = picked;
-                          if (picked == LogKind.recreational) {
-                            // Course and checklist belong to a training dive.
-                            _courseId = null;
-                            _courseName = null;
-                            _skills.clear();
-                          }
-                        });
-                      },
-                    ),
-                    if (_logKind == LogKind.training)
-                      _FormRow(
-                        label: 'Course',
-                        value: _courseName ?? 'Select a course',
-                        onTap: _pickCourse,
-                      ),
-                  ],
-                  if (_step == 2) ...[
-                    const SectionHeader(title: 'The dive'),
-                    _cards<DiveType>(
-                      title: 'Type of dive',
-                      values: DiveType.values,
-                      icons: _diveTypeIcons,
-                      selected: _diveType,
-                      labelBuilder: (t) => t.label,
-                      onChanged: (picked) {
-                        if (picked == null || picked == _diveType) return;
-                        setState(() {
-                          _diveType = picked;
-                          if (picked != DiveType.scuba) {
-                            // Gas data does not apply: drop it rather than
-                            // hide values that would sync later.
-                            _gasMix = GasMix.air;
-                            _tankSizeL = null;
-                            _tankStartBar = null;
-                            _tankEndBar = null;
-                            _o2Pct = null;
-                            _n2Pct = null;
-                            _hePct = null;
-                          }
-                        });
-                      },
-                    ),
-                    _cards<WaterEntry>(
-                      title: 'Water entry',
-                      noneLabel: 'Not recorded',
-                      values: WaterEntry.values,
-                      icons: _entryIcons,
-                      selected: _waterEntry,
-                      labelBuilder: (v) => v.label,
-                      onChanged: (v) => setState(() => _waterEntry = v),
-                    ),
-                    _FormRow(
-                      label: 'Max depth',
-                      value: units.depth(_maxDepthM),
-                      onTap: () => _pickDepth(
-                        title: 'Max depth',
-                        values: units.isMetric
-                            ? _metricDepthValues
-                            : _imperialDepthValues,
-                        current: _maxDepthM,
-                        onChanged: (v) => setState(() => _maxDepthM = v),
-                      ),
-                    ),
-                    _FormRow(
-                      label: 'Duration',
-                      value: '$_durationMin min',
-                      onTap: () async {
-                        final options = <int>{
-                          ..._durationValues,
-                          _durationMin,
-                        }.toList()
-                          ..sort();
-                        final picked = await showWheelPickerSheet<int>(
-                          context: context,
-                          title: 'Duration',
-                          unit: 'Minutes',
-                          values: options,
-                          initialValue: _durationMin,
-                          labelBuilder: (v) => '$v',
-                        );
-                        if (picked != null) {
-                          setState(() => _durationMin = picked);
-                        }
-                      },
-                    ),
-                  ],
-                  if (_step == 3) ...[
-                    const SectionHeader(title: 'Conditions'),
-                    _cards<WaterType>(
-                      title: 'Water type',
-                      noneLabel: 'Not recorded',
-                      values: WaterType.values,
-                      icons: _waterTypeIcons,
-                      selected: _waterType,
-                      labelBuilder: (v) => v.label,
-                      onChanged: (v) => setState(() => _waterType = v),
-                    ),
-                    _cards<BodyOfWater>(
-                      title: 'Body of water',
-                      noneLabel: 'Not recorded',
-                      values: BodyOfWater.values,
-                      icons: _bodyIcons,
-                      selected: _bodyOfWater,
-                      labelBuilder: (v) => v.label,
-                      onChanged: (v) => setState(() => _bodyOfWater = v),
-                    ),
-                    _valueCards([
-                      ValueCardOption(
-                        label: 'Visibility',
-                        value: units.depth(_visibilityM),
-                        glyph: BenthyoGlyph.eye,
-                        onTap: () => _pickDepth(
-                          title: 'Visibility',
-                          values: units.isMetric
-                              ? _metricVisibilityValues
-                              : _imperialVisibilityValues,
-                          current: _visibilityM,
-                          onChanged: (v) => setState(() => _visibilityM = v),
-                        ),
-                      ),
-                      ValueCardOption(
-                        label: 'Waves',
-                        value: _swellM == null
-                            ? '—'
-                            : units.waveHeight(_swellM!),
-                        glyph: BenthyoGlyph.swell,
-                        onTap: _pickSwell,
-                      ),
-                    ]),
-                    if (_diveType == DiveType.scuba)
-                      _cards<GasMix>(
-                        title: 'Gas mixture',
-                        values: GasMix.values,
-                        icons: _gasIcons,
-                        selected: _gasMix,
-                        labelBuilder: (g) => g.label,
-                        onChanged: (g) =>
-                            setState(() => _gasMix = g ?? GasMix.air),
-                      ),
-                    // The mixture percentages only make sense away from plain
-                    // air: nitrox is an O2 fraction, trimix adds helium.
-                    if (_diveType == DiveType.scuba &&
-                        _gasMix != GasMix.air) ...[
-                      _FormRow(
-                        label: 'Oxygen',
-                        value: _o2Pct == null
-                            ? 'Not recorded'
-                            : '${_formatPercent(_o2Pct!)}%',
-                        onTap: () => _pickGasPercent(
-                          title: 'Oxygen',
-                          currentMetric: _o2Pct,
-                          onChanged: (v) => setState(() => _o2Pct = v),
-                        ),
-                      ),
-                      _FormRow(
-                        label: 'Nitrogen',
-                        value: _n2Pct == null
-                            ? 'Not recorded'
-                            : '${_formatPercent(_n2Pct!)}%',
-                        onTap: () => _pickGasPercent(
-                          title: 'Nitrogen',
-                          currentMetric: _n2Pct,
-                          onChanged: (v) => setState(() => _n2Pct = v),
-                        ),
-                      ),
-                      _FormRow(
-                        label: 'Helium',
-                        value: _hePct == null
-                            ? 'Not recorded'
-                            : '${_formatPercent(_hePct!)}%',
-                        onTap: () => _pickGasPercent(
-                          title: 'Helium',
-                          currentMetric: _hePct,
-                          onChanged: (v) => setState(() => _hePct = v),
-                        ),
-                      ),
-                    ],
-                    _cards<CurrentStrength>(
-                      title: 'Current',
-                      noneLabel: 'Not recorded',
-                      values: CurrentStrength.values,
-                      icons: _currentIcons,
-                      selected: _current,
-                      labelBuilder: (v) => v.label,
-                      onChanged: (v) => setState(() => _current = v),
-                    ),
-                    _cards<SurgeStrength>(
-                      title: 'Surge',
-                      noneLabel: 'Not recorded',
-                      values: SurgeStrength.values,
-                      icons: _surgeIcons,
-                      selected: _surge,
-                      labelBuilder: (v) => v.label,
-                      onChanged: (v) => setState(() => _surge = v),
-                    ),
-                    _cards<SkyCondition>(
-                      title: 'Weather',
-                      noneLabel: 'Not recorded',
-                      values: SkyCondition.values,
-                      icons: _skyIcons,
-                      selected: _sky,
-                      labelBuilder: (v) => v.label,
-                      onChanged: (v) => setState(() => _sky = v),
-                    ),
-                    _valueCards([
-                      ValueCardOption(
-                        label: 'Air temp',
-                        value: _airTempC == null
-                            ? '—'
-                            : units.temperature(_airTempC!),
-                        glyph: BenthyoGlyph.tempAir,
-                        onTap: () => _pickOptional(
-                          title: 'Air temperature',
-                          unit: units.isMetric ? 'Celsius' : 'Fahrenheit',
-                          values: units.isMetric
-                              ? _metricAirTemps
-                              : _imperialAirTemps,
-                          currentMetric: _airTempC,
-                          toDisplay: units.displayTemperature,
-                          fromDisplay: units.temperatureFromDisplay,
-                          onChanged: (v) => setState(() => _airTempC = v),
-                        ),
-                      ),
-                    ]),
-                    _cards<WindStrength>(
-                      title: 'Wind',
-                      noneLabel: 'Not recorded',
-                      values: WindStrength.values,
-                      icons: _windIcons,
-                      selected: _wind,
-                      labelBuilder: (v) => v.label,
-                      onChanged: (v) => setState(() => _wind = v),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.md,
-                        AppSpacing.sm,
-                        AppSpacing.md,
-                        AppSpacing.sm,
-                      ),
+                  _StepBar(
+                    step: _step,
+                    titles: _stepTitles,
+                    onTap: (i) => setState(() => _step = i),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          TextField(
-                            controller: _buddyController,
-                            decoration: const InputDecoration(
-                              labelText: 'Buddy (optional)',
-                            ),
-                          ),
-                          // Regular buddies, one tap each — most dives are with
-                          // the same few people.
-                          _BuddyChips(
-                            onPick: (name) => _buddyController.text = name,
-                          ),
-                          // A name typed once can become part of the shortlist,
-                          // so the next log offers it as a chip.
-                          Consumer(
-                            builder: (context, ref, _) =>
-                                ValueListenableBuilder<TextEditingValue>(
-                              valueListenable: _buddyController,
-                              builder: (context, value, __) {
-                                final name = value.text.trim();
-                                final saved =
-                                    ref.watch(savedBuddiesProvider).valueOrNull ??
-                                        const [];
-                                if (name.isEmpty || saved.contains(name)) {
-                                  return const SizedBox.shrink();
+                          if (isGuest) const _GuestNotice(),
+                          if (_step == 0)
+                            _KindStep(
+                              kind: _logKind,
+                              onPick: (kind) => setState(() {
+                                _logKind = kind;
+                                if (kind == LogKind.recreational) {
+                                  // Course and checklist belong to a training dive.
+                                  _courseId = null;
+                                  _courseName = null;
+                                  _skills.clear();
                                 }
-                                return Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: TextButton.icon(
-                                    icon: const Icon(Icons.star_border, size: 16),
-                                    label: Text('Always dive with $name'),
-                                    onPressed: () async {
-                                      await saveBuddyName(name);
-                                      ref.invalidate(savedBuddiesProvider);
-                                      ref.invalidate(regularBuddiesProvider);
-                                    },
-                                  ),
+                                _step = 1;
+                              }),
+                            ),
+                          if (_step == 1) ...[
+                            const SectionHeader(title: 'Basics'),
+                            _FormRow(
+                              label: 'Date',
+                              value:
+                                  '${_diveDate.year}-${_diveDate.month.toString().padLeft(2, '0')}-${_diveDate.day.toString().padLeft(2, '0')}',
+                              onTap: _pickDate,
+                            ),
+                            _FormRow(
+                              label: 'Site',
+                              value: _siteName ?? 'Optional',
+                              onTap: () => _pickSite(),
+                            ),
+                            // The dive centre is who took the diver out, which is not
+                            // the same as the site. PADI's form has it; the column was
+                            // here but the form never offered it.
+                            _FormRow(
+                              label: 'Dive center',
+                              value: _operatorName ?? 'Optional',
+                              onTap: _pickOperator,
+                            ),
+                            _FormRow(
+                              label: 'Log type',
+                              value: _logKind.label,
+                              onTap: () async {
+                                final picked = await showOptionSheet<LogKind>(
+                                  context: context,
+                                  title: 'Log type',
+                                  options: LogKind.values,
+                                  selected: _logKind,
+                                  labelBuilder: (k) => k.label,
                                 );
+                                if (picked == null || picked == _logKind)
+                                  return;
+                                setState(() {
+                                  _logKind = picked;
+                                  if (picked == LogKind.recreational) {
+                                    // Course and checklist belong to a training dive.
+                                    _courseId = null;
+                                    _courseName = null;
+                                    _skills.clear();
+                                  }
+                                });
                               },
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (_step == 4) ...[
-                    const SectionHeader(title: 'More detail'),
-                    _FormRow(
-                      label: 'Dive number',
-                      value: _diveNumber?.toString() ??
-                          (paper.priorDives > 0 && !widget.isEditing
-                              ? 'Next: $nextDiveNumber'
-                              : 'Optional'),
-                      onTap: () async {
-                        // Include an imported number above the preset range so
-                        // confirming does not reset it.
-                        final base = _diveNumber ?? nextDiveNumber;
-                        final top = base > 300 ? base : 300;
-                        final picked = await showWheelPickerSheet<int>(
-                          context: context,
-                          title: 'Dive number',
-                          values: List.generate(top, (i) => i + 1),
-                          initialValue: base,
-                          labelBuilder: (v) => '$v',
-                        );
-                        if (picked != null)
-                          setState(() => _diveNumber = picked);
-                      },
-                    ),
-                    _FormRow(
-                      label: 'Average depth',
-                      value: _avgDepthM == null
-                          ? 'Optional'
-                          : units.depth(_avgDepthM!),
-                      onTap: () => _pickOptional(
-                        title: 'Average depth',
-                        unit: units.isMetric ? 'Meters' : 'Feet',
-                        values: units.isMetric
-                            ? _metricDepthValues
-                            : _imperialDepthValues,
-                        currentMetric: _avgDepthM,
-                        toDisplay: units.displayDepth,
-                        fromDisplay: units.depthFromDisplay,
-                        onChanged: (v) => setState(() => _avgDepthM = v),
-                      ),
-                    ),
-                    _FormRow(
-                      label: 'Entry time',
-                      value: _formatTime(_entryTime),
-                      onTap: () => _pickTime(entry: true),
-                    ),
-                    _FormRow(
-                      label: 'Exit time',
-                      value: _formatTime(_exitTime),
-                      onTap: () => _pickTime(entry: false),
-                    ),
-                    _FormRow(
-                      label: 'Entry GPS',
-                      value: _gpsLabel(_entryLat, _entryLng),
-                      onTap: () => _pickGps(entry: true),
-                    ),
-                    _FormRow(
-                      label: 'Exit GPS',
-                      value: _gpsLabel(_exitLat, _exitLng),
-                      onTap: () => _pickGps(entry: false),
-                    ),
-                    if (_diveType == DiveType.scuba) ...[
-                      _FormRow(
-                        label: 'Tank size',
-                        value: _tankSizeL == null
-                            ? 'Optional'
-                            : units.volume(_tankSizeL!),
-                        onTap: () async {
-                          final presets = units.isMetric
-                              ? _metricTankValues
-                              : _imperialTankValues;
-                          final current = _tankSizeL == null
-                              ? null
-                              : units.displayTank(_tankSizeL!);
-                          final options = <double>{
-                            ...presets,
-                            if (current != null) current,
-                          }.toList()
-                            ..sort();
-                          final picked = await showWheelPickerSheet<double>(
-                            context: context,
-                            title: 'Tank size',
-                            unit: units.isMetric ? 'Litres' : 'Cu ft',
-                            values: [0.0, ...options],
-                            initialValue: current ?? 0.0,
-                            labelBuilder: (v) => v == 0
-                                ? '—'
-                                : '${v.toStringAsFixed(v == v.roundToDouble() ? 0 : 1)} '
-                                    '${units.isMetric ? 'L' : 'cu ft'}',
-                          );
-                          if (picked != null) {
-                            setState(
-                              () => _tankSizeL = picked == 0
-                                  ? null
-                                  : units.tankFromDisplay(picked),
-                            );
-                          }
-                        },
-                      ),
-                      _cards<CylinderMaterial>(
-                        title: 'Cylinder',
-                        noneLabel: 'Not recorded',
-                        values: CylinderMaterial.values,
-                        icons: _cylinderIcons,
-                        selected: _cylinderMaterial,
-                        labelBuilder: (v) => v.label,
-                        onChanged: (v) =>
-                            setState(() => _cylinderMaterial = v),
-                      ),
-                      _valueCards([
-                        ValueCardOption(
-                          label: 'Start pressure',
-                          value: _tankStartBar == null
-                              ? '—'
-                              : units.pressure(_tankStartBar!),
-                          glyph: BenthyoGlyph.gaugeStart,
-                          onTap: () => _pickOptional(
-                            title: 'Start pressure',
-                            unit: units.isMetric ? 'Bar' : 'PSI',
-                            values: units.isMetric
-                                ? _metricTankPressures
-                                : _imperialTankPressures,
-                            currentMetric: _tankStartBar,
-                            toDisplay: units.displayPressure,
-                            fromDisplay: units.pressureFromDisplay,
-                            onChanged: (v) =>
-                                setState(() => _tankStartBar = v),
-                          ),
-                        ),
-                        ValueCardOption(
-                          label: 'End pressure',
-                          value: _tankEndBar == null
-                              ? '—'
-                              : units.pressure(_tankEndBar!),
-                          glyph: BenthyoGlyph.gaugeEnd,
-                          onTap: () => _pickOptional(
-                            title: 'End pressure',
-                            unit: units.isMetric ? 'Bar' : 'PSI',
-                            values: units.isMetric
-                                ? _metricTankPressures
-                                : _imperialTankPressures,
-                            currentMetric: _tankEndBar,
-                            toDisplay: units.displayPressure,
-                            fromDisplay: units.pressureFromDisplay,
-                            onChanged: (v) => setState(() => _tankEndBar = v),
-                          ),
-                        ),
-                      ], columns: 2,),
-                    ],
-                    _valueCards([
-                      ValueCardOption(
-                        label: 'Surface temp',
-                        value: _waterTempSurfaceC == null
-                            ? '—'
-                            : units.temperature(_waterTempSurfaceC!),
-                        glyph: BenthyoGlyph.tempSurface,
-                        onTap: () => _pickOptional(
-                          title: 'Surface temperature',
-                          unit: units.isMetric ? 'Celsius' : 'Fahrenheit',
-                          values: units.isMetric
-                              ? _metricWaterTemps
-                              : _imperialWaterTemps,
-                          currentMetric: _waterTempSurfaceC,
-                          toDisplay: units.displayTemperature,
-                          fromDisplay: units.temperatureFromDisplay,
-                          onChanged: (v) =>
-                              setState(() => _waterTempSurfaceC = v),
-                        ),
-                      ),
-                      ValueCardOption(
-                        label: 'Bottom temp',
-                        value: _waterTempBottomC == null
-                            ? '—'
-                            : units.temperature(_waterTempBottomC!),
-                        glyph: BenthyoGlyph.tempBottom,
-                        onTap: () => _pickOptional(
-                          title: 'Bottom temperature',
-                          unit: units.isMetric ? 'Celsius' : 'Fahrenheit',
-                          values: units.isMetric
-                              ? _metricWaterTemps
-                              : _imperialWaterTemps,
-                          currentMetric: _waterTempBottomC,
-                          toDisplay: units.displayTemperature,
-                          fromDisplay: units.temperatureFromDisplay,
-                          onChanged: (v) =>
-                              setState(() => _waterTempBottomC = v),
-                        ),
-                      ),
-                    ], columns: 2,),
-                    const SectionHeader(title: 'Exposure & gear'),
-                    _cards<SuitType>(
-                      title: 'Suit',
-                      noneLabel: 'Not recorded',
-                      values: SuitType.values,
-                      icons: _suitIcons,
-                      selected: _suit,
-                      labelBuilder: (v) => v.label,
-                      onChanged: (v) => setState(() => _suit = v),
-                    ),
-                    _valueCards([
-                      ValueCardOption(
-                        label: 'Weight',
-                        value: _weightKg == null
-                            ? '—'
-                            : units.weight(_weightKg!),
-                        glyph: BenthyoGlyph.weight,
-                        onTap: () => _pickOptional(
-                          title: 'Lead carried',
-                          unit: units.isMetric ? 'Kilograms' : 'Pounds',
-                          values: units.isMetric
-                              ? _metricWeightValues
-                              : _imperialWeightValues,
-                          currentMetric: _weightKg,
-                          toDisplay: units.displayWeight,
-                          fromDisplay: units.weightFromDisplay,
-                          onChanged: (v) => setState(() => _weightKg = v),
-                        ),
-                      ),
-                    ], columns: 2,),
-                    _cards<WeightFeel>(
-                      title: 'Weight feel',
-                      noneLabel: 'Not recorded',
-                      values: WeightFeel.values,
-                      icons: _weightFeelIcons,
-                      selected: _weightFeel,
-                      labelBuilder: (v) => v.label,
-                      onChanged: (v) => setState(() => _weightFeel = v),
-                    ),
-                    if (!isGuest)
-                      _GearPicker(
-                        selected: _gearItemIds,
-                        onToggle: (id) => setState(() {
-                          if (!_gearItemIds.remove(id)) _gearItemIds.add(id);
-                        }),
-                      ),
-                    if (_logKind == LogKind.training) ...[
-                      const SectionHeader(title: 'Training skills'),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.md,
-                          0,
-                          AppSpacing.md,
-                          AppSpacing.sm,
-                        ),
-                        child: Text(
-                          _courseName == null
-                              ? 'Pick a course to load its checklist, or add '
-                                  'your own skills below.'
-                              : 'Tick what this dive covered. Your instructor '
-                                  'sees this list when they verify the dive.',
-                          style: textTheme.bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                      ),
-                      for (var i = 0; i < _skills.length; i++)
-                        _SkillCheckbox(
-                          name: _skills[i].name,
-                          completed: _skills[i].completed,
-                          onChanged: (_) => _toggleSkill(i),
-                        ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: _addCustomSkill,
-                          icon: const Icon(Icons.add, size: 18),
-                          label: const Text('Add a skill'),
-                        ),
-                      ),
-                    ],
-                  ],
-                  if (_step == 5) ...[
-                    const SectionHeader(title: 'Your take'),
-                    _cards<int>(
-                      title: 'Feeling',
-                      help: 'How the dive felt in the water.',
-                      values: const [1, 2, 3, 4, 5, 6],
-                      icons: _feelIcons,
-                      selected: _feelLevel,
-                      labelBuilder: (v) => _feelLabels[v - 1],
-                      onChanged: (v) =>
-                          setState(() => _feelLevel = v ?? _feelLevel),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.md,
-                        AppSpacing.xs,
-                        AppSpacing.md,
-                        AppSpacing.sm,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'RATING',
-                            style: textTheme.labelMedium?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                              letterSpacing: 1.2,
+                            if (_logKind == LogKind.training)
+                              _FormRow(
+                                label: 'Course',
+                                value: _courseName ?? 'Select a course',
+                                onTap: _pickCourse,
+                              ),
+                          ],
+                          if (_step == 2) ...[
+                            const SectionHeader(title: 'The dive'),
+                            _cards<DiveType>(
+                              title: 'Type of dive',
+                              values: DiveType.values,
+                              icons: _diveTypeIcons,
+                              selected: _diveType,
+                              labelBuilder: (t) => t.label,
+                              onChanged: (picked) {
+                                if (picked == null || picked == _diveType)
+                                  return;
+                                setState(() {
+                                  _diveType = picked;
+                                  if (picked != DiveType.scuba) {
+                                    // Gas data does not apply: drop it rather than
+                                    // hide values that would sync later.
+                                    _gasMix = GasMix.air;
+                                    _tankSizeL = null;
+                                    _tankStartBar = null;
+                                    _tankEndBar = null;
+                                    _o2Pct = null;
+                                    _n2Pct = null;
+                                    _hePct = null;
+                                  }
+                                });
+                              },
                             ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          _RatingSelector(
-                            rating: _rating,
-                            onChanged: (value) =>
-                                setState(() => _rating = value),
-                          ),
+                            _cards<WaterEntry>(
+                              title: 'Water entry',
+                              noneLabel: 'Not recorded',
+                              values: WaterEntry.values,
+                              icons: _entryIcons,
+                              selected: _waterEntry,
+                              labelBuilder: (v) => v.label,
+                              onChanged: (v) => setState(() => _waterEntry = v),
+                            ),
+                            _FormRow(
+                              label: 'Max depth',
+                              value: units.depth(_maxDepthM),
+                              onTap: () => _pickDepth(
+                                title: 'Max depth',
+                                values: units.isMetric
+                                    ? _metricDepthValues
+                                    : _imperialDepthValues,
+                                current: _maxDepthM,
+                                onChanged: (v) =>
+                                    setState(() => _maxDepthM = v),
+                              ),
+                            ),
+                            _FormRow(
+                              label: 'Duration',
+                              value: '$_durationMin min',
+                              onTap: () async {
+                                final options = <int>{
+                                  ..._durationValues,
+                                  _durationMin,
+                                }.toList()
+                                  ..sort();
+                                final picked = await showWheelPickerSheet<int>(
+                                  context: context,
+                                  title: 'Duration',
+                                  unit: 'Minutes',
+                                  values: options,
+                                  initialValue: _durationMin,
+                                  labelBuilder: (v) => '$v',
+                                );
+                                if (picked != null) {
+                                  setState(() => _durationMin = picked);
+                                }
+                              },
+                            ),
+                          ],
+                          if (_step == 3) ...[
+                            const SectionHeader(title: 'Conditions'),
+                            _cards<WaterType>(
+                              title: 'Water type',
+                              noneLabel: 'Not recorded',
+                              values: WaterType.values,
+                              icons: _waterTypeIcons,
+                              selected: _waterType,
+                              labelBuilder: (v) => v.label,
+                              onChanged: (v) => setState(() => _waterType = v),
+                            ),
+                            _cards<BodyOfWater>(
+                              title: 'Body of water',
+                              noneLabel: 'Not recorded',
+                              values: BodyOfWater.values,
+                              icons: _bodyIcons,
+                              selected: _bodyOfWater,
+                              labelBuilder: (v) => v.label,
+                              onChanged: (v) =>
+                                  setState(() => _bodyOfWater = v),
+                            ),
+                            _valueCards([
+                              ValueCardOption(
+                                label: 'Visibility',
+                                value: units.depth(_visibilityM),
+                                glyph: BenthyoGlyph.eye,
+                                onTap: () => _pickDepth(
+                                  title: 'Visibility',
+                                  values: units.isMetric
+                                      ? _metricVisibilityValues
+                                      : _imperialVisibilityValues,
+                                  current: _visibilityM,
+                                  onChanged: (v) =>
+                                      setState(() => _visibilityM = v),
+                                ),
+                              ),
+                              ValueCardOption(
+                                label: 'Waves',
+                                value: _swellM == null
+                                    ? '—'
+                                    : units.waveHeight(_swellM!),
+                                glyph: BenthyoGlyph.swell,
+                                onTap: _pickSwell,
+                              ),
+                            ]),
+                            if (_diveType == DiveType.scuba)
+                              _cards<GasMix>(
+                                title: 'Gas mixture',
+                                values: GasMix.values,
+                                icons: _gasIcons,
+                                selected: _gasMix,
+                                labelBuilder: (g) => g.label,
+                                onChanged: (g) =>
+                                    setState(() => _gasMix = g ?? GasMix.air),
+                              ),
+                            // The mixture percentages only make sense away from plain
+                            // air: nitrox is an O2 fraction, trimix adds helium.
+                            if (_diveType == DiveType.scuba &&
+                                _gasMix != GasMix.air) ...[
+                              _FormRow(
+                                label: 'Oxygen',
+                                value: _o2Pct == null
+                                    ? 'Not recorded'
+                                    : '${_formatPercent(_o2Pct!)}%',
+                                onTap: () => _pickGasPercent(
+                                  title: 'Oxygen',
+                                  currentMetric: _o2Pct,
+                                  onChanged: (v) => setState(() => _o2Pct = v),
+                                ),
+                              ),
+                              _FormRow(
+                                label: 'Nitrogen',
+                                value: _n2Pct == null
+                                    ? 'Not recorded'
+                                    : '${_formatPercent(_n2Pct!)}%',
+                                onTap: () => _pickGasPercent(
+                                  title: 'Nitrogen',
+                                  currentMetric: _n2Pct,
+                                  onChanged: (v) => setState(() => _n2Pct = v),
+                                ),
+                              ),
+                              _FormRow(
+                                label: 'Helium',
+                                value: _hePct == null
+                                    ? 'Not recorded'
+                                    : '${_formatPercent(_hePct!)}%',
+                                onTap: () => _pickGasPercent(
+                                  title: 'Helium',
+                                  currentMetric: _hePct,
+                                  onChanged: (v) => setState(() => _hePct = v),
+                                ),
+                              ),
+                            ],
+                            _cards<CurrentStrength>(
+                              title: 'Current',
+                              noneLabel: 'Not recorded',
+                              values: CurrentStrength.values,
+                              icons: _currentIcons,
+                              selected: _current,
+                              labelBuilder: (v) => v.label,
+                              onChanged: (v) => setState(() => _current = v),
+                            ),
+                            _cards<SurgeStrength>(
+                              title: 'Surge',
+                              noneLabel: 'Not recorded',
+                              values: SurgeStrength.values,
+                              icons: _surgeIcons,
+                              selected: _surge,
+                              labelBuilder: (v) => v.label,
+                              onChanged: (v) => setState(() => _surge = v),
+                            ),
+                            _cards<SkyCondition>(
+                              title: 'Weather',
+                              noneLabel: 'Not recorded',
+                              values: SkyCondition.values,
+                              icons: _skyIcons,
+                              selected: _sky,
+                              labelBuilder: (v) => v.label,
+                              onChanged: (v) => setState(() => _sky = v),
+                            ),
+                            _valueCards([
+                              ValueCardOption(
+                                label: 'Air temp',
+                                value: _airTempC == null
+                                    ? '—'
+                                    : units.temperature(_airTempC!),
+                                glyph: BenthyoGlyph.tempAir,
+                                onTap: () => _pickOptional(
+                                  title: 'Air temperature',
+                                  unit:
+                                      units.isMetric ? 'Celsius' : 'Fahrenheit',
+                                  values: units.isMetric
+                                      ? _metricAirTemps
+                                      : _imperialAirTemps,
+                                  currentMetric: _airTempC,
+                                  toDisplay: units.displayTemperature,
+                                  fromDisplay: units.temperatureFromDisplay,
+                                  onChanged: (v) =>
+                                      setState(() => _airTempC = v),
+                                ),
+                              ),
+                            ]),
+                            _cards<WindStrength>(
+                              title: 'Wind',
+                              noneLabel: 'Not recorded',
+                              values: WindStrength.values,
+                              icons: _windIcons,
+                              selected: _wind,
+                              labelBuilder: (v) => v.label,
+                              onChanged: (v) => setState(() => _wind = v),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.md,
+                                AppSpacing.sm,
+                                AppSpacing.md,
+                                AppSpacing.sm,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  TextField(
+                                    controller: _buddyController,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Buddy (optional)',
+                                    ),
+                                  ),
+                                  // Regular buddies, one tap each — most dives are with
+                                  // the same few people.
+                                  _BuddyChips(
+                                    onPick: (name) =>
+                                        _buddyController.text = name,
+                                  ),
+                                  // A name typed once can become part of the shortlist,
+                                  // so the next log offers it as a chip.
+                                  Consumer(
+                                    builder: (context, ref, _) =>
+                                        ValueListenableBuilder<
+                                            TextEditingValue>(
+                                      valueListenable: _buddyController,
+                                      builder: (context, value, __) {
+                                        final name = value.text.trim();
+                                        final saved = ref
+                                                .watch(savedBuddiesProvider)
+                                                .valueOrNull ??
+                                            const [];
+                                        if (name.isEmpty ||
+                                            saved.contains(name)) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        return Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: TextButton.icon(
+                                            icon: const Icon(Icons.star_border,
+                                                size: 16),
+                                            label:
+                                                Text('Always dive with $name'),
+                                            onPressed: () async {
+                                              await saveBuddyName(name);
+                                              ref.invalidate(
+                                                  savedBuddiesProvider);
+                                              ref.invalidate(
+                                                  regularBuddiesProvider);
+                                            },
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          if (_step == 4) ...[
+                            const SectionHeader(title: 'More detail'),
+                            _FormRow(
+                              label: 'Dive number',
+                              value: _diveNumber?.toString() ??
+                                  (paper.priorDives > 0 && !widget.isEditing
+                                      ? 'Next: $nextDiveNumber'
+                                      : 'Optional'),
+                              onTap: () async {
+                                // Include an imported number above the preset range so
+                                // confirming does not reset it.
+                                final base = _diveNumber ?? nextDiveNumber;
+                                final top = base > 300 ? base : 300;
+                                final picked = await showWheelPickerSheet<int>(
+                                  context: context,
+                                  title: 'Dive number',
+                                  values: List.generate(top, (i) => i + 1),
+                                  initialValue: base,
+                                  labelBuilder: (v) => '$v',
+                                );
+                                if (picked != null)
+                                  setState(() => _diveNumber = picked);
+                              },
+                            ),
+                            _FormRow(
+                              label: 'Average depth',
+                              value: _avgDepthM == null
+                                  ? 'Optional'
+                                  : units.depth(_avgDepthM!),
+                              onTap: () => _pickOptional(
+                                title: 'Average depth',
+                                unit: units.isMetric ? 'Meters' : 'Feet',
+                                values: units.isMetric
+                                    ? _metricDepthValues
+                                    : _imperialDepthValues,
+                                currentMetric: _avgDepthM,
+                                toDisplay: units.displayDepth,
+                                fromDisplay: units.depthFromDisplay,
+                                onChanged: (v) =>
+                                    setState(() => _avgDepthM = v),
+                              ),
+                            ),
+                            _FormRow(
+                              label: 'Entry time',
+                              value: _formatTime(_entryTime),
+                              onTap: () => _pickTime(entry: true),
+                            ),
+                            _FormRow(
+                              label: 'Exit time',
+                              value: _formatTime(_exitTime),
+                              onTap: () => _pickTime(entry: false),
+                            ),
+                            _FormRow(
+                              label: 'Entry GPS',
+                              value: _gpsLabel(_entryLat, _entryLng),
+                              onTap: () => _pickGps(entry: true),
+                            ),
+                            _FormRow(
+                              label: 'Exit GPS',
+                              value: _gpsLabel(_exitLat, _exitLng),
+                              onTap: () => _pickGps(entry: false),
+                            ),
+                            if (_diveType == DiveType.scuba) ...[
+                              _FormRow(
+                                label: 'Tank size',
+                                value: _tankSizeL == null
+                                    ? 'Optional'
+                                    : units.volume(_tankSizeL!),
+                                onTap: () async {
+                                  final presets = units.isMetric
+                                      ? _metricTankValues
+                                      : _imperialTankValues;
+                                  final current = _tankSizeL == null
+                                      ? null
+                                      : units.displayTank(_tankSizeL!);
+                                  final options = <double>{
+                                    ...presets,
+                                    if (current != null) current,
+                                  }.toList()
+                                    ..sort();
+                                  final picked =
+                                      await showWheelPickerSheet<double>(
+                                    context: context,
+                                    title: 'Tank size',
+                                    unit: units.isMetric ? 'Litres' : 'Cu ft',
+                                    values: [0.0, ...options],
+                                    initialValue: current ?? 0.0,
+                                    labelBuilder: (v) => v == 0
+                                        ? '—'
+                                        : '${v.toStringAsFixed(v == v.roundToDouble() ? 0 : 1)} '
+                                            '${units.isMetric ? 'L' : 'cu ft'}',
+                                  );
+                                  if (picked != null) {
+                                    setState(
+                                      () => _tankSizeL = picked == 0
+                                          ? null
+                                          : units.tankFromDisplay(picked),
+                                    );
+                                  }
+                                },
+                              ),
+                              _cards<CylinderMaterial>(
+                                title: 'Cylinder',
+                                noneLabel: 'Not recorded',
+                                values: CylinderMaterial.values,
+                                icons: _cylinderIcons,
+                                selected: _cylinderMaterial,
+                                labelBuilder: (v) => v.label,
+                                onChanged: (v) =>
+                                    setState(() => _cylinderMaterial = v),
+                              ),
+                              _valueCards(
+                                [
+                                  ValueCardOption(
+                                    label: 'Start pressure',
+                                    value: _tankStartBar == null
+                                        ? '—'
+                                        : units.pressure(_tankStartBar!),
+                                    glyph: BenthyoGlyph.gaugeStart,
+                                    onTap: () => _pickOptional(
+                                      title: 'Start pressure',
+                                      unit: units.isMetric ? 'Bar' : 'PSI',
+                                      values: units.isMetric
+                                          ? _metricTankPressures
+                                          : _imperialTankPressures,
+                                      currentMetric: _tankStartBar,
+                                      toDisplay: units.displayPressure,
+                                      fromDisplay: units.pressureFromDisplay,
+                                      onChanged: (v) =>
+                                          setState(() => _tankStartBar = v),
+                                    ),
+                                  ),
+                                  ValueCardOption(
+                                    label: 'End pressure',
+                                    value: _tankEndBar == null
+                                        ? '—'
+                                        : units.pressure(_tankEndBar!),
+                                    glyph: BenthyoGlyph.gaugeEnd,
+                                    onTap: () => _pickOptional(
+                                      title: 'End pressure',
+                                      unit: units.isMetric ? 'Bar' : 'PSI',
+                                      values: units.isMetric
+                                          ? _metricTankPressures
+                                          : _imperialTankPressures,
+                                      currentMetric: _tankEndBar,
+                                      toDisplay: units.displayPressure,
+                                      fromDisplay: units.pressureFromDisplay,
+                                      onChanged: (v) =>
+                                          setState(() => _tankEndBar = v),
+                                    ),
+                                  ),
+                                ],
+                                columns: 2,
+                              ),
+                            ],
+                            _valueCards(
+                              [
+                                ValueCardOption(
+                                  label: 'Surface temp',
+                                  value: _waterTempSurfaceC == null
+                                      ? '—'
+                                      : units.temperature(_waterTempSurfaceC!),
+                                  glyph: BenthyoGlyph.tempSurface,
+                                  onTap: () => _pickOptional(
+                                    title: 'Surface temperature',
+                                    unit: units.isMetric
+                                        ? 'Celsius'
+                                        : 'Fahrenheit',
+                                    values: units.isMetric
+                                        ? _metricWaterTemps
+                                        : _imperialWaterTemps,
+                                    currentMetric: _waterTempSurfaceC,
+                                    toDisplay: units.displayTemperature,
+                                    fromDisplay: units.temperatureFromDisplay,
+                                    onChanged: (v) =>
+                                        setState(() => _waterTempSurfaceC = v),
+                                  ),
+                                ),
+                                ValueCardOption(
+                                  label: 'Bottom temp',
+                                  value: _waterTempBottomC == null
+                                      ? '—'
+                                      : units.temperature(_waterTempBottomC!),
+                                  glyph: BenthyoGlyph.tempBottom,
+                                  onTap: () => _pickOptional(
+                                    title: 'Bottom temperature',
+                                    unit: units.isMetric
+                                        ? 'Celsius'
+                                        : 'Fahrenheit',
+                                    values: units.isMetric
+                                        ? _metricWaterTemps
+                                        : _imperialWaterTemps,
+                                    currentMetric: _waterTempBottomC,
+                                    toDisplay: units.displayTemperature,
+                                    fromDisplay: units.temperatureFromDisplay,
+                                    onChanged: (v) =>
+                                        setState(() => _waterTempBottomC = v),
+                                  ),
+                                ),
+                              ],
+                              columns: 2,
+                            ),
+                            const SectionHeader(title: 'Exposure & gear'),
+                            _cards<SuitType>(
+                              title: 'Suit',
+                              noneLabel: 'Not recorded',
+                              values: SuitType.values,
+                              icons: _suitIcons,
+                              selected: _suit,
+                              labelBuilder: (v) => v.label,
+                              onChanged: (v) => setState(() => _suit = v),
+                            ),
+                            _valueCards(
+                              [
+                                ValueCardOption(
+                                  label: 'Weight',
+                                  value: _weightKg == null
+                                      ? '—'
+                                      : units.weight(_weightKg!),
+                                  glyph: BenthyoGlyph.weight,
+                                  onTap: () => _pickOptional(
+                                    title: 'Lead carried',
+                                    unit:
+                                        units.isMetric ? 'Kilograms' : 'Pounds',
+                                    values: units.isMetric
+                                        ? _metricWeightValues
+                                        : _imperialWeightValues,
+                                    currentMetric: _weightKg,
+                                    toDisplay: units.displayWeight,
+                                    fromDisplay: units.weightFromDisplay,
+                                    onChanged: (v) =>
+                                        setState(() => _weightKg = v),
+                                  ),
+                                ),
+                              ],
+                              columns: 2,
+                            ),
+                            _cards<WeightFeel>(
+                              title: 'Weight feel',
+                              noneLabel: 'Not recorded',
+                              values: WeightFeel.values,
+                              icons: _weightFeelIcons,
+                              selected: _weightFeel,
+                              labelBuilder: (v) => v.label,
+                              onChanged: (v) => setState(() => _weightFeel = v),
+                            ),
+                            if (!isGuest)
+                              _GearPicker(
+                                selected: _gearItemIds,
+                                onToggle: (id) => setState(() {
+                                  if (!_gearItemIds.remove(id))
+                                    _gearItemIds.add(id);
+                                }),
+                              ),
+                            if (_logKind == LogKind.training) ...[
+                              const SectionHeader(title: 'Training skills'),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppSpacing.md,
+                                  0,
+                                  AppSpacing.md,
+                                  AppSpacing.sm,
+                                ),
+                                child: Text(
+                                  _courseName == null
+                                      ? 'Pick a course to load its checklist, or add '
+                                          'your own skills below.'
+                                      : 'Tick what this dive covered. Your instructor '
+                                          'sees this list when they verify the dive.',
+                                  style: textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant),
+                                ),
+                              ),
+                              for (var i = 0; i < _skills.length; i++)
+                                _SkillCheckbox(
+                                  name: _skills[i].name,
+                                  completed: _skills[i].completed,
+                                  onChanged: (_) => _toggleSkill(i),
+                                ),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  onPressed: _addCustomSkill,
+                                  icon: const Icon(Icons.add, size: 18),
+                                  label: const Text('Add a skill'),
+                                ),
+                              ),
+                            ],
+                          ],
+                          if (_step == 5) ...[
+                            const SectionHeader(title: 'Your take'),
+                            _cards<int>(
+                              title: 'Feeling',
+                              help: 'How the dive felt in the water.',
+                              values: const [1, 2, 3, 4, 5, 6],
+                              icons: _feelIcons,
+                              selected: _feelLevel,
+                              labelBuilder: (v) => _feelLabels[v - 1],
+                              onChanged: (v) =>
+                                  setState(() => _feelLevel = v ?? _feelLevel),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.md,
+                                AppSpacing.xs,
+                                AppSpacing.md,
+                                AppSpacing.sm,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'RATING',
+                                    style: textTheme.labelMedium?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.sm),
+                                  _RatingSelector(
+                                    rating: _rating,
+                                    onChanged: (value) =>
+                                        setState(() => _rating = value),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SectionHeader(title: 'Notes'),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md,
+                              ),
+                              child: TextField(
+                                controller: _notesController,
+                                maxLines: 4,
+                                decoration: const InputDecoration(
+                                  labelText: 'Notes (optional)',
+                                ),
+                              ),
+                            ),
+                            if (_errors['general'] != null ||
+                                _errors['dive_date'] != null) ...[
+                              const SizedBox(height: AppSpacing.md),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                ),
+                                child: Text(
+                                  _errors['general'] ?? _errors['dive_date']!,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: scheme.error,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ],
                       ),
                     ),
-                    const SectionHeader(title: 'Notes'),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                      ),
-                      child: TextField(
-                        controller: _notesController,
-                        maxLines: 4,
-                        decoration: const InputDecoration(
-                          labelText: 'Notes (optional)',
+                  ),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: scheme.surface,
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        child: Row(
+                          children: [
+                            if (_step > 0) ...[
+                              Expanded(
+                                child: AppGhostButton(
+                                  label: 'Back',
+                                  onTap: _loading
+                                      ? null
+                                      : () => setState(() => _step = _step - 1),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                            ],
+                            Expanded(
+                              flex: 2,
+                              child: AppCta(
+                                enabled: !_loading,
+                                onTap: _step < _lastStep
+                                    ? () => setState(() => _step = _step + 1)
+                                    : _submit,
+                                label: _loading
+                                    ? null
+                                    : (_step < _lastStep
+                                        ? 'Continue'
+                                        : (widget.isEditing
+                                            ? 'Save changes'
+                                            : 'Add dive log')),
+                                child: _loading
+                                    ? const SizedBox(
+                                        height: 22,
+                                        width: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          color: AppColors.onSignal,
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    if (_errors['general'] != null ||
-                        _errors['dive_date'] != null) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                        ),
-                        child: Text(
-                          _errors['general'] ?? _errors['dive_date']!,
-                          style: textTheme.bodySmall?.copyWith(
-                            color: scheme.error,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
                 ],
               ),
-            ),
-          ),
-          Container(
-            decoration: BoxDecoration(
-              color: scheme.surface,
-              border: Border(top: BorderSide(color: scheme.outline)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Row(
-                  children: [
-                    if (_step > 0) ...[
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _loading
-                              ? null
-                              : () => setState(() => _step = _step - 1),
-                          child: const Text('Back'),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                    ],
-                    Expanded(
-                      flex: 2,
-                      child: FilledButton(
-                        onPressed: _loading
-                            ? null
-                            : (_step < _lastStep
-                                ? () => setState(() => _step = _step + 1)
-                                : _submit),
-                        child: _loading
-                            ? SizedBox(
-                                height: 22,
-                                width: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: scheme.onTertiary,
-                                ),
-                              )
-                            : Text(
-                                _step < _lastStep
-                                    ? 'Continue'
-                                    : (widget.isEditing
-                                        ? 'Save changes'
-                                        : 'Add dive log'),
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
       ),
     );
   }
@@ -1940,13 +1985,18 @@ class DiveLogEditScreen extends ConsumerWidget {
       error: (error, _) => const AppScaffold(
         title: 'Edit Dive',
         body: Center(
-          child: Text("Couldn't load this dive. Check your connection and try again."),
+          child: Text(
+              "Couldn't load this dive. Check your connection and try again."),
         ),
       ),
       data: (log) => log == null
           ? const AppScaffold(
               title: 'Edit Dive',
-              body: Center(child: Text('Dive log not found')),
+              body: EmptyState(
+                icon: Icons.scuba_diving_outlined,
+                title: 'Dive log not found',
+                subtitle: 'This dive is not in your logbook.',
+              ),
             )
           : DiveLogCreateScreen(initialLog: log),
     );
@@ -2013,48 +2063,40 @@ class _FormRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.md,
-          ),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: scheme.outline)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label.toUpperCase(),
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        letterSpacing: 1.2,
-                      ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 15,
+        ),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: ruleOn(context))),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Kicker(label, color: ink2On(context)),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Flexible(
+              child: Text(
+                value,
+                style: TextStyle(
+                  fontFamily: 'Barlow',
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w500,
+                  color: inkOn(context),
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Flexible(
-                child: Text(
-                  value,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.right,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
+          ],
         ),
       ),
     );
@@ -2209,9 +2251,9 @@ class _GuestDraftSheet extends StatelessWidget {
             style: text.bodyMedium?.copyWith(height: 1.45),
           ),
           const SizedBox(height: AppSpacing.lg),
-          FilledButton(
-            onPressed: () => context.go('/register?next=/dive-logs'),
-            child: const Text('Create an account'),
+          AppCta(
+            label: 'Create an account',
+            onTap: () => context.go('/register?next=/dive-logs'),
           ),
           const SizedBox(height: AppSpacing.sm),
           TextButton(
@@ -2428,7 +2470,6 @@ class _StepBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -2442,32 +2483,40 @@ class _StepBar extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(
-                'STEP ${step + 1} OF ${titles.length}',
-                style: textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              const Spacer(),
-              Text(titles[step], style: textTheme.labelMedium),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
               for (var i = 0; i < titles.length; i++) ...[
                 Expanded(
                   child: GestureDetector(
                     onTap: () => onTap(i),
                     child: Container(
-                      height: 3,
-                      color: i <= step ? scheme.onSurface : scheme.outline,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: i <= step
+                            ? AppColors.deep
+                            : AppColors.deep.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
                     ),
                   ),
                 ),
-                if (i < titles.length - 1) const SizedBox(width: 4),
+                if (i < titles.length - 1) const SizedBox(width: 5),
               ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Text(
+                'Step ${step + 1} of ${titles.length}',
+                style: textTheme.labelSmall?.copyWith(color: ink3On(context)),
+              ),
+              const Spacer(),
+              Text(
+                titles[step],
+                style: textTheme.labelMedium?.copyWith(
+                  color: inkOn(context),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           ),
         ],

@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/contour_painter.dart';
-import '../../core/widgets/ocean_card.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../dive_sites/dive_sites_providers.dart';
 import 'onboarding_providers.dart';
 
@@ -169,7 +169,7 @@ class _TopBar extends StatelessWidget {
                         curve: AppCurves.standard,
                         height: 3,
                         decoration: BoxDecoration(
-                          color: i <= step ? AppColors.signal : ruleOn(context),
+                          color: i <= step ? AppColors.deep : ruleOn(context),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -307,14 +307,8 @@ class _PromisePage extends StatelessWidget {
       ),
       bottom: Column(
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: onStart,
-              child: const Text('Start'),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
+          AppCta(label: 'Start', onTap: onStart),
+          const SizedBox(height: 2),
           TextButton(
             onPressed: onSignIn,
             child: const Text('I already have an account'),
@@ -501,20 +495,14 @@ class _ResultPage extends StatelessWidget {
       ),
       bottom: Column(
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: onPrimary,
-              child: Text(cta),
-            ),
-          ),
+          AppCta(label: cta, onTap: onPrimary),
           const SizedBox(height: AppSpacing.xs),
           Text(
             footnote,
             style: text.bodySmall?.copyWith(color: ink2On(context)),
           ),
           Text(
-            'Sound effects are on. Turn them off any time in Settings → Sounds.',
+            'Sound effects are on. Turn them off any time in Settings ? Sounds.',
             style: text.bodySmall?.copyWith(color: ink2On(context)),
           ),
           TextButton(
@@ -550,42 +538,58 @@ class _OptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-
-    return OceanCard(
-      onTap: onTap,
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Row(
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 22, color: AppColors.deep),
-            const SizedBox(width: AppSpacing.md),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: text.titleMedium),
-                const SizedBox(height: 2),
-                Text(
-                  blurb,
-                  style: text.bodySmall?.copyWith(color: ink2On(context)),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: AppCard(
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          children: [
+            if (icon != null) ...[
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.water,
+                  borderRadius: BorderRadius.circular(13),
                 ),
-              ],
-            ),
-          ),
-          if (trailing != null) ...[
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              trailing!,
-              style: text.labelSmall?.copyWith(
-                color: ink3On(context),
-                fontWeight: FontWeight.w600,
+                child: Icon(icon, size: 21, color: AppColors.deep),
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w600,
+                      color: inkOn(context),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    blurb,
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 12.5,
+                      color: ink2On(context),
+                    ),
+                  ),
+                ],
               ),
             ),
+            if (trailing != null) ...[
+              const SizedBox(width: 8),
+              Kicker(trailing!, color: ink3On(context)),
+            ],
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
           ],
-          Icon(Icons.chevron_right, size: 20, color: ink3On(context)),
-        ],
+        ),
       ),
     );
   }

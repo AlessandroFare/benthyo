@@ -91,6 +91,42 @@ class OperatorsRepository {
     return operators;
   }
 
+  /// Full rows for a set of ids, claimed or not: the Explore directory lists
+  /// the same centres as the chart pins.
+  Future<List<Operator>> fetchByIds(List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final data = await _client
+        .from('operators')
+        .select()
+        .inFilter('id', ids)
+        .isFilter('deleted_at', null);
+    final rows = (data as List).cast<Map<String, dynamic>>();
+    return rows.map(Operator.fromJson).toList();
+  }
+
+  /// Every listed centre, a page at a time, for the "show all" list: the
+  /// directory holds thousands of rows, so they cannot all load at once.
+  Future<List<Operator>> fetchPage({
+    required int offset,
+    int limit = operatorPageSize,
+  }) async {
+    final data = await _client
+        .from('operators')
+        .select()
+        .isFilter('deleted_at', null)
+        .order('name')
+        .range(offset, offset + limit - 1);
+    final rows = (data as List).cast<Map<String, dynamic>>();
+    return rows.map(Operator.fromJson).toList();
+  }
+
+  /// Total listed centres, for the "Show all N" label.
+  Future<int> countListed() async {
+    final count =
+        await _client.from('operators').count().isFilter('deleted_at', null);
+    return count;
+  }
+
   Future<Operator?> fetchById(String id) async {
     final data =
         await _client.from('operators').select().eq('id', id).maybeSingle();
@@ -127,13 +163,34 @@ final operatorsProvider = FutureProvider<List<Operator>>((ref) {
   return ref.watch(operatorsRepositoryProvider).fetchAll();
 });
 
+/// How many rows one "show all" page holds.
+const operatorPageSize = 100;
+
+/// Full rows by id, for the centres the chart shows.
+final operatorsByIdsProvider =
+    FutureProvider.family<List<Operator>, String>((ref, ids) {
+  if (ids.isEmpty) return const <Operator>[];
+  return ref.watch(operatorsRepositoryProvider).fetchByIds(ids.split(','));
+});
+
+/// The size of the whole centre directory.
+final operatorCountProvider = FutureProvider<int>((ref) {
+  return ref.watch(operatorsRepositoryProvider).countListed();
+});
+
+/// One page of the whole centre directory.
+final operatorPageProvider = FutureProvider.family<List<Operator>, int>(
+  (ref, page) => ref.watch(operatorsRepositoryProvider).fetchPage(
+        offset: page * operatorPageSize,
+      ),
+);
+
 final operatorProvider = FutureProvider.family<Operator?, String>((ref, id) {
   return ref.watch(operatorsRepositoryProvider).fetchById(id);
 });
 
 /// All centre pins for the Explore chart.
-final operatorMapPointsProvider =
-    FutureProvider<List<OperatorMapPoint>>((ref) {
+final operatorMapPointsProvider = FutureProvider<List<OperatorMapPoint>>((ref) {
   return ref.watch(operatorsRepositoryProvider).fetchMapPoints();
 });
 

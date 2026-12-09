@@ -73,41 +73,42 @@ class SightingsRepository {
     }
   }
 
+  /// The species and site ids matching [query]. PostgREST cannot OR across
+  /// two embedded tables, so callers query each id list separately.
+  Future<(List<String>, List<String>)> _resolveSearchIds(String query) async {
+    final safe = query.trim().replaceAll(RegExp(r'[,()]'), ' ');
+    final lookups = await Future.wait([
+      _client
+          .from('species')
+          .select('id')
+          .or('common_name.ilike.%$safe%,scientific_name.ilike.%$safe%')
+          .limit(30),
+      _client
+          .from('dive_sites')
+          .select('id')
+          .or('name.ilike.%$safe%,region.ilike.%$safe%')
+          .limit(30),
+    ]);
+    List<String> ids(Object? rows) => [
+          for (final row in (rows as List).cast<Map<String, dynamic>>())
+            row['id'] as String,
+        ];
+    return (ids(lookups[0]), ids(lookups[1]));
+  }
+
   /// Sightings whose species or dive site matches [query], newest first.
   ///
   /// Names are resolved to ids first: filtering `sightings` through the
   /// embedded name made Postgres sort/scan and hit the 8 s statement timeout,
-  /// while `species_id in (...)` uses `idx_sightings_species`. PostgREST
-  /// cannot OR across two embedded tables, so the two id lists are queried
-  /// separately and merged here. Measured ~0.5 s each, ~0.9 s for the pair.
+  /// while `species_id in (...)` uses `idx_sightings_species`.
+  /// Measured ~0.5 s each, ~0.9 s for the pair.
   Future<List<SightingWithDetails>> searchFeed(
     String query, {
     int limit = 50,
   }) async {
     final q = query.trim();
     if (q.isEmpty) return const [];
-    // A comma or paren would break the filter value.
-    final safe = q.replaceAll(RegExp(r'[,()]'), ' ');
-
-    final speciesRows = await _client
-        .from('species')
-        .select('id')
-        .or('common_name.ilike.%$safe%,scientific_name.ilike.%$safe%')
-        .limit(30);
-    final siteRows = await _client
-        .from('dive_sites')
-        .select('id')
-        .or('name.ilike.%$safe%,region.ilike.%$safe%')
-        .limit(30);
-
-    final speciesIds = [
-      for (final row in (speciesRows as List).cast<Map<String, dynamic>>())
-        row['id'] as String,
-    ];
-    final siteIds = [
-      for (final row in (siteRows as List).cast<Map<String, dynamic>>())
-        row['id'] as String,
-    ];
+    final (speciesIds, siteIds) = await _resolveSearchIds(q);
     if (speciesIds.isEmpty && siteIds.isEmpty) return const [];
 
     const select =
@@ -125,12 +126,62 @@ class SightingsRepository {
       return (data as List).cast<Map<String, dynamic>>();
     }
 
-    final rows = [
-      if (speciesIds.isNotEmpty) ...await page('species_id', speciesIds),
-      if (siteIds.isNotEmpty) ...await page('dive_site_id', siteIds),
-    ];
+    final rows = await Future.wait([
+      if (speciesIds.isNotEmpty) page('species_id', speciesIds),
+      if (siteIds.isNotEmpty) page('dive_site_id', siteIds),
+    ]);
 
-    return mergeSightings(rows.map(SightingWithDetails.fromJson), limit: limit);
+    return mergeSightings(
+      rows.expand((r) => r).map(SightingWithDetails.fromJson),
+      limit: limit,
+    );
+  }
+
+  /// How many sightings [searchFeed] can return in total, not just the page.
+  /// Counted per branch on indexed columns, then the overlap (a sighting whose
+  /// species and site both match) is taken out so nothing counts twice.
+  Future<int?> searchFeedCount(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return 0;
+    final (speciesIds, siteIds) = await _resolveSearchIds(q);
+    if (speciesIds.isEmpty && siteIds.isEmpty) return 0;
+
+    Future<int?> count(String column, List<String> ids) async {
+      try {
+        final response = await _client
+            .from('sightings')
+            .select('id')
+            .inFilter(column, ids)
+            .limit(1)
+            .count(CountOption.exact);
+        return response.count;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final parts = await Future.wait([
+      if (speciesIds.isNotEmpty) count('species_id', speciesIds),
+      if (siteIds.isNotEmpty) count('dive_site_id', siteIds),
+    ]);
+    if (parts.any((p) => p == null)) return null;
+    var total = parts.fold<int>(0, (sum, p) => sum + p!);
+
+    if (speciesIds.isNotEmpty && siteIds.isNotEmpty) {
+      try {
+        final overlap = await _client
+            .from('sightings')
+            .select('id')
+            .inFilter('species_id', speciesIds)
+            .inFilter('dive_site_id', siteIds)
+            .limit(1)
+            .count(CountOption.exact);
+        total -= overlap.count;
+      } catch (_) {
+        return null;
+      }
+    }
+    return total;
   }
 
   /// Calls the `citizen_science_impact` RPC and returns the parsed result.
@@ -323,6 +374,12 @@ final sightingsTotalProvider = FutureProvider<int?>((ref) {
 final sightingsSearchProvider =
     FutureProvider.family<List<SightingWithDetails>, String>((ref, query) {
   return ref.watch(sightingsRepositoryProvider).searchFeed(query);
+});
+
+/// The real number of sightings behind a search, not the page length.
+final sightingsSearchCountProvider =
+    FutureProvider.family<int?, String>((ref, query) {
+  return ref.watch(sightingsRepositoryProvider).searchFeedCount(query);
 });
 
 final userSightingsProvider =

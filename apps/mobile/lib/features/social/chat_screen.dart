@@ -6,12 +6,14 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/sound/app_sound.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/app_messenger.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/spring_sheet.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'chat_repository.dart';
 import 'messages_screen.dart';
 import 'widgets/moderation_sheet.dart';
@@ -55,6 +57,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   RealtimeChannel? _channel;
   bool _loading = true;
   bool _showReactHint = false;
+
   /// True when the first read failed (offline, schema error). Kept apart from
   /// an empty thread so the diver does not think their messages were deleted.
   bool _loadFailed = false;
@@ -71,7 +74,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(
-      () => _showReactHint = !(prefs.getBool('hint_longpress_react_seen') ?? false),
+      () => _showReactHint =
+          !(prefs.getBool('hint_longpress_react_seen') ?? false),
     );
   }
 
@@ -236,10 +240,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             final id = record['message_id'] as String?;
             if (id == null ||
                 !_messages.any((m) => m['id'] == id) ||
-                _reactions.any((r) =>
-                    r['message_id'] == id &&
-                    r['user_id'] == record['user_id'] &&
-                    r['emoji'] == record['emoji'],)) {
+                _reactions.any(
+                  (r) =>
+                      r['message_id'] == id &&
+                      r['user_id'] == record['user_id'] &&
+                      r['emoji'] == record['emoji'],
+                )) {
               return;
             }
             setState(() {
@@ -255,9 +261,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             final old = payload.oldRecord;
             setState(() {
               _reactions = _reactions
-                  .where((r) => !(r['message_id'] == old['message_id'] &&
-                      r['user_id'] == old['user_id'] &&
-                      r['emoji'] == old['emoji']),)
+                  .where(
+                    (r) => !(r['message_id'] == old['message_id'] &&
+                        r['user_id'] == old['user_id'] &&
+                        r['emoji'] == old['emoji']),
+                  )
                   .toList();
             });
           },
@@ -293,6 +301,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (!mounted) return;
       // Clear only after the row lands, so a rejected send keeps the text.
       _controller.clear();
+      AppSound.play(SoundMoment.send);
       final id = row['id'] as String?;
       if (id != null && !_messages.any((m) => m['id'] == id)) {
         setState(() => _messages = [row, ..._messages]);
@@ -324,17 +333,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final client = ref.read(supabaseClientProvider);
     final me = client.auth.currentUser?.id;
     if (me == null) return;
-    final mine = _reactions.any((r) =>
-        r['message_id'] == messageId &&
-        r['user_id'] == me &&
-        r['emoji'] == emoji,);
+    final mine = _reactions.any(
+      (r) =>
+          r['message_id'] == messageId &&
+          r['user_id'] == me &&
+          r['emoji'] == emoji,
+    );
     // Optimistic: the realtime event confirms it shortly.
     setState(() {
       if (mine) {
         _reactions = _reactions
-            .where((r) => !(r['message_id'] == messageId &&
-                r['user_id'] == me &&
-                r['emoji'] == emoji),)
+            .where(
+              (r) => !(r['message_id'] == messageId &&
+                  r['user_id'] == me &&
+                  r['emoji'] == emoji),
+            )
             .toList();
       } else {
         _reactions = [
@@ -407,247 +420,310 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return PrimaryScrollController(
       controller: _scrollController,
       child: AppScaffold(
-      title: _title,
-      actions: recipientId == null
-          ? null
-          : [
-              IconButton(
-                icon: const Icon(Icons.more_vert),
-                tooltip: 'Report or block',
-                onPressed: () async {
-                  final result = await showModerationSheet(
-                    context,
-                    ref: ref,
-                    userId: recipientId,
-                  );
-                  if (result == ModerationResult.blocked && context.mounted) {
-                    ref.invalidate(conversationsProvider);
-                    context.pop();
-                  }
-                },
-              ),
-            ],
-      body: Column(
-        children: [
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _loadFailed
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(AppSpacing.lg),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.cloud_off_outlined, size: 44),
-                              const SizedBox(height: AppSpacing.md),
-                              Text(
-                                "Can't reach your messages",
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              Text(
-                                'Check your connection and try again.',
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(color: ink3On(context)),
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-                              OutlinedButton.icon(
-                                onPressed: () {
-                                  setState(() {
-                                    _loading = true;
-                                    _loadFailed = false;
-                                  });
-                                  _bootstrap();
-                                },
-                                icon: const Icon(Icons.refresh),
-                                label: const Text('Try again'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    : _messages.isEmpty
-                        ? const EmptyState(
-                            icon: Icons.chat_bubble_outline,
-                            title: 'No messages yet',
-                            subtitle: 'Say hello — messages sync in real time.\n'
-                                'Long-press a message to react.',
-                          )
-                        : ListView.builder(
-                        controller: _scrollController,
-                        // Reversed + newest-first data: the newest message
-                        // sits at the bottom and the thread opens anchored
-                        // there, like a real chat.
-                        reverse: true,
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.lg,
-                          AppSpacing.md,
-                          AppSpacing.lg,
-                          AppSpacing.md,
-                        ),
-                        itemCount: _messages.length,
-                        itemBuilder: (context, index) {
-                          final msg = _messages[index];
-                          final id = msg['id'] as String? ?? '';
-                          final mine = msg['sender_id'] == me;
-                          final reactions = _reactionsFor(id);
-                          return Align(
-                            alignment: mine
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                            child: Column(
-                              crossAxisAlignment: mine
-                                  ? CrossAxisAlignment.end
-                                  : CrossAxisAlignment.start,
-                              children: [
-                                GestureDetector(
-                                  onLongPress: () => id.isEmpty
-                                      ? null
-                                      : _showReactionPicker(id),
-                                  child: Container(
-                                    margin: const EdgeInsets.only(
-                                      bottom: 4,
-                                    ),
-                                    constraints: BoxConstraints(
-                                      maxWidth:
-                                          MediaQuery.sizeOf(context).width *
-                                              0.78,
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.md,
-                                      vertical: AppSpacing.sm + 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: mine
-                                          ? scheme.primary
-                                          : scheme.secondaryContainer,
-                                      borderRadius:
-                                          BorderRadius.circular(AppRadius.sm),
-                                      border: Border.all(
-                                        color: mine
-                                            ? scheme.primary
-                                            : scheme.outline,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      msg['body'] as String? ?? '',
-                                      style: textTheme.bodyMedium?.copyWith(
-                                        color: mine
-                                            ? scheme.onPrimary
-                                            : scheme.onSecondaryContainer,
-                                        height: 1.4,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                if (reactions.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      bottom: AppSpacing.sm,
-                                    ),
-                                    child: Wrap(
-                                      spacing: 4,
-                                      children: [
-                                        for (final entry in reactions.entries)
-                                          _ReactionChip(
-                                            emoji: entry.key,
-                                            count: entry.value.length,
-                                            mine:
-                                                entry.value.contains(me ?? ''),
-                                            onTap: () => _toggleReaction(
-                                              id,
-                                              entry.key,
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-          ),
-          if (_showReactHint && _messages.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-                0,
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Long-press a message to react.',
-                  style: textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ),
-          Container(
-            decoration: BoxDecoration(
-              color: scheme.surface,
-              border: Border(top: BorderSide(color: scheme.outline)),
-            ),
-            child: SafeArea(
-              top: false,
+        body: Column(
+          children: [
+            SafeArea(
+              bottom: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                ),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                 child: Row(
                   children: [
+                    AppIconButton(
+                      icon: Icons.arrow_back,
+                      tooltip: 'Back',
+                      size: 40,
+                      iconSize: 20,
+                      radius: 20,
+                      onTap: () => context.pop(),
+                    ),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: TextField(
-                        controller: _controller,
-                        maxLength: 2000,
-                        minLines: 1,
-                        maxLines: 4,
-                        textInputAction: TextInputAction.send,
-                        decoration: const InputDecoration(
-                          hintText: 'Message...',
-                          counterText: '',
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: AppSpacing.sm + 2,
-                          ),
+                      child: Text(
+                        _title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Barlow Condensed',
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.ink,
                         ),
-                        onSubmitted: (_) => _send(),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    SizedBox(
-                      width: AppSpacing.minTapTarget,
-                      height: AppSpacing.minTapTarget,
-                      child: FilledButton(
-                        onPressed: _send,
-                        style: FilledButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          minimumSize: const Size(
-                            AppSpacing.minTapTarget,
-                            AppSpacing.minTapTarget,
-                          ),
-                        ),
-                        child: const Icon(Icons.send, size: 18),
+                    if (recipientId != null)
+                      AppIconButton(
+                        icon: Icons.more_vert,
+                        tooltip: 'Report or block',
+                        size: 40,
+                        iconSize: 20,
+                        radius: 20,
+                        onTap: () async {
+                          final result = await showModerationSheet(
+                            context,
+                            ref: ref,
+                            userId: recipientId,
+                          );
+                          if (result == ModerationResult.blocked &&
+                              context.mounted) {
+                            ref.invalidate(conversationsProvider);
+                            context.pop();
+                          }
+                        },
                       ),
-                    ),
                   ],
                 ),
               ),
             ),
-          ),
-        ],
-      ),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _loadFailed
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.lg),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.cloud_off_outlined, size: 44),
+                                const SizedBox(height: AppSpacing.md),
+                                Text(
+                                  "Can't reach your messages",
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium,
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                Text(
+                                  'Check your connection and try again.',
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(color: ink3On(context)),
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                                OutlinedButton.icon(
+                                  onPressed: () {
+                                    setState(() {
+                                      _loading = true;
+                                      _loadFailed = false;
+                                    });
+                                    _bootstrap();
+                                  },
+                                  icon: const Icon(Icons.refresh),
+                                  label: const Text('Try again'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : _messages.isEmpty
+                          ? const EmptyState(
+                              icon: Icons.chat_bubble_outline,
+                              title: 'No messages yet',
+                              subtitle:
+                                  'Say hello — messages sync in real time.\n'
+                                  'Long-press a message to react.',
+                            )
+                          : ListView.builder(
+                              controller: _scrollController,
+                              // Reversed + newest-first data: the newest message
+                              // sits at the bottom and the thread opens anchored
+                              // there, like a real chat.
+                              reverse: true,
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.lg,
+                                AppSpacing.md,
+                                AppSpacing.lg,
+                                AppSpacing.md,
+                              ),
+                              itemCount: _messages.length,
+                              itemBuilder: (context, index) {
+                                final msg = _messages[index];
+                                final id = msg['id'] as String? ?? '';
+                                final mine = msg['sender_id'] == me;
+                                final reactions = _reactionsFor(id);
+                                return Align(
+                                  alignment: mine
+                                      ? Alignment.centerRight
+                                      : Alignment.centerLeft,
+                                  child: Column(
+                                    crossAxisAlignment: mine
+                                        ? CrossAxisAlignment.end
+                                        : CrossAxisAlignment.start,
+                                    children: [
+                                      GestureDetector(
+                                        onLongPress: () => id.isEmpty
+                                            ? null
+                                            : _showReactionPicker(id),
+                                        child: Container(
+                                          margin: const EdgeInsets.only(
+                                            bottom: 4,
+                                          ),
+                                          constraints: BoxConstraints(
+                                            maxWidth: MediaQuery.sizeOf(context)
+                                                    .width *
+                                                0.78,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 10,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: mine
+                                                ? AppColors.deep
+                                                : cardOn(context),
+                                            borderRadius: BorderRadius.only(
+                                              topLeft:
+                                                  const Radius.circular(18),
+                                              topRight:
+                                                  const Radius.circular(18),
+                                              bottomLeft: Radius.circular(
+                                                mine ? 18 : 4,
+                                              ),
+                                              bottomRight: Radius.circular(
+                                                mine ? 4 : 18,
+                                              ),
+                                            ),
+                                            boxShadow: mine
+                                                ? null
+                                                : softShadow(
+                                                    context,
+                                                    y: 4,
+                                                    blur: 12,
+                                                  ),
+                                          ),
+                                          child: Text(
+                                            msg['body'] as String? ?? '',
+                                            style:
+                                                textTheme.bodyMedium?.copyWith(
+                                              color: mine
+                                                  ? Colors.white
+                                                  : inkOn(context),
+                                              height: 1.4,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      if (reactions.isNotEmpty)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: AppSpacing.sm,
+                                          ),
+                                          child: Wrap(
+                                            spacing: 4,
+                                            children: [
+                                              for (final entry
+                                                  in reactions.entries)
+                                                _ReactionChip(
+                                                  emoji: entry.key,
+                                                  count: entry.value.length,
+                                                  mine: entry.value
+                                                      .contains(me ?? ''),
+                                                  onTap: () => _toggleReaction(
+                                                    id,
+                                                    entry.key,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+            ),
+            if (_showReactHint && _messages.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  0,
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Long-press a message to react.',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            Container(
+              color: groundOn(context),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.only(left: 16, right: 4),
+                          decoration: BoxDecoration(
+                            color: cardOn(context),
+                            borderRadius: BorderRadius.circular(AppRadius.full),
+                            border: Border.all(color: ruleOn(context)),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _controller,
+                                  maxLength: 2000,
+                                  minLines: 1,
+                                  maxLines: 4,
+                                  textInputAction: TextInputAction.send,
+                                  decoration: const InputDecoration(
+                                    hintText: 'Message',
+                                    counterText: '',
+                                    isDense: true,
+                                    filled: false,
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    contentPadding: EdgeInsets.symmetric(
+                                      vertical: 12,
+                                    ),
+                                  ),
+                                  onSubmitted: (_) => _send(),
+                                ),
+                              ),
+                              Material(
+                                color: AppColors.deep,
+                                shape: const CircleBorder(),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: _send,
+                                  child: const SizedBox(
+                                    width: 44,
+                                    height: 44,
+                                    child: Icon(
+                                      Icons.send,
+                                      size: 19,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

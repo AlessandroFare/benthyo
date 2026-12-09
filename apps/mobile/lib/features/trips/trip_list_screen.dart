@@ -8,10 +8,12 @@ import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/utils/date_time_x.dart';
+import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/widgets/app_scaffold.dart';
-import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/main_navigation.dart';
+import '../../core/widgets/wave_header.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'trip_providers.dart';
 
 class TripListScreen extends ConsumerWidget {
@@ -21,139 +23,156 @@ class TripListScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tripsAsync = ref.watch(tripsProvider);
     final languageCode = Localizations.localeOf(context).languageCode;
+    final trips = tripsAsync.valueOrNull ?? const <TripSummary>[];
+    final now = DateTime.now();
+    final upcoming = trips.where((t) => !t.endDate.isBefore(now)).length;
+    final nights = trips.fold<int>(
+      0,
+      (sum, t) => sum + t.endDate.difference(t.startDate).inDays,
+    );
 
     return AppScaffold(
-      title: 'Trips',
-      scrollController: TabScrollRegistry.controllerFor('/trips'),
       showBack: false,
+      scrollController: TabScrollRegistry.controllerFor('/trips'),
       bottomNavigationBar: const MainNavigationBar(currentRoute: '/trips'),
-      body: AsyncValueWidget(
-        value: tripsAsync,
-        onRetry: () => ref.invalidate(tripsProvider),
-        loading: ListView.builder(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-          itemCount: 5,
-          itemBuilder: (_, __) => Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.md,
-              AppSpacing.sm,
-            ),
-            child: ShimmerSkeleton(
-              child: Container(
-                height: 72,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(tripsProvider);
+        },
+        color: Theme.of(context).colorScheme.onSurface,
+        child: CustomScrollView(
+          controller: TabScrollRegistry.controllerFor('/trips'),
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: WaveHeader(
+                deep: true,
+                waveHeight: 40,
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  MediaQuery.paddingOf(context).top + 14,
+                  20,
+                  40 + AppSpacing.md,
+                ),
+                child: _TripsHero(
+                  trips: trips.length,
+                  upcoming: upcoming,
+                  nights: nights,
+                  onBookings: () => context.push('/bookings'),
+                  onPlan: () => _createTrip(context, ref),
                 ),
               ),
             ),
-          ),
-        ),
-        isEmpty: (trips) => trips.isEmpty,
-        empty: EmptyState(
-          icon: Icons.sailing_outlined,
-          title: 'No trips yet',
-          subtitle: 'Plan a group trip — collect waivers, share the '
-              'itinerary, track gear.',
-          actionLabel: 'Plan a trip',
-          onAction: () => _createTrip(context, ref),
-        ),
-        data: (trips) {
-          final text = Theme.of(context).textTheme;
-          return ListView(
-            controller: TabScrollRegistry.controllerFor('/trips'),
-            padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                ),
+            if (tripsAsync.isLoading && trips.isEmpty)
+              SliverToBoxAdapter(
                 child: Column(
                   children: [
-                    Row(
+                    for (var i = 0; i < 4; i++)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.sm,
+                          AppSpacing.md,
+                          0,
+                        ),
+                        child: ShimmerSkeleton(
+                          child: Container(
+                            height: 88,
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerHighest,
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.list),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              )
+            else if (tripsAsync.hasError && trips.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'DIVE TRIPS',
-                                style: text.labelMedium?.copyWith(
-                                  color: ink3On(context),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${trips.length} '
-                                '${trips.length == 1 ? 'trip' : 'trips'} planned',
-                                style: text.titleSmall?.copyWith(
-                                  color: ink2On(context),
-                                ),
-                              ),
-                            ],
-                          ),
+                        Text(
+                          'Trips unavailable',
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
-                        IconButton(
-                          onPressed: () => context.push('/bookings'),
-                          tooltip: 'My bookings',
-                          icon: const Icon(Icons.event_note_outlined),
-                        ),
-                        FilledButton(
-                          onPressed: () => _createTrip(context, ref),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 44),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            backgroundColor: AppColors.signal,
-                            foregroundColor: AppColors.onSignal,
-                            textStyle: text.labelLarge?.copyWith(
-                              fontSize: 15,
-                              color: AppColors.onSignal,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                            ),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.add, size: 18),
-                              SizedBox(width: 4),
-                              Text('Plan a trip'),
-                            ],
-                          ),
+                        const SizedBox(height: AppSpacing.sm),
+                        OutlinedButton(
+                          onPressed: () => ref.invalidate(tripsProvider),
+                          child: const Text('Retry'),
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Container(height: 1, color: ruleOn(context)),
-                  ],
+                  ),
+                ),
+              )
+            else if (trips.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  mascot: MascotMood.hello,
+                  title: 'No trips yet',
+                  subtitle: 'Plan a group trip — collect waivers, share the '
+                      'itinerary, track gear.',
+                  actionLabel: 'Plan a trip',
+                  onAction: () => _createTrip(context, ref),
+                ),
+              )
+            else ...[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.xs,
+                  ),
+                  child: Text(
+                    'PLANNED',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: ink3On(context),
+                          letterSpacing: 1.2,
+                        ),
+                  ),
                 ),
               ),
-              for (final trip in trips)
-                _TripRow(
-                  trip: trip,
-                  dates: '${trip.startDate.formattedDate(languageCode)} – '
-                      '${trip.endDate.formattedDate(languageCode)}',
-                  onTap: () => context.push('/trips/${trip.id}'),
-                ),
+              SliverList.builder(
+                itemCount: trips.length,
+                itemBuilder: (context, index) {
+                  final trip = trips[index];
+                  return _TripCard(
+                    trip: trip,
+                    dates: '${trip.startDate.formattedDate(languageCode)} – '
+                        '${trip.endDate.formattedDate(languageCode)}',
+                    onTap: () => context.push('/trips/${trip.id}'),
+                  ).enter(context, order: index);
+                },
+              ),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: AppSpacing.lg),
+              ),
             ],
-          );
-        },
+          ],
+        ),
       ),
     );
   }
 
   Future<void> _createTrip(BuildContext context, WidgetRef ref) async {
-    final nameController = TextEditingController(text: 'Dive trip');
+    final nameController = TextEditingController();
     final regionController = TextEditingController();
     final now = DateTime.now();
     var start = DateTime(now.year, now.month, now.day + 7);
     var end = start.add(const Duration(days: 6));
+    String? formError;
 
     final result = await showDialog<bool>(
       context: context,
@@ -170,7 +189,10 @@ class TripListScreen extends ConsumerWidget {
               TextField(
                 controller: nameController,
                 autofocus: true,
-                decoration: const InputDecoration(labelText: 'Trip name'),
+                decoration: InputDecoration(
+                  labelText: 'Trip name',
+                  errorText: formError,
+                ),
               ),
               const SizedBox(height: AppSpacing.sm),
               TextField(
@@ -202,7 +224,8 @@ class TripListScreen extends ConsumerWidget {
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: OutlinedButton.icon(
-                      icon: const Icon(Icons.event_available_outlined, size: 18),
+                      icon:
+                          const Icon(Icons.event_available_outlined, size: 18),
                       label: Text(DateFormat.yMMMd().format(end)),
                       onPressed: () async {
                         final picked = await showDatePicker(
@@ -225,27 +248,35 @@ class TripListScreen extends ConsumerWidget {
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
+              onPressed: () {
+                if (nameController.text.trim().isEmpty) {
+                  setLocal(() => formError = 'Give the trip a name.');
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
               child: const Text('Create'),
             ),
           ],
         ),
       ),
     );
+    final tripName = nameController.text.trim();
+    final tripRegion = regionController.text.trim();
+    nameController.dispose();
+    regionController.dispose();
     if (result != true || !context.mounted) return;
+
+    if (tripName.isEmpty) return;
 
     try {
       final id = await ref.read(tripRepositoryProvider).create(
-            name: nameController.text.trim().isEmpty
-                ? 'Dive trip'
-                : nameController.text.trim(),
+            name: tripName,
             start: start,
             end: end,
-            region: regionController.text.trim().isEmpty
-                ? null
-                : regionController.text.trim(),
+            region: tripRegion.isEmpty ? null : tripRegion,
           );
-      if (context.mounted && id != null) context.push('/trips/$id');
+      if (context.mounted && id != null) await context.push('/trips/$id');
     } catch (error) {
       if (context.mounted) {
         AppMessenger.error(context, "Couldn't create the trip. Try again.");
@@ -254,8 +285,146 @@ class TripListScreen extends ConsumerWidget {
   }
 }
 
-class _TripRow extends StatelessWidget {
-  const _TripRow({
+class _TripsHero extends StatelessWidget {
+  const _TripsHero({
+    required this.trips,
+    required this.upcoming,
+    required this.nights,
+    required this.onBookings,
+    required this.onPlan,
+  });
+
+  final int trips;
+  final int upcoming;
+  final int nights;
+  final VoidCallback onBookings;
+  final VoidCallback onPlan;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Trips',
+                style: text.displayLarge?.copyWith(
+                  color: Colors.white,
+                  fontSize: 34,
+                  height: 1,
+                ),
+              ),
+            ),
+            _HeroChip(
+              icon: Icons.event_note_outlined,
+              label: 'Bookings',
+              onTap: onBookings,
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            _HeroStat(value: '$trips', label: 'Trips'),
+            const SizedBox(width: 22),
+            _HeroStat(value: '$upcoming', label: 'Upcoming'),
+            const SizedBox(width: 22),
+            _HeroStat(value: '${nights.round()}', label: 'Nights'),
+          ],
+        ),
+        const SizedBox(height: 18),
+        AppGhostButton(
+          label: 'Plan a trip',
+          icon: Icons.add,
+          glass: true,
+          onTap: onPlan,
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroStat extends StatelessWidget {
+  const _HeroStat({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: text.displayMedium?.copyWith(
+            color: Colors.white,
+            fontSize: 40,
+            height: 1,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label.toUpperCase(),
+          style: text.labelSmall?.copyWith(
+            color: AppColors.mint,
+            letterSpacing: 1.1,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroChip extends StatelessWidget {
+  const _HeroChip({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.16),
+      shape: StadiumBorder(
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: Colors.white),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TripCard extends StatelessWidget {
+  const _TripCard({
     required this.trip,
     required this.dates,
     required this.onTap,
@@ -267,88 +436,103 @@ class _TripRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    final nights = trip.endDate.difference(trip.startDate).inDays;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: AppCard(
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            14,
-            AppSpacing.md,
-            14,
-          ),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: ruleOn(context))),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                padding: const EdgeInsets.symmetric(
-                  vertical: AppSpacing.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.chartPanel,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(
-                    color: AppColors.data.withValues(alpha: 0.35),
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Container(
+              width: 56,
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: BoxDecoration(
+                color: insetOn(context),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    DateFormat.MMM().format(trip.startDate).toUpperCase(),
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 9,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.8,
+                      color: kickerOn(context),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    DateFormat.d().format(trip.startDate),
+                    style: TextStyle(
+                      fontFamily: 'Barlow Condensed',
+                      fontSize: 26,
+                      fontWeight: FontWeight.w700,
+                      height: 1,
+                      color: kickerOn(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    trip.name,
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: inkOn(context),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    dates,
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 12.5,
+                      color: ink2On(context),
+                    ),
+                  ),
+                  if (trip.region != null) ...[
+                    const SizedBox(height: 3),
+                    Kicker(trip.region!, color: ink3On(context)),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '$nights',
+                  style: const TextStyle(
+                    fontFamily: 'Barlow Condensed',
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                    height: 1,
+                    color: AppColors.deep,
                   ),
                 ),
-                child: Column(
-                  children: [
-                    Text(
-                      DateFormat.MMM().format(trip.startDate).toUpperCase(),
-                      style: text.labelSmall?.copyWith(
-                        color: AppColors.data,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      DateFormat.d().format(trip.startDate),
-                      style: text.headlineLarge?.copyWith(
-                        fontSize: 20,
-                        color: AppColors.chartInk,
-                      ),
-                    ),
-                  ],
+                Kicker(
+                  nights == 1 ? 'Night' : 'Nights',
+                  color: ink3On(context),
+                  fontSize: 9,
                 ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      trip.name,
-                      style: text.headlineLarge?.copyWith(fontSize: 20),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      dates,
-                      style: text.labelSmall?.copyWith(color: ink2On(context)),
-                    ),
-                    if (trip.region != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        trip.region!.toUpperCase(),
-                        style: text.labelSmall?.copyWith(
-                          color: ink3On(context),
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
-            ],
-          ),
+              ],
+            ),
+            Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
+          ],
         ),
       ),
     );

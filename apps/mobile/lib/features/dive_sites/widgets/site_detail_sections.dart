@@ -7,6 +7,7 @@ import '../../../core/models/enums.dart';
 import '../../../core/models/site_conditions.dart';
 import '../../../core/settings/units.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../services/marine_currents_service.dart';
 
 /// Shared building blocks for the dive-site detail page and the map preview
@@ -23,10 +24,11 @@ class SiteStatsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final display = Theme.of(context).textTheme.displayMedium?.copyWith(
-          color: AppColors.chartInk,
-          height: 0.9,
-        );
+    final text = Theme.of(context).textTheme;
+    final display = text.displayMedium?.copyWith(
+      color: inkOn(context),
+      height: 0.9,
+    );
 
     Widget stat(String value, String label) {
       return Expanded(
@@ -41,11 +43,11 @@ class SiteStatsRow extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               label,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.labelSmall?.copyWith(
+                color: ink2On(context),
                 letterSpacing: 0.8,
-                color: AppColors.chartInk3,
               ),
             ),
           ],
@@ -60,7 +62,9 @@ class SiteStatsRow extends StatelessWidget {
         // `depth_estimated` marks those rows so the number is never read as fact.
         stat(
           '${site.metadata['depth_estimated'] == true ? '~' : ''}${units.depth(site.depthMax)}',
-          site.metadata['depth_estimated'] == true ? 'MAX DEPTH (EST.)' : 'MAX DEPTH',
+          site.metadata['depth_estimated'] == true
+              ? 'MAX DEPTH (EST.)'
+              : 'MAX DEPTH',
         ),
         // depthMin 0 means the source never reported an entry depth.
         if (site.depthMin > 0) ...[
@@ -98,29 +102,26 @@ class SiteDepthRuler extends StatelessWidget {
     // A 60 m ruler, extended in 20 m steps for deeper technical sites.
     final scaleM = math.max(60.0, (depthMax / 20).ceil() * 20.0);
     final fraction = (depthMax / scaleM).clamp(0.0, 1.0);
-    final rulerStyle = TextStyle(
-      fontSize: 11,
-      color: AppColors.chartInk3.withValues(alpha: 0.9),
-    );
+    final labelStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: ink2On(context),
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            const Text(
+            Text(
               'DEPTH',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1.2,
-                color: AppColors.chartInk3,
-              ),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: ink3On(context),
+                    letterSpacing: 1.1,
+                  ),
             ),
             const Spacer(),
             Text(
               '${estimated ? '~' : ''}${units.depthRange(depthMin, depthMax)}',
-              style: const TextStyle(fontSize: 13, color: AppColors.chartInk2),
+              style: labelStyle,
             ),
           ],
         ),
@@ -150,7 +151,7 @@ class SiteDepthRuler extends StatelessWidget {
                     child: Container(
                       width: 2,
                       height: 16,
-                      color: AppColors.chartInk,
+                      color: inkOn(context),
                     ),
                   ),
                 ],
@@ -161,9 +162,9 @@ class SiteDepthRuler extends StatelessWidget {
         const SizedBox(height: 2),
         Row(
           children: [
-            Text(units.depth(0), style: rulerStyle),
+            Text(units.depth(0), style: labelStyle),
             const Spacer(),
-            Text(units.depth(scaleM), style: rulerStyle),
+            Text(units.depth(scaleM), style: labelStyle),
           ],
         ),
       ],
@@ -178,10 +179,14 @@ class SiteConditionsRow extends StatelessWidget {
     super.key,
     required this.conditions,
     required this.units,
+    this.showRules = true,
   });
 
   final SiteConditions conditions;
   final Units units;
+
+  /// False inside a card, where the card's own edge already separates it.
+  final bool showRules;
 
   @override
   Widget build(BuildContext context) {
@@ -195,22 +200,23 @@ class SiteConditionsRow extends StatelessWidget {
             : 'No logs yet';
 
     return Container(
-      decoration: const BoxDecoration(
-        border: Border(
-          top: BorderSide(color: AppColors.chartRule),
-          bottom: BorderSide(color: AppColors.chartRule),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: showRules
+          ? BoxDecoration(
+              border: Border(
+                top: BorderSide(color: ruleOn(context)),
+                bottom: BorderSide(color: ruleOn(context)),
+              ),
+            )
+          : null,
+      padding: showRules
+          ? const EdgeInsets.symmetric(vertical: 12)
+          : EdgeInsets.zero,
       child: Row(
         children: [
           Expanded(
-            child: _ConditionChip(
-              icon: Icons.waves,
-              label: currentLabel,
-            ),
+            child: _ConditionChip(icon: Icons.waves, label: currentLabel),
           ),
-          Container(width: 1, height: 28, color: AppColors.chartRule),
+          Container(width: 1, height: 28, color: ruleOn(context)),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(left: 12),
@@ -262,21 +268,16 @@ class SiteChartFacts extends StatelessWidget {
         precision != null;
     if (!hasAnything) return const SizedBox.shrink();
 
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.chartInset,
-        border: Border.all(color: AppColors.chartRule),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'FROM THE CHART',
             style: textTheme.labelSmall?.copyWith(
-              color: AppColors.data,
-              letterSpacing: 1.2,
+              color: kickerOn(context),
+              letterSpacing: 1.1,
             ),
           ),
           const SizedBox(height: 6),
@@ -306,7 +307,7 @@ class SiteChartFacts extends StatelessWidget {
               depthHint,
               style: textTheme.bodySmall?.copyWith(
                 height: 1.4,
-                color: AppColors.chartInk2,
+                color: ink2On(context),
               ),
             ),
           ],
@@ -315,7 +316,7 @@ class SiteChartFacts extends StatelessWidget {
             Text(
               'Often seen: ${species.take(4).join(' · ')}',
               style: textTheme.bodySmall?.copyWith(
-                color: AppColors.chartInk,
+                color: inkOn(context),
                 height: 1.4,
               ),
             ),
@@ -337,15 +338,13 @@ class _MetaLabel extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: AppColors.chartInk3),
+        Icon(icon, size: 14, color: ink3On(context)),
         const SizedBox(width: 4),
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 13,
-            color: AppColors.chartInk2,
-            fontWeight: FontWeight.w500,
-          ),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: ink2On(context),
+              ),
         ),
       ],
     );
@@ -364,19 +363,22 @@ class SiteSeaStateRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = <Widget>[
       if (sea.seaTemperatureC != null)
-        _ConditionChip(
+        _SeaMetric(
           icon: Icons.thermostat_outlined,
-          label: '${units.temperature(sea.seaTemperatureC!)} sea',
+          value: units.temperature(sea.seaTemperatureC!),
+          label: 'Sea',
         ),
       if (sea.waveHeightM != null)
-        _ConditionChip(
+        _SeaMetric(
           icon: Icons.waves,
-          label: '${units.waveHeight(sea.waveHeightM!)} waves',
+          value: units.waveHeight(sea.waveHeightM!),
+          label: 'Waves',
         ),
       if (sea.windSpeedKmh != null)
-        _ConditionChip(
+        _SeaMetric(
           icon: Icons.air,
-          label: '${units.speedKmh(sea.windSpeedKmh!)} wind',
+          value: units.speedKmh(sea.windSpeedKmh!),
+          label: 'Wind',
         ),
     ];
     if (items.isEmpty) return const SizedBox.shrink();
@@ -384,18 +386,70 @@ class SiteSeaStateRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(spacing: 16, runSpacing: 6, children: items),
+        Row(
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0) const SizedBox(width: AppSpacing.md),
+              Expanded(child: items[i]),
+            ],
+          ],
+        ),
         if (sea.observedAt != null)
           Padding(
-            padding: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.only(top: 8),
             child: Text(
               'Open-Meteo model · ${_clock(sea.observedAt!)}',
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.chartInk3,
-              ),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: ink3On(context),
+                  ),
             ),
           ),
+      ],
+    );
+  }
+}
+
+class _SeaMetric extends StatelessWidget {
+  const _SeaMetric({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        Icon(icon, size: 24, color: Theme.of(context).colorScheme.primary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  style: text.displayMedium?.copyWith(
+                    fontSize: 22,
+                    color: inkOn(context),
+                  ),
+                ),
+              ),
+              Text(
+                label,
+                style: text.bodySmall?.copyWith(color: ink2On(context)),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -417,13 +471,13 @@ class _ConditionChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: AppColors.chartInk3),
+        Icon(icon, size: 16, color: ink3On(context)),
         const SizedBox(width: 6),
         Expanded(
           child: Text(
             label,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.chartInk,
+                  color: inkOn(context),
                 ),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -450,21 +504,22 @@ class SiteDriftHintCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.chartInset,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.data.withValues(alpha: 0.28)),
+        color: cardOn(context),
+        borderRadius: BorderRadius.circular(AppRadius.data),
+        border: Border.all(color: AppColors.data.withValues(alpha: 0.45)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Transform.rotate(
             angle: directionToRadians(live.directionDeg),
-            child: const Icon(
+            child: Icon(
               Icons.navigation,
-              color: AppColors.data,
+              color: Theme.of(context).colorScheme.primary,
               size: 20,
             ),
           ),
@@ -478,28 +533,21 @@ class SiteDriftHintCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         hint.label,
-                        style: const TextStyle(
-                          fontSize: 13,
+                        style: text.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
-                          color: AppColors.chartInk,
+                          color: inkOn(context),
                         ),
                       ),
                     ),
                     Text(
                       units.speedKmh(live.velocityKmh),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.chartInk3,
-                      ),
+                      style: text.bodySmall?.copyWith(color: ink3On(context)),
                     ),
                   ],
                 ),
                 Text(
                   hint.detail,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.chartInk2,
-                  ),
+                  style: text.bodySmall?.copyWith(color: ink2On(context)),
                 ),
               ],
             ),

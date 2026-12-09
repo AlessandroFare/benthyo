@@ -1,0 +1,24 @@
+{
+  "build": "unreleased (no submission build yet)",
+  "checked_on": "2026-12-09",
+  "enforce": false,
+  "checks": {
+    "demo_account": "pass",
+    "live_backend": "pass",
+    "review_notes": "todo",
+    "screenshots_match_build": "todo",
+    "account_deletion_device_test": "todo",
+    "privacy_labels_match_runtime": "todo",
+    "iap_reachable_by_reviewer": "n/a"
+  },
+  "notes": {
+    "demo_account": "showcase@benthyo.com / BenthyoDemo2026! (paste in the review notes).",
+    "live_backend": "https://benthyo-api.onrender.com is live; free Render plan, warm it before the review window.",
+    "review_notes": "Not written yet; use the REVIEW-NOTES template from the playbook.",
+    "screenshots_match_build": "Not captured from this build: no iOS simulator on Windows; web screenshots exist.",
+    "account_deletion_device_test": "In-app deletion shipped (Settings -> Delete my account); not yet run end-to-end on a device.",
+    "privacy_labels_match_runtime": "Must be filled in App Store Connect and Play Console from the real SDK list before submitting.",
+    "iap_reachable_by_reviewer": "No digital goods: a paid dive seat is a real-world service, settled at the centre or on its card page; there is no IAP to reach.",
+    "enforce": "Flip to true once the checklist above is complete, right before the first submission."
+  }
+}

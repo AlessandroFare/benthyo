@@ -1,16 +1,19 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/widgets/app_messenger.dart';
+import '../../core/widgets/app_dialog.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/animated_fab.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'gear_providers.dart';
 
 const _gearTypes = <String, String>{
@@ -42,44 +45,56 @@ class GearListScreen extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final languageCode = Localizations.localeOf(context).languageCode;
 
-    return AppScaffold(
-      title: 'Gear',
+    return Scaffold(
       body: Column(
         children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              MediaQuery.paddingOf(context).top + 12,
+              16,
+              12,
+            ),
+            child: PageHeader(
+              kicker: 'Gear locker',
+              title: 'Gear',
+              subtitle: 'Service intervals, hydro and VIP — all in one place.',
+              onBack: () =>
+                  context.canPop() ? context.pop() : context.go('/profile'),
+            ),
+          ),
           AsyncValueWidget(
             value: dueAsync,
+            onRetry: () => ref.invalidate(gearServiceDueProvider),
             isEmpty: (items) => items.isEmpty,
             empty: const SizedBox.shrink(),
             data: (due) => Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-                0,
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
               child: Container(
-                padding: const EdgeInsets.all(AppSpacing.sm + 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
                 decoration: BoxDecoration(
-                  color: AppColors.signal.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(
-                    color: AppColors.signal.withValues(alpha: 0.4),
-                  ),
+                  color: AppColors.warnBg,
+                  borderRadius: BorderRadius.circular(AppRadius.cta),
                 ),
                 child: Row(
                   children: [
                     const Icon(
-                      Icons.build_outlined,
-                      size: 18,
-                      color: AppColors.deep,
+                      Icons.schedule_outlined,
+                      size: 21,
+                      color: AppColors.warn,
                     ),
-                    const SizedBox(width: AppSpacing.sm),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         '${due.length} item${due.length == 1 ? '' : 's'} due '
-                        'for service',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurface,
+                        'for service this month.',
+                        style: const TextStyle(
+                          fontFamily: 'Barlow',
+                          fontSize: 13,
+                          color: AppColors.warn,
                         ),
                       ),
                     ),
@@ -91,6 +106,7 @@ class GearListScreen extends ConsumerWidget {
           Expanded(
             child: AsyncValueWidget(
               value: gearAsync,
+              onRetry: () => ref.invalidate(gearItemsProvider),
               isEmpty: (items) => items.isEmpty,
               empty: EmptyState(
                 icon: Icons.scuba_diving_outlined,
@@ -100,75 +116,124 @@ class GearListScreen extends ConsumerWidget {
                 actionLabel: 'Add gear',
                 onAction: () => _showAddGear(context, ref),
               ),
-              data: (items) => ListView.builder(
-                padding: EdgeInsets.only(
-        top: AppSpacing.sm,
-        bottom: BottomPadding.of(context, minimum: AppSpacing.sm),
-      ),
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final item = items[index];
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.sm + 2,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(color: scheme.outline),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: item.isDue
-                                ? AppColors.signal.withValues(alpha: 0.14)
-                                : scheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                            border: Border.all(color: scheme.outline),
-                          ),
-                          child: Icon(
-                            Icons.scuba_diving_outlined,
-                            size: 20,
-                            color: item.isDue
-                                ? AppColors.deep
-                                : scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.name,
-                                style: textTheme.bodyMedium,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                _metaFor(item, languageCode),
-                                style: textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Mark serviced today',
-                          icon: const Icon(Icons.check_circle_outline, size: 20),
-                          onPressed: () =>
-                              _markServiced(context, ref, item),
-                        ),
-                      ],
-                    ),
-                  );
+              data: (items) => RefreshIndicator(
+                color: Theme.of(context).colorScheme.secondary,
+                onRefresh: () async {
+                  await HapticFeedback.selectionClick();
+                  ref.invalidate(gearItemsProvider);
+                  ref.invalidate(gearServiceDueProvider);
                 },
+                child: ListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.only(
+                    top: AppSpacing.sm,
+                    bottom: BottomPadding.of(context, minimum: AppSpacing.sm),
+                  ),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    return Container(
+                      margin: const EdgeInsets.fromLTRB(16, 0, 16, 9),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cardOn(context),
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                        boxShadow: softShadow(context, y: 5, blur: 14),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: item.isDue
+                                  ? AppColors.signal.withValues(alpha: 0.14)
+                                  : insetOn(context),
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            child: Icon(
+                              _gearIcon(item.gearType),
+                              size: 20,
+                              color: item.isDue
+                                  ? AppColors.signal
+                                  : Theme.of(context).colorScheme.secondary,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.name,
+                                  style: textTheme.bodyMedium,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _metaFor(item, languageCode),
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                if (item.lastServiceDate != null) ...[
+                                  const SizedBox(height: 6),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(3),
+                                    child: SizedBox(
+                                      height: 5,
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          ColoredBox(
+                                            color: insetOn(context),
+                                          ),
+                                          FractionallySizedBox(
+                                            alignment: Alignment.centerLeft,
+                                            widthFactor: _serviceFraction(
+                                              item,
+                                            ),
+                                            child: ColoredBox(
+                                              color: item.isDue
+                                                  ? AppColors.signal
+                                                  : Theme.of(context)
+                                                      .colorScheme
+                                                      .secondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          if (item.isDue)
+                            const Padding(
+                              padding: EdgeInsets.only(right: 2),
+                              child: AppBadge(
+                                label: 'Due',
+                                tone: BadgeTone.warn,
+                              ),
+                            ),
+                          IconButton(
+                            tooltip: 'Mark serviced today',
+                            icon: const Icon(
+                              Icons.check_circle_outline,
+                              size: 20,
+                            ),
+                            onPressed: () => _markServiced(context, ref, item),
+                          ),
+                        ],
+                      ),
+                    ).enter(context, order: index);
+                  },
+                ),
               ),
             ),
           ),
@@ -180,6 +245,15 @@ class GearListScreen extends ConsumerWidget {
         tooltip: 'Add gear',
       ),
     );
+  }
+
+  /// Fraction of the service interval already spent, 0..1.
+  double _serviceFraction(GearItem item) {
+    final interval = item.serviceIntervalMonths;
+    final last = item.lastServiceDate;
+    if (interval == null || interval <= 0 || last == null) return 0;
+    final elapsedMonths = DateTime.now().difference(last).inDays / 30.44;
+    return (elapsedMonths / interval).clamp(0.0, 1.0);
   }
 
   String _metaFor(GearItem item, String languageCode) {
@@ -209,7 +283,8 @@ class GearListScreen extends ConsumerWidget {
       if (item.tankSizeL != null) '${_trimNumber(item.tankSizeL!)} L',
       if (item.cylinderMaterial != null)
         _cylinderMaterials[item.cylinderMaterial] ?? item.cylinderMaterial!,
-      if (item.hydroDueDate != null) 'hydro ${month.format(item.hydroDueDate!)}',
+      if (item.hydroDueDate != null)
+        'hydro ${month.format(item.hydroDueDate!)}',
       if (item.vipDueDate != null) 'VIP ${month.format(item.vipDueDate!)}',
     ];
     return parts.isEmpty ? null : parts.join(' · ');
@@ -220,6 +295,15 @@ class GearListScreen extends ConsumerWidget {
     WidgetRef ref,
     GearItem item,
   ) async {
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Mark serviced today?',
+      message:
+          'Service date becomes today and the dive counter resets to zero.',
+      confirmLabel: 'Mark serviced',
+    );
+    if (confirmed != true || !context.mounted) return;
+
     final client = ref.read(supabaseClientProvider);
     final today = DateTime.now();
     final date =
@@ -231,6 +315,9 @@ class GearListScreen extends ConsumerWidget {
       }).eq('id', item.id);
       ref.invalidate(gearItemsProvider);
       ref.invalidate(gearServiceDueProvider);
+      if (context.mounted) {
+        AppMessenger.success(context, 'Marked as serviced today.');
+      }
     } catch (error) {
       if (context.mounted) {
         AppMessenger.error(context, "Couldn't update gear. Try again.");
@@ -247,6 +334,7 @@ class GearListScreen extends ConsumerWidget {
     DateTime? lastService;
     DateTime? hydro;
     DateTime? vip;
+    String? formError;
 
     FocusManager.instance.primaryFocus?.unfocus();
     final saved = await showDialog<bool>(
@@ -277,8 +365,7 @@ class GearListScreen extends ConsumerWidget {
                         child: Text(entry.value),
                       ),
                   ],
-                  onChanged: (v) =>
-                      setLocal(() => type = v ?? 'other'),
+                  onChanged: (v) => setLocal(() => type = v ?? 'other'),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 TextField(
@@ -336,6 +423,19 @@ class GearListScreen extends ConsumerWidget {
                     onPicked: (d) => setLocal(() => vip = d),
                   ),
                 ],
+                if (formError != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
+                    child: Text(
+                      formError!,
+                      style: TextStyle(
+                        fontFamily: 'Barlow',
+                        fontSize: 13,
+                        color: Theme.of(ctx).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -345,7 +445,33 @@ class GearListScreen extends ConsumerWidget {
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
+              onPressed: () {
+                // Validate here, while the dialog is open: closing first and
+                // dropping the save silently reads as "Saved".
+                if (nameController.text.trim().isEmpty) {
+                  setLocal(() => formError = 'Give the gear a name.');
+                  return;
+                }
+                final intervalText = intervalController.text.trim();
+                if (intervalText.isNotEmpty &&
+                    int.tryParse(intervalText) == null) {
+                  setLocal(
+                    () => formError = 'Service interval must be a number.',
+                  );
+                  return;
+                }
+                if (type == 'tank') {
+                  final sizeText = sizeController.text.trim();
+                  if (sizeText.isNotEmpty &&
+                      double.tryParse(sizeText) == null) {
+                    setLocal(
+                      () => formError = 'Cylinder size must be a number.',
+                    );
+                    return;
+                  }
+                }
+                Navigator.pop(ctx, true);
+              },
               child: const Text('Save'),
             ),
           ],
@@ -354,14 +480,19 @@ class GearListScreen extends ConsumerWidget {
     );
 
     final name = nameController.text.trim();
+    final intervalText = intervalController.text.trim();
+    final sizeText = sizeController.text.trim();
+    nameController.dispose();
+    intervalController.dispose();
+    sizeController.dispose();
     if (saved != true || name.isEmpty) return;
 
     final client = ref.read(supabaseClientProvider);
     final user = ref.read(currentUserProvider);
     if (user == null) return;
 
-    final interval = int.tryParse(intervalController.text.trim());
-    final tankSize = double.tryParse(sizeController.text.trim());
+    final interval = int.tryParse(intervalText);
+    final tankSize = double.tryParse(sizeText);
     try {
       await client.from('gear_items').insert(<String, dynamic>{
         'user_id': user.id,
@@ -377,6 +508,9 @@ class GearListScreen extends ConsumerWidget {
       });
       ref.invalidate(gearItemsProvider);
       ref.invalidate(gearServiceDueProvider);
+      if (context.mounted) {
+        AppMessenger.success(context, 'Gear added.');
+      }
     } catch (error) {
       if (context.mounted) {
         AppMessenger.error(context, "Couldn't add gear. Try again.");
@@ -389,8 +523,7 @@ class GearListScreen extends ConsumerWidget {
 String _trimNumber(double value) =>
     value == value.roundToDouble() ? value.toInt().toString() : '$value';
 
-String _isoDate(DateTime date) =>
-    '${date.year.toString().padLeft(4, '0')}-'
+String _isoDate(DateTime date) => '${date.year.toString().padLeft(4, '0')}-'
     '${date.month.toString().padLeft(2, '0')}-'
     '${date.day.toString().padLeft(2, '0')}';
 
@@ -421,3 +554,19 @@ Widget _dateField(
     ),
   );
 }
+
+/// One glyph per gear type: a regulator, a BCD and a cylinder should not all
+/// look the same at a glance.
+IconData _gearIcon(String type) => switch (type) {
+      'regulator' => Icons.air,
+      'bcd' => Icons.safety_divider,
+      'wetsuit' || 'dry_suit' || 'suit' => Icons.dry_cleaning_outlined,
+      'fins' => Icons.directions_run,
+      'mask' || 'goggles' => Icons.visibility_outlined,
+      'computer' || 'watch' => Icons.watch_outlined,
+      'cylinder' || 'tank' => Icons.propane_tank_outlined,
+      'torch' || 'light' => Icons.flashlight_on_outlined,
+      'camera' => Icons.photo_camera_outlined,
+      'weights' => Icons.fitness_center,
+      _ => Icons.scuba_diving_outlined,
+    };

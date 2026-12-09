@@ -11,6 +11,7 @@ import '../../features/auth/login_screen.dart';
 import '../../features/auth/profile_setup_screen.dart';
 import '../../features/auth/register_screen.dart';
 import '../../features/auth/splash_screen.dart';
+import '../../features/auth/welcome_screen.dart';
 import '../../features/dive_logs/dive_log_create_screen.dart';
 import '../../features/dive_logs/training_verification_flow.dart';
 import '../../features/dive_logs/dive_log_detail_screen.dart';
@@ -18,6 +19,7 @@ import '../../features/dive_logs/dive_log_import_screen.dart';
 import '../../features/dive_logs/dive_log_list_screen.dart';
 import '../../features/dive_logs/verify_dive_screen.dart';
 import '../../features/dive_sites/dive_site_detail_screen.dart';
+import '../../features/dive_sites/explore_directory_screen.dart';
 import '../../features/dive_sites/map_screen.dart';
 import '../../features/dive_sites/saved_sites_screen.dart';
 import '../../features/dive_sites/suggest_site_screen.dart';
@@ -27,6 +29,8 @@ import '../../features/operators/operator_claim_screen.dart';
 import '../../features/operators/operator_list_screen.dart';
 import '../../features/operators/waiver_sign_screen.dart';
 import '../../features/profile/badge_detail_screen.dart';
+import '../../features/profile/badges_screen.dart';
+import '../../features/profile/dive_signals_screen.dart';
 import '../../features/profile/my_photos_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/gear/gear_list_screen.dart';
@@ -40,6 +44,7 @@ import '../../features/sightings/sightings_feed_screen.dart';
 import '../../features/species/marine_life_screen.dart';
 import '../../features/species/species_detail_screen.dart';
 import '../../features/species/species_identify_screen.dart';
+import '../../features/search/global_search_screen.dart';
 import '../../features/dive_logs/quick_log_screen.dart';
 import '../../features/profile/cert_card_scan_screen.dart';
 import '../../features/profile/certifications_screen.dart';
@@ -107,6 +112,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       final authenticated = authState.valueOrNull?.session != null;
       final isAuthRoute = location == '/login' ||
+          location == '/welcome' ||
           location == '/register' ||
           location.startsWith('/check-email');
       final publicRoute = isPublicRoute(location);
@@ -155,6 +161,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             SplashScreen(next: _pendingLink ?? _nextRoute(state)),
       ),
       GoRoute(
+        path: '/welcome',
+        builder: (context, state) => const WelcomeScreen(),
+      ),
+      GoRoute(
         path: '/login',
         builder: (context, state) => LoginScreen(
           next: _nextRoute(state),
@@ -179,6 +189,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => MapScreen(
           locateOnOpen: state.uri.queryParameters['locate'] == '1',
         ),
+      ),
+      GoRoute(
+        path: '/explore',
+        builder: (context, state) => ExploreDirectoryScreen(
+          latitude: double.tryParse(state.uri.queryParameters['lat'] ?? ''),
+          longitude: double.tryParse(state.uri.queryParameters['lng'] ?? ''),
+        ),
+      ),
+      GoRoute(
+        path: '/search',
+        builder: (context, state) => const GlobalSearchScreen(),
       ),
       GoRoute(
         path: '/suggest-site',
@@ -234,13 +255,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/sightings/add',
-        builder: (context, state) => AddSightingScreen(
-          initialSiteId: state.uri.queryParameters['siteId'],
-          initialSpeciesId: state.uri.queryParameters['speciesId'],
-          initialPhotoUrl: state.uri.queryParameters['photoUrl'] != null
-              ? Uri.decodeComponent(state.uri.queryParameters['photoUrl']!)
-              : null,
-          initialDiveLogId: state.uri.queryParameters['diveLogId'],
+        pageBuilder: (context, state) => modalPage<Object?>(
+          key: state.pageKey,
+          child: AddSightingScreen(
+            initialSiteId: state.uri.queryParameters['siteId'],
+            initialSpeciesId: state.uri.queryParameters['speciesId'],
+            initialPhotoUrl: state.uri.queryParameters['photoUrl'] != null
+                ? Uri.decodeComponent(state.uri.queryParameters['photoUrl']!)
+                : null,
+            initialDiveLogId: state.uri.queryParameters['diveLogId'],
+          ),
         ),
       ),
       GoRoute(
@@ -249,8 +273,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/dive-logs/quick',
-        builder: (context, state) => QuickLogScreen(
-          initialSiteId: state.uri.queryParameters['siteId'],
+        pageBuilder: (context, state) => modalPage<Object?>(
+          key: state.pageKey,
+          child: QuickLogScreen(
+            initialSiteId: state.uri.queryParameters['siteId'],
+          ),
         ),
       ),
       GoRoute(
@@ -259,8 +286,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/dive-logs/create',
-        builder: (context, state) => DiveLogCreateScreen(
-          initialSiteId: state.uri.queryParameters['siteId'],
+        pageBuilder: (context, state) => modalPage<Object?>(
+          key: state.pageKey,
+          child: DiveLogCreateScreen(
+            initialSiteId: state.uri.queryParameters['siteId'],
+          ),
         ),
       ),
       GoRoute(
@@ -281,8 +311,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/dive-logs/:id',
-        builder: (context, state) => DiveLogDetailScreen(
-          logId: state.pathParameters['id']!,
+        pageBuilder: (context, state) => drillDownPage<Object?>(
+          key: state.pageKey,
+          child: DiveLogDetailScreen(
+            logId: state.pathParameters['id']!,
+          ),
         ),
       ),
       GoRoute(
@@ -325,9 +358,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const ProfileScreen(),
       ),
       GoRoute(
+        path: '/badges',
+        builder: (context, state) => const BadgesScreen(),
+      ),
+      GoRoute(
+        path: '/signals',
+        builder: (context, state) => const DiveSignalsScreen(),
+      ),
+      GoRoute(
         path: '/badges/:id',
-        builder: (context, state) => BadgeDetailScreen(
-          badgeId: state.pathParameters['id']!,
+        pageBuilder: (context, state) => drillDownPage<Object?>(
+          key: state.pageKey,
+          child: BadgeDetailScreen(
+            badgeId: state.pathParameters['id']!,
+          ),
         ),
       ),
       GoRoute(
@@ -340,8 +384,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/feed/post/:id',
-        builder: (context, state) => FeedPostScreen(
-          postId: state.pathParameters['id']!,
+        pageBuilder: (context, state) => drillDownPage<Object?>(
+          key: state.pageKey,
+          child: FeedPostScreen(
+            postId: state.pathParameters['id']!,
+          ),
         ),
       ),
       GoRoute(
@@ -350,16 +397,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/messages/op/:operatorId',
-        builder: (context, state) => ChatScreen(
-          operatorId: state.pathParameters['operatorId']!,
-          conversationId: state.uri.queryParameters['conv'],
+        pageBuilder: (context, state) => drillDownPage<Object?>(
+          key: state.pageKey,
+          child: ChatScreen(
+            operatorId: state.pathParameters['operatorId']!,
+            conversationId: state.uri.queryParameters['conv'],
+            title: state.uri.queryParameters['name'] ?? 'Chat',
+          ),
         ),
       ),
       GoRoute(
         path: '/messages/:recipientId',
-        builder: (context, state) => ChatScreen(
-          recipientId: state.pathParameters['recipientId']!,
-          conversationId: state.uri.queryParameters['conv'],
+        pageBuilder: (context, state) => drillDownPage<Object?>(
+          key: state.pageKey,
+          child: ChatScreen(
+            recipientId: state.pathParameters['recipientId']!,
+            conversationId: state.uri.queryParameters['conv'],
+            title: state.uri.queryParameters['name'] ?? 'Chat',
+          ),
         ),
       ),
       GoRoute(
@@ -381,8 +436,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/book/:slotId',
-        builder: (context, state) => BookingCreateScreen(
-          slotId: state.pathParameters['slotId']!,
+        pageBuilder: (context, state) => modalPage<Object?>(
+          key: state.pageKey,
+          child: BookingCreateScreen(
+            slotId: state.pathParameters['slotId']!,
+          ),
         ),
       ),
       GoRoute(
@@ -391,8 +449,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/album/:slotId',
-        builder: (context, state) => TripAlbumScreen(
-          slotId: state.pathParameters['slotId']!,
+        pageBuilder: (context, state) => drillDownPage<Object?>(
+          key: state.pageKey,
+          child: TripAlbumScreen(
+            slotId: state.pathParameters['slotId']!,
+          ),
         ),
       ),
       GoRoute(
@@ -409,8 +470,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/u/:username',
-        builder: (context, state) => PublicProfileScreen(
-          username: state.pathParameters['username']!,
+        pageBuilder: (context, state) => drillDownPage<Object?>(
+          key: state.pageKey,
+          child: PublicProfileScreen(
+            username: state.pathParameters['username']!,
+          ),
         ),
       ),
       GoRoute(
@@ -419,8 +483,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/trips/:id',
-        builder: (context, state) => TripDetailScreen(
-          tripId: state.pathParameters['id']!,
+        pageBuilder: (context, state) => drillDownPage<Object?>(
+          key: state.pageKey,
+          child: TripDetailScreen(
+            tripId: state.pathParameters['id']!,
+          ),
         ),
       ),
       GoRoute(

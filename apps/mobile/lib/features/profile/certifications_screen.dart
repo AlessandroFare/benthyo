@@ -5,9 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/date_time_x.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'cert_cards_providers.dart';
 
 class CertificationsScreen extends ConsumerWidget {
@@ -17,18 +17,12 @@ class CertificationsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cardsAsync = ref.watch(certCardsProvider);
     final languageCode = Localizations.localeOf(context).languageCode;
+    final topInset = MediaQuery.paddingOf(context).top;
 
-    return AppScaffold(
-      title: 'Certifications',
-      actions: [
-        IconButton(
-          tooltip: 'Scan a certification card',
-          icon: const Icon(Icons.add),
-          onPressed: () => context.push('/cert-card'),
-        ),
-      ],
+    return Scaffold(
       body: AsyncValueWidget(
         value: cardsAsync,
+        onRetry: () => ref.invalidate(certCardsProvider),
         isEmpty: (cards) => cards.isEmpty,
         empty: EmptyState(
           icon: Icons.workspace_premium_outlined,
@@ -44,28 +38,97 @@ class CertificationsScreen extends ConsumerWidget {
           final attention = cards.where((card) {
             final expiry = card.expiryDate;
             if (expiry == null) return false;
-            final days = expiry.difference(today).inDays;
-            return days <= 60;
+            return expiry.difference(today).inDays <= 60;
           }).length;
 
+          var order = 0;
           return ListView(
-            padding: EdgeInsets.only(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.xl),
-      ),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              topInset + 12,
+              16,
+              BottomPadding.of(context, minimum: AppSpacing.xl),
+            ),
             children: [
-              if (attention > 0)
+              PageHeader(
+                kicker: 'Diver records',
+                title: 'Certifications',
+                subtitle: 'Numbers and expiry dates, always with you.',
+                onBack: () =>
+                    context.canPop() ? context.pop() : context.go('/map'),
+                actions: [
+                  AppIconButton(
+                    icon: Icons.photo_camera_outlined,
+                    tooltip: 'Scan a card',
+                    onTap: () => context.push('/cert-card'),
+                  ),
+                  AppIconButton(
+                    icon: Icons.add,
+                    tooltip: 'Add a card',
+                    onTap: () => context.push('/cert-card'),
+                  ),
+                ],
+              ),
+              if (attention > 0) ...[
+                const SizedBox(height: 16),
                 _ExpiryNotice(
                   count: attention,
                   onScan: () => context.push('/cert-card'),
                 ),
-              for (final card in cards)
-                _CertCardRow(card: card, languageCode: languageCode),
+              ],
+              const SizedBox(height: 16),
+              for (var i = 0; i < cards.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: (i == 0
+                          ? _CertHero(
+                              card: cards[i],
+                              languageCode: languageCode,
+                            )
+                          : _CertRow(
+                              card: cards[i],
+                              languageCode: languageCode,
+                            ))
+                      .enter(context, order: order++),
+                ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppGhostButton(
+                      icon: Icons.photo_camera_outlined,
+                      label: 'Scan a card',
+                      onTap: () => context.push('/cert-card'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: AppGhostButton(
+                      icon: Icons.edit_outlined,
+                      label: 'Add manually',
+                      onTap: () => context.push('/cert-card'),
+                    ),
+                  ),
+                ],
+              ),
             ],
           );
         },
       ),
     );
   }
+}
+
+/// `(tone, label)` for a card's expiry state.
+(BadgeTone, String) _expiryStatus(DateTime? expiry, String languageCode) {
+  if (expiry == null) return (BadgeTone.neutral, 'No expiry');
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final days = expiry.difference(today).inDays;
+  if (days < 0)
+    return (BadgeTone.error, 'Expired ${expiry.formattedDate(languageCode)}');
+  if (days <= 60) return (BadgeTone.warn, 'Expires in $days days');
+  return (BadgeTone.ok, 'Valid to ${expiry.formattedDate(languageCode)}');
 }
 
 class _ExpiryNotice extends StatelessWidget {
@@ -76,111 +139,163 @@ class _ExpiryNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.all(AppSpacing.md),
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
-        border: Border.all(color: scheme.error),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        color: AppColors.warnBg,
+        borderRadius: BorderRadius.circular(AppRadius.cta),
       ),
       child: Row(
         children: [
-          Icon(Icons.schedule_outlined, size: 18, color: scheme.error),
-          const SizedBox(width: AppSpacing.sm),
+          const Icon(Icons.schedule_outlined, size: 21, color: AppColors.warn),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               count == 1
-                  ? 'One certification is expiring or expired.'
-                  : '$count certifications are expiring or expired.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.error,
-                  ),
+                  ? 'One certification is expiring — renew with your centre.'
+                  : '$count certifications are expiring — renew with your centre.',
+              style: const TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 13,
+                color: AppColors.warn,
+              ),
             ),
           ),
-          TextButton(onPressed: onScan, child: const Text('Add card')),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onScan,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Text(
+                'Scan',
+                style: TextStyle(
+                  fontFamily: 'Barlow',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.warn,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _CertCardRow extends StatelessWidget {
-  const _CertCardRow({required this.card, required this.languageCode});
+/// The first card is the wallet-sized certificate of the mockup: deep water,
+/// agency, level and the validity chip.
+class _CertHero extends StatelessWidget {
+  const _CertHero({required this.card, required this.languageCode});
 
   final CertCardRecord card;
   final String languageCode;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final expiry = card.expiryDate;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final days = expiry?.difference(today).inDays;
-
-    final (status, statusColor) = switch (days) {
-      null => ('No expiry recorded', scheme.onSurfaceVariant),
-      < 0 => ('Expired ${expiry!.formattedDate(languageCode)}', scheme.error),
-      <= 60 => ('Expires in $days days', scheme.onSurface),
-      _ => ('Valid to ${expiry!.formattedDate(languageCode)}', scheme.onSurfaceVariant),
-    };
-
+    final (tone, label) = _expiryStatus(card.expiryDate, languageCode);
     return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-      ),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: scheme.outline)),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.workspace_premium_outlined,
-            size: 22,
-            color: scheme.onSurface,
+        gradient: AppColors.deepHeaderGradient,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.ink.withValues(alpha: 0.20),
+            blurRadius: 34,
+            offset: const Offset(0, 16),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  [card.agency, card.certLevel]
-                      .whereType<String>()
-                      .where((value) => value.isNotEmpty)
-                      .join(' · ')
-                      .ifEmpty('Certification'),
-                  style: textTheme.titleMedium,
-                ),
-                if (card.certNumber != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    'No. ${card.certNumber}',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 4),
-                Text(
-                  status,
-                  style: textTheme.labelSmall?.copyWith(color: statusColor),
-                ),
-              ],
+        ],
+      ),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Kicker(
+            card.agency?.isEmpty ?? true ? 'Certification' : card.agency!,
+            color: AppColors.cyan,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            card.certLevel?.isEmpty ?? true ? 'Certification' : card.certLevel!,
+            style: const TextStyle(
+              fontFamily: 'Barlow Condensed',
+              fontSize: 28,
+              fontWeight: FontWeight.w700,
+              height: 1.05,
+              color: Colors.white,
             ),
           ),
+          if (card.certNumber != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'No. ${card.certNumber}',
+              style: const TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 12.5,
+                color: AppColors.mint,
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          AppBadge(label: label, tone: tone),
         ],
       ),
     );
   }
 }
 
-extension on String {
-  String ifEmpty(String fallback) => isEmpty ? fallback : this;
+class _CertRow extends StatelessWidget {
+  const _CertRow({required this.card, required this.languageCode});
+
+  final CertCardRecord card;
+  final String languageCode;
+
+  @override
+  Widget build(BuildContext context) {
+    final (tone, label) = _expiryStatus(card.expiryDate, languageCode);
+    return AppCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Kicker(
+                  card.agency?.isEmpty ?? true ? 'Certification' : card.agency!,
+                  color: ink2On(context),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  card.certLevel?.isEmpty ?? true
+                      ? 'Certification'
+                      : card.certLevel!,
+                  style: TextStyle(
+                    fontFamily: 'Barlow Condensed',
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    height: 1.05,
+                    color: inkOn(context),
+                  ),
+                ),
+                if (card.certNumber != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    'No. ${card.certNumber}',
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 12.5,
+                      color: ink2On(context),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          AppBadge(label: label, tone: tone),
+        ],
+      ),
+    );
+  }
 }

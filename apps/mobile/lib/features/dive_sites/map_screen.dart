@@ -23,6 +23,7 @@ import '../../core/settings/units.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/country_names.dart';
+import '../../core/utils/num_x.dart';
 import '../../core/widgets/main_navigation.dart';
 import '../../core/widgets/spring_sheet.dart';
 import '../operators/operators_providers.dart';
@@ -33,6 +34,7 @@ import 'services/marine_currents_service.dart';
 import 'widgets/dive_map_layers.dart';
 import 'widgets/map_filter_sheet.dart';
 import 'widgets/map_layer_sheet.dart';
+import 'widgets/map_explore_sheet.dart';
 import 'widgets/map_overlay_layers.dart';
 import 'widgets/marker_cluster_layer.dart';
 import 'widgets/site_preview_sheet.dart';
@@ -66,11 +68,26 @@ class MapScreen extends ConsumerStatefulWidget {
   ConsumerState<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends ConsumerState<MapScreen> {
+class _MapScreenState extends ConsumerState<MapScreen>
+    with SingleTickerProviderStateMixin {
   /// Width of the site page on the inner display's spread.
   static const _sitePanelWidth = 280.0;
 
   final _mapController = MapController();
+  late final AnimationController _cameraAnim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+  );
+  LatLng? _cameraFrom;
+  LatLng? _cameraTo;
+  double _zoomFrom = 0;
+  double _zoomTo = 0;
+
+  /// The Explore sheet's centre while it is open (see build).
+  LatLng? _exploreAnchor;
+
+  /// The Explore sheet's current height, so map controls ride above it.
+  double _sheetHeight = mapExploreSheetHeight;
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
   Timer? _searchDebounce;
@@ -80,8 +97,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   int _total = 0;
   bool _pointsLoading = false;
   Object? _pointsError;
+
   /// True when the points on screen came from the offline catalogue.
   bool _pointsOffline = false;
+
   /// The off-by-default wreck layer: registry wrecks, not dive sites.
   bool _showWrecks = false;
   List<WreckPoint> _wrecks = const [];
@@ -103,6 +122,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   /// A settled search reads this instead of downloading the catalogue again.
   List<DiveSiteMapPoint>? _catalogue;
   DiveSiteFilters? _catalogueFilters;
+
   /// Newest `dive_sites.updated_at` behind the chart, for the layer sheet.
   DateTime? _catalogueUpdated;
   int _loadSeq = 0;
@@ -110,6 +130,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   List<String> _recentSearches = const [];
   DiveSite? _selectedSite;
   DiveMapBasemap _basemap = DiveMapBasemap.ocean;
+
   /// Kept in sync with the camera: the Ocean chart swaps its tiles at zoom 9.5.
   double _zoom = 6;
   bool _showContours = true;
@@ -139,6 +160,21 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     _loadRecentSearches();
     _searchController.addListener(_onSearchChanged);
     _searchFocus.addListener(_onSearchFocusChanged);
+    // Fly the camera between nearby cards instead of teleporting: a diver
+    // scrolling the sheet should see the chart travel to the next pin.
+    _cameraAnim.addListener(() {
+      final from = _cameraFrom;
+      final to = _cameraTo;
+      if (from == null || to == null || !_mapReady) return;
+      final t = Curves.easeOutCubic.transform(_cameraAnim.value);
+      _mapController.move(
+        LatLng(
+          from.latitude + (to.latitude - from.latitude) * t,
+          from.longitude + (to.longitude - from.longitude) * t,
+        ),
+        _zoomFrom + (_zoomTo - _zoomFrom) * t,
+      );
+    });
   }
 
   void _onSearchFocusChanged() => setState(() {});
@@ -294,6 +330,44 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final site = await ref.read(diveSiteProvider(id).future);
     if (!mounted || site == null) return;
     _selectSite(site);
+  }
+
+  /// A card in the Explore sheet: open its preview, from the loaded points
+  /// when the chart has it and by id otherwise.
+  Future<void> _openSiteById(String id) async {
+    final point = _points.where((p) => p.id == id).firstOrNull;
+    if (point != null) {
+      await _selectPoint(point);
+      return;
+    }
+    final site = await ref.read(diveSiteProvider(id).future);
+    if (!mounted || site == null) return;
+    _selectSite(site);
+  }
+
+  /// The Explore sheet scrolled to a site: bring the chart onto it, lifting
+  /// its centre above the sheet so the pin is not hidden behind the cards.
+  void _focusSiteById(String id) {
+    if (!_mapReady) return;
+    final point = _points.where((p) => p.id == id).firstOrNull;
+    if (point == null) return;
+    _searchFocus.unfocus();
+    final camera = _mapController.camera;
+    final latSpan = camera.visibleBounds.north - camera.visibleBounds.south;
+    final target = LatLng(
+      point.location.latitude - latSpan * 0.12,
+      point.location.longitude,
+    );
+    final zoom = math.max(camera.zoom, 11.0);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _mapController.move(target, zoom);
+      return;
+    }
+    _cameraFrom = camera.center;
+    _cameraTo = target;
+    _zoomFrom = camera.zoom;
+    _zoomTo = zoom;
+    _cameraAnim.forward(from: 0);
   }
 
   /// One request per filter set: every point comes back, then zoom, pan and
@@ -657,6 +731,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   void dispose() {
     _searchDebounce?.cancel();
     _boundsDebounce?.cancel();
+    _cameraAnim.dispose();
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -776,6 +851,29 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final showSuggestions = !_showCentres && searchOpen && _query.isEmpty;
     final showSearchResults = searchOpen && _query.isNotEmpty;
     final showPanel = showSuggestions || showSearchResults;
+    // The Explore sheet is the resting state of the chart: it steps aside for
+    // a search, a selected site and the centres dataset, which have their own
+    // surfaces at the bottom of the screen.
+    final showExploreSheet =
+        !_showCentres && !searchOpen && _selectedSite == null;
+    // The sheet's nearby list is anchored when it opens: the camera flies as
+    // the cards move, and re-keying the provider on every frame of that flight
+    // both spammed the server and could land on empty water mid-animation.
+    if (!showExploreSheet) {
+      _exploreAnchor = null;
+    } else {
+      final current = _userLocation ??
+          (_mapReady
+              ? _mapController.camera.center
+              : (savedView?.center ?? const LatLng(38.0, 14.0)));
+      _exploreAnchor ??= current;
+      if (_userLocation != null) _exploreAnchor = _userLocation;
+    }
+    final sheetCenter = _exploreAnchor ??
+        (_userLocation ??
+            (_mapReady
+                ? _mapController.camera.center
+                : (savedView?.center ?? const LatLng(38.0, 14.0))));
     final markers = _showCentres ? _centreVisible : _markers;
     final rail = MainNavigationBar.useRail(context);
     // On the spread the open site is the right page, so the chart's own
@@ -877,7 +975,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       _mapController.fitCamera(
                         CameraFit.bounds(
                           bounds: LatLngBounds.fromPoints(
-                              items.map((m) => m.point).toList(),),
+                            items.map((m) => m.point).toList(),
+                          ),
                           padding: const EdgeInsets.all(72),
                           maxZoom: 15,
                         ),
@@ -897,14 +996,22 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       if (point != null) _selectPoint(point);
                     },
                   ),
-                  _ChartScaleBar(units: units),
+                  _ChartScaleBar(
+                    units: units,
+                    bottomInset: showExploreSheet ? _sheetHeight + 8 : 10,
+                  ),
                   // Plain chart credit line: the RichAttributionWidget adds
                   // the flutter_map logo and an info button that read as
                   // noise on the chart.
                   Align(
                     alignment: Alignment.bottomLeft,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 0, 96, 34),
+                      padding: EdgeInsets.fromLTRB(
+                        10,
+                        0,
+                        96,
+                        showExploreSheet ? mapExploreSheetHeight + 12 : 34,
+                      ),
                       child: Text(
                         [
                           MapConfig.basemap(_basemap).attribution ?? 'Benthyo',
@@ -1132,7 +1239,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                           padding: EdgeInsets.zero,
                           children: [
                             _MapChip(
-                              label: 'All $_total',
+                              label: 'All ${_total.humanizedCount()}',
                               selected: filters.siteType == null,
                               onTap: () {
                                 ref
@@ -1246,10 +1353,31 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           if (!showPanel)
             Positioned(
               left: AppSpacing.md,
-              bottom: 70,
+              bottom: showExploreSheet ? _sheetHeight + 14 : 70,
               child: _DatasetToggle(
                 centres: _showCentres,
                 onChanged: _toggleDataset,
+              ),
+            ),
+
+          // ── Explore sheet (nearby / top sightings) ──────────────────────
+          if (showExploreSheet)
+            Positioned(
+              left: 0,
+              right: rail ? MainNavigationBar.railWidth(context) : 0,
+              bottom: 0,
+              child: MapExploreSheet(
+                center: sheetCenter,
+                onBrowse: () => context.push(
+                  '/explore?lat=${sheetCenter.latitude}'
+                  '&lng=${sheetCenter.longitude}',
+                ),
+                onFocusSite: _focusSiteById,
+                onOpenSite: _openSiteById,
+                onHeightChanged: (height) {
+                  if ((height - _sheetHeight).abs() < 0.5) return;
+                  setState(() => _sheetHeight = height);
+                },
               ),
             ),
 
@@ -1304,9 +1432,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 /// A chart scale bar in the diver's units. The package [Scalebar] is metric
 /// only, so this picks a round distance that fits the map at the current zoom.
 class _ChartScaleBar extends StatelessWidget {
-  const _ChartScaleBar({required this.units});
+  const _ChartScaleBar({required this.units, this.bottomInset = 10});
 
   final Units units;
+  final double bottomInset;
 
   static const _metricStops = <double>[
     1,
@@ -1385,7 +1514,7 @@ class _ChartScaleBar extends StatelessWidget {
     return Align(
       alignment: Alignment.bottomRight,
       child: Padding(
-        padding: const EdgeInsets.only(right: 16, bottom: 10),
+        padding: EdgeInsets.only(right: 16, bottom: bottomInset),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -1451,7 +1580,8 @@ class _GlassPanel extends StatelessWidget {
 
   /// Active/selected controls take a data-colour tint, as before.
   static final LiquidGlassSettings _tintedSettings = _settings.copyWith(
-    glassColor: Color.alphaBlend(AppColors.data.withValues(alpha: 0.22), _panel),
+    glassColor:
+        Color.alphaBlend(AppColors.data.withValues(alpha: 0.22), _panel),
   );
 
   @override
@@ -1493,12 +1623,12 @@ class _MapChip extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
-                ? AppColors.signal
+                ? AppColors.deep
                 : AppColors.chartPanel.withValues(alpha: 0.90),
             borderRadius: BorderRadius.circular(AppRadius.full),
             border: Border.all(
               color: selected
-                  ? AppColors.signal
+                  ? AppColors.deep
                   : AppColors.data.withValues(alpha: 0.18),
             ),
           ),
@@ -1507,7 +1637,7 @@ class _MapChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              color: selected ? AppColors.onCoral : AppColors.chartInk,
+              color: selected ? Colors.white : AppColors.chartInk,
               letterSpacing: -0.1,
             ),
           ),
@@ -2110,7 +2240,10 @@ class _SearchResults extends ConsumerWidget {
                   ),
                 )
               else ...[
-                if (centresFirst) ...[centreSection, siteSection] else ...[
+                if (centresFirst) ...[
+                  centreSection,
+                  siteSection
+                ] else ...[
                   siteSection,
                   centreSection,
                 ],
@@ -2148,10 +2281,8 @@ class _SearchResults extends ConsumerWidget {
   }
 
   static Widget? _subtitle(List<String?> parts) {
-    final value = parts
-        .whereType<String>()
-        .where((p) => p.isNotEmpty)
-        .join(' · ');
+    final value =
+        parts.whereType<String>().where((p) => p.isNotEmpty).join(' · ');
     if (value.isEmpty) return null;
     return Text(
       value,

@@ -80,6 +80,13 @@ Future<void> showSiteReviewSheet(
             children: [
               Text('Review this site', style: textTheme.headlineSmall),
               const SizedBox(height: AppSpacing.sm),
+              Text(
+                'How was it? 1 rough · 5 excellent',
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(5, (i) {
@@ -87,10 +94,10 @@ Future<void> showSiteReviewSheet(
                   return GestureDetector(
                     onTap: () => setState(() => rating = i + 1),
                     child: Container(
-                      width: 40,
-                      height: 40,
+                      width: 44,
+                      height: 44,
                       alignment: Alignment.center,
-                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
                       decoration: BoxDecoration(
                         color: selected ? scheme.primary : Colors.transparent,
                         borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -110,22 +117,31 @@ Future<void> showSiteReviewSheet(
                   );
                 }),
               ),
+              const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: visController,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
-                  labelText:
-                      'Visibility (${units.depthUnit}, optional)',
+                  labelText: 'Visibility (${units.depthUnit}, optional)',
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
                 ),
               ),
+              const SizedBox(height: 10),
               TextField(
                 controller: bodyController,
                 maxLines: 3,
                 decoration: const InputDecoration(
                   labelText: 'Conditions, entry, hazards…',
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.lg),
               FilledButton(
                 onPressed: () async {
                   final rawVis = double.tryParse(visController.text);

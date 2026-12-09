@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,8 +9,9 @@ import 'package:benthyo/core/theme/app_theme.dart';
 /// dark theme's light text, so list rows and profile cards disappeared. Every
 /// theme must keep ink readable on the surfaces the widgets resolve from it.
 double _luminance(Color c) {
+  // WCAG relative luminance: linearised channels, 0.2126/0.7152/0.0722.
   double channel(double v) =>
-      v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) * ((v + 0.055) / 1.055);
+      v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
   final r = channel(c.r);
   final g = channel(c.g);
   final b = channel(c.b);

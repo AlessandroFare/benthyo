@@ -39,16 +39,18 @@ class ParallaxHeroPhoto extends StatelessWidget {
               imageUrl: imageUrl!,
               fit: BoxFit.cover,
               placeholder: (_, __) => Container(
-                color: scheme.onSurface,
+                color: scheme.surfaceContainerHighest,
                 child: Center(
-                  child: CircularProgressIndicator(color: scheme.surface),
+                  child: CircularProgressIndicator(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               errorWidget: (_, __, ___) => Container(
-                color: scheme.onSurface,
+                color: scheme.surfaceContainerHighest,
                 child: Icon(
                   Icons.image_not_supported_outlined,
-                  color: scheme.surface.withValues(alpha: 0.6),
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
                 ),
               ),
             )
@@ -66,33 +68,53 @@ class ParallaxHeroPhoto extends StatelessWidget {
                 ),
               ),
             ),
-          // Flat scrim so the title stays legible over any photo.
-          ColoredBox(color: Colors.black.withValues(alpha: 0.45)),
+          // Two scrims: a light one at the top for the floating controls, and a
+          // deep one at the bottom so a white title survives a bright sky.
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x66000000), Color(0x00000000)],
+                stops: [0, 0.35],
+              ),
+            ),
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x00000000), Color(0xD9052F3A)],
+                stops: [0.4, 1],
+              ),
+            ),
+          ),
           Positioned(
             left: AppSpacing.md,
             right: AppSpacing.md,
-            bottom: AppSpacing.md,
+            bottom: AppSpacing.lg,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (tags.isNotEmpty) ...[
-                  Wrap(spacing: AppSpacing.xs, children: tags),
-                  const SizedBox(height: AppSpacing.xs),
+                  Wrap(spacing: AppSpacing.xs, runSpacing: AppSpacing.xs, children: tags),
+                  const SizedBox(height: AppSpacing.sm),
                 ],
                 Text(
                   title,
-                  style: textTheme.headlineMedium?.copyWith(
-                    color: scheme.surface,
-                    height: 1.1,
+                  style: textTheme.displayLarge?.copyWith(
+                    color: Colors.white,
+                    fontSize: 40,
                   ),
                 ),
                 if (subtitle != null) ...[
                   const SizedBox(height: 4),
                   Text(
                     subtitle!,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: scheme.surface.withValues(alpha: 0.85),
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: Colors.white.withValues(alpha: 0.88),
                     ),
                   ),
                 ],

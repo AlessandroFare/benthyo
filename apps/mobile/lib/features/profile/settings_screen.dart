@@ -23,6 +23,7 @@ import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/icon_chip.dart';
 import '../../core/widgets/sound_toggles.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../../core/widgets/wheel_picker_sheet.dart';
 import '../auth/widgets/legal_notice.dart';
 import '../auth/auth_providers.dart';
@@ -52,6 +53,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool? _notifyPosts;
   bool? _notifyReviews;
   bool _prefsLoading = true;
+  bool _syncing = false;
 
   @override
   void initState() {
@@ -92,6 +94,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       // Offline or row missing: show the switches with their defaults rather
       // than hiding the section forever.
       if (mounted) setState(() => _prefsLoading = false);
+    }
+  }
+
+  /// Drains the offline queue by hand and reports what actually happened.
+  /// The button used to be disabled at zero items and silent on failures, so
+  /// it looked like it did nothing.
+  Future<void> _syncNow() async {
+    if (_syncing) return;
+    setState(() => _syncing = true);
+    try {
+      final manager = ref.read(syncManagerProvider);
+      if (!await manager.isOnline()) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content:
+                Text("You're offline. The queue syncs when you reconnect."),
+          ),
+        );
+        return;
+      }
+      final before = await manager.pendingCount();
+      final synced = await manager.syncPending();
+      final left = await manager.pendingCount();
+      ref.invalidate(pendingSyncCountProvider);
+      ref.invalidate(pendingSyncItemsProvider);
+      ref.read(syncEpochProvider.notifier).state++;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            before == 0
+                ? 'Nothing to sync'
+                : left == 0
+                    ? 'Synced $synced ${synced == 1 ? 'item' : 'items'}'
+                    : 'Synced $synced · $left still queued, will retry',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _syncing = false);
     }
   }
 
@@ -181,11 +224,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final pendingAsync = ref.watch(pendingSyncCountProvider);
     final pendingItemsAsync = ref.watch(pendingSyncItemsProvider);
 
-    return AppScaffold(
-      title: 'Settings',
+    return Scaffold(
       body: ListView(
-        padding: EdgeInsets.only(bottom: BottomPadding.of(context)),
+        padding: EdgeInsets.only(
+          top: MediaQuery.paddingOf(context).top + 12,
+          bottom: BottomPadding.of(context),
+        ),
         children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: PageHeader(
+              kicker: 'App',
+              title: 'Settings',
+              onBack: () =>
+                  context.canPop() ? context.pop() : context.go('/profile'),
+            ),
+          ),
+          const SizedBox(height: 8),
           const DeadLetterBanner(),
           const SectionHeader(title: 'Appearance'),
           RadioGroup<AppThemeMode>(
@@ -202,8 +257,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   .map(
                     (mode) => _ChartRow(
                       key: ValueKey('theme_${mode.name}'),
-                      title: mode.name[0].toUpperCase() +
-                          mode.name.substring(1),
+                      title:
+                          mode.name[0].toUpperCase() + mode.name.substring(1),
                       onTap: () => ref
                           .read(settingsProvider.notifier)
                           .setThemeMode(mode),
@@ -239,8 +294,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             icon: Icons.volume_up_outlined,
             title: 'Sounds',
             subtitle: 'A soft click on taps, toggles and alerts',
-            onTap: () =>
-                ref.read(soundEnabledProvider.notifier).set(!soundOn),
+            onTap: () => ref.read(soundEnabledProvider.notifier).set(!soundOn),
             trailing: SoundSwitch(
               value: soundOn,
               onChanged: (v) => ref.read(soundEnabledProvider.notifier).set(v),
@@ -252,26 +306,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             data: (count) => _ChartRow(
               icon: Icons.sync_outlined,
               title: 'Pending changes',
-              subtitle: '$count items in queue',
-              trailing: SizedBox(
-                width: 96,
-                child: ElevatedButton(
-                  onPressed: count == 0
-                      ? null
-                      : () async {
-                          final synced =
-                              await ref.read(syncManagerProvider).syncPending();
-                          ref.invalidate(pendingSyncCountProvider);
-                          ref.invalidate(pendingSyncItemsProvider);
-                          ref.read(syncEpochProvider.notifier).state++;
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Synced $synced items')),
-                            );
-                          }
-                        },
-                  child: const Text('Sync now'),
-                ),
+              subtitle: count == 0 ? 'Up to date' : '$count items in queue',
+              trailing: AppChip(
+                label: _syncing ? 'Syncing…' : 'Sync now',
+                leading: _syncing
+                    ? const SizedBox(
+                        width: 13,
+                        height: 13,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : null,
+                onTap: _syncing ? null : _syncNow,
               ),
             ),
           ),
@@ -459,6 +504,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SectionHeader(title: 'Tools'),
           _ChartRow(
+            icon: Icons.military_tech_outlined,
+            title: 'Badges',
+            subtitle: 'Everything you can unlock, and what you have',
+            onTap: () => context.push('/badges'),
+          ),
+          _ChartRow(
             icon: Icons.speed_outlined,
             title: 'Quick log dive',
             onTap: () => context.push('/dive-logs/quick'),
@@ -500,6 +551,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SectionHeader(title: 'Diving'),
           _ChartRow(
+            icon: Icons.sign_language_outlined,
+            title: 'Dive signals review',
+            subtitle: 'Hand signals, knots and species gestures',
+            onTap: () => context.push('/signals'),
+          ),
+          _ChartRow(
             icon: Icons.waving_hand_outlined,
             title: 'Dive level & first step',
             subtitle: 'Answer again; the chart re-centres on what you can dive',
@@ -523,7 +580,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 applicationName: 'Benthyo',
                 applicationVersion: '${info.version} (${info.buildNumber})',
                 applicationLegalese:
-                    'B2B-anchored citizen-science platform for scuba diving.\n'
+                    'A dive logbook and marine-life map for scuba divers.\n'
                     'MIT license.',
                 children: const [
                   SizedBox(height: 12),
@@ -560,7 +617,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle:
                 'Permanently removes your account, sightings, and dive logs.',
             destructive: true,
-            onTap: () => _confirmDeleteAccount(context, ref),
+            onTap: () => _deleteAccount(context, ref),
           ),
           const VersionIndicator(),
         ],
@@ -611,7 +668,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _confirmDeleteAccount(
+  Future<void> _deleteAccount(
     BuildContext context,
     WidgetRef ref,
   ) async {
@@ -748,12 +805,20 @@ class _ChartRow extends StatelessWidget {
               }
             : onTap,
         child: Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           padding: EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: dense ? AppSpacing.sm : 14,
+            horizontal: 14,
+            vertical: dense ? AppSpacing.sm : 12,
           ),
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: scheme.outline)),
+            color: cardOn(context),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            boxShadow: Theme.of(context).brightness == Brightness.dark
+                ? null
+                : softShadow(context, y: 5, blur: 14),
+            border: Theme.of(context).brightness == Brightness.dark
+                ? Border.all(color: ruleOn(context))
+                : null,
           ),
           child: Row(
             children: [
@@ -762,7 +827,7 @@ class _ChartRow extends StatelessWidget {
                   child: Icon(
                     icon,
                     size: 18,
-                    color: destructive ? scheme.error : AppColors.deep,
+                    color: destructive ? scheme.error : scheme.secondary,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),

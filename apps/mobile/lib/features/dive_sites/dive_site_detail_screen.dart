@@ -1,4 +1,7 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,11 +15,13 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/num_x.dart';
 import '../../core/utils/string_x.dart';
 import '../../core/widgets/bottom_padding.dart';
+import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/spring_sheet.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/parallax_hero_photo.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../discovery/widgets/buddy_finder_section.dart';
 import '../discovery/widgets/prep_card_section.dart';
 import '../discovery/widgets/site_review_sheet.dart';
@@ -39,34 +44,41 @@ class DiveSiteDetailScreen extends ConsumerWidget {
     final saved = ref.watch(savedSitesProvider).contains(siteId);
 
     return AppScaffold(
-      title: 'Dive Site',
-      actions: [
-        IconButton(
-          tooltip: saved ? 'Remove from saved sites' : 'Save this site',
-          icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border),
-          onPressed: () => ref.read(savedSitesProvider.notifier).toggle(siteId),
-        ),
-      ],
       body: AsyncValueWidget(
         value: siteAsync,
+        onRetry: () => ref.invalidate(diveSiteProvider(siteId)),
         data: (site) {
           if (site == null) {
-            return const Center(child: Text('Site not found'));
+            return EmptyState(
+              icon: Icons.place_outlined,
+              title: 'Site not found',
+              subtitle: 'This site may have been removed.',
+              actionLabel: 'Go back',
+              onAction: () => context.canPop() ? context.pop() : null,
+            );
           }
-          final scheme = Theme.of(context).colorScheme;
           final imageUrl = site.metadata['hero_image'] as String?;
           final tabBar = TabBar(
-            indicatorColor: scheme.primary,
-            indicatorWeight: 2,
-            labelColor: scheme.surface,
-            unselectedLabelColor: scheme.surface.withValues(alpha: 0.65),
+            dividerColor: Colors.transparent,
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicator: BoxDecoration(
+              color: AppColors.deep,
+              borderRadius: BorderRadius.circular(AppRadius.full),
+            ),
+            labelColor: Colors.white,
+            unselectedLabelColor: ink2On(context),
             labelStyle: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              letterSpacing: 0.3,
+              letterSpacing: 0.2,
             ),
+            unselectedLabelStyle: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+            splashBorderRadius: BorderRadius.circular(AppRadius.full),
             tabs: const [
-              Tab(text: 'Dives'),
+              Tab(text: 'Overview'),
               Tab(text: 'About'),
               Tab(text: 'Weather'),
               Tab(text: 'Nearby'),
@@ -74,53 +86,89 @@ class DiveSiteDetailScreen extends ConsumerWidget {
           );
           return DefaultTabController(
             length: 4,
-            child: NestedScrollView(
-              headerSliverBuilder: (context, innerBoxIsScrolled) => [
-                SliverAppBar(
-                  expandedHeight: 280,
-                  pinned: false,
-                  automaticallyImplyLeading: false,
-                  stretch: true,
-                  backgroundColor: scheme.onSurface,
-                  foregroundColor: scheme.surface,
-                  flexibleSpace: FlexibleSpaceBar(
-                    background: ParallaxHeroPhoto(
-                      imageUrl: imageUrl,
-                      title: site.name,
-                      subtitle:
-                          '${site.region ?? 'Unknown'}  •  ${countryName(site.countryCode)}',
-                      tags: [
-                        Chip(label: Text(site.difficulty.label)),
-                        Chip(label: Text(site.siteType.label)),
-                        if (site.verified)
-                          Chip(
-                            avatar: Icon(
-                              Icons.verified_outlined,
-                              color: scheme.primary,
-                              size: 16,
+            child: Stack(
+              children: [
+                NestedScrollView(
+                  headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                    SliverAppBar(
+                      expandedHeight: 320,
+                      pinned: false,
+                      automaticallyImplyLeading: false,
+                      stretch: true,
+                      backgroundColor: AppColors.navy,
+                      systemOverlayStyle: SystemUiOverlayStyle.light,
+                      flexibleSpace: FlexibleSpaceBar(
+                        collapseMode: CollapseMode.parallax,
+                        background: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ParallaxHeroPhoto(
+                              imageUrl: imageUrl,
+                              title: site.name,
+                              subtitle:
+                                  '${site.region ?? 'Unknown'}  •  ${countryName(site.countryCode)}',
+                              tags: [
+                                _HeroTag(label: site.difficulty.label),
+                                _HeroTag(
+                                  label:
+                                      '${site.siteType.label} · ${site.accessType.label}',
+                                ),
+                              ],
                             ),
-                            label: const Text('Verified'),
-                          ),
-                      ],
+                            Positioned(
+                              left: AppSpacing.md,
+                              right: AppSpacing.md,
+                              top: MediaQuery.paddingOf(context).top + 6,
+                              child: Row(
+                                children: [
+                                  _HeroButton(
+                                    icon: Icons.arrow_back,
+                                    tooltip: 'Back',
+                                    onTap: () => context.pop(),
+                                  ),
+                                  const Spacer(),
+                                  _HeroButton(
+                                    icon: saved
+                                        ? Icons.bookmark
+                                        : Icons.bookmark_border,
+                                    tooltip: saved
+                                        ? 'Remove from saved sites'
+                                        : 'Save this site',
+                                    onTap: () => ref
+                                        .read(savedSitesProvider.notifier)
+                                        .toggle(siteId),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
+                    SliverPersistentHeader(
+                      pinned: true,
+                      delegate: _TabBarHeader(
+                        tabBar: tabBar,
+                        background: groundOn(context),
+                      ),
+                    ),
+                  ],
+                  body: TabBarView(
+                    children: [
+                      _OverviewTab(site: site),
+                      _AboutTab(site: site),
+                      _WeatherTab(site: site),
+                      _NearbyTab(site: site),
+                    ],
                   ),
                 ),
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _TabBarHeader(
-                    tabBar: tabBar,
-                    background: scheme.onSurface,
-                  ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: _SiteActionBar(siteId: site.id),
                 ),
               ],
-              body: TabBarView(
-                children: [
-                  _DivesTab(site: site),
-                  _AboutTab(site: site),
-                  _WeatherTab(site: site),
-                  _NearbyTab(site: site),
-                ],
-              ),
             ),
           );
         },
@@ -129,10 +177,119 @@ class DiveSiteDetailScreen extends ConsumerWidget {
   }
 }
 
-// ── Dives ──────────────────────────────────────────────────────────────────
+class _HeroTag extends StatelessWidget {
+  const _HeroTag({required this.label});
 
-class _DivesTab extends ConsumerWidget {
-  const _DivesTab({required this.site});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.full),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(AppRadius.full),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+          ),
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.2,
+                ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroButton extends StatelessWidget {
+  const _HeroButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipOval(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.22),
+          shape: CircleBorder(
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+          ),
+          child: Tooltip(
+            message: tooltip,
+            child: InkWell(
+              onTap: onTap,
+              customBorder: const CircleBorder(),
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Icon(icon, size: 21, color: Colors.white),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The fixed bar: the one action this page exists for, plus a photo shortcut.
+class _SiteActionBar extends StatelessWidget {
+  const _SiteActionBar({required this.siteId});
+
+  final String siteId;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: groundOn(context).withValues(alpha: 0.97),
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: AppCta(
+                label: 'Log a dive here',
+                icon: Icons.add,
+                onTap: () => context.push('/dive-logs/create?siteId=$siteId'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            AppIconButton(
+              icon: Icons.add_a_photo_outlined,
+              tooltip: 'Report a sighting',
+              size: 54,
+              onTap: () => context.push('/sightings/add?siteId=$siteId'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Overview ───────────────────────────────────────────────────────────────
+
+class _OverviewTab extends ConsumerWidget {
+  const _OverviewTab({required this.site});
 
   final DiveSite site;
 
@@ -140,62 +297,265 @@ class _DivesTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final units = ref.watch(unitsProvider);
     final cardAsync = ref.watch(sitePublicCardProvider(site.id));
+    final seaAsync = ref.watch(seaConditionsProvider(site.location));
 
     return ListView(
-      key: const PageStorageKey('site-dives'),
-      padding: const EdgeInsets.all(AppSpacing.md).copyWith(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+      key: const PageStorageKey('site-overview'),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        BottomPadding.of(context, minimum: 104),
       ),
       children: [
-        _ChartPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SiteStatsRow(site: site, units: units),
-              const SizedBox(height: AppSpacing.lg),
-              SiteDepthRuler(
-                depthMin: site.depthMin,
-                depthMax: site.depthMax,
-                units: units,
-                estimated: site.metadata['depth_estimated'] == true,
+        _DepthCard(site: site, units: units),
+        const SizedBox(height: AppSpacing.sm),
+        seaAsync.maybeWhen(
+          data: (sea) => sea.isEmpty
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: _SiteCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const _CardHead(
+                          label: 'CONDITIONS',
+                          trailing: 'Open-Meteo model',
+                        ),
+                        const SizedBox(height: 10),
+                        SiteSeaStateRow(sea: sea, units: units),
+                      ],
+                    ),
+                  ),
+                ),
+          orElse: () => const SizedBox.shrink(),
+        ),
+        SiteClimateCard(siteId: site.id),
+        const SizedBox(height: AppSpacing.sm),
+        AsyncValueWidget(
+          value: cardAsync,
+          onRetry: () => ref.invalidate(sitePublicCardProvider(site.id)),
+          data: (card) {
+            if (card == null) return const SizedBox.shrink();
+            return _SiteCard(child: _CommunityStats(card: card, units: units));
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _DepthCard extends StatelessWidget {
+  const _DepthCard({required this.site, required this.units});
+
+  final DiveSite site;
+  final Units units;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final estimated = site.metadata['depth_estimated'] == true;
+    final approxCoords = site.metadata['coords_precision'] != 'geocoded';
+
+    return _SiteCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _DepthColumn(depthMax: site.depthMax),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              '${estimated ? '~' : ''}${units.depth(site.depthMax)}',
+                              style: text.displayMedium?.copyWith(
+                                fontSize: 32,
+                                color: inkOn(context),
+                              ),
+                            ),
+                          ),
+                          Text(
+                            estimated ? 'Max depth (est.)' : 'Max depth',
+                            style: text.bodySmall
+                                ?.copyWith(color: ink2On(context)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          site.difficulty.label,
+                          style: text.displayMedium?.copyWith(
+                            fontSize: 22,
+                            color: inkOn(context),
+                          ),
+                        ),
+                        Text(
+                          'Level',
+                          style:
+                              text.bodySmall?.copyWith(color: ink2On(context)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '${units.depthRange(site.depthMin, site.depthMax)} · '
+                  '${site.accessType.label} access',
+                  style: text.bodySmall?.copyWith(
+                    color: ink2On(context),
+                    height: 1.4,
+                  ),
+                ),
+                if (approxCoords) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.mint,
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.lock_outline,
+                          size: 11,
+                          color: AppColors.mintInk,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            'Coordinates approximate',
+                            style: text.labelSmall?.copyWith(
+                              color: AppColors.mintInk,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The mockup's vertical water column: surface at the top, marker at the
+/// site's max depth.
+class _DepthColumn extends StatelessWidget {
+  const _DepthColumn({required this.depthMax});
+
+  final double depthMax;
+
+  @override
+  Widget build(BuildContext context) {
+    // 60 m column, same scale as the horizontal ruler.
+    final t = (depthMax / 60).clamp(0.0, 1.0);
+    return SizedBox(
+      width: 34,
+      height: 110,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF8FDCD6), AppColors.deep, AppColors.abyss],
+                ),
+                borderRadius: BorderRadius.circular(17),
               ),
-              AsyncValueWidget(
-                value: cardAsync,
-                data: (card) {
-                  if (card == null) return const SizedBox.shrink();
-                  return Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.lg),
-                    child: _CommunityStats(card: card, units: units),
-                  );
-                },
+            ),
+          ),
+          Align(
+            alignment: Alignment(0, -1 + 2 * t),
+            child: Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white,
+                border: Border.all(color: AppColors.signal, width: 3),
               ),
-            ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One light surface for every block on the page, so the site reads as a
+/// stack of cards rather than a page of loose text.
+class _SiteCard extends StatelessWidget {
+  const _SiteCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      radius: AppRadius.lg,
+      child: child,
+    );
+  }
+}
+
+class _CardHead extends StatelessWidget {
+  const _CardHead({required this.label, this.trailing});
+
+  final String label;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.labelSmall?.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+              letterSpacing: 1.1,
+            ),
           ),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        FilledButton.icon(
-          onPressed: () => context.push('/dive-logs/create?siteId=${site.id}'),
-          icon: const Icon(Icons.add),
-          label: const Text('Log a dive here'),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        OutlinedButton.icon(
-          onPressed: () => context.push('/slots?siteId=${site.id}'),
-          icon: const Icon(Icons.event_available_outlined),
-          label: const Text('See departures here'),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        OutlinedButton.icon(
-          onPressed: () => context.push('/sightings/add?siteId=${site.id}'),
-          icon: const Icon(Icons.visibility_outlined),
-          label: const Text('Report sighting'),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        OutlinedButton.icon(
-          onPressed: () => showSiteReviewSheet(context, ref, site.id),
-          icon: const Icon(Icons.rate_review_outlined),
-          label: const Text('Write a review'),
-        ),
+        if (trailing != null)
+          Text(
+            trailing!,
+            style: text.bodySmall?.copyWith(color: ink3On(context)),
+          ),
       ],
     );
   }
@@ -214,15 +574,7 @@ class _CommunityStats extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'WHAT DIVERS FOUND HERE',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 1.2,
-            color: AppColors.data,
-          ),
-        ),
+        const _CardHead(label: 'WHAT DIVERS FOUND HERE'),
         const SizedBox(height: AppSpacing.sm),
         Wrap(
           spacing: AppSpacing.lg,
@@ -239,21 +591,34 @@ class _CommunityStats extends StatelessWidget {
         ),
         if (card.topSpecies.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.md),
+          Text(
+            'Seen here',
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: ink3On(context),
+                  letterSpacing: 0.8,
+                ),
+          ),
+          const SizedBox(height: 6),
           Wrap(
             spacing: 6,
-            runSpacing: 4,
+            runSpacing: 6,
             children: card.topSpecies.take(4).map((sp) {
-              return Chip(
-                label: Text(
-                  '${sp.commonName} · ${sp.sightingCount.humanizedCount()}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.chartInk,
-                  ),
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
                 ),
-                visualDensity: VisualDensity.compact,
-                backgroundColor: AppColors.chartInset,
-                side: const BorderSide(color: AppColors.chartRule),
+                decoration: BoxDecoration(
+                  color: AppColors.mint,
+                  borderRadius: BorderRadius.circular(AppRadius.full),
+                ),
+                child: Text(
+                  '${sp.commonName} · ${sp.sightingCount.humanizedCount()}',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AppColors.mintInk,
+                        fontWeight: FontWeight.w500,
+                      ),
+                ),
               );
             }).toList(),
           ),
@@ -271,26 +636,24 @@ class _Fact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           value,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: AppColors.chartInk,
+          style: text.displayMedium?.copyWith(
+            fontSize: 24,
             height: 1.1,
+            color: inkOn(context),
           ),
         ),
         const SizedBox(height: 2),
         Text(
           label.toUpperCase(),
-          style: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
+          style: text.labelSmall?.copyWith(
+            color: ink3On(context),
             letterSpacing: 0.7,
-            color: AppColors.chartInk3,
           ),
         ),
       ],
@@ -312,17 +675,22 @@ class _AboutTab extends ConsumerWidget {
 
     return ListView(
       key: const PageStorageKey('site-about'),
-      padding: const EdgeInsets.all(AppSpacing.md).copyWith(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        BottomPadding.of(context, minimum: 104),
       ),
       children: [
         // The hero in the app bar is a Commons photo on some sites; the
         // licence needs the credit on the page, not only in the metadata.
-        if ((site.metadata['hero_image_credit'] as String?)?.trim().isNotEmpty ??
+        if ((site.metadata['hero_image_credit'] as String?)
+                ?.trim()
+                .isNotEmpty ??
             false) ...[
           Text(
             'Photo: ${site.metadata['hero_image_credit']}',
-            style: textTheme.bodySmall?.copyWith(color: AppColors.chartInk3),
+            style: textTheme.bodySmall?.copyWith(color: ink3On(context)),
           ),
           const SizedBox(height: AppSpacing.md),
         ],
@@ -364,15 +732,24 @@ class _AboutTab extends ConsumerWidget {
           const _VerifiedNote(),
         ],
         const SizedBox(height: AppSpacing.lg),
-        // Includes its own top margin, so an unfilled site leaves no gap.
-        SiteClimateCard(siteId: site.id),
-        const SizedBox(height: AppSpacing.lg),
         SiteMapPanel(site: site),
         const SizedBox(height: AppSpacing.lg),
         SiteBriefingCard(siteId: site.id),
         SiteChartFacts(site: site),
         const SizedBox(height: AppSpacing.lg),
         PrepCardSection(siteId: site.id, siteSlug: site.slug),
+        const SizedBox(height: AppSpacing.lg),
+        OutlinedButton.icon(
+          onPressed: () => context.push('/slots?siteId=${site.id}'),
+          icon: const Icon(Icons.event_available_outlined),
+          label: const Text('See departures here'),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        OutlinedButton.icon(
+          onPressed: () => showSiteReviewSheet(context, ref, site.id),
+          icon: const Icon(Icons.rate_review_outlined),
+          label: const Text('Write a review'),
+        ),
       ],
     );
   }
@@ -410,53 +787,37 @@ class _WeatherTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final units = ref.watch(unitsProvider);
     final conditionsAsync = ref.watch(siteConditionsProvider(site.id));
-    final seaAsync = ref.watch(seaConditionsProvider(site.location));
     final liveAsync = ref.watch(siteLiveCurrentProvider(site.location));
     final textTheme = Theme.of(context).textTheme;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return ListView(
       key: const PageStorageKey('site-weather'),
-      padding: const EdgeInsets.all(AppSpacing.md).copyWith(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        BottomPadding.of(context, minimum: 104),
       ),
       children: [
-        Text('Today at ${site.name}', style: textTheme.titleMedium),
+        Text(
+          'What divers logged at ${site.name}',
+          style: textTheme.titleMedium,
+        ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          'Live sea state and what divers logged here before.',
+          'Conditions recorded by divers who dived here, not a forecast.',
           style: textTheme.bodySmall?.copyWith(color: muted),
         ),
         const SizedBox(height: AppSpacing.md),
-        seaAsync.when(
-          data: (sea) => sea.isEmpty
-              ? Text(
-                  'No live sea state available for this site.',
-                  style: textTheme.bodySmall?.copyWith(color: muted),
-                )
-              : _ChartPanel(child: SiteSeaStateRow(sea: sea, units: units)),
-          loading: () => const _InlineLoader(),
-          error: (_, __) => Text(
-            'Live sea state is unavailable right now.',
-            style: textTheme.bodySmall?.copyWith(color: muted),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        _ChartPanel(
+        _SiteCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'LOGGED CONDITIONS',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1.2,
-                  color: AppColors.data,
-                ),
-              ),
+              const _CardHead(label: 'LOGGED CONDITIONS'),
               AsyncValueWidget(
                 value: conditionsAsync,
+                onRetry: () => ref.invalidate(siteConditionsProvider(site.id)),
                 loading: const Padding(
                   padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
                   child: Center(
@@ -465,7 +826,7 @@ class _WeatherTab extends ConsumerWidget {
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AppColors.data,
+                        color: AppColors.deep,
                       ),
                     ),
                   ),
@@ -475,6 +836,7 @@ class _WeatherTab extends ConsumerWidget {
                   child: SiteConditionsRow(
                     conditions: conditions,
                     units: units,
+                    showRules: false,
                   ),
                 ),
               ),
@@ -505,24 +867,6 @@ class _WeatherTab extends ConsumerWidget {
   }
 }
 
-class _InlineLoader extends StatelessWidget {
-  const _InlineLoader();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
-      child: Center(
-        child: SizedBox(
-          width: 20,
-          height: 20,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-      ),
-    );
-  }
-}
-
 // ── Nearby ─────────────────────────────────────────────────────────────────
 
 class _NearbyTab extends ConsumerWidget {
@@ -539,8 +883,11 @@ class _NearbyTab extends ConsumerWidget {
 
     return ListView(
       key: const PageStorageKey('site-nearby'),
-      padding: const EdgeInsets.all(AppSpacing.md).copyWith(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        BottomPadding.of(context, minimum: 104),
       ),
       children: [
         _CentresSection(site: site),
@@ -548,6 +895,7 @@ class _NearbyTab extends ConsumerWidget {
         const SizedBox(height: AppSpacing.sm),
         AsyncValueWidget(
           value: nearbyAsync,
+          onRetry: () => ref.invalidate(nearbySitesProvider(site.location)),
           isEmpty: (sites) => sites.every((s) => s.id == site.id),
           empty: Text(
             'No other dive sites within 100 km.',
@@ -626,9 +974,7 @@ class _WrecksNearbySection extends ConsumerWidget {
                     if (wreck.depthMax != null && wreck.depthMax! > 0)
                       units.depth(wreck.depthMax!),
                     if (wreck.source != null)
-                      wreck.source == 'emodnet_wrecks'
-                          ? 'EMODnet'
-                          : 'Wikidata',
+                      wreck.source == 'emodnet_wrecks' ? 'EMODnet' : 'Wikidata',
                   ].join(' · '),
                 ),
                 trailing: const Icon(Icons.info_outline, size: 18),
@@ -664,8 +1010,7 @@ class _WrecksNearbySection extends ConsumerWidget {
                   units.distanceKm(wreck.distanceM / 1000),
                   if (wreck.depthMax != null && wreck.depthMax! > 0)
                     units.depth(wreck.depthMax!),
-                  if (wreck.countryCode != null)
-                    countryName(wreck.countryCode),
+                  if (wreck.countryCode != null) countryName(wreck.countryCode),
                 ].join(' · '),
                 style: textTheme.bodyMedium,
               ),
@@ -722,7 +1067,7 @@ class _CentresSection extends ConsumerWidget {
 
 // ── Shared bits ────────────────────────────────────────────────────────────
 
-/// Pins the tab bar under the hero so it never overlaps the site's subtitle.
+/// Pins the tab pill under the hero so it never overlaps the site's subtitle.
 class _TabBarHeader extends SliverPersistentHeaderDelegate {
   _TabBarHeader({required this.tabBar, required this.background});
 
@@ -730,10 +1075,10 @@ class _TabBarHeader extends SliverPersistentHeaderDelegate {
   final Color background;
 
   @override
-  double get minExtent => tabBar.preferredSize.height;
+  double get minExtent => tabBar.preferredSize.height + 12;
 
   @override
-  double get maxExtent => tabBar.preferredSize.height;
+  double get maxExtent => tabBar.preferredSize.height + 12;
 
   @override
   Widget build(
@@ -741,33 +1086,38 @@ class _TabBarHeader extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return ColoredBox(color: background, child: tabBar);
+    return ColoredBox(
+      color: background,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          4,
+          AppSpacing.md,
+          8,
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: cardOn(context),
+            borderRadius: BorderRadius.circular(AppRadius.full),
+            border: Border.all(color: ruleOn(context)),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.ink.withValues(alpha: 0.05),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: tabBar,
+        ),
+      ),
+    );
   }
 
   @override
   bool shouldRebuild(covariant _TabBarHeader oldDelegate) =>
       oldDelegate.tabBar != tabBar || oldDelegate.background != background;
-}
-
-/// The chart is always the deep layer, so soundings and weather sit on a dark
-/// panel even on the salt-coloured detail page.
-class _ChartPanel extends StatelessWidget {
-  const _ChartPanel({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.chartInset,
-        border: Border.all(color: AppColors.chartRule),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: child,
-    );
-  }
 }
 
 class _InfoRow extends StatelessWidget {

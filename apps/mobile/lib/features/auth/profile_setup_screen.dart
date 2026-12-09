@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/models/enums.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'auth_messages.dart';
 import 'auth_providers.dart';
 
@@ -79,22 +79,25 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
-      title: 'Set up profile',
-      showBack: false,
+    return Scaffold(
       body: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          MediaQuery.paddingOf(context).top + 16,
+          20,
+          MediaQuery.paddingOf(context).bottom + 24,
+        ),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Tell us about your diving',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: AppSpacing.lg),
+              const PageHeader(
+                kicker: 'Your profile',
+                title: 'Tell us about your diving',
+              ).enter(context),
+              const SizedBox(height: 22),
               TextFormField(
                 controller: _usernameController,
                 autofillHints: const [AutofillHints.username],
@@ -115,57 +118,67 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 decoration: const InputDecoration(labelText: 'Bio (optional)'),
               ),
               const SizedBox(height: AppSpacing.md),
-              DropdownButtonFormField<CertLevel>(
-                initialValue: _level,
-                decoration:
-                    const InputDecoration(labelText: 'Certification level'),
-                items: CertLevel.values
-                    .map(
-                      (l) => DropdownMenuItem(
-                        value: l,
-                        child: Text(l.label),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (v) => setState(() => _level = v ?? CertLevel.none),
+              const SectionTitle('Certification level'),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final level in CertLevel.values)
+                    AppChip(
+                      label: level.label,
+                      selected: _level == level,
+                      onTap: () => setState(() => _level = level),
+                    ),
+                ],
               ),
               if (_level != CertLevel.none) ...[
-                const SizedBox(height: AppSpacing.md),
-                DropdownButtonFormField<CertAgency>(
-                  initialValue: _agency,
-                  decoration: const InputDecoration(labelText: 'Agency'),
-                  items: CertAgency.values
-                      .where((a) => a != CertAgency.none)
-                      .map(
-                        (a) => DropdownMenuItem(
-                          value: a,
-                          child: Text(a.dbValue),
+                const SizedBox(height: 18),
+                const SectionTitle('Agency'),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final agency in CertAgency.values)
+                      if (agency != CertAgency.none)
+                        AppChip(
+                          label: agency.dbValue,
+                          selected: _agency == agency,
+                          onTap: () => setState(() => _agency = agency),
                         ),
-                      )
-                      .toList(),
-                  onChanged: (v) =>
-                      setState(() => _agency = v ?? CertAgency.padi),
+                  ],
                 ),
               ],
               if (_error != null) ...[
                 const SizedBox(height: AppSpacing.md),
-                Text(
-                  _error!,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
+                AppCard(
+                  color: AppColors.errBg,
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 13,
+                      color: AppColors.err,
+                    ),
+                  ),
                 ),
               ],
               const SizedBox(height: AppSpacing.lg),
-              FilledButton(
-                onPressed: _loading ? null : _submit,
+              AppCta(
+                enabled: !_loading,
+                onTap: _submit,
+                label: _loading ? null : 'Continue',
                 child: _loading
                     ? const SizedBox(
                         height: 24,
                         width: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.onSignal,
+                        ),
                       )
-                    : const Text('Continue'),
+                    : null,
               ),
             ],
           ),

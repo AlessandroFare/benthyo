@@ -1,0 +1,727 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../../../core/models/dive_site.dart';
+import '../../../core/models/enums.dart';
+import '../../../core/models/nearby_site.dart';
+import '../../../core/models/sighting.dart';
+import '../../../core/settings/units.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/country_names.dart';
+import '../../sightings/sightings_providers.dart';
+import '../dive_sites_providers.dart';
+
+/// Default height of the Explore sheet when open, so the chart can lift its
+/// own controls above it before the sheet reports its real height.
+const mapExploreSheetHeight = 198.0;
+
+/// The Explore sheet on the chart: nearby sites and the sites with the most
+/// recent sightings, with the way out to the map-free directory. Sliding the
+/// nearby cards flies the chart to what is on screen; the sheet itself drags
+/// between a collapsed peek, its half height and a full-height read.
+class MapExploreSheet extends ConsumerStatefulWidget {
+  const MapExploreSheet({
+    super.key,
+    required this.center,
+    required this.onBrowse,
+    required this.onFocusSite,
+    required this.onOpenSite,
+    required this.onHeightChanged,
+  });
+
+  final LatLng center;
+  final VoidCallback onBrowse;
+
+  /// Called as the nearby cards move: the chart follows the card on screen.
+  final ValueChanged<String> onFocusSite;
+
+  /// A card was tapped: open the site preview.
+  final ValueChanged<String> onOpenSite;
+
+  /// The sheet's height as it is dragged, so the chart controls can lift.
+  final ValueChanged<double> onHeightChanged;
+
+  @override
+  ConsumerState<MapExploreSheet> createState() => _MapExploreSheetState();
+}
+
+class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
+  final _pageController = PageController(viewportFraction: 0.86);
+  int _tab = 0;
+
+  /// Null until the first layout: the heights depend on the screen and the
+  /// bottom safe area.
+  double? _height;
+  bool _dragging = false;
+
+  /// The "you can lift me" nudge runs at most once, for two small lifts.
+  bool _nudged = false;
+  bool _nudging = false;
+
+  double _bottom(BuildContext context) => MediaQuery.paddingOf(context).bottom;
+  double _peek(BuildContext context) => 92 + _bottom(context);
+  double _half(BuildContext context) => 188 + _bottom(context);
+  double _full(BuildContext context) => MediaQuery.sizeOf(context).height * 0.6;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Report the real height once: the constant was only an estimate.
+    if (_height == null) {
+      _height = _half(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onHeightChanged(_height!);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _setHeight(double height, {bool report = true}) {
+    setState(() => _height = height);
+    if (report) widget.onHeightChanged(height);
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    final base = _height ?? _half(context);
+    _dragging = true;
+    // The map controls only need the settled height; reporting every pixel
+    // would rebuild the whole chart on each frame.
+    _setHeight(
+      (base - details.delta.dy).clamp(_peek(context), _full(context)),
+      report: false,
+    );
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    final h = _height ?? _half(context);
+    var best = _peek(context);
+    for (final candidate in [
+      _peek(context),
+      _half(context),
+      _full(context),
+    ]) {
+      if ((candidate - h).abs() < (best - h).abs()) best = candidate;
+    }
+    setState(() => _dragging = false);
+    _setHeight(best);
+    if (best == _peek(context)) _nudge();
+  }
+
+  /// Two small lifts while collapsed, so the sheet says it can be raised
+  /// without a word. Stops for good after one run.
+  Future<void> _nudge() async {
+    if (_nudged || _nudging) return;
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    _nudging = true;
+    for (var i = 0; i < 2 && mounted; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 420));
+      if (!mounted) return;
+      _setHeight(_peek(context) + 24, report: false);
+      await Future<void>.delayed(const Duration(milliseconds: 360));
+      if (!mounted) return;
+      _setHeight(_peek(context), report: false);
+    }
+    _nudging = false;
+    _nudged = true;
+  }
+
+  void _switchTab(int index) {
+    if (index == _tab) return;
+    setState(() => _tab = index);
+    if (_pageController.hasClients) _pageController.jumpToPage(0);
+  }
+
+  /// The feed is the most recent sightings, paged; grouping it by site gives
+  /// the sites divers are reporting from right now, which is the honest
+  /// reading of "top sightings" without a dedicated ranking endpoint.
+  List<_SightingSite> _topSites(List<SightingWithDetails> feed) {
+    final bySite = <String, _SightingSite>{};
+    for (final sighting in feed) {
+      final id = sighting.diveSiteId;
+      final name = sighting.siteName;
+      if (id == null || name == null || sighting.isRemoved) continue;
+      final entry = bySite[id];
+      if (entry == null) {
+        bySite[id] = _SightingSite(
+          id: id,
+          name: name,
+          count: 1,
+          species: {if (sighting.speciesName != null) sighting.speciesName!},
+          imageUrl: sighting.speciesImageUrl,
+        );
+      } else {
+        entry.count++;
+        final species = sighting.speciesName;
+        if (species != null) entry.species.add(species);
+        entry.imageUrl ??= sighting.speciesImageUrl;
+      }
+    }
+    final ranked = bySite.values.toList()
+      ..sort((a, b) => b.count.compareTo(a.count));
+    return ranked.take(8).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final units = ref.watch(unitsProvider);
+    final nearbyAsync = ref.watch(nearbySitesProvider(widget.center));
+    final feed = ref.watch(sightingsFeedProvider);
+
+    final nearby = nearbyAsync.valueOrNull ?? const <NearbySite>[];
+    final top = _topSites(feed.valueOrNull ?? const <SightingWithDetails>[]);
+    // NearbySite only carries name and distance; the full rows behind the cards
+    // add the site type, depths, difficulty and sighting count.
+    final nearbyIds = [for (final site in nearby) site.id]..sort();
+    final nearbyRows = nearbyIds.isEmpty
+        ? const <DiveSite>[]
+        : ref.watch(diveSitesByIdsProvider(nearbyIds.join(','))).valueOrNull ??
+            const <DiveSite>[];
+    final rowsById = {for (final row in nearbyRows) row.id: row};
+    final sightingsById = {for (final entry in top) entry.id: entry.count};
+    final loading = _tab == 0 ? nearbyAsync.isLoading : feed.isLoading;
+    final entries = _tab == 0 ? nearby.length : top.length;
+    final height = _height ?? _half(context);
+    final reduce = MediaQuery.disableAnimationsOf(context);
+
+    return GestureDetector(
+      onVerticalDragUpdate: _onDragUpdate,
+      onVerticalDragEnd: _onDragEnd,
+      child: AnimatedContainer(
+        duration: _dragging || reduce
+            ? Duration.zero
+            : const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        height: height,
+        decoration: BoxDecoration(
+          color: groundOn(context),
+          borderRadius:
+              const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+          border: const Border(top: BorderSide(color: Color(0x2E67E0D2))),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x8C000000),
+              blurRadius: 24,
+              offset: Offset(0, -8),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _setHeight(
+                  height > _half(context) ? _half(context) : _full(context),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 6),
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: ruleOn(context),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Row(
+                  children: [
+                    _TabSwitch(tab: _tab, onChanged: _switchTab),
+                    const Spacer(),
+                    _BrowsePill(onTap: widget.onBrowse),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: height < _half(context) - 40
+                    // Collapsed: the cards would overflow a peek-high body.
+                    ? const SizedBox.shrink()
+                    : loading && entries == 0
+                        ? _Hint(
+                            text: _tab == 0
+                                ? 'Finding dive sites near you…'
+                                : 'Loading recent sightings…',
+                          )
+                        : entries == 0
+                            ? _Hint(
+                                text: _tab == 0
+                                    ? 'No dive sites near this spot yet.'
+                                    : 'No sightings reported yet.',
+                              )
+                            : LayoutBuilder(
+                                builder: (context, constraints) {
+                                  // Above half height the cards are a grid,
+                                  // the mockup's reading view; half open they
+                                  // stay a swiping carousel. The grid used to
+                                  // need 520 px of width, so on a phone it
+                                  // never appeared and the card stretched to
+                                  // the whole sheet instead.
+                                  final full = height > _half(context) + 40;
+                                  if (!full) {
+                                    return PageView.builder(
+                                      key: ValueKey(_tab),
+                                      controller: _pageController,
+                                      itemCount: entries,
+                                      padEnds: false,
+                                      onPageChanged: (index) {
+                                        final id = _tab == 0
+                                            ? nearby[index].id
+                                            : top[index].id;
+                                        widget.onFocusSite(id);
+                                      },
+                                      itemBuilder: (context, index) => Padding(
+                                        padding: EdgeInsets.only(
+                                          left: index == 0 ? 16 : 0,
+                                          right: 10,
+                                          bottom: 10,
+                                        ),
+                                        // The card keeps its own height: a
+                                        // PageView forces its pages to the
+                                        // viewport size, which ballooned the
+                                        // card while the sheet was dragged up.
+                                        child: Align(
+                                          alignment: Alignment.topCenter,
+                                          child: _tab == 0
+                                              ? _NearbyCard(
+                                                  site: nearby[index],
+                                                  units: units,
+                                                  details: rowsById[
+                                                      nearby[index].id],
+                                                  sightings: sightingsById[
+                                                      nearby[index].id],
+                                                  onTap: () =>
+                                                      widget.onOpenSite(
+                                                    nearby[index].id,
+                                                  ),
+                                                )
+                                              : _SightingCard(
+                                                  site: top[index],
+                                                  onTap: () =>
+                                                      widget.onOpenSite(
+                                                    top[index].id,
+                                                  ),
+                                                ),
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                  final columns = (constraints.maxWidth / 280)
+                                      .floor()
+                                      .clamp(1, 4);
+                                  return GridView.builder(
+                                    key: ValueKey('grid-$_tab'),
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      0,
+                                      16,
+                                      10,
+                                    ),
+                                    gridDelegate:
+                                        SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: columns,
+                                      mainAxisExtent: 92,
+                                      crossAxisSpacing: 10,
+                                      mainAxisSpacing: 10,
+                                    ),
+                                    itemCount: entries,
+                                    itemBuilder: (context, index) => _tab == 0
+                                        ? _NearbyCard(
+                                            site: nearby[index],
+                                            units: units,
+                                            details: rowsById[nearby[index].id],
+                                            sightings:
+                                                sightingsById[nearby[index].id],
+                                            onTap: () => widget.onOpenSite(
+                                              nearby[index].id,
+                                            ),
+                                          )
+                                        : _SightingCard(
+                                            site: top[index],
+                                            onTap: () => widget.onOpenSite(
+                                              top[index].id,
+                                            ),
+                                          ),
+                                  );
+                                },
+                              ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A site ranked by how many recent sightings named it.
+class _SightingSite {
+  _SightingSite({
+    required this.id,
+    required this.name,
+    required this.count,
+    required this.species,
+    this.imageUrl,
+  });
+
+  final String id;
+  final String name;
+  int count;
+  final Set<String> species;
+  String? imageUrl;
+
+  String get speciesLine => species.take(3).join(', ');
+}
+
+class _TabSwitch extends StatelessWidget {
+  const _TabSwitch({required this.tab, required this.onChanged});
+
+  final int tab;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    const labels = ['Nearby', 'Top sightings'];
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return Container(
+      height: 38,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: insetOn(context),
+        borderRadius: BorderRadius.circular(AppRadius.full),
+        border: Border.all(color: ruleOn(context)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onChanged(i),
+              child: AnimatedContainer(
+                duration:
+                    reduce ? Duration.zero : const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: i == tab ? AppColors.deep : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.full),
+                ),
+                child: Text(
+                  labels[i],
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: i == tab ? Colors.white : ink2On(context),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BrowsePill extends StatelessWidget {
+  const _BrowsePill({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.full),
+          border: Border.all(color: ruleOn(context)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.grid_view_outlined, size: 15, color: inkOn(context)),
+            const SizedBox(width: 6),
+            Text(
+              'Browse',
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: inkOn(context),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NearbyCard extends StatelessWidget {
+  const _NearbyCard({
+    required this.site,
+    required this.units,
+    required this.onTap,
+    this.details,
+    this.sightings,
+  });
+
+  final NearbySite site;
+  final Units units;
+  final VoidCallback onTap;
+
+  /// The full row for this site, when it has loaded: type, depth, difficulty.
+  final DiveSite? details;
+  final int? sightings;
+
+  /// Six sea gradients: a list of sites should not be the same tile repeated.
+  static const _palettes = [
+    [Color(0xFF0B3F52), Color(0xFF0E7C86)],
+    [Color(0xFF0A2436), Color(0xFF175A7A)],
+    [Color(0xFF122E2A), Color(0xFF1C6B5E)],
+    [Color(0xFF14243A), Color(0xFF3A5A8A)],
+    [Color(0xFF2E1A14), Color(0xFF7A3A2A)],
+    [Color(0xFF241B3A), Color(0xFF4A3A8A)],
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = _palettes[site.id.hashCode.abs() % _palettes.length];
+    final row = details;
+    final count = sightings;
+    final meta = row == null
+        ? site.region ?? countryName(site.countryCode)
+        : [
+            site.region ?? countryName(site.countryCode),
+            row.siteType.label,
+            units.depthRange(row.depthMin, row.depthMax),
+            row.difficulty.label,
+          ].join(' · ');
+    return _SheetCard(
+      onTap: onTap,
+      overline: count == null
+          ? '${units.distanceKm(site.distanceM / 1000)} away'
+          : '$count sightings · '
+              '${units.distanceKm(site.distanceM / 1000)} away',
+      overlineColor: kickerOn(context),
+      title: site.name,
+      meta: meta,
+      trailing: Icon(
+        Icons.chevron_right,
+        size: 18,
+        color: ink3On(context),
+      ),
+      art: _ArtTile(
+        icon: row == null
+            ? Icons.scuba_diving_outlined
+            : switch (row.siteType) {
+                SiteType.wreck => Icons.directions_boat_outlined,
+                SiteType.cave => Icons.dark_mode_outlined,
+                SiteType.wall => Icons.vertical_split_outlined,
+                _ => Icons.waves,
+              },
+        gradient: palette,
+      ),
+    );
+  }
+}
+
+class _SightingCard extends StatelessWidget {
+  const _SightingCard({
+    required this.site,
+    required this.onTap,
+  });
+
+  final _SightingSite site;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SheetCard(
+      onTap: onTap,
+      overline:
+          '${site.count} recent ${site.count == 1 ? 'sighting' : 'sightings'}',
+      overlineColor: AppColors.coralDark,
+      title: site.name,
+      meta: site.speciesLine.isEmpty ? 'Sightings this week' : site.speciesLine,
+      trailing: Icon(
+        Icons.arrow_forward,
+        size: 16,
+        color: ink3On(context),
+      ),
+      art: site.imageUrl == null
+          ? const _ArtTile(
+              icon: Icons.phishing,
+              gradient: [Color(0xFF0B3A44), Color(0xFF146B7D)],
+            )
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.field),
+              child: Image.network(
+                site.imageUrl!,
+                width: 64,
+                height: 64,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const _ArtTile(
+                  icon: Icons.phishing,
+                  gradient: [Color(0xFF0B3A44), Color(0xFF146B7D)],
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+class _SheetCard extends StatelessWidget {
+  const _SheetCard({
+    required this.onTap,
+    required this.overline,
+    required this.overlineColor,
+    required this.title,
+    required this.meta,
+    required this.trailing,
+    required this.art,
+  });
+
+  final VoidCallback onTap;
+  final String overline;
+  final Color overlineColor;
+  final String title;
+  final String meta;
+  final Widget trailing;
+  final Widget art;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: cardOn(context),
+          borderRadius: BorderRadius.circular(AppRadius.data),
+          border: Border.all(color: ruleOn(context)),
+        ),
+        child: Row(
+          children: [
+            art,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    overline.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: monoFont,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.8,
+                      color: overlineColor,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Barlow Condensed',
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      height: 1.05,
+                      color: inkOn(context),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    meta,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 12,
+                      height: 1.25,
+                      color: ink2On(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            trailing,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ArtTile extends StatelessWidget {
+  const _ArtTile({required this.icon, required this.gradient});
+
+  final IconData icon;
+  final List<Color> gradient;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 64,
+      height: 64,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: gradient,
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.field),
+      ),
+      child: Icon(icon, size: 26, color: AppColors.data),
+    );
+  }
+}
+
+class _Hint extends StatelessWidget {
+  const _Hint({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontFamily: 'Barlow',
+            fontSize: 13,
+            color: ink2On(context),
+          ),
+        ),
+      ),
+    );
+  }
+}

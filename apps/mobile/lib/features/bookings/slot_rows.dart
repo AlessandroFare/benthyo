@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/utils/num_x.dart';
+import '../../core/widgets/ui_kit.dart';
 
 /// A dive site drawn from a slot: the linked catalogue site when the operator
 /// pinned one, otherwise the free-text label they typed.
@@ -222,121 +223,113 @@ class _SlotRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final label = booked
+        ? 'Booked'
+        : full
+            ? (waitlisted ? 'On waitlist' : 'Waitlist')
+            : 'Join';
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm + 2,
-      ),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: scheme.outline)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              border: Border.all(color: scheme.outline),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  date != null ? DateFormat.d().format(date!) : '—',
-                  style: textTheme.titleMedium,
-                ),
-                if (date != null)
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 9),
+      child: AppCard(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 50,
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              decoration: BoxDecoration(
+                color: insetOn(context),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Column(
+                children: [
                   Text(
-                    DateFormat.MMM().format(date!).toUpperCase(),
-                    style: textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontSize: 9,
-                      letterSpacing: 0.8,
+                    date != null ? DateFormat.d().format(date!) : '—',
+                    style: TextStyle(
+                      fontFamily: 'Barlow Condensed',
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      height: 1,
+                      color: kickerOn(context),
                     ),
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  siteName,
-                  style: textTheme.titleMedium,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (operatorName != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    operatorName!,
-                    style: textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                  if (date != null)
+                    Text(
+                      DateFormat.MMM().format(date!).toUpperCase(),
+                      style: TextStyle(
+                        fontFamily: 'Barlow',
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.8,
+                        color: kickerOn(context),
+                      ),
                     ),
-                    maxLines: 1,
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    siteName,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w600,
+                      color: inkOn(context),
+                    ),
+                  ),
+                  if (operatorName != null)
+                    Text(
+                      operatorName!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Barlow',
+                        fontSize: 12.5,
+                        color: ink2On(context),
+                      ),
+                    ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${date != null ? date!.formattedDate(Localizations.localeOf(context).languageCode) : 'Date TBC'}'
+                    '${departTime != null ? ' · $departTime' : ''}',
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 11.5,
+                      color: ink3On(context),
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      AppBadge(label: priceLabel),
+                      AppBadge(label: capacityLabel),
+                    ],
                   ),
                 ],
-                const SizedBox(height: 6),
-                Text(
-                  '${date != null ? date!.formattedDate(Localizations.localeOf(context).languageCode) : 'Date TBC'}'
-                  '${departTime != null ? ' · $departTime' : ''}',
-                  style: textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '$priceLabel · $capacityLabel',
-                        style: textTheme.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      height: 36,
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                          ),
-                          minimumSize: const Size(0, 36),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                          ),
-                        ),
-                        onPressed: booked
-                            ? null
-                            : full
-                                ? (waitlisted ? onLeaveWaitlist : onWaitlist)
-                                : onBook,
-                        child: Text(
-                          booked
-                              ? 'Booked'
-                              : full
-                                  ? (waitlisted ? 'On waitlist' : 'Waitlist')
-                                  : 'Join',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 8),
+            AppChip(
+              label: label,
+              selected: !booked && !full,
+              onTap: booked
+                  ? null
+                  : full
+                      ? (waitlisted ? onLeaveWaitlist : onWaitlist)
+                      : onBook,
+            ),
+          ],
+        ),
       ),
     );
   }

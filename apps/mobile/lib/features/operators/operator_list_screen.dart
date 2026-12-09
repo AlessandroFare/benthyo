@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,9 +11,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/country_names.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'operators_providers.dart';
 
 /// The centres this diver follows, with a search over the whole directory so a
@@ -25,12 +28,22 @@ class OperatorListScreen extends ConsumerStatefulWidget {
 
 class _OperatorListScreenState extends ConsumerState<OperatorListScreen> {
   final _controller = TextEditingController();
+  Timer? _debounce;
   String _query = '';
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _onQueryChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      setState(() => _query = value.trim());
+    });
   }
 
   @override
@@ -40,23 +53,42 @@ class _OperatorListScreenState extends ConsumerState<OperatorListScreen> {
         ? ref.watch(operatorDirectorySearchProvider(_query))
         : ref.watch(followedOperatorsProvider);
 
-    return AppScaffold(
-      title: 'Operators',
+    return Scaffold(
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.xs,
+            padding: EdgeInsets.fromLTRB(
+              16,
+              MediaQuery.paddingOf(context).top + 12,
+              16,
+              4,
             ),
+            child: PageHeader(
+              kicker: 'Dive centres',
+              title: 'Operators',
+              onBack: () =>
+                  context.canPop() ? context.pop() : context.go('/profile'),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: TextField(
               controller: _controller,
               textInputAction: TextInputAction.search,
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: inkOn(context),
+              ),
               decoration: InputDecoration(
                 hintText: 'Search dive centres',
-                prefixIcon: const Icon(Icons.search),
+                hintStyle: TextStyle(
+                  fontFamily: 'Barlow',
+                  fontSize: 16,
+                  color: ink3On(context),
+                ),
+                prefixIcon: const Icon(Icons.search, color: AppColors.deep),
                 suffixIcon: searching
                     ? IconButton(
                         tooltip: 'Clear search',
@@ -67,33 +99,35 @@ class _OperatorListScreenState extends ConsumerState<OperatorListScreen> {
                         },
                       )
                     : null,
+                filled: true,
+                fillColor: cardOn(context),
+                contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                border: _searchBorder(ruleOn(context)),
+                enabledBorder: _searchBorder(ruleOn(context)),
+                focusedBorder: _searchBorder(AppColors.deep),
               ),
-              onChanged: (value) => setState(() => _query = value.trim()),
+              onChanged: _onQueryChanged,
             ),
           ),
           Expanded(
             child: AsyncValueWidget(
               value: listAsync,
               onRetry: () => searching
-                  ? ref.invalidate(operatorSearchProvider(_query))
+                  ? ref.invalidate(operatorDirectorySearchProvider(_query))
                   : ref.invalidate(followedOperatorsProvider),
               loading: ListView.builder(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 itemCount: 6,
                 itemBuilder: (_, __) => Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.sm,
-                    AppSpacing.md,
-                    AppSpacing.sm,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
                   child: ShimmerSkeleton(
                     child: Container(
                       height: 64,
                       decoration: BoxDecoration(
-                        color:
-                            Theme.of(context).colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
                       ),
                     ),
                   ),
@@ -109,14 +143,27 @@ class _OperatorListScreenState extends ConsumerState<OperatorListScreen> {
                     ? 'Try a shorter name, or search on the chart.'
                     : 'Search above for a centre, then follow it from its page.',
               ),
-              data: (operators) => ListView.builder(
-                padding: EdgeInsets.only(
-                  top: AppSpacing.sm,
-                  bottom: BottomPadding.of(context, minimum: AppSpacing.sm),
+              data: (operators) => RefreshIndicator(
+                color: Theme.of(context).colorScheme.secondary,
+                onRefresh: () async {
+                  await HapticFeedback.selectionClick();
+                  if (searching) {
+                    ref.invalidate(operatorDirectorySearchProvider(_query));
+                  } else {
+                    ref.invalidate(followedOperatorsProvider);
+                  }
+                },
+                child: ListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.only(
+                    top: AppSpacing.sm,
+                    bottom: BottomPadding.of(context, minimum: AppSpacing.xl),
+                  ),
+                  itemCount: operators.length,
+                  itemBuilder: (context, index) => _OperatorRow(
+                    operator: operators[index],
+                  ).enter(context, order: index),
                 ),
-                itemCount: operators.length,
-                itemBuilder: (context, index) =>
-                    _OperatorRow(operator: operators[index]),
               ),
             ),
           ),
@@ -124,6 +171,11 @@ class _OperatorListScreenState extends ConsumerState<OperatorListScreen> {
       ),
     );
   }
+
+  OutlineInputBorder _searchBorder(Color color) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        borderSide: BorderSide(color: color, width: 1.5),
+      );
 }
 
 class _OperatorRow extends StatelessWidget {
@@ -133,70 +185,63 @@ class _OperatorRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
     // Imported names can start with a quote or an ampersand; the stamp takes
     // the first letter or digit, not that punctuation.
     final initial = operator.name.replaceFirst(RegExp(r'^[^A-Za-z0-9]+'), '');
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
+      child: AppCard(
         onTap: () => context.push('/operators/${operator.id}'),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm + 2,
-          ),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: scheme.outline)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(color: scheme.outline),
-                ),
-                child: Text(
-                  initial.isEmpty ? '?' : initial[0].toUpperCase(),
-                  style: textTheme.titleMedium,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.water,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Text(
+                initial.isEmpty ? '?' : initial[0].toUpperCase(),
+                style: TextStyle(
+                  fontFamily: 'Barlow Condensed',
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: kickerOn(context),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      operator.name,
-                      style: textTheme.bodyMedium,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    operator.name,
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: inkOn(context),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${operator.operatorType.label.toUpperCase()} · '
-                      '${countryName(operator.countryCode)}',
-                      style: textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ],
-                ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 3),
+                  Kicker(
+                    '${operator.operatorType.label} · '
+                    '${countryName(operator.countryCode)}',
+                    color: ink3On(context),
+                  ),
+                ],
               ),
-              Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
+          ],
         ),
       ),
     );

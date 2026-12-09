@@ -11,7 +11,7 @@ import '../dive_sites/services/marine_currents_service.dart';
 /// tables): the read used to go through the API, whose free host sleeps after
 /// ~15 minutes, so the "Upcoming trips" row spun for a minute before showing
 /// "no trips". Writes still go through the API, which owns `book_slot` and the
-/// Stripe path.
+/// payment path.
 
 /// Departures a diver can join. `operatorId` narrows to one centre's trips;
 /// null is the whole catalogue. A slot travels as the JSON row, so the screens
@@ -91,31 +91,38 @@ Future<void> joinWaitlist(String slotId) async {
   final client = supabase;
   final me = client.auth.currentUser?.id;
   if (me == null) throw StateError('Sign in to join a waitlist');
-  await client.rpc<dynamic>('join_waitlist', params: {
-    'p_slot_id': slotId,
-    'p_user_id': me,
-  },);
+  await client.rpc<dynamic>(
+    'join_waitlist',
+    params: {
+      'p_slot_id': slotId,
+      'p_user_id': me,
+    },
+  );
 }
 
 Future<void> leaveWaitlist(String slotId) async {
   final client = supabase;
   final me = client.auth.currentUser?.id;
   if (me == null) throw StateError('Sign in to leave a waitlist');
-  await client.rpc<dynamic>('leave_waitlist', params: {
-    'p_slot_id': slotId,
-    'p_user_id': me,
-  },);
+  await client.rpc<dynamic>(
+    'leave_waitlist',
+    params: {
+      'p_slot_id': slotId,
+      'p_user_id': me,
+    },
+  );
 }
 
 /// The diver's own documents (nitrox/insurance/medical) that this departure
 /// would flag. Read before confirming, so the warning is not a surprise after
 /// the seat is held.
 final slotWarningsProvider =
-    FutureProvider.family<List<Map<String, dynamic>>, String>((ref, slotId) async {
+    FutureProvider.family<List<Map<String, dynamic>>, String>(
+        (ref, slotId) async {
   final client = ref.watch(supabaseClientProvider);
   if (client.auth.currentUser == null) return const [];
-  final data =
-      await client.rpc<dynamic>('my_slot_warnings', params: {'p_slot_id': slotId});
+  final data = await client
+      .rpc<dynamic>('my_slot_warnings', params: {'p_slot_id': slotId});
   return (data as List? ?? const [])
       .map((e) => (e as Map).cast<String, dynamic>())
       .toList();
@@ -150,9 +157,8 @@ final departureSeaProvider =
 /// Departures within [km] of where the diver is standing, nearest first.
 /// Empty when location is denied or no site has coordinates — the browser
 /// still shows the full catalogue below.
-final nearbySlotsProvider =
-    FutureProvider.family<List<({Map<String, dynamic> slot, double km})>, double>(
-        (ref, km) async {
+final nearbySlotsProvider = FutureProvider.family<
+    List<({Map<String, dynamic> slot, double km})>, double>((ref, km) async {
   final slots = await ref.watch(availableSlotsProvider(null).future);
 
   var permission = await Geolocator.checkPermission();

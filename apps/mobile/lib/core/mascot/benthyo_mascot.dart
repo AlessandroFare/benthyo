@@ -444,7 +444,7 @@ class _NudiPainter extends CustomPainter {
 
     canvas.save();
     canvas.clipPath(_foot);
-    _fill(canvas, _footStripe, palette.footLight);
+    _fill(canvas, _footBand, palette.footLight);
     _fill(canvas, _footLowShade, palette.footShade);
     _fill(canvas, _footTailShade, palette.footShade);
     if (showSpots) {
@@ -605,7 +605,12 @@ class _NudiPainter extends CustomPainter {
     });
   }
 
-  void _rotated(Canvas canvas, Offset pivot, double radians, VoidCallback draw) {
+  void _rotated(
+    Canvas canvas,
+    Offset pivot,
+    double radians,
+    VoidCallback draw,
+  ) {
     if (radians == 0) {
       draw();
       return;
@@ -629,259 +634,259 @@ class _NudiPainter extends CustomPainter {
 
   // Geometry, built once and reused every frame.
   static final Path _gillsBack = Path()
-      ..moveTo(1150, 560)
-      ..cubicTo(1185, 528, 1248, 522, 1248, 566)
-      ..cubicTo(1250, 590, 1232, 616, 1208, 638)
-      ..lineTo(1140, 600)
-      ..close();
+    ..moveTo(1150, 560)
+    ..cubicTo(1185, 528, 1248, 522, 1248, 566)
+    ..cubicTo(1250, 590, 1232, 616, 1208, 638)
+    ..lineTo(1140, 600)
+    ..close();
 
   static final Path _gillsMiddle = Path()
-      ..moveTo(1080, 495)
-      ..cubicTo(1108, 450, 1142, 422, 1170, 422)
-      ..cubicTo(1201, 422, 1210, 450, 1203, 485)
-      ..cubicTo(1195, 522, 1170, 556, 1138, 582)
-      ..lineTo(1070, 545)
-      ..close();
+    ..moveTo(1080, 495)
+    ..cubicTo(1108, 450, 1142, 422, 1170, 422)
+    ..cubicTo(1201, 422, 1210, 450, 1203, 485)
+    ..cubicTo(1195, 522, 1170, 556, 1138, 582)
+    ..lineTo(1070, 545)
+    ..close();
 
   static final Path _gillsFront = Path()
-      ..moveTo(772, 450)
-      ..cubicTo(790, 370, 850, 253, 912, 253)
-      ..cubicTo(955, 253, 978, 330, 970, 398)
-      ..cubicTo(1005, 362, 1048, 325, 1087, 325)
-      ..cubicTo(1126, 327, 1130, 375, 1117, 418)
-      ..cubicTo(1105, 458, 1075, 495, 1040, 522)
-      ..lineTo(900, 525)
-      ..close();
+    ..moveTo(772, 450)
+    ..cubicTo(790, 370, 850, 253, 912, 253)
+    ..cubicTo(955, 253, 978, 330, 970, 398)
+    ..cubicTo(1005, 362, 1048, 325, 1087, 325)
+    ..cubicTo(1126, 327, 1130, 375, 1117, 418)
+    ..cubicTo(1105, 458, 1075, 495, 1040, 522)
+    ..lineTo(900, 525)
+    ..close();
 
   static final Path _foot = Path()
-      ..moveTo(231, 695)
-      ..cubicTo(238, 716, 264, 726, 292, 732)
-      ..cubicTo(312, 778, 400, 818, 500, 834)
-      ..cubicTo(550, 843, 600, 845, 640, 844)
-      ..cubicTo(760, 841, 880, 816, 990, 779)
-      ..cubicTo(1050, 770, 1120, 766, 1180, 752)
-      ..cubicTo(1262, 737, 1347, 716, 1348, 682)
-      ..cubicTo(1348, 660, 1308, 645, 1280, 638)
-      ..lineTo(1100, 640)
-      ..lineTo(600, 690)
-      ..close();
+    ..moveTo(231, 695)
+    ..cubicTo(238, 716, 264, 726, 292, 732)
+    ..cubicTo(312, 778, 400, 818, 500, 834)
+    ..cubicTo(550, 843, 600, 845, 640, 844)
+    ..cubicTo(760, 841, 880, 816, 990, 779)
+    ..cubicTo(1050, 770, 1120, 766, 1180, 752)
+    ..cubicTo(1262, 737, 1347, 716, 1348, 682)
+    ..cubicTo(1348, 660, 1308, 645, 1280, 638)
+    ..lineTo(1100, 640)
+    ..lineTo(600, 690)
+    ..close();
 
   static final Path _chin = Path()
-      ..moveTo(231, 695)
-      ..cubicTo(238, 716, 264, 726, 292, 732);
+    ..moveTo(231, 695)
+    ..cubicTo(238, 716, 264, 726, 292, 732);
 
   static final Path _footCrease = Path()
-      ..moveTo(1046, 742)
-      ..cubicTo(1030, 756, 1010, 770, 986, 779);
+    ..moveTo(1046, 742)
+    ..cubicTo(1030, 756, 1010, 770, 986, 779);
 
   static final Path _mantle = Path()
-      ..moveTo(231, 695)
-      ..cubicTo(224, 682, 222, 668, 222, 654)
-      ..cubicTo(222, 590, 270, 530, 315, 490)
-      ..cubicTo(370, 442, 432, 421, 500, 421)
-      ..cubicTo(558, 422, 610, 444, 646, 465)
-      ..cubicTo(690, 445, 760, 429, 825, 429)
-      ..cubicTo(930, 430, 1010, 468, 1080, 502)
-      ..cubicTo(1150, 540, 1200, 578, 1245, 618)
-      ..cubicTo(1265, 636, 1292, 636, 1312, 653)
-      ..cubicTo(1316, 680, 1268, 715, 1220, 715)
-      ..cubicTo(1175, 715, 1140, 697, 1100, 697)
-      ..cubicTo(1030, 699, 940, 794, 835, 795)
-      ..cubicTo(750, 795, 690, 724, 620, 724)
-      ..cubicTo(560, 724, 500, 768, 430, 768)
-      ..cubicTo(350, 768, 300, 704, 252, 705);
+    ..moveTo(231, 695)
+    ..cubicTo(224, 682, 222, 668, 222, 654)
+    ..cubicTo(222, 590, 270, 530, 315, 490)
+    ..cubicTo(370, 442, 432, 421, 500, 421)
+    ..cubicTo(558, 422, 610, 444, 646, 465)
+    ..cubicTo(690, 445, 760, 429, 825, 429)
+    ..cubicTo(930, 430, 1010, 468, 1080, 502)
+    ..cubicTo(1150, 540, 1200, 578, 1245, 618)
+    ..cubicTo(1265, 636, 1292, 636, 1312, 653)
+    ..cubicTo(1316, 680, 1268, 715, 1220, 715)
+    ..cubicTo(1175, 715, 1140, 697, 1100, 697)
+    ..cubicTo(1030, 699, 940, 794, 835, 795)
+    ..cubicTo(750, 795, 690, 724, 620, 724)
+    ..cubicTo(560, 724, 500, 768, 430, 768)
+    ..cubicTo(350, 768, 300, 704, 252, 705);
 
   static final Path _topLine = Path()
-      ..moveTo(222, 654)
-      ..cubicTo(222, 590, 270, 530, 315, 490)
-      ..cubicTo(370, 442, 432, 421, 500, 421)
-      ..cubicTo(558, 422, 610, 444, 646, 465)
-      ..cubicTo(690, 445, 760, 429, 825, 429)
-      ..cubicTo(930, 430, 1010, 468, 1080, 502)
-      ..cubicTo(1150, 540, 1200, 578, 1245, 618);
+    ..moveTo(222, 654)
+    ..cubicTo(222, 590, 270, 530, 315, 490)
+    ..cubicTo(370, 442, 432, 421, 500, 421)
+    ..cubicTo(558, 422, 610, 444, 646, 465)
+    ..cubicTo(690, 445, 760, 429, 825, 429)
+    ..cubicTo(930, 430, 1010, 468, 1080, 502)
+    ..cubicTo(1150, 540, 1200, 578, 1245, 618);
 
   static final Path _headFold = Path()
-      ..moveTo(646, 465)
-      ..cubicTo(660, 475, 674, 485, 688, 494);
+    ..moveTo(646, 465)
+    ..cubicTo(660, 475, 674, 485, 688, 494);
 
   static final Path _headRing = Path()
-      ..moveTo(345, 420)
-      ..cubicTo(300, 500, 330, 590, 400, 650)
-      ..cubicTo(430, 678, 470, 690, 520, 680)
-      ..lineTo(640, 520)
-      ..lineTo(560, 380)
-      ..close();
+    ..moveTo(345, 420)
+    ..cubicTo(300, 500, 330, 590, 400, 650)
+    ..cubicTo(430, 678, 470, 690, 520, 680)
+    ..lineTo(640, 520)
+    ..lineTo(560, 380)
+    ..close();
 
   static final Path _crown = Path()
-      ..moveTo(392, 400)
-      ..cubicTo(375, 520, 420, 640, 510, 662)
-      ..cubicTo(575, 678, 660, 628, 760, 592)
-      ..cubicTo(850, 558, 940, 540, 1000, 541)
-      ..cubicTo(1070, 542, 1120, 610, 1200, 645)
-      ..lineTo(1300, 560)
-      ..lineTo(1100, 380)
-      ..lineTo(600, 360)
-      ..close();
+    ..moveTo(392, 400)
+    ..cubicTo(375, 520, 420, 640, 510, 662)
+    ..cubicTo(575, 678, 660, 628, 760, 592)
+    ..cubicTo(850, 558, 940, 540, 1000, 541)
+    ..cubicTo(1070, 542, 1120, 610, 1200, 645)
+    ..lineTo(1300, 560)
+    ..lineTo(1100, 380)
+    ..lineTo(600, 360)
+    ..close();
 
   static final Path _flank = Path()
-      ..moveTo(330, 535)
-      ..cubicTo(285, 575, 272, 610, 273, 645)
-      ..cubicTo(274, 685, 292, 696, 320, 715)
-      ..lineTo(420, 790)
-      ..lineTo(700, 760)
-      ..lineTo(850, 815)
-      ..lineTo(1100, 720)
-      ..lineTo(1340, 690)
-      ..lineTo(1300, 650)
-      ..cubicTo(1250, 645, 1200, 610, 1100, 608)
-      ..cubicTo(1010, 608, 930, 630, 850, 652)
-      ..cubicTo(760, 678, 690, 695, 610, 695)
-      ..cubicTo(555, 695, 540, 685, 515, 668)
-      ..cubicTo(490, 655, 440, 668, 395, 640)
-      ..cubicTo(355, 612, 345, 570, 330, 535)
-      ..close();
+    ..moveTo(330, 535)
+    ..cubicTo(285, 575, 272, 610, 273, 645)
+    ..cubicTo(274, 685, 292, 696, 320, 715)
+    ..lineTo(420, 790)
+    ..lineTo(700, 760)
+    ..lineTo(850, 815)
+    ..lineTo(1100, 720)
+    ..lineTo(1340, 690)
+    ..lineTo(1300, 650)
+    ..cubicTo(1250, 645, 1200, 610, 1100, 608)
+    ..cubicTo(1010, 608, 930, 630, 850, 652)
+    ..cubicTo(760, 678, 690, 695, 610, 695)
+    ..cubicTo(555, 695, 540, 685, 515, 668)
+    ..cubicTo(490, 655, 440, 668, 395, 640)
+    ..cubicTo(355, 612, 345, 570, 330, 535)
+    ..close();
 
   static final Path _rim = Path()
-      ..moveTo(232, 695)
-      ..cubicTo(250, 678, 275, 682, 300, 693)
-      ..cubicTo(345, 715, 385, 738, 440, 738)
-      ..cubicTo(505, 736, 555, 702, 620, 702)
-      ..cubicTo(695, 702, 750, 767, 835, 768)
-      ..cubicTo(925, 768, 1005, 673, 1100, 671)
-      ..cubicTo(1150, 671, 1180, 690, 1220, 688)
-      ..cubicTo(1260, 685, 1285, 660, 1272, 625)
-      ..lineTo(1340, 645)
-      ..lineTo(1330, 700)
-      ..lineTo(1220, 730)
-      ..lineTo(1100, 712)
-      ..lineTo(960, 790)
-      ..lineTo(835, 810)
-      ..lineTo(720, 780)
-      ..lineTo(620, 740)
-      ..lineTo(430, 785)
-      ..lineTo(300, 725)
-      ..lineTo(235, 715)
-      ..close();
+    ..moveTo(232, 695)
+    ..cubicTo(250, 678, 275, 682, 300, 693)
+    ..cubicTo(345, 715, 385, 738, 440, 738)
+    ..cubicTo(505, 736, 555, 702, 620, 702)
+    ..cubicTo(695, 702, 750, 767, 835, 768)
+    ..cubicTo(925, 768, 1005, 673, 1100, 671)
+    ..cubicTo(1150, 671, 1180, 690, 1220, 688)
+    ..cubicTo(1260, 685, 1285, 660, 1272, 625)
+    ..lineTo(1340, 645)
+    ..lineTo(1330, 700)
+    ..lineTo(1220, 730)
+    ..lineTo(1100, 712)
+    ..lineTo(960, 790)
+    ..lineTo(835, 810)
+    ..lineTo(720, 780)
+    ..lineTo(620, 740)
+    ..lineTo(430, 785)
+    ..lineTo(300, 725)
+    ..lineTo(235, 715)
+    ..close();
 
   static final Path _foldShade = Path()
-      ..moveTo(662, 459)
-      ..cubicTo(675, 450, 695, 438, 704, 446)
-      ..cubicTo(694, 455, 690, 462, 704, 476)
-      ..cubicTo(714, 486, 720, 492, 721, 498)
-      ..cubicTo(702, 501, 688, 495, 662, 470)
-      ..close();
+    ..moveTo(662, 459)
+    ..cubicTo(675, 450, 695, 438, 704, 446)
+    ..cubicTo(694, 455, 690, 462, 704, 476)
+    ..cubicTo(714, 486, 720, 492, 721, 498)
+    ..cubicTo(702, 501, 688, 495, 662, 470)
+    ..close();
 
   static final Path _footLowShade = Path()
-      ..moveTo(230, 690)
-      ..cubicTo(330, 770, 400, 765, 480, 790)
-      ..cubicTo(540, 815, 620, 828, 720, 860)
-      ..lineTo(240, 860)
-      ..close();
+    ..moveTo(230, 690)
+    ..cubicTo(330, 770, 400, 765, 480, 790)
+    ..cubicTo(540, 815, 620, 828, 720, 860)
+    ..lineTo(240, 860)
+    ..close();
 
-  static final Path _footStripe = Path()
-      ..moveTo(560, 782)
-      ..cubicTo(640, 762, 700, 805, 800, 795)
-      ..cubicTo(900, 785, 990, 755, 1046, 730)
-      ..lineTo(1010, 778)
-      ..cubicTo(900, 822, 760, 842, 660, 825)
-      ..cubicTo(620, 815, 590, 800, 560, 782)
-      ..close();
+  static final Path _footBand = Path()
+    ..moveTo(560, 782)
+    ..cubicTo(640, 762, 700, 805, 800, 795)
+    ..cubicTo(900, 785, 990, 755, 1046, 730)
+    ..lineTo(1010, 778)
+    ..cubicTo(900, 822, 760, 842, 660, 825)
+    ..cubicTo(620, 815, 590, 800, 560, 782)
+    ..close();
 
   static final Path _footTailShade = Path()
-      ..moveTo(1065, 710)
-      ..cubicTo(1110, 690, 1130, 725, 1190, 722)
-      ..cubicTo(1230, 722, 1250, 716, 1290, 700)
-      ..lineTo(1220, 755)
-      ..lineTo(970, 795)
-      ..close();
+    ..moveTo(1065, 710)
+    ..cubicTo(1110, 690, 1130, 725, 1190, 722)
+    ..cubicTo(1230, 722, 1250, 716, 1290, 700)
+    ..lineTo(1220, 755)
+    ..lineTo(970, 795)
+    ..close();
 
   static final Path _gillShadeA = Path()
-      ..moveTo(788, 448)
-      ..cubicTo(800, 372, 848, 292, 874, 303)
-      ..cubicTo(894, 318, 866, 362, 884, 374)
-      ..cubicTo(906, 345, 940, 346, 942, 395)
-      ..cubicTo(944, 420, 940, 440, 932, 465)
-      ..close();
+    ..moveTo(788, 448)
+    ..cubicTo(800, 372, 848, 292, 874, 303)
+    ..cubicTo(894, 318, 866, 362, 884, 374)
+    ..cubicTo(906, 345, 940, 346, 942, 395)
+    ..cubicTo(944, 420, 940, 440, 932, 465)
+    ..close();
 
   static final Path _gillDeepA = Path()
-      ..moveTo(800, 450)
-      ..cubicTo(802, 405, 825, 345, 845, 352)
-      ..cubicTo(865, 368, 846, 400, 858, 462)
-      ..close();
+    ..moveTo(800, 450)
+    ..cubicTo(802, 405, 825, 345, 845, 352)
+    ..cubicTo(865, 368, 846, 400, 858, 462)
+    ..close();
 
   static final Path _gillGlowA = Path()
-      ..moveTo(884, 270)
-      ..cubicTo(905, 254, 935, 268, 950, 300)
-      ..cubicTo(960, 325, 966, 355, 963, 378)
-      ..cubicTo(945, 335, 918, 345, 906, 340)
-      ..cubicTo(885, 325, 893, 295, 884, 270)
-      ..close();
+    ..moveTo(884, 270)
+    ..cubicTo(905, 254, 935, 268, 950, 300)
+    ..cubicTo(960, 325, 966, 355, 963, 378)
+    ..cubicTo(945, 335, 918, 345, 906, 340)
+    ..cubicTo(885, 325, 893, 295, 884, 270)
+    ..close();
 
   static final Path _gillShadeB = Path()
-      ..moveTo(975, 470)
-      ..cubicTo(995, 420, 1048, 352, 1070, 366)
-      ..cubicTo(1086, 388, 1048, 422, 1064, 430)
-      ..cubicTo(1088, 398, 1104, 418, 1090, 450)
-      ..cubicTo(1078, 480, 1058, 505, 1035, 522)
-      ..close();
+    ..moveTo(975, 470)
+    ..cubicTo(995, 420, 1048, 352, 1070, 366)
+    ..cubicTo(1086, 388, 1048, 422, 1064, 430)
+    ..cubicTo(1088, 398, 1104, 418, 1090, 450)
+    ..cubicTo(1078, 480, 1058, 505, 1035, 522)
+    ..close();
 
   static final Path _gillShadeC = Path()
-      ..moveTo(1088, 545)
-      ..cubicTo(1095, 505, 1135, 470, 1154, 482)
-      ..cubicTo(1170, 498, 1142, 520, 1154, 526)
-      ..cubicTo(1176, 515, 1178, 540, 1138, 582)
-      ..close();
+    ..moveTo(1088, 545)
+    ..cubicTo(1095, 505, 1135, 470, 1154, 482)
+    ..cubicTo(1170, 498, 1142, 520, 1154, 526)
+    ..cubicTo(1176, 515, 1178, 540, 1138, 582)
+    ..close();
 
   static final Path _gillShadeD = Path()
-      ..moveTo(1165, 575)
-      ..cubicTo(1185, 550, 1215, 550, 1212, 572)
-      ..cubicTo(1235, 570, 1232, 598, 1206, 630)
-      ..close();
+    ..moveTo(1165, 575)
+    ..cubicTo(1185, 550, 1215, 550, 1212, 572)
+    ..cubicTo(1235, 570, 1232, 598, 1206, 630)
+    ..close();
 
   static final Path _leftStalk = Path()
-      ..moveTo(308, 505)
-      ..cubicTo(306, 480, 300, 464, 286, 450)
-      ..cubicTo(252, 420, 227, 365, 227, 320)
-      ..cubicTo(227, 280, 235, 254, 258, 253)
-      ..cubicTo(290, 252, 320, 302, 334, 356)
-      ..cubicTo(345, 398, 340, 418, 337, 433)
-      ..cubicTo(335, 449, 342, 462, 353, 475)
-      ..lineTo(340, 500)
-      ..lineTo(312, 515)
-      ..close();
+    ..moveTo(308, 505)
+    ..cubicTo(306, 480, 300, 464, 286, 450)
+    ..cubicTo(252, 420, 227, 365, 227, 320)
+    ..cubicTo(227, 280, 235, 254, 258, 253)
+    ..cubicTo(290, 252, 320, 302, 334, 356)
+    ..cubicTo(345, 398, 340, 418, 337, 433)
+    ..cubicTo(335, 449, 342, 462, 353, 475)
+    ..lineTo(340, 500)
+    ..lineTo(312, 515)
+    ..close();
 
   static final Path _leftStalkLine = Path()
-      ..moveTo(308, 503)
-      ..cubicTo(306, 480, 300, 464, 286, 450)
-      ..cubicTo(252, 420, 227, 365, 227, 320)
-      ..cubicTo(227, 280, 235, 254, 258, 253)
-      ..cubicTo(290, 252, 320, 302, 334, 356)
-      ..cubicTo(345, 398, 340, 418, 337, 433)
-      ..cubicTo(335, 449, 342, 462, 352, 475);
+    ..moveTo(308, 503)
+    ..cubicTo(306, 480, 300, 464, 286, 450)
+    ..cubicTo(252, 420, 227, 365, 227, 320)
+    ..cubicTo(227, 280, 235, 254, 258, 253)
+    ..cubicTo(290, 252, 320, 302, 334, 356)
+    ..cubicTo(345, 398, 340, 418, 337, 433)
+    ..cubicTo(335, 449, 342, 462, 352, 475);
 
   static final Path _leftStalkShade = Path()
-      ..moveTo(236, 306)
-      ..cubicTo(255, 296, 272, 362, 288, 396)
-      ..cubicTo(301, 432, 292, 452, 274, 440)
-      ..cubicTo(250, 415, 233, 360, 236, 306)
-      ..close();
+    ..moveTo(236, 306)
+    ..cubicTo(255, 296, 272, 362, 288, 396)
+    ..cubicTo(301, 432, 292, 452, 274, 440)
+    ..cubicTo(250, 415, 233, 360, 236, 306)
+    ..close();
 
   static final Path _rightStalk = Path()
-      ..moveTo(535, 425)
-      ..cubicTo(535, 405, 519, 370, 519, 320)
-      ..cubicTo(519, 250, 537, 188, 576, 188)
-      ..cubicTo(617, 188, 643, 260, 643, 320)
-      ..cubicTo(643, 385, 608, 415, 592, 436)
-      ..cubicTo(580, 452, 574, 465, 576, 478)
-      ..cubicTo(580, 497, 566, 507, 550, 507)
-      ..cubicTo(533, 507, 518, 494, 519, 478)
-      ..cubicTo(520, 465, 536, 462, 535, 425)
-      ..close();
+    ..moveTo(535, 425)
+    ..cubicTo(535, 405, 519, 370, 519, 320)
+    ..cubicTo(519, 250, 537, 188, 576, 188)
+    ..cubicTo(617, 188, 643, 260, 643, 320)
+    ..cubicTo(643, 385, 608, 415, 592, 436)
+    ..cubicTo(580, 452, 574, 465, 576, 478)
+    ..cubicTo(580, 497, 566, 507, 550, 507)
+    ..cubicTo(533, 507, 518, 494, 519, 478)
+    ..cubicTo(520, 465, 536, 462, 535, 425)
+    ..close();
 
   static final Path _rightStalkShade = Path()
-      ..moveTo(546, 230)
-      ..cubicTo(575, 228, 584, 285, 576, 330)
-      ..cubicTo(570, 372, 548, 398, 532, 385)
-      ..cubicTo(520, 340, 522, 232, 546, 230)
-      ..close();
+    ..moveTo(546, 230)
+    ..cubicTo(575, 228, 584, 285, 576, 330)
+    ..cubicTo(570, 372, 548, 398, 532, 385)
+    ..cubicTo(520, 340, 522, 232, 546, 230)
+    ..close();
 }

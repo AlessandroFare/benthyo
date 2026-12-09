@@ -4,6 +4,7 @@ import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/main_navigation.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../sightings/sightings_feed_screen.dart';
 import 'species_browser_screen.dart';
 
@@ -28,51 +29,65 @@ class _MarineLifeScreenState extends State<MarineLifeScreen> {
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
-      title: 'Sea life',
       scrollController: TabScrollRegistry.controllerFor('/species'),
       showBack: false,
       bottomNavigationBar: const MainNavigationBar(currentRoute: '/species'),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.md,
-              AppSpacing.xs,
-            ),
-            child: SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 0, label: Text('Species')),
-                  ButtonSegment(value: 1, label: Text('Sightings')),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Kicker(
+                    'Field guide · ${_tab == 0 ? 'species' : 'sightings'}',
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Sea life',
+                    style: TextStyle(
+                      fontFamily: 'Barlow Condensed',
+                      fontSize: 34,
+                      fontWeight: FontWeight.w700,
+                      height: 1.02,
+                      color: inkOn(context),
+                    ),
+                  ),
                 ],
-                selected: {_tab},
-                showSelectedIcon: false,
-                onSelectionChanged: (selection) => setState(() {
-                  _tab = selection.first;
-                  _visited.add(_tab);
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: AppSegmented(
+                items: const ['Species', 'Sightings'],
+                index: _tab,
+                expand: true,
+                onChanged: (value) => setState(() {
+                  _tab = value;
+                  _visited.add(value);
                 }),
               ),
             ),
-          ),
-          Expanded(
-            child: IndexedStack(
-              index: _tab,
-              children: [
-                if (_visited.contains(0))
-                  const SpeciesBrowserScreen(embedded: true)
-                else
-                  const SizedBox.shrink(),
-                if (_visited.contains(1))
-                  const SightingsFeedScreen(embedded: true)
-                else
-                  const SizedBox.shrink(),
-              ],
+            Expanded(
+              child: IndexedStack(
+                index: _tab,
+                children: [
+                  if (_visited.contains(0))
+                    const SpeciesBrowserScreen()
+                  else
+                    const SizedBox.shrink(),
+                  if (_visited.contains(1))
+                    const SightingsFeedScreen(embedded: true)
+                  else
+                    const SizedBox.shrink(),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

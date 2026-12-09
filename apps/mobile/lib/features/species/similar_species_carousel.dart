@@ -186,10 +186,12 @@ class _SimilarSpeciesCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return Material(
-      color: scheme.surfaceContainerHighest,
+      color: cardOn(context),
+      elevation: 1.5,
+      shadowColor: AppColors.ink.withValues(alpha: 0.10),
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        side: BorderSide(color: scheme.outline),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

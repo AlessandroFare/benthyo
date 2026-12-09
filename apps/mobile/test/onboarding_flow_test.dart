@@ -1,4 +1,5 @@
 import 'package:benthyo/core/models/enums.dart';
+import 'package:benthyo/core/widgets/ui_kit.dart';
 import 'package:benthyo/features/dive_sites/dive_sites_providers.dart';
 import 'package:benthyo/features/onboarding/onboarding_providers.dart';
 import 'package:benthyo/features/onboarding/onboarding_screen.dart';
@@ -72,6 +73,6 @@ void main() {
     // The result repeats both answers and changes the first win.
     expect(find.text('Log your first dive.'), findsOneWidget);
     expect(find.text('Advanced / AOW  ·  Log a dive'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Log a dive'), findsOneWidget);
+    expect(find.widgetWithText(AppCta, 'Log a dive'), findsOneWidget);
   });
 }

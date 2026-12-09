@@ -223,12 +223,12 @@ body.explore-page {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  border: 1.5px solid #eef4f3;
+  border: 1.5px solid #EAF6F7;
 }
 
-.lg-site { background: #7ad6d0; }
-.lg-wreck { background: #ff9d6e; }
-.lg-op { background: #5cbfb8; }
+.lg-site { background: #67E0D2; }
+.lg-wreck { background: #FF7A55; }
+.lg-op { background: #A8E6DD; }
 
 .explore-legend .lg-cluster {
   width: 14px;
@@ -480,7 +480,7 @@ body.explore-page {
   box-shadow: 0 0 0 4px rgba(122, 214, 208, 0.14);
 }
 .cluster-m { min-width: 38px; height: 38px; font-size: 13px; border-color: rgba(122, 214, 208, 0.9); box-shadow: 0 0 0 5px rgba(122, 214, 208, 0.17); }
-.cluster-l { min-width: 48px; height: 48px; font-size: 15px; border-width: 2px; border-color: #7ad6d0; box-shadow: 0 0 0 6px rgba(122, 214, 208, 0.2); }
+.cluster-l { min-width: 48px; height: 48px; font-size: 15px; border-width: 2px; border-color: #67E0D2; box-shadow: 0 0 0 6px rgba(122, 214, 208, 0.2); }
 .marker-cluster-small,
 .marker-cluster-medium,
 .marker-cluster-large { background: rgba(122, 214, 208, 0.16); }

@@ -5,12 +5,18 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/models/enums.dart';
 import '../../core/models/species.dart';
+import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/num_x.dart';
 import '../../core/utils/string_x.dart';
 import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/async_value_widget.dart';
-import '../../core/widgets/ocean_tag.dart';
+import '../../core/widgets/species_thumb.dart';
+import '../../core/widgets/spring_sheet.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../discovery/widgets/seasonal_forecast_card.dart';
+import '../dive_sites/map_explore_providers.dart';
 import 'similar_species_carousel.dart';
 import 'species_providers.dart';
 
@@ -25,7 +31,7 @@ String? _imageCredit(Species species) {
       : 'Photo';
   if (author.isEmpty && license.isEmpty) return null;
   if (author.isEmpty) return license;
-  final squash = (String s) =>
+  String squash(String s) =>
       s.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
   if (license.isEmpty || squash(author).contains(squash(license))) {
     return '$noun: $author';
@@ -41,171 +47,26 @@ class SpeciesDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final speciesAsync = ref.watch(speciesProvider(speciesId));
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
 
     return AppScaffold(
-      title: 'Species',
+      showBack: false,
       body: AsyncValueWidget(
         value: speciesAsync,
+        onRetry: () => ref.invalidate(speciesProvider(speciesId)),
         data: (species) {
           if (species == null) {
-            return const Center(child: Text('Species not found'));
+            return EmptyState(
+              icon: Icons.phishing_outlined,
+              title: 'Species not found',
+              subtitle: 'This species is not in the guide.',
+              actionLabel: 'Go back',
+              onAction: () => context.canPop() ? context.pop() : null,
+            );
           }
-          final credit = _imageCredit(species);
           return Column(
             children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.only(
-                    top: AppSpacing.md,
-                    bottom: AppSpacing.xl,
-                  ),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                    if (species.imageUrl != null) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                        child: CachedNetworkImage(
-                          imageUrl: species.imageUrl!,
-                          height: 220,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => Container(
-                            color: scheme.surfaceContainerHighest,
-                          ),
-                          errorWidget: (context, url, error) => Container(
-                            color: scheme.surfaceContainerHighest,
-                            child: Icon(
-                              Icons.image_not_supported_outlined,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (credit != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            credit,
-                            style: textTheme.labelSmall?.copyWith(
-                              color: ink3On(context),
-                            ),
-                          ),
-                        ),
-                    ],
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      species.displayName(),
-                      style: textTheme.headlineMedium,
-                    ),
-                    Text(
-                      species.scientificName,
-                      style: textTheme.bodyMedium?.copyWith(
-                        fontStyle: FontStyle.italic,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    OceanTagRow(
-                      tags: [
-                        if (species.critterGroupName != null)
-                          OceanTag(label: species.critterGroupName!),
-                        if (species.family != null)
-                          OceanTag(label: species.family!),
-                        if (species.conservationStatus != null)
-                          OceanTag(
-                            label:
-                                'IUCN ${species.conservationStatus!.dbValue}',
-                            color: scheme.error.withValues(alpha: 0.08),
-                            textColor: scheme.error,
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    _ChartSection(
-                      title: 'Taxonomy',
-                      child: Column(
-                        children: [
-                          if (species.genus.isUsable)
-                            _TaxonomyRow('Genus', species.genus!),
-                          _TaxonomyRow(
-                            'Scientific name',
-                            species.scientificName,
-                          ),
-                          if (species.commonName.isUsable)
-                            _TaxonomyRow('Common names', species.commonName!),
-                        ],
-                      ),
-                    ),
-                    if (species.description?.trim().isNotEmpty ?? false) ...[
-                      const SizedBox(height: AppSpacing.lg),
-                      _ChartSection(
-                        title: 'Description',
-                        child: Text(
-                          species.description!,
-                          style: textTheme.bodyMedium?.copyWith(height: 1.5),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.lg),
-                    SeasonalForecastCard(speciesId: speciesId),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    SimilarSpeciesCarousel(speciesId: speciesId),
-                  ],
-                ),
-              ),
-              Container(
-                decoration: BoxDecoration(
-                  color: scheme.surface,
-                  border: Border(top: BorderSide(color: scheme.outline)),
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 48,
-                          height: 48,
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              shape: RoundedRectangleBorder(
-                                borderRadius:
-                                    BorderRadius.circular(AppRadius.sm),
-                              ),
-                            ),
-                            onPressed: () => context.push(
-                              '/species/identify?q=${Uri.encodeComponent(species.scientificName)}',
-                            ),
-                            child: const Icon(Icons.photo_camera_outlined),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: () => context.push(
-                              '/sightings/add?speciesId=$speciesId',
-                            ),
-                            child: const Text('Report sighting'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+              Expanded(child: _SpeciesBody(species: species)),
+              _ActionBar(speciesId: speciesId),
             ],
           );
         },
@@ -214,69 +75,830 @@ class SpeciesDetailScreen extends ConsumerWidget {
   }
 }
 
-class _ChartSection extends StatelessWidget {
-  const _ChartSection({required this.title, required this.child});
+class _SpeciesBody extends StatelessWidget {
+  const _SpeciesBody({required this.species});
 
-  final String title;
-  final Widget child;
+  final Species species;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final credit = _imageCredit(species);
+    return ListView(
+      padding: EdgeInsets.zero,
       children: [
-        Text(
-          title.toUpperCase(),
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-                letterSpacing: 1.2,
+        _Hero(species: species, credit: credit),
+        Transform.translate(
+          offset: const Offset(0, -28),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: groundOn(context),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(AppRadius.hero),
               ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _Chips(species: species),
+                const SizedBox(height: AppSpacing.md),
+                _Facts(species: species),
+                const SizedBox(height: AppSpacing.md),
+                SeasonalForecastCard(speciesId: species.id),
+                const SizedBox(height: AppSpacing.md),
+                _WhereToFind(speciesId: species.id),
+                const SizedBox(height: AppSpacing.sm),
+                _Taxonomy(species: species),
+                if (species.description?.trim().isNotEmpty ?? false) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  _About(description: species.description!),
+                ],
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: 6),
-        Container(height: 1, color: scheme.outline),
-        const SizedBox(height: AppSpacing.sm),
-        child,
+        const SizedBox(height: AppSpacing.md),
+        SimilarSpeciesCarousel(speciesId: species.id),
+        const SizedBox(height: AppSpacing.lg),
       ],
     );
   }
 }
 
-class _TaxonomyRow extends StatelessWidget {
-  const _TaxonomyRow(this.label, this.value);
+class _Hero extends StatelessWidget {
+  const _Hero({required this.species, required this.credit});
 
-  final String label;
-  final String value;
+  final Species species;
+  final String? credit;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: scheme.outline)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final text = Theme.of(context).textTheme;
+    final hasPhoto = species.imageUrl != null;
+    final topInset = MediaQuery.paddingOf(context).top;
+
+    return SizedBox(
+      height: 330,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          SizedBox(
-            width: 110,
-            child: Text(
-              label.toUpperCase(),
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    letterSpacing: 1,
-                  ),
+          if (hasPhoto)
+            Hero(
+              tag: 'species-${species.id}',
+              child: CachedNetworkImage(
+                imageUrl: species.imageUrl!,
+                fit: BoxFit.cover,
+                placeholder: (context, url) => Container(
+                  color: AppColors.abyss,
+                ),
+                errorWidget: (context, url, error) => SpeciesThumb(
+                  width: double.infinity,
+                  height: 330,
+                  variant: species.displayName().hashCode,
+                  group: species.critterGroupName,
+                ),
+              ),
+            )
+          else
+            Hero(
+              tag: 'species-${species.id}',
+              child: SpeciesThumb(
+                width: double.infinity,
+                height: 330,
+                variant: species.displayName().hashCode,
+                group: species.critterGroupName,
+              ),
+            ),
+          // Two scrims: one for the back control, one for the name.
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.center,
+                colors: [Color(0x66000000), Color(0x00000000)],
+              ),
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              value,
-              style: Theme.of(context).textTheme.bodyMedium,
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.center,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x00000000), Color(0xE6052F3A)],
+              ),
+            ),
+          ),
+          Positioned(
+            left: 16,
+            top: topInset + 12,
+            child: _GlassCircleButton(
+              icon: Icons.arrow_back,
+              onTap: () => context.pop(),
+            ),
+          ),
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 44,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  species.displayName(),
+                  style: text.displayLarge?.copyWith(
+                    color: Colors.white,
+                    fontSize: 38,
+                    height: 1.02,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  species.scientificName,
+                  style: text.bodyMedium?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.82),
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+                if (credit != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      credit!,
+                      style: text.labelSmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.62),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _GlassCircleButton extends StatelessWidget {
+  const _GlassCircleButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.18),
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(icon, size: 20, color: Colors.white),
+        ),
+      ),
+    );
+  }
+}
+
+class _Chips extends StatelessWidget {
+  const _Chips({required this.species});
+
+  final Species species;
+
+  @override
+  Widget build(BuildContext context) {
+    final chips = <Widget>[
+      if (species.critterGroupName != null)
+        _Chip(label: species.critterGroupName!),
+      if (species.family != null) _Chip(label: species.family!),
+      if (species.conservationStatus != null)
+        _Chip(
+          label: 'IUCN ${species.conservationStatus!.dbValue}',
+          background: AppColors.signal.withValues(alpha: 0.12),
+          foreground: AppColors.signal,
+        ),
+    ];
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return Wrap(spacing: 6, runSpacing: 6, children: chips);
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({
+    required this.label,
+    this.background,
+    this.foreground,
+  });
+
+  final String label;
+  final Color? background;
+  final Color? foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: background ?? insetOn(context),
+        borderRadius: BorderRadius.circular(AppRadius.full),
+        border: Border.all(
+          color: background == null ? ruleOn(context) : Colors.transparent,
+        ),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: foreground ?? ink2On(context),
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.2,
+            ),
+      ),
+    );
+  }
+}
+
+class _Facts extends StatelessWidget {
+  const _Facts({required this.species});
+
+  final Species species;
+
+  @override
+  Widget build(BuildContext context) {
+    final min = species.minDepthM;
+    final max = species.maxDepthM;
+    final depth = min == null && max == null
+        ? '—'
+        : min == null
+            ? '${max!.round()} m'
+            : max == null
+                ? '${min.round()} m'
+                : '${min.round()}–${max.round()} m';
+    final length =
+        species.typicalLengthCm == null || species.typicalLengthCm == 0
+            ? '—'
+            : '${species.typicalLengthCm!.round()} cm';
+    final status = species.conservationStatus?.dbValue ?? '—';
+    final depthFill = ((max ?? min ?? 0) / 100).clamp(0.06, 1.0);
+    final lengthFill = ((species.typicalLengthCm ?? 0) / 200).clamp(0.06, 1.0);
+    const statusFill = {
+      'LC': 0.15,
+      'NT': 0.35,
+      'VU': 0.55,
+      'EN': 0.75,
+      'CR': 0.95,
+      'EW': 1.0,
+      'EX': 1.0,
+    };
+
+    return Row(
+      children: [
+        Expanded(
+          child:
+              _FactCard(value: depth, label: 'Typical depth', fill: depthFill),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child:
+              _FactCard(value: length, label: 'Max length', fill: lengthFill),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _FactCard(
+            value: status,
+            label: 'IUCN status',
+            fill: statusFill[status] ?? 0.3,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FactCard extends StatelessWidget {
+  const _FactCard({
+    required this.value,
+    required this.label,
+    required this.fill,
+  });
+
+  final String value;
+  final String label;
+  final double fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return AppCard(
+      radius: AppRadius.lg,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.headlineSmall?.copyWith(fontSize: 21),
+          ),
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(2),
+            child: SizedBox(
+              height: 4,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(
+                    color: AppColors.deep.withValues(alpha: 0.16),
+                  ),
+                  FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: fill.clamp(0.0, 1.0),
+                    child: const ColoredBox(color: AppColors.deep),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label.toUpperCase(),
+            style: text.labelSmall?.copyWith(
+              color: ink3On(context),
+              fontSize: 10,
+              letterSpacing: 0.8,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WhereToFind extends ConsumerWidget {
+  const _WhereToFind({required this.speciesId});
+
+  final String speciesId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pointsAsync = ref.watch(speciesHeatmapProvider(speciesId));
+    final text = Theme.of(context).textTheme;
+
+    return AppCard(
+      radius: AppRadius.lg,
+      padding: const EdgeInsets.all(12),
+      onTap: () => _openWhereSheet(context, speciesId),
+      child: Row(
+        children: [
+          Container(
+            width: 64,
+            height: 56,
+            decoration: BoxDecoration(
+              color: const Color(0xFFD3ECF4),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+            child: const Stack(
+              children: [
+                Positioned(
+                  left: 14,
+                  top: 24,
+                  child: _Dot(size: 26, alpha: 0.25),
+                ),
+                Positioned(
+                  left: 36,
+                  top: 12,
+                  child: _Dot(size: 17, alpha: 0.4),
+                ),
+                Positioned(
+                  left: 38,
+                  top: 32,
+                  child: _Dot(size: 11, alpha: 0.6),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Where to find it', style: text.titleSmall),
+                const SizedBox(height: 2),
+                pointsAsync.when(
+                  data: (points) {
+                    if (points.isEmpty) {
+                      return Text(
+                        'No community sightings on the map yet',
+                        style: text.bodySmall?.copyWith(
+                          color: ink2On(context),
+                        ),
+                      );
+                    }
+                    final sightings = points.fold<int>(
+                      0,
+                      (sum, p) => sum + p.sightingCount,
+                    );
+                    return Text(
+                      '${points.length} sites · '
+                      '${sightings.humanizedCount()} sightings on the map',
+                      style: text.bodySmall?.copyWith(color: ink2On(context)),
+                    );
+                  },
+                  loading: () => Text(
+                    'Reading the map…',
+                    style: text.bodySmall?.copyWith(color: ink3On(context)),
+                  ),
+                  error: (_, __) => Text(
+                    'Sightings unavailable offline',
+                    style: text.bodySmall?.copyWith(color: ink3On(context)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Recent sightings of one species, newest first, for the where-to-find sheet.
+final _speciesSightingsProvider =
+    FutureProvider.family<List<Map<String, dynamic>>, String>(
+        (ref, speciesId) async {
+  final client = ref.watch(supabaseClientProvider);
+  final rows = await client
+      .from('sightings')
+      .select('id, observed_at, count, dive_site_id, dive_sites(name)')
+      .eq('species_id', speciesId)
+      .order('observed_at', ascending: false, nullsFirst: true)
+      .limit(20);
+  return (rows as List).cast<Map<String, dynamic>>();
+});
+
+void _openWhereSheet(BuildContext context, String speciesId) {
+  showSpringBottomSheet<void>(
+    context: context,
+    builder: (_) => _WhereSheet(speciesId: speciesId),
+  );
+}
+
+/// Where one species has been seen: the sites on the map, then the recent
+/// sightings - both lead to the site page, so "where do I dive it?" has an
+/// answer you can act on.
+class _WhereSheet extends ConsumerWidget {
+  const _WhereSheet({required this.speciesId});
+
+  final String speciesId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pointsAsync = ref.watch(speciesHeatmapProvider(speciesId));
+    final sightingsAsync = ref.watch(_speciesSightingsProvider(speciesId));
+
+    Widget quiet(String message) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Text(
+            message,
+            style: TextStyle(
+              fontFamily: 'Barlow',
+              fontSize: 13,
+              color: ink3On(context),
+            ),
+          ),
+        );
+
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+        ),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4.5,
+                decoration: BoxDecoration(
+                  color: ruleOn(context),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Kicker('Community map'),
+            const SizedBox(height: 8),
+            Text(
+              'Where to find it',
+              style: TextStyle(
+                fontFamily: 'Barlow Condensed',
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+                color: inkOn(context),
+              ),
+            ),
+            const SizedBox(height: 18),
+            const SectionTitle('Sites with sightings'),
+            const SizedBox(height: 8),
+            ...pointsAsync.when(
+              data: (points) => [
+                if (points.isEmpty)
+                  quiet('No sites with recorded sightings yet.')
+                else
+                  for (final p in points.take(8))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: AppCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          context.push('/dive-sites/${p.siteId}');
+                        },
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                p.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Barlow',
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: inkOn(context),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            AppBadge(
+                              label: '${p.sightingCount}',
+                              icon: Icons.visibility_outlined,
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(
+                              Icons.chevron_right,
+                              size: 16,
+                              color: ink3On(context),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+              ],
+              loading: () => [quiet('Reading the map…')],
+              error: (_, __) => [quiet('Sites unavailable offline.')],
+            ),
+            const SizedBox(height: 14),
+            const SectionTitle('Recent sightings'),
+            const SizedBox(height: 8),
+            ...sightingsAsync.when(
+              data: (rows) => [
+                if (rows.isEmpty)
+                  quiet('No sightings recorded yet.')
+                else
+                  for (final row in rows.take(8)) _SightingRow(row: row),
+              ],
+              loading: () => [quiet('Loading sightings…')],
+              error: (_, __) => [
+                quiet('Sightings unavailable offline.'),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SightingRow extends StatelessWidget {
+  const _SightingRow({required this.row});
+
+  final Map<String, dynamic> row;
+
+  @override
+  Widget build(BuildContext context) {
+    final site = row['dive_sites'] as Map<String, dynamic>?;
+    final siteId = row['dive_site_id'] as String?;
+    final raw = DateTime.tryParse(row['observed_at'] as String? ?? '');
+    final date = raw == null
+        ? null
+        : '${raw.day.toString().padLeft(2, '0')}/'
+            '${raw.month.toString().padLeft(2, '0')}/${raw.year}';
+    final count = (row['count'] as num?)?.toInt() ?? 1;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        onTap: siteId == null
+            ? null
+            : () {
+                Navigator.of(context).pop();
+                context.push('/dive-sites/$siteId');
+              },
+        child: Row(
+          children: [
+            Icon(
+              Icons.visibility_outlined,
+              size: 18,
+              color: Theme.of(context).colorScheme.secondary,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    site?['name'] as String? ?? 'Site not specified',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: inkOn(context),
+                    ),
+                  ),
+                  if (date != null)
+                    Text(
+                      date,
+                      style: TextStyle(
+                        fontFamily: 'Barlow',
+                        fontSize: 12,
+                        color: ink2On(context),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (count > 1) AppBadge(label: '×$count'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot({required this.size, required this.alpha});
+
+  final double size;
+  final double alpha;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppColors.deep.withValues(alpha: alpha),
+      ),
+    );
+  }
+}
+
+class _Taxonomy extends StatelessWidget {
+  const _Taxonomy({required this.species});
+
+  final Species species;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <(String, String)>[
+      if (species.kingdom.isUsable) ('Kingdom', species.kingdom!),
+      if (species.phylum.isUsable) ('Phylum', species.phylum!),
+      if (species.className.isUsable) ('Class', species.className!),
+      if (species.orderName.isUsable) ('Order', species.orderName!),
+      if (species.family != null) ('Family', species.family!),
+      if (species.genus.isUsable) ('Genus', species.genus!),
+      ('Scientific name', species.scientificName),
+    ];
+    if (rows.length <= 1) return const SizedBox.shrink();
+
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: EdgeInsets.zero,
+        title: Text(
+          'TAXONOMY',
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: ink3On(context),
+                letterSpacing: 1.2,
+              ),
+        ),
+        iconColor: ink2On(context),
+        collapsedIconColor: ink3On(context),
+        children: [
+          for (final row in rows)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 108,
+                    child: Text(
+                      row.$1.toUpperCase(),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: ink3On(context),
+                            letterSpacing: 0.8,
+                          ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      row.$2,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _About extends StatelessWidget {
+  const _About({required this.description});
+
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      radius: AppRadius.lg,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'ABOUT',
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: ink3On(context),
+                  letterSpacing: 1.2,
+                ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            description,
+            style:
+                Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.55),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionBar extends StatelessWidget {
+  const _ActionBar({required this.speciesId});
+
+  final String speciesId;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        child: Row(
+          children: [
+            AppIconButton(
+              icon: Icons.photo_camera_outlined,
+              tooltip: 'Identify from a photo',
+              size: 54,
+              onTap: () => context.push(
+                '/species/identify?q=${Uri.encodeComponent(speciesId)}',
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: AppCta(
+                label: 'Report sighting',
+                onTap: () =>
+                    context.push('/sightings/add?speciesId=$speciesId'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/models/user_profile.dart';
+import '../../core/offline/site_catalog_cache.dart';
 import '../../core/offline/sync_manager.dart';
 import '../../core/supabase/supabase_client.dart';
 
@@ -86,6 +87,9 @@ class AuthRepository {
     // DD-3.1: clear the offline queue before signing out so the next
     // user on this device doesn't see the previous user's pending items.
     await SyncManager.instance.resetForNewUser();
+    // The catalogue cache is not personal, but nothing should outlive the
+    // session on a shared device.
+    await SiteCatalogCache.clear();
     await _client.auth.signOut();
   }
 

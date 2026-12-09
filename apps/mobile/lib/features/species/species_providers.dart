@@ -162,6 +162,19 @@ final speciesProvider = FutureProvider.family<Species?, String>((ref, id) {
   return ref.watch(speciesRepositoryProvider).fetchById(id);
 });
 
+/// Published species, for the collection denominator in Sea life. A count
+/// response carries the total in its header, so only one row is downloaded.
+final speciesCatalogueCountProvider = FutureProvider<int>((ref) async {
+  final client = ref.watch(supabaseClientProvider);
+  final response = await client
+      .from('species')
+      .select('id')
+      .eq('is_published', true)
+      .limit(1)
+      .count(CountOption.exact);
+  return response.count;
+});
+
 final speciesSearchProvider =
     FutureProvider.family<List<Species>, String>((ref, query) {
   return ref.watch(speciesRepositoryProvider).search(query);

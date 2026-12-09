@@ -238,7 +238,7 @@
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
     applyMode(mode);
 
-    var marker = new maplibregl.Marker({ color: '#7ad6d0', scale: 1.1 })
+    var marker = new maplibregl.Marker({ color: '#67E0D2', scale: 1.1 })
       .setLngLat([lng, lat])
       .addTo(map);
     marker.setPopup(

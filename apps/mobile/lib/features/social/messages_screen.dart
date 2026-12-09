@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,8 +7,8 @@ import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/bottom_padding.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../../core/widgets/empty_state.dart';
 import 'widgets/diver_search_sheet.dart';
 import 'widgets/moderation_sheet.dart';
@@ -60,9 +61,11 @@ final conversationsProvider = FutureProvider<List<BuddyThread>>((ref) async {
 
   final otherIds = conversations
       .where((c) => c['operator_id'] == null)
-      .map((c) => c['participant_a'] == me.id
-          ? c['participant_b'] as String
-          : c['participant_a'] as String,)
+      .map(
+        (c) => c['participant_a'] == me.id
+            ? c['participant_b'] as String
+            : c['participant_a'] as String,
+      )
       .toSet()
       .toList();
   final operatorIds = conversations
@@ -170,23 +173,12 @@ class MessagesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final convAsync = ref.watch(conversationsProvider);
+    final topInset = MediaQuery.paddingOf(context).top;
 
-    return AppScaffold(
-      title: 'Buddies',
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.qr_code_2),
-          tooltip: 'My diver card',
-          onPressed: () => showProfileQrSheet(context, ref),
-        ),
-        IconButton(
-          icon: const Icon(Icons.person_search_outlined),
-          tooltip: 'Start a chat',
-          onPressed: () => _startChat(context, ref),
-        ),
-      ],
+    return Scaffold(
       body: AsyncValueWidget(
         value: convAsync,
+        onRetry: () => ref.invalidate(conversationsProvider),
         isEmpty: (items) => items.isEmpty,
         empty: EmptyState(
           icon: Icons.forum_outlined,
@@ -196,96 +188,209 @@ class MessagesScreen extends ConsumerWidget {
           onAction: () => _startChat(context, ref),
         ),
         data: (items) {
-          final scheme = Theme.of(context).colorScheme;
-          final textTheme = Theme.of(context).textTheme;
           final languageCode = Localizations.localeOf(context).languageCode;
+          var order = 0;
 
-          return ListView.separated(
-            padding: EdgeInsets.only(
-        top: AppSpacing.sm,
-        bottom: BottomPadding.of(context, minimum: AppSpacing.sm),
-      ),
-            itemCount: items.length,
-            separatorBuilder: (_, __) => Divider(
-              height: 1,
-              color: scheme.outlineVariant,
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              topInset + 12,
+              16,
+              BottomPadding.of(context, minimum: AppSpacing.xl),
             ),
-            itemBuilder: (context, index) {
-              final thread = items[index];
-              return InkWell(
-                onTap: () => context.push(
-                  thread.isOperator
-                      ? '/messages/op/${thread.otherId}'
-                          '?conv=${thread.conversationId}'
-                      : '/messages/${thread.otherId}'
-                          '?conv=${thread.conversationId}',
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.md,
+            children: [
+              PageHeader(
+                kicker: 'Messages',
+                title: 'Buddies',
+                onBack: () =>
+                    context.canPop() ? context.pop() : context.go('/map'),
+                actions: [
+                  AppIconButton(
+                    icon: Icons.qr_code_2,
+                    tooltip: 'My diver card',
+                    onTap: () => showProfileQrSheet(context, ref),
                   ),
-                  child: Row(
-                    children: [
-                      _Avatar(
-                        name: thread.title,
-                        avatarUrl: thread.avatarUrl,
+                  AppIconButton(
+                    icon: Icons.person_search_outlined,
+                    tooltip: 'Start a chat',
+                    onTap: () => _startChat(context, ref),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              // Look up a diver first: starting a chat is the point of this
+              // screen, the conversation list is the history.
+              AppCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                radius: AppRadius.chip,
+                onTap: () => _startChat(context, ref),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: insetOn(context),
+                        borderRadius: BorderRadius.circular(AppRadius.full),
                       ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(thread.title, style: textTheme.titleMedium),
-                            const SizedBox(height: 2),
-                            Text(
-                              thread.preview == null || thread.preview!.isEmpty
-                                  ? 'No messages yet'
-                                  : '${thread.mine ? 'You: ' : ''}'
-                                      '${thread.preview}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.labelSmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
+                      child: Icon(
+                        Icons.search,
+                        size: 20,
+                        color: kickerOn(context),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            thread.lastAt != null
-                                ? thread.lastAt!.toLocal().formattedDateTime(languageCode)
-                                : '',
-                            style: textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
+                            'Find a diver',
+                            style: TextStyle(
+                              fontFamily: 'Barlow',
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: inkOn(context),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Start a chat — messages sync in real time',
+                            style: TextStyle(
+                              fontFamily: 'Barlow',
+                              fontSize: 12.5,
+                              color: ink2On(context),
                             ),
                           ),
                         ],
                       ),
-                      if (!thread.isOperator)
-                        IconButton(
-                          icon: const Icon(Icons.more_vert, size: 18),
-                          tooltip: 'Report or block',
-                          onPressed: () async {
-                            final result = await showModerationSheet(
-                              context,
-                              ref: ref,
-                              userId: thread.otherId,
-                            );
-                            if (result != null) {
-                              ref.invalidate(conversationsProvider);
-                            }
-                          },
-                        ),
-                    ],
-                  ),
+                    ),
+                    Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
+                  ],
                 ),
-              );
-            },
+              ),
+              const SizedBox(height: 10),
+              for (final thread in items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: AppCard(
+                    key: ValueKey(thread.conversationId),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    radius: AppRadius.chip,
+                    onTap: () => context.push(
+                      thread.isOperator
+                          ? '/messages/op/${thread.otherId}'
+                              '?conv=${thread.conversationId}'
+                              '&name=${Uri.encodeComponent(thread.title)}'
+                          : '/messages/${thread.otherId}'
+                              '?conv=${thread.conversationId}'
+                              '&name=${Uri.encodeComponent(thread.title)}',
+                    ),
+                    child: Row(
+                      children: [
+                        _Avatar(
+                          name: thread.title,
+                          avatarUrl: thread.avatarUrl,
+                          size: 46,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
+                                  if (thread.isOperator) ...[
+                                    const AppBadge(label: 'Centre'),
+                                    const SizedBox(width: 7),
+                                  ],
+                                  Flexible(
+                                    child: Text(
+                                      thread.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontFamily: 'Barlow',
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: inkOn(context),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                thread.preview == null ||
+                                        thread.preview!.isEmpty
+                                    ? 'No messages yet'
+                                    : '${thread.mine ? 'You: ' : ''}'
+                                        '${thread.preview}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Barlow',
+                                  fontSize: 12.5,
+                                  color: ink2On(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              thread.lastAt != null
+                                  ? thread.lastAt!.toLocal().formattedDateTime(
+                                        languageCode,
+                                      )
+                                  : '',
+                              style: TextStyle(
+                                fontFamily: 'Barlow',
+                                fontSize: 11,
+                                color: ink3On(context),
+                              ),
+                            ),
+                            if (!thread.isOperator)
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () async {
+                                  final result = await showModerationSheet(
+                                    context,
+                                    ref: ref,
+                                    userId: thread.otherId,
+                                  );
+                                  if (result != null) {
+                                    ref.invalidate(conversationsProvider);
+                                  }
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Icon(
+                                    Icons.more_horiz,
+                                    size: 18,
+                                    color: ink3On(context),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ).enter(context, order: order++),
+                ),
+            ],
           );
         },
       ),
@@ -302,16 +407,17 @@ class MessagesScreen extends ConsumerWidget {
 }
 
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.name, this.avatarUrl});
+  const _Avatar({required this.name, this.avatarUrl, this.size = 44});
 
   final String name;
   final String? avatarUrl;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 44,
-      height: 44,
+      width: size,
+      height: size,
       alignment: Alignment.center,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -320,7 +426,7 @@ class _Avatar extends StatelessWidget {
         border: Border.all(color: ruleOn(context)),
         image: avatarUrl != null
             ? DecorationImage(
-                image: NetworkImage(avatarUrl!),
+                image: CachedNetworkImageProvider(avatarUrl!),
                 fit: BoxFit.cover,
               )
             : null,

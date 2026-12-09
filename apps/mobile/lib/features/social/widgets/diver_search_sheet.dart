@@ -12,11 +12,22 @@ import '../../../core/theme/app_theme.dart';
 /// to know it by heart and any typo failed. This resolves partial input
 /// against the public `users` table instead.
 class DiverSearchSheet extends ConsumerStatefulWidget {
-  const DiverSearchSheet({super.key, this.scrollController});
+  const DiverSearchSheet({
+    super.key,
+    this.scrollController,
+    this.kicker = 'MESSAGE',
+    this.title = 'Find a diver',
+  });
 
   final ScrollController? scrollController;
+  final String kicker;
+  final String title;
 
-  static Future<String?> pick(BuildContext context) {
+  static Future<String?> pick(
+    BuildContext context, {
+    String kicker = 'MESSAGE',
+    String title = 'Find a diver',
+  }) {
     return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -26,7 +37,11 @@ class DiverSearchSheet extends ConsumerStatefulWidget {
         minChildSize: 0.5,
         maxChildSize: 1.0,
         expand: false,
-        builder: (ctx, sc) => DiverSearchSheet(scrollController: sc),
+        builder: (ctx, sc) => DiverSearchSheet(
+          scrollController: sc,
+          kicker: kicker,
+          title: title,
+        ),
       ),
     );
   }
@@ -111,13 +126,13 @@ class _DiverSearchSheetState extends ConsumerState<DiverSearchSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'MESSAGE',
+              widget.kicker,
               style: textTheme.labelMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
                 letterSpacing: 1.2,
               ),
             ),
-            Text('Find a diver', style: textTheme.headlineSmall),
+            Text(widget.title, style: textTheme.headlineSmall),
             const SizedBox(height: AppSpacing.sm),
             TextField(
               controller: _controller,

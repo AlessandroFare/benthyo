@@ -28,6 +28,11 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.debug
+            // Google Play requires a shrunk release build; R8 is on with the
+            // default optimized rules plus the file below.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,12 +11,13 @@ import '../../core/sound/app_sound.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/string_x.dart';
+import '../../core/widgets/app_dialog.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/shimmer_skeleton.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/ui_kit.dart';
 import 'bookings_providers.dart';
 import 'slot_rows.dart';
 
@@ -26,31 +28,36 @@ class BookingListScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bookingsAsync = ref.watch(myBookingsProvider);
 
-    return AppScaffold(
-      title: 'My bookings',
+    final topInset = MediaQuery.paddingOf(context).top;
+    return Scaffold(
       body: AsyncValueWidget(
         value: bookingsAsync,
         onRetry: () => ref.invalidate(myBookingsProvider),
-        loading: ListView.builder(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-          itemCount: 5,
-          itemBuilder: (_, __) => Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.md,
-              AppSpacing.sm,
+        loading: ListView(
+          padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 16),
+          children: [
+            PageHeader(
+              kicker: 'Departures',
+              title: 'My bookings',
+              onBack: () =>
+                  context.canPop() ? context.pop() : context.go('/profile'),
             ),
-            child: ShimmerSkeleton(
-              child: Container(
-                height: 72,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+            const SizedBox(height: 20),
+            for (var i = 0; i < 3; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: ShimmerSkeleton(
+                  child: Container(
+                    height: 92,
+                    decoration: BoxDecoration(
+                      color:
+                          Theme.of(context).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
+          ],
         ),
         isEmpty: (list) => list.isEmpty,
         empty: const EmptyState(
@@ -58,61 +65,106 @@ class BookingListScreen extends ConsumerWidget {
           title: 'No bookings yet',
           subtitle: 'Browse available dive slots to book your next trip.',
         ),
-        data: (bookings) => ListView.builder(
-          padding: EdgeInsets.only(
-            bottom: BottomPadding.of(context),
-          ),
-          itemCount: bookings.length,
-          itemBuilder: (context, index) {
-            final b = bookings[index];
-            final slot = b['slot'] as Map<String, dynamic>? ?? {};
-            final operator = b['operator'] as Map<String, dynamic>? ?? {};
-            final status =
-                (b['status'] as String?).orPlaceholder('unknown');
-            final tripDate = slot['trip_date'] as String? ?? '';
-            final price = (b['price_cents'] as num?)?.toInt() ?? 0;
-            final slotId = b['slot_id'] as String?;
-            final date =
-                tripDate.isNotEmpty ? DateTime.tryParse(tripDate) : null;
+        data: (bookings) {
+          final languageCode = Localizations.localeOf(context).languageCode;
+          return RefreshIndicator(
+            color: Theme.of(context).colorScheme.secondary,
+            onRefresh: () async {
+              await HapticFeedback.selectionClick();
+              ref.invalidate(myBookingsProvider);
+            },
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                topInset + 12,
+                16,
+                BottomPadding.of(context, minimum: AppSpacing.lg),
+              ),
+              itemCount: bookings.length + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 18),
+                    child: PageHeader(
+                      kicker: 'Departures',
+                      title: 'My bookings',
+                      onBack: () => context.canPop()
+                          ? context.pop()
+                          : context.go('/trips'),
+                    ),
+                  );
+                }
+                final b = bookings[index - 1];
+                final slot = b['slot'] as Map<String, dynamic>? ?? {};
+                final operator = b['operator'] as Map<String, dynamic>? ?? {};
+                final status =
+                    (b['status'] as String?).orPlaceholder('unknown');
+                final tripDate = slot['trip_date'] as String? ?? '';
+                final price = (b['price_cents'] as num?)?.toInt() ?? 0;
+                final slotId = b['slot_id'] as String?;
+                final date =
+                    tripDate.isNotEmpty ? DateTime.tryParse(tripDate) : null;
 
-            final phone = operator['phone'] as String?;
-            final digits = phone?.replaceAll(RegExp(r'[^\d]'), '') ?? '';
+                final phone = operator['phone'] as String?;
+                final digits = phone?.replaceAll(RegExp(r'[^\d]'), '') ?? '';
 
-            return _BookingRow(
-              slot: slot,
-              siteName: slotSiteName(slot),
-              operatorName: operator['name'] as String? ?? 'Operator',
-              date: date,
-              status: status,
-              priceLabel:
-                  slotPriceLabel(price, b['currency'] as String? ?? 'eur'),
-              seats: (b['seats'] as num?)?.toInt() ?? 1,
-              // `cancel_booking` accepts a confirmed booking too: a free
-              // departure is confirmed the moment it is joined.
-              onCancel: status == 'pending_payment' || status == 'confirmed'
-                  ? () => _cancelBooking(context, ref, b['id'] as String)
-                  : null,
-              onAlbum: slotId != null &&
-                      status != 'cancelled' &&
-                      status != 'refunded'
-                  ? () => context.push('/album/$slotId')
-                  : null,
-              whatsappUrl: digits.isEmpty
-                  ? null
-                  : 'https://wa.me/$digits?text=${Uri.encodeComponent(
-                      'Hi, about my Benthyo booking for '
-                      '${slotSiteName(slot)} on '
-                      '${date != null ? date.formattedDate(Localizations.localeOf(context).languageCode) : tripDate}',
-                    )}',
-            );
-          },
-        ),
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _BookingRow(
+                    slot: slot,
+                    siteName: slotSiteName(slot),
+                    operatorName: operator['name'] as String? ?? 'Operator',
+                    date: date,
+                    status: status,
+                    priceLabel: slotPriceLabel(
+                      price,
+                      b['currency'] as String? ?? 'eur',
+                    ),
+                    seats: (b['seats'] as num?)?.toInt() ?? 1,
+                    bookingRef: _shortRef(b['id']),
+                    // `cancel_booking` accepts a confirmed booking too: a free
+                    // departure is confirmed the moment it is joined.
+                    onCancel: status == 'pending_payment' ||
+                            status == 'confirmed'
+                        ? () => _cancelBooking(context, ref, b['id'] as String)
+                        : null,
+                    onAlbum: slotId != null &&
+                            status != 'cancelled' &&
+                            status != 'refunded'
+                        ? () => context.push('/album/$slotId')
+                        : null,
+                    whatsappUrl: digits.isEmpty
+                        ? null
+                        : 'https://wa.me/$digits?text=${Uri.encodeComponent(
+                            'Hi, about my Benthyo booking for '
+                            '${slotSiteName(slot)} on '
+                            '${date != null ? date.formattedDate(languageCode) : tripDate}',
+                          )}',
+                  ),
+                ).enter(context, order: index - 1);
+              },
+            ),
+          );
+        },
       ),
     );
   }
 
   Future<void> _cancelBooking(
-      BuildContext context, WidgetRef ref, String bookingId,) async {
+    BuildContext context,
+    WidgetRef ref,
+    String bookingId,
+  ) async {
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Cancel this booking?',
+      message: 'Your seat is released. This cannot be undone.',
+      confirmLabel: 'Cancel booking',
+      destructive: true,
+    );
+    if (confirmed != true || !context.mounted) return;
+
     final token =
         ref.read(supabaseClientProvider).auth.currentSession?.accessToken;
     if (token == null) return;
@@ -144,6 +196,17 @@ class BookingListScreen extends ConsumerWidget {
   }
 }
 
+/// A booking reference read from its id: first two uuid groups, grouped
+/// like a printed code ("3F9A-21BC").
+String? _shortRef(Object? id) {
+  if (id is! String) return null;
+  final parts = id.split('-');
+  if (parts.length >= 2 && parts[0].length >= 4 && parts[1].length >= 4) {
+    return '${parts[0].substring(0, 4)}-${parts[1].substring(0, 4)}';
+  }
+  return id.length <= 8 ? id : id.substring(0, 8);
+}
+
 class _BookingRow extends StatelessWidget {
   const _BookingRow({
     required this.slot,
@@ -153,6 +216,7 @@ class _BookingRow extends StatelessWidget {
     required this.status,
     required this.priceLabel,
     this.seats = 1,
+    this.bookingRef,
     this.onCancel,
     this.onAlbum,
     this.whatsappUrl,
@@ -165,161 +229,159 @@ class _BookingRow extends StatelessWidget {
   final String status;
   final String priceLabel;
   final int seats;
+
+  /// Short booking reference in mono, from the booking id.
+  final String? bookingRef;
   final VoidCallback? onCancel;
   final VoidCallback? onAlbum;
   final String? whatsappUrl;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final (filled, statusColor) = switch (status) {
-      'confirmed' => (true, scheme.primary),
-      'cancelled' => (false, scheme.error),
-      _ => (false, scheme.onSurfaceVariant),
+    final (tone, label) = switch (status) {
+      'confirmed' => (BadgeTone.ok, 'Confirmed'),
+      'pending_payment' => (BadgeTone.warn, 'Pending payment'),
+      'cancelled' => (BadgeTone.error, 'Cancelled'),
+      'refunded' => (BadgeTone.neutral, 'Refunded'),
+      _ => (BadgeTone.neutral, status.replaceAll('_', ' ')),
     };
 
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm + 2,
-      ),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: scheme.outline)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return AppCard(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              border: Border.all(color: scheme.outline),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  date != null ? DateFormat.d().format(date!) : '—',
-                  style: textTheme.titleMedium,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 50,
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                decoration: BoxDecoration(
+                  color: insetOn(context),
+                  borderRadius: BorderRadius.circular(13),
                 ),
-                if (date != null)
-                  Text(
-                    DateFormat.MMM().format(date!).toUpperCase(),
-                    style: textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontSize: 9,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  siteName,
-                  style: textTheme.titleMedium,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  operatorName,
-                  style: textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
+                child: Column(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: filled ? statusColor : Colors.transparent,
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                        border: Border.all(
-                          color: filled ? statusColor : scheme.outline,
-                        ),
-                      ),
-                      child: Text(
-                        status.replaceAll('_', ' ').toUpperCase(),
-                        style: textTheme.labelSmall?.copyWith(
-                          color: filled ? scheme.onPrimary : statusColor,
-                          fontSize: 9,
-                          letterSpacing: 0.8,
-                        ),
+                    Text(
+                      date != null ? DateFormat.d().format(date!) : '—',
+                      style: TextStyle(
+                        fontFamily: 'Barlow Condensed',
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        height: 1,
+                        color: kickerOn(context),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Flexible(
-                      child: Text(
-                        priceLabel,
-                        style: textTheme.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                    if (seats > 1) ...[
-                      const SizedBox(width: AppSpacing.sm),
+                    if (date != null)
                       Text(
-                        '×$seats seats',
-                        style: textTheme.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                        DateFormat.MMM().format(date!).toUpperCase(),
+                        style: TextStyle(
+                          fontFamily: 'Barlow',
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.8,
+                          color: kickerOn(context),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      siteName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Barlow',
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: inkOn(context),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      operatorName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Barlow',
+                        fontSize: 12.5,
+                        color: ink2On(context),
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        AppBadge(label: label, tone: tone),
+                        AppBadge(
+                          label: seats > 1
+                              ? '$priceLabel · ×$seats seats'
+                              : priceLabel,
+                        ),
+                      ],
+                    ),
+                    if (bookingRef != null && bookingRef!.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'REF ${bookingRef!.toUpperCase()}',
+                        style: TextStyle(
+                          fontFamily: monoFont,
+                          fontSize: 10.5,
+                          letterSpacing: 0.6,
+                          color: ink3On(context),
                         ),
                       ),
                     ],
                   ],
                 ),
-                if (DepartureDetails.has(slot)) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  DepartureDetails(slot: slot),
-                ],
-                if (whatsappUrl != null || onAlbum != null || onCancel != null)
-                  Row(
-                    children: [
-                      if (whatsappUrl != null)
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: const Icon(Icons.chat_outlined, size: 20),
-                          tooltip: 'Message the centre on WhatsApp',
-                          onPressed: () => launchUrl(
-                            Uri.parse(whatsappUrl!),
-                            mode: LaunchMode.externalApplication,
-                          ),
-                        ),
-                      if (onAlbum != null)
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: const Icon(Icons.photo_library_outlined, size: 20),
-                          tooltip: 'Trip album',
-                          onPressed: onAlbum,
-                        ),
-                      const Spacer(),
-                      if (onCancel != null)
-                        TextButton(
-                          style: TextButton.styleFrom(foregroundColor: scheme.error),
-                          onPressed: onCancel,
-                          child: const Text('Cancel'),
-                        ),
-                    ],
+              ),
+            ],
+          ),
+          if (DepartureDetails.has(slot)) ...[
+            const SizedBox(height: 10),
+            DepartureDetails(slot: slot),
+          ],
+          if (whatsappUrl != null || onAlbum != null || onCancel != null) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                if (whatsappUrl != null)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.chat_outlined, size: 20),
+                    tooltip: 'Message the center on WhatsApp',
+                    onPressed: () => launchUrl(
+                      Uri.parse(whatsappUrl!),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                  ),
+                if (onAlbum != null)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.photo_library_outlined, size: 20),
+                    tooltip: 'Trip album',
+                    onPressed: onAlbum,
+                  ),
+                const Spacer(),
+                if (onCancel != null)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: ink2On(context),
+                    ),
+                    onPressed: onCancel,
+                    child: const Text('Cancel'),
                   ),
               ],
             ),
-          ),
+          ],
         ],
       ),
     );

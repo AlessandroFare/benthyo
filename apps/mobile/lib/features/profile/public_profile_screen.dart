@@ -1,5 +1,7 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -8,13 +10,14 @@ import '../../core/models/enums.dart';
 import '../../core/settings/units.dart';
 import '../../core/sound/app_sound.dart';
 import '../../core/widgets/app_messenger.dart';
+import '../../core/widgets/empty_state.dart';
 import '../../core/sound/tap_sound_region.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/edge_fade.dart';
 import '../../core/widgets/app_network_image.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/ui_kit.dart';
 import '../social/widgets/moderation_sheet.dart';
 import 'public_profile_providers.dart';
 
@@ -47,25 +50,19 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     final me = ref.watch(currentUserProvider);
     final dateFormat = DateFormat.yMMMd();
 
-    return AppScaffold(
-      title: '@$_username',
-      actions: [
-        if (logbookAsync.valueOrNull?.profile.id != null)
-          IconButton(
-            icon: const Icon(Icons.more_vert),
-            tooltip: 'Report or block',
-            onPressed: () => showModerationSheet(
-              context,
-              ref: ref,
-              userId: logbookAsync.valueOrNull!.profile.id!,
-            ),
-          ),
-      ],
+    return Scaffold(
       body: AsyncValueWidget(
         value: logbookAsync,
+        onRetry: () => ref.invalidate(publicLogbookProvider(_username)),
         data: (data) {
           if (data == null) {
-            return const Center(child: Text('Profile not found'));
+            return EmptyState(
+              icon: Icons.person_search_outlined,
+              title: 'Profile not found',
+              subtitle: 'This diver may have changed their name.',
+              actionLabel: 'Go back',
+              onAction: () => context.canPop() ? context.pop() : null,
+            );
           }
           final profile = data.profile;
           final level = data.verification?.level ?? 1;
@@ -75,190 +72,194 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
           final isMe = me != null && profile.id == me.id;
 
           return ListView(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            padding: EdgeInsets.only(
+              top: MediaQuery.paddingOf(context).top + 12,
+              bottom: AppSpacing.xl,
+            ),
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                child: PageHeader(
+                  kicker: 'Diver',
+                  title: '@$_username',
+                  onBack: () =>
+                      context.canPop() ? context.pop() : context.go('/feed'),
+                  actions: [
+                    if (profile.id != null)
+                      AppIconButton(
+                        icon: Icons.more_vert,
+                        tooltip: 'Report or block',
+                        onTap: () => showModerationSheet(
+                          context,
+                          ref: ref,
+                          userId: profile.id!,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-              Row(
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    alignment: Alignment.center,
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      border: Border.all(color: scheme.outline),
-                      image: profile.avatarUrl != null
-                          ? DecorationImage(
-                              image: NetworkImage(profile.avatarUrl!),
-                              fit: BoxFit.cover,
-                            )
-                          : null,
-                    ),
-                    child: profile.avatarUrl == null
-                        ? Text(
-                            _username[0].toUpperCase(),
-                            style: textTheme.headlineSmall,
-                          )
-                        : null,
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
                       children: [
-                        Text(
-                          profile.fullName ?? _username,
-                          style: textTheme.headlineSmall,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '@$_username',
-                          style: textTheme.labelMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                        Container(
+                          width: 72,
+                          height: 72,
+                          alignment: Alignment.center,
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            color: insetOn(context),
+                            shape: BoxShape.circle,
+                            boxShadow: softShadow(context, y: 6, blur: 16),
+                            image: profile.avatarUrl != null
+                                ? DecorationImage(
+                                    image: CachedNetworkImageProvider(
+                                        profile.avatarUrl!),
+                                    fit: BoxFit.cover,
+                                  )
+                                : null,
                           ),
+                          child: profile.avatarUrl == null
+                              ? Text(
+                                  _username[0].toUpperCase(),
+                                  style: textTheme.headlineSmall,
+                                )
+                              : null,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${profile.certificationLevel.label} · '
-                          '${profile.totalDives} dives',
-                          style: textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                profile.fullName ?? _username,
+                                style: textTheme.headlineSmall,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '@$_username',
+                                style: textTheme.labelMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${profile.certificationLevel.label} · '
+                                '${profile.totalDives} dives',
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  _Stat(label: 'Dives', value: '${profile.totalDives}'),
-                  const SizedBox(width: AppSpacing.lg),
-                  _Stat(label: 'Followers', value: '${follow.followers}'),
-                  const SizedBox(width: AppSpacing.lg),
-                  _Stat(label: 'Following', value: '${follow.following}'),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  if (!isMe && profile.id != null)
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () => _toggleFollow(profile.id!, follow),
-                        icon: Icon(
-                          follow.isFollowing
-                              ? Icons.check
-                              : Icons.person_add_alt_1_outlined,
-                          size: 18,
+                    const SizedBox(height: AppSpacing.md),
+                    Row(
+                      children: [
+                        _Stat(label: 'Dives', value: '${profile.totalDives}'),
+                        const SizedBox(width: AppSpacing.lg),
+                        _Stat(label: 'Followers', value: '${follow.followers}'),
+                        const SizedBox(width: AppSpacing.lg),
+                        _Stat(label: 'Following', value: '${follow.following}'),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Row(
+                      children: [
+                        if (!isMe && profile.id != null)
+                          Expanded(
+                            child: AppCta(
+                              label:
+                                  follow.isFollowing ? 'Following' : 'Follow',
+                              icon: follow.isFollowing
+                                  ? Icons.check
+                                  : Icons.person_add_alt_1_outlined,
+                              onTap: () => _toggleFollow(profile.id!, follow),
+                            ),
+                          ),
+                        if (!isMe && profile.id != null)
+                          const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: AppGhostButton(
+                            label: 'Share profile',
+                            icon: Icons.ios_share,
+                            onTap: () => _share(profile.fullName),
+                          ),
                         ),
-                        label: Text(
-                          follow.isFollowing ? 'Following' : 'Follow',
-                        ),
-                      ),
+                      ],
                     ),
-                  if (!isMe && profile.id != null)
-                    const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _share(profile.fullName),
-                      icon: const Icon(Icons.ios_share, size: 18),
-                      label: const Text('Share profile'),
+                    const SizedBox(height: AppSpacing.md),
+                    AppBadge(
+                      label: 'Verification level $level',
+                      icon: Icons.verified_outlined,
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xs,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(color: scheme.outline),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.verified_outlined,
-                      size: 14,
-                      color: scheme.primary,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'VERIFICATION LEVEL $level',
-                      style: textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (!data.isPublic)
-                Container(
-                  margin: const EdgeInsets.only(top: AppSpacing.md),
-                  padding: const EdgeInsets.all(AppSpacing.sm + 2),
-                  decoration: BoxDecoration(
-                    color: scheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    border: Border.all(color: scheme.outline),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.lock_outline,
-                        size: 18,
-                        color: scheme.onSecondaryContainer,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          'This logbook is private. Their posts and photos are '
-                          'still public.',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: scheme.onSecondaryContainer,
+                    if (!data.isPublic)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.md),
+                        child: AppCard(
+                          color: insetOn(context),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.lock_outline,
+                                size: 18,
+                                color: AppColors.deep,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'This logbook is private. Their posts and photos are '
+                                  'still public.',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSecondaryContainer,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                ),
+                    const SizedBox(height: AppSpacing.lg),
+                    _TabStrip(
+                      tabs: _tabs,
+                      selected: _index,
+                      onSelected: (i) => setState(() => _index = i),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Padding(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                      child: switch (_index) {
+                        0 => _DivesTab(
+                            dives: data.dives,
+                            isPublic: data.isPublic,
+                            units: units,
+                            dateFormat: dateFormat,
+                          ),
+                        1 => _PostsTab(
+                            posts: postsAsync,
+                            dateFormat: dateFormat,
+                            onRetry: () =>
+                                ref.invalidate(publicPostsProvider(_username)),
+                          ),
+                        2 => _PhotosTab(
+                            photos: photosAsync,
+                            onRetry: () =>
+                                ref.invalidate(publicPhotosProvider(_username)),
+                          ),
+                        _ => _AboutTab(
+                            lifeList: data.lifeList,
+                            username: _username,
+                          ),
+                      },
+                    ),
                   ],
                 ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              _TabStrip(
-                tabs: _tabs,
-                selected: _index,
-                onSelected: (i) => setState(() => _index = i),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: switch (_index) {
-                0 => _DivesTab(
-                    dives: data.dives,
-                    isPublic: data.isPublic,
-                    units: units,
-                    dateFormat: dateFormat,
-                  ),
-                1 => _PostsTab(posts: postsAsync, dateFormat: dateFormat),
-                2 => _PhotosTab(photos: photosAsync),
-                _ => _AboutTab(
-                    lifeList: data.lifeList,
-                    username: _username,
-                  ),
-              },
               ),
             ],
           );
@@ -280,7 +281,8 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
   }
 
   void _share(String? fullName) {
-    final name = fullName?.trim().isNotEmpty == true ? fullName! : '@$_username';
+    final name =
+        fullName?.trim().isNotEmpty == true ? fullName! : '@$_username';
     SharePlus.instance.share(
       ShareParams(
         text: 'Follow $name\'s dives on Benthyo: '
@@ -361,46 +363,53 @@ class _TabStripState extends State<_TabStrip> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return SizedBox(
       height: 38,
       child: EdgeFade(
         child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        scrollDirection: Axis.horizontal,
-        itemCount: widget.tabs.length,
-        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
-        itemBuilder: (context, i) {
-          final active = i == widget.selected;
-          return SoundToggleRegion(
-            key: _keys[i],
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                AppSound.play(SoundMoment.toggle);
-                widget.onSelected(i);
-              },
-              child: Container(
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: active ? scheme.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(
-                    color: active ? scheme.primary : scheme.outline,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          scrollDirection: Axis.horizontal,
+          itemCount: widget.tabs.length,
+          separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+          itemBuilder: (context, i) {
+            final active = i == widget.selected;
+            return SoundToggleRegion(
+              key: _keys[i],
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  AppSound.play(SoundMoment.toggle);
+                  widget.onSelected(i);
+                },
+                child: Container(
+                  alignment: Alignment.center,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: active ? AppColors.deep : cardOn(context),
+                    borderRadius: BorderRadius.circular(AppRadius.full),
+                    boxShadow: active
+                        ? [
+                            BoxShadow(
+                              color: AppColors.deep.withValues(alpha: 0.35),
+                              blurRadius: 12,
+                              offset: const Offset(0, 5),
+                            ),
+                          ]
+                        : softShadow(context, y: 5, blur: 14),
+                  ),
+                  child: Text(
+                    widget.tabs[i],
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: active ? Colors.white : ink2On(context),
+                          fontWeight: FontWeight.w600,
+                        ),
                   ),
                 ),
-                child: Text(
-                  widget.tabs[i],
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: active ? scheme.onPrimary : scheme.onSurface,
-                      ),
-                ),
               ),
-            ),
-          );
-        },
-      ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -428,7 +437,8 @@ class _DivesTab extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
         child: Center(
-          child: Text('No public dives', style: TextStyle(color: ink3On(context))),
+          child:
+              Text('No public dives', style: TextStyle(color: ink3On(context))),
         ),
       );
     }
@@ -466,15 +476,21 @@ class _DivesTab extends StatelessWidget {
 }
 
 class _PostsTab extends StatelessWidget {
-  const _PostsTab({required this.posts, required this.dateFormat});
+  const _PostsTab({
+    required this.posts,
+    required this.dateFormat,
+    this.onRetry,
+  });
 
   final AsyncValue<List<Map<String, dynamic>>> posts;
   final DateFormat dateFormat;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
     return AsyncValueWidget(
       value: posts,
+      onRetry: onRetry,
       isEmpty: (items) => items.isEmpty,
       empty: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
@@ -518,19 +534,22 @@ class _PostsTab extends StatelessWidget {
 }
 
 class _PhotosTab extends StatelessWidget {
-  const _PhotosTab({required this.photos});
+  const _PhotosTab({required this.photos, this.onRetry});
 
   final AsyncValue<List<String>> photos;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
     return AsyncValueWidget(
       value: photos,
+      onRetry: onRetry,
       isEmpty: (items) => items.isEmpty,
       empty: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
         child: Center(
-          child: Text('No photos yet', style: TextStyle(color: ink3On(context))),
+          child:
+              Text('No photos yet', style: TextStyle(color: ink3On(context))),
         ),
       ),
       data: (urls) => GridView.builder(
@@ -581,8 +600,10 @@ class _AboutTab extends StatelessWidget {
         if (lifeList.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-            child: Text('No species logged yet',
-                style: TextStyle(color: ink3On(context)),),
+            child: Text(
+              'No species logged yet',
+              style: TextStyle(color: ink3On(context)),
+            ),
           ),
         for (final e in lifeList.take(10))
           Container(

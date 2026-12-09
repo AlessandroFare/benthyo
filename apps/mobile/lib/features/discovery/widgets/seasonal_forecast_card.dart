@@ -73,27 +73,53 @@ class _MonthBars extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final peak = counts.values.fold<int>(0, (a, b) => a > b ? a : b);
+    const barHeight = 56.0;
     // Bars in a fixed-height box, month labels in their own row: a label's
     // line height must never push the bars out of the box.
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: 56,
+          height: barHeight + 14,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: List.generate(12, (index) {
               final value = counts[index + 1] ?? 0;
-              final height = peak == 0 ? 4.0 : (value / peak) * 56;
+              final height =
+                  peak == 0 ? 4.0 : (value / peak) * barHeight;
               return Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 1),
-                  child: Container(
-                    height: height < 4 ? 4 : height,
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                    ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // A 12-column row is narrow: the count only shows when
+                      // there is something to count, shrunk to fit.
+                      if (value > 0)
+                        SizedBox(
+                          height: 12,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '$value',
+                              style: textTheme.labelSmall?.copyWith(
+                                fontSize: 9,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        const SizedBox(height: 12),
+                      Container(
+                        height: height < 4 ? 4 : height,
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.8),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               );

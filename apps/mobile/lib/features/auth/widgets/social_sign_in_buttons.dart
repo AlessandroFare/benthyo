@@ -7,7 +7,11 @@ import '../auth_messages.dart';
 import '../auth_providers.dart';
 
 class SocialSignInButtons extends ConsumerStatefulWidget {
-  const SocialSignInButtons({super.key});
+  const SocialSignInButtons({super.key, this.compact = false});
+
+  /// Compact: one row of two short buttons (Apple dark, Google light) with no
+  /// divider or debug note, for the Welcome screen.
+  final bool compact;
 
   @override
   ConsumerState<SocialSignInButtons> createState() =>
@@ -38,10 +42,99 @@ class _SocialSignInButtonsState extends ConsumerState<SocialSignInButtons> {
         child: CircularProgressIndicator(strokeWidth: 2, color: color),
       );
 
+  Widget _compactButton({
+    required String provider,
+    required Future<void> Function() signIn,
+    required IconData icon,
+    required String label,
+    required Color background,
+    required Color foreground,
+    Color? border,
+  }) {
+    final busy = _pending != null;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: busy ? null : () => _run(provider, signIn),
+      child: Container(
+        height: 54,
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(AppRadius.cta),
+          border: border == null ? null : Border.all(color: border),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (_pending == provider)
+              _spinner(foreground)
+            else
+              Icon(icon, size: 20, color: foreground),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 16.5,
+                fontWeight: FontWeight.w600,
+                color: foreground,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final busy = _pending != null;
+
+    if (widget.compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _compactButton(
+                  provider: 'apple',
+                  signIn: ref.read(authRepositoryProvider).signInWithApple,
+                  icon: Icons.apple,
+                  label: 'Apple',
+                  background: const Color(0xFF0B1620),
+                  foreground: Colors.white,
+                  border: Colors.white.withValues(alpha: 0.14),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _compactButton(
+                  provider: 'google',
+                  signIn: ref.read(authRepositoryProvider).signInWithGoogle,
+                  icon: Icons.g_mobiledata,
+                  label: 'Google',
+                  background: Colors.white,
+                  foreground: AppColors.ink,
+                ),
+              ),
+            ],
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 13,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

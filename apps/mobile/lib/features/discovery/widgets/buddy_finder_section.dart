@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -68,7 +69,7 @@ class BuddyFinderSection extends ConsumerWidget {
                             border: Border.all(color: scheme.outline),
                             image: d.avatarUrl != null
                                 ? DecorationImage(
-                                    image: NetworkImage(d.avatarUrl!),
+                                    image: CachedNetworkImageProvider(d.avatarUrl!),
                                     fit: BoxFit.cover,
                                   )
                                 : null,

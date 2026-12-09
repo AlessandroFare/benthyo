@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../core/config/map_config.dart';
+import '../../core/models/dive_site.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/site_submission.dart';
 import '../../core/settings/units.dart';
@@ -11,8 +16,10 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_dialog.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/country_names.dart';
-import '../../core/widgets/app_scaffold.dart';
+import '../../core/widgets/ui_kit.dart';
+import 'dive_sites_providers.dart';
 import 'site_submissions_providers.dart';
+import 'widgets/dive_map_layers.dart';
 
 /// Propose a dive site that is not on the chart yet. The suggestion is held
 /// for a moderator; it appears in your list below until it is reviewed.
@@ -39,6 +46,7 @@ class _SuggestSiteScreenState extends ConsumerState<SuggestSiteScreen> {
   final _notes = TextEditingController();
 
   LatLng? _point;
+  int _mapFocus = 0;
   SiteDifficulty _difficulty = SiteDifficulty.beginner;
   SiteType _siteType = SiteType.reef;
   AccessType _access = AccessType.boat;
@@ -82,6 +90,7 @@ class _SuggestSiteScreenState extends ConsumerState<SuggestSiteScreen> {
       );
       setState(() {
         _point = LatLng(position.latitude, position.longitude);
+        _mapFocus++;
       });
     } catch (_) {
       _snack('Could not get your location. Check GPS and try again.');
@@ -136,23 +145,37 @@ class _SuggestSiteScreenState extends ConsumerState<SuggestSiteScreen> {
   @override
   Widget build(BuildContext context) {
     final units = ref.watch(unitsProvider);
-    final textTheme = Theme.of(context).textTheme;
 
-    return AppScaffold(
-      title: 'Suggest a dive site',
+    return Scaffold(
       body: Form(
         key: _formKey,
         child: ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(AppSpacing.md).copyWith(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
-      ),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            MediaQuery.paddingOf(context).top + 16,
+            16,
+            BottomPadding.of(context, minimum: AppSpacing.xl),
+          ),
           children: [
+            PageHeader(
+              kicker: 'Dive sites',
+              title: 'Suggest a dive site',
+              onBack: () => context.canPop()
+                  ? context.pop()
+                  : context.go('/map'),
+            ).enter(context),
+            const SizedBox(height: 16),
             Text(
               'Know a site that is missing from the chart? Tell us where it '
               'is and what it is like. A moderator checks it before it goes '
               'live.',
-              style: textTheme.bodyMedium,
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 14,
+                height: 1.45,
+                color: ink2On(context),
+              ),
             ),
             const SizedBox(height: AppSpacing.lg),
             TextFormField(
@@ -248,8 +271,29 @@ class _SuggestSiteScreenState extends ConsumerState<SuggestSiteScreen> {
               onChanged: (a) => setState(() => _access = a),
             ),
             const SizedBox(height: AppSpacing.lg),
-            const SectionHeader(title: 'Coordinates'),
+            const SectionTitle('Coordinates'),
+            _CoordinatePicker(
+              point: _point,
+              focus: _mapFocus,
+              onChanged: (point) => setState(() => _point = point),
+            ),
+            const SizedBox(height: AppSpacing.sm),
             _CoordinateRow(point: _point, onLocate: _useMyLocation),
+            const SizedBox(height: AppSpacing.sm),
+            _NearSiteSearch(
+              onPicked: (site) {
+                setState(() {
+                  _point = site.location;
+                  _mapFocus++;
+                  if (_country.text.trim().isEmpty) {
+                    _country.text = site.countryCode;
+                  }
+                  if (_region.text.trim().isEmpty && site.region != null) {
+                    _region.text = site.region!;
+                  }
+                });
+              },
+            ),
             const SizedBox(height: AppSpacing.lg),
             TextFormField(
               controller: _description,
@@ -269,12 +313,13 @@ class _SuggestSiteScreenState extends ConsumerState<SuggestSiteScreen> {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            FilledButton(
-              onPressed: _sending ? null : _submit,
-              child: Text(_sending ? 'Sending...' : 'Send for review'),
+            AppCta(
+              enabled: !_sending,
+              onTap: _submit,
+              label: _sending ? 'Sending...' : 'Send for review',
             ),
             const SizedBox(height: AppSpacing.xl),
-            const SectionHeader(title: 'Your suggestions'),
+            const SectionTitle('Your suggestions'),
             const _MySuggestions(),
             const SizedBox(height: AppSpacing.xl),
           ],
@@ -316,6 +361,221 @@ class _Dropdown<T> extends StatelessWidget {
       onChanged: (v) {
         if (v != null) onChanged(v);
       },
+    );
+  }
+}
+
+class _CoordinatePicker extends StatefulWidget {
+  const _CoordinatePicker({
+    required this.point,
+    required this.focus,
+    required this.onChanged,
+  });
+
+  final LatLng? point;
+
+  /// Bumped by the parent when the point came from outside (a known site or
+  /// GPS), so the chart recentres; a tap on the chart only moves the pin.
+  final int focus;
+  final ValueChanged<LatLng> onChanged;
+
+  @override
+  State<_CoordinatePicker> createState() => _CoordinatePickerState();
+}
+
+class _CoordinatePickerState extends State<_CoordinatePicker> {
+  final _controller = MapController();
+  late double _zoom = widget.point == null ? 5 : 10;
+
+  @override
+  void didUpdateWidget(covariant _CoordinatePicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final point = widget.point;
+    if (point != null && widget.focus != oldWidget.focus) {
+      _controller.move(point, 10);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final point = widget.point;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: SizedBox(
+        height: 180,
+        child: Stack(
+          children: [
+            FlutterMap(
+              mapController: _controller,
+              options: MapOptions(
+                initialCenter: point ?? const LatLng(38.0, 14.0),
+                initialZoom: _zoom,
+                minZoom: 2,
+                maxZoom: 18,
+                interactionOptions: const InteractionOptions(
+                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+                ),
+                onTap: (_, latlng) => widget.onChanged(latlng),
+                onMapEvent: (event) {
+                  final zoom = event.camera.zoom;
+                  if ((zoom - _zoom).abs() >= 0.5) {
+                    setState(() => _zoom = zoom);
+                  }
+                },
+              ),
+              children: [
+                ...DiveMapLayers.basemap(DiveMapBasemap.ocean, zoom: _zoom),
+                if (point != null)
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: point,
+                        width: 36,
+                        height: 36,
+                        child: Icon(
+                          Icons.place,
+                          size: 36,
+                          color: scheme.primary,
+                          shadows: const [
+                            Shadow(blurRadius: 6, color: Colors.black54),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+            Positioned(
+              left: 10,
+              right: 10,
+              bottom: 10,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.surface.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: Text(
+                    point == null
+                        ? 'Tap the chart to drop the pin'
+                        : 'Tap the chart to move the pin',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Finds an existing site and starts the pin from it: easier than guessing
+/// coordinates for a site that is only a reef away from one already charted.
+class _NearSiteSearch extends ConsumerStatefulWidget {
+  const _NearSiteSearch({required this.onPicked});
+
+  final ValueChanged<DiveSite> onPicked;
+
+  @override
+  ConsumerState<_NearSiteSearch> createState() => _NearSiteSearchState();
+}
+
+class _NearSiteSearchState extends ConsumerState<_NearSiteSearch> {
+  final _controller = TextEditingController();
+  Timer? _debounce;
+  String _query = '';
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) setState(() => _query = value.trim());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppField(
+          controller: _controller,
+          onChanged: _onChanged,
+          icon: Icons.search,
+          placeholder: 'Start from a site you know…',
+          chevron: false,
+        ),
+        if (_query.isNotEmpty)
+          ref.watch(diveSiteSearchProvider(_query)).when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  child: LinearProgressIndicator(minHeight: 2),
+                ),
+                error: (_, __) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'Search failed.',
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: muted),
+                  ),
+                ),
+                data: (sites) {
+                  if (sites.isEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        'No site matches.',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: muted),
+                      ),
+                    );
+                  }
+                  return Column(
+                    children: [
+                      for (final site in sites.take(5))
+                        ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(
+                            Icons.scuba_diving_outlined,
+                            size: 20,
+                          ),
+                          title: Text(site.name),
+                          subtitle: Text(
+                            site.region ?? countryName(site.countryCode),
+                          ),
+                          trailing: const Icon(Icons.north_east, size: 16),
+                          onTap: () {
+                            widget.onPicked(site);
+                            _controller.clear();
+                            setState(() => _query = '');
+                            FocusScope.of(context).unfocus();
+                          },
+                        ),
+                    ],
+                  );
+                },
+              ),
+      ],
     );
   }
 }

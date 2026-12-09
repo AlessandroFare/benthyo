@@ -9,10 +9,10 @@ import '../../core/config/api_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/num_x.dart';
 import '../../core/utils/country_names.dart';
-import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/ui_kit.dart';
 
 final marketplaceListingsProvider =
     FutureProvider<List<Map<String, dynamic>>>((ref) async {
@@ -34,11 +34,12 @@ class MarketplaceScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final listingsAsync = ref.watch(marketplaceListingsProvider);
+    final topInset = MediaQuery.paddingOf(context).top;
 
-    return AppScaffold(
-      title: 'Marketplace',
+    return Scaffold(
       body: AsyncValueWidget(
         value: listingsAsync,
+        onRetry: () => ref.invalidate(marketplaceListingsProvider),
         isEmpty: (items) => items.isEmpty,
         empty: const EmptyState(
           icon: Icons.storefront_outlined,
@@ -46,102 +47,61 @@ class MarketplaceScreen extends ConsumerWidget {
           subtitle: 'Gear and trips from dive operators will appear here.',
         ),
         data: (items) {
-          final scheme = Theme.of(context).colorScheme;
-          final textTheme = Theme.of(context).textTheme;
-
-          return ListView.separated(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-            itemCount: items.length,
-            separatorBuilder: (_, __) => Divider(
-              height: 1,
-              color: scheme.outlineVariant,
+          var order = 0;
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              topInset + 12,
+              16,
+              BottomPadding.of(context, minimum: AppSpacing.xl),
             ),
-            itemBuilder: (context, index) {
-              final item = items[index];
-              final op =
-                  item['operator'] as Map<String, dynamic>? ??
-                      const <String, dynamic>{};
-              final opName = op['name'] as String? ?? 'Operator';
-              final price = (item['price_cents'] as num? ?? 0) / 100;
-              final currency = item['currency'] as String? ?? 'EUR';
-              final meta = [
-                opName,
-                if ((item['listing_type'] as String?)?.isNotEmpty == true)
-                  item['listing_type'] as String,
-                if ((item['region'] as String?)?.isNotEmpty == true)
-                  item['region'] as String
-                else if ((op['country_code'] as String?)?.isNotEmpty == true)
-                  countryName(op['country_code'] as String),
-              ].join(' · ');
-
-              return InkWell(
-                onTap: () => _showDetail(context, item),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.md,
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: scheme.secondaryContainer,
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.sm),
-                          border: Border.all(color: scheme.outline),
-                        ),
-                        child: Text(
-                          opName.isEmpty
-                              ? 'O'
-                              : opName.substring(0, 1).toUpperCase(),
-                          style: textTheme.titleMedium?.copyWith(
-                            color: scheme.onSecondaryContainer,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item['title'] as String? ?? '',
-                              style: textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              meta,
-                              style: textTheme.labelSmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            price.humanizedCurrency(currency.toUpperCase()),
-                            style: textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: 2),
-                          Icon(
-                            Icons.chevron_right,
-                            size: 18,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ],
-                      ),
-                    ],
+            children: [
+              PageHeader(
+                kicker: 'Dive operators',
+                title: 'Marketplace',
+                onBack: () =>
+                    context.canPop() ? context.pop() : context.go('/map'),
+              ),
+              const SizedBox(height: 20),
+              for (final item in items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _ListingCard(
+                    item: item,
+                    onTap: () => _showDetail(context, item),
+                  ).enter(context, order: order++),
+                ),
+              const SizedBox(height: 2),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: Border.all(
+                    color: ink3On(context).withValues(alpha: 0.35),
+                    width: 1.5,
                   ),
                 ),
-              );
-            },
+                child: Row(
+                  children: [
+                    Icon(Icons.bolt, size: 20, color: kickerOn(context)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Gear and trips from dive operators will appear here.',
+                        style: TextStyle(
+                          fontFamily: 'Barlow',
+                          fontSize: 12.5,
+                          color: ink2On(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -151,8 +111,6 @@ class MarketplaceScreen extends ConsumerWidget {
   void _showDetail(BuildContext context, Map<String, dynamic> item) {
     final op =
         item['operator'] as Map<String, dynamic>? ?? const <String, dynamic>{};
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
     final price = (item['price_cents'] as num? ?? 0) / 100;
     final currency = item['currency'] as String? ?? 'EUR';
 
@@ -176,51 +134,159 @@ class MarketplaceScreen extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'LISTING',
-                style: textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  letterSpacing: 0.8,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
+              Kicker('Listing', color: kickerOn(context)),
+              const SizedBox(height: 8),
               Text(
                 item['title'] as String? ?? '',
-                style: textTheme.headlineSmall,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                op['name'] as String? ?? '',
-                style: textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                style: TextStyle(
+                  fontFamily: 'Barlow Condensed',
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                  height: 1.05,
+                  color: inkOn(ctx),
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: 4),
+              Text(
+                op['name'] as String? ?? '',
+                style: TextStyle(
+                  fontFamily: 'Barlow',
+                  fontSize: 13,
+                  color: ink2On(ctx),
+                ),
+              ),
+              const SizedBox(height: 14),
               Text(
                 item['description'] as String? ?? '',
-                style: textTheme.bodyMedium?.copyWith(height: 1.45),
+                style: TextStyle(
+                  fontFamily: 'Barlow',
+                  fontSize: 14.5,
+                  height: 1.45,
+                  color: inkOn(ctx),
+                ),
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: 18),
               Row(
                 children: [
                   Text(
                     price.humanizedCurrency(currency.toUpperCase()),
-                    style: textTheme.titleMedium,
+                    style: TextStyle(
+                      fontFamily: 'Barlow Condensed',
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: kickerOn(context),
+                    ),
                   ),
-                  const Spacer(),
-                  FilledButton(
-                    onPressed: () {
-                      final id = op['id'] as String?;
-                      if (id != null) context.push('/operators/$id');
-                      Navigator.pop(ctx);
-                    },
-                    child: const Text('View operator'),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: AppCta(
+                      label: 'View operator',
+                      onTap: () {
+                        final id = op['id'] as String?;
+                        if (id != null) context.push('/operators/$id');
+                        Navigator.pop(ctx);
+                      },
+                    ),
                   ),
                 ],
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ListingCard extends StatelessWidget {
+  const _ListingCard({required this.item, required this.onTap});
+
+  final Map<String, dynamic> item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final op =
+        item['operator'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    final opName = op['name'] as String? ?? 'Operator';
+    final price = (item['price_cents'] as num? ?? 0) / 100;
+    final currency = item['currency'] as String? ?? 'EUR';
+    final meta = [
+      opName,
+      if ((item['listing_type'] as String?)?.isNotEmpty == true)
+        item['listing_type'] as String,
+      if ((item['region'] as String?)?.isNotEmpty == true)
+        item['region'] as String
+      else if ((op['country_code'] as String?)?.isNotEmpty == true)
+        countryName(op['country_code'] as String),
+    ].join(' · ');
+
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: onTap,
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: AppColors.deep,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              opName.isEmpty ? 'O' : opName.substring(0, 1).toUpperCase(),
+              style: const TextStyle(
+                fontFamily: 'Barlow Condensed',
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item['title'] as String? ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w600,
+                    color: inkOn(context),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 12.5,
+                    color: ink2On(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            price.humanizedCurrency(currency.toUpperCase()),
+            style: TextStyle(
+              fontFamily: 'Barlow Condensed',
+              fontSize: 21,
+              fontWeight: FontWeight.w700,
+              color: kickerOn(context),
+            ),
+          ),
+          Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
+        ],
       ),
     );
   }

@@ -627,7 +627,7 @@ function AlbumShare({ slotId, siteName }: { slotId: string; siteName: string }) 
     QRCode.toDataURL(url, {
       margin: 1,
       width: 480,
-      color: { dark: '#041820', light: '#F2F7F8' },
+      color: { dark: '#00161D', light: '#F1FBFF' },
     })
       .then((data) => alive && setQr(data))
       .catch(() => alive && setQr(null));
@@ -637,17 +637,17 @@ function AlbumShare({ slotId, siteName }: { slotId: string; siteName: string }) 
   }, [url]);
 
   return (
-    <div className="mx-auto w-full max-w-xs border border-border bg-[#041820] p-5 text-center text-[#F2F7F8]">
+    <div className="mx-auto w-full max-w-xs border border-border bg-[#00161D] p-5 text-center text-[#EAF6F7]">
       <p className="font-display text-[10px] tracking-[0.3em] text-[#67E0D2]">TRIP ALBUM</p>
-      <p className="mt-1 text-sm text-[#9DC0C6]">{siteName}</p>
-      <div className="mx-auto mt-3 w-44 bg-[#F2F7F8] p-2">
+      <p className="mt-1 text-sm text-[#A9C7CA]">{siteName}</p>
+      <div className="mx-auto mt-3 w-44 bg-[#F1FBFF] p-2">
         {qr ? (
           <img src={qr} alt={`Trip album QR code: ${url}`} className="w-full" />
         ) : (
-          <div className="aspect-square w-full animate-pulse bg-[#E4EFF1]" />
+          <div className="aspect-square w-full animate-pulse bg-[#E6F8FF]" />
         )}
       </div>
-      <p className="mt-3 text-[11px] leading-snug text-[#9DC0C6]">
+      <p className="mt-3 text-[11px] leading-snug text-[#A9C7CA]">
         Scan to open the album and add your photos.
       </p>
       <p className="mt-1 break-all text-[10px] text-[#FF7A55]">{url}</p>

@@ -241,7 +241,7 @@
     ]);
   }
 
-  var KIND_COLOR = { dive_site: '#7ad6d0', wreck_registry: '#ff9d6e', operators: '#5cbfb8' };
+  var KIND_COLOR = { dive_site: '#67E0D2', wreck_registry: '#FF7A55', operators: '#A8E6DD' };
 
   // The ocean basemap has no tiles past zoom ~12, so anything closer than a
   // country view opens on the street map instead of a blue void.
@@ -295,7 +295,7 @@
     var m = L.circleMarker([row[0], row[1]], {
       radius: 7,
       weight: 2,
-      color: '#eef4f3',
+      color: '#EAF6F7',
       fillColor: KIND_COLOR[kind],
       fillOpacity: 1,
       renderer: renderer,
@@ -307,8 +307,8 @@
       className: 'pin-label',
       opacity: 0.92,
     });
-    m.on('popupopen', function () { m.setStyle({ color: '#7ad6d0', weight: 3 }); });
-    m.on('popupclose', function () { m.setStyle({ color: '#eef4f3', weight: 2 }); });
+    m.on('popupopen', function () { m.setStyle({ color: '#67E0D2', weight: 3 }); });
+    m.on('popupclose', function () { m.setStyle({ color: '#EAF6F7', weight: 2 }); });
     if (popup) m.bindPopup(popup, { maxWidth: 280 });
     return m;
   }
@@ -618,7 +618,7 @@
     addBaseToggle(document.getElementById('map-bar'), map);
     var m = marker(row, isWreck ? 'wreck_registry' : 'dive_site', sitePopup(row)).addTo(map);
     m.openPopup();
-    L.circle([row[0], row[1]], { radius: 1500, color: '#7ad6d0', weight: 1, opacity: 0.5, fill: false }).addTo(map);
+    L.circle([row[0], row[1]], { radius: 1500, color: '#67E0D2', weight: 1, opacity: 0.5, fill: false }).addTo(map);
   }
 
   function haversine(a1, o1, a2, o2) {

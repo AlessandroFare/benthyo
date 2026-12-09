@@ -1,8 +1,8 @@
 import { useTheme } from "@/contexts/ThemeContext";
 
 /**
- * Theme-aware chart styling for Recharts. The chart is drawn in ink on
- * paper: hairline grid, serif-free ticks, deep-water data.
+ * Theme-aware chart styling for Recharts, in the app's own tokens: the light
+ * ground is ice blue with ink rules, the dark ground is abyss with teal data.
  */
 export function useChartTheme() {
   const { resolvedTheme } = useTheme();
@@ -10,22 +10,22 @@ export function useChartTheme() {
 
   return {
     isDark,
-    gridStroke: isDark ? "hsl(183 20% 21%)" : "hsl(130 11% 80%)",
-    tickFill: isDark ? "hsl(163 10% 62%)" : "hsl(170 9% 36%)",
-    dataStroke: isDark ? "hsl(175 40% 52%)" : "hsl(176 52% 24%)",
-    dataFill: isDark ? "hsl(182 48% 14%)" : "hsl(150 20% 86%)",
-    accent: isDark ? "hsl(14 84% 62%)" : "hsl(9 72% 44%)",
+    gridStroke: isDark ? "#16414C" : "#D7EAF0",
+    tickFill: isDark ? "#A9C7CA" : "#42646A",
+    dataStroke: isDark ? "#67E0D2" : "#0E7C86",
+    dataFill: isDark ? "#112E36" : "#E6F8FF",
+    accent: "#FF7A55",
     tooltipStyle: {
-      backgroundColor: isDark ? "hsl(185 25% 12%)" : "hsl(80 26% 96%)",
-      border: isDark ? "1px solid hsl(183 20% 21%)" : "1px solid hsl(130 11% 80%)",
+      backgroundColor: isDark ? "#05232B" : "#FFFFFF",
+      border: isDark ? "1px solid #16414C" : "1px solid #D7EAF0",
       borderRadius: 2,
-      color: isDark ? "hsl(100 13% 91%)" : "hsl(190 38% 12%)",
+      color: isDark ? "#EAF6F7" : "#08262E",
       boxShadow: "none",
       fontSize: 12,
       fontFamily: "Barlow, Segoe UI, sans-serif",
     } as React.CSSProperties,
     tooltipLabelStyle: {
-      color: isDark ? "hsl(163 10% 62%)" : "hsl(170 9% 36%)",
+      color: isDark ? "#A9C7CA" : "#42646A",
       fontSize: 11,
       letterSpacing: "0.1em",
       textTransform: "uppercase" as const,
