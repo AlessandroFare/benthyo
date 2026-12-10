@@ -14,6 +14,7 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/site_thumb.dart';
 import '../../core/widgets/ui_kit.dart';
 import 'dive_sites_providers.dart';
+import 'site_hero.dart';
 
 class SavedSitesScreen extends ConsumerWidget {
   const SavedSitesScreen({super.key});
@@ -72,7 +73,7 @@ class SavedSitesScreen extends ConsumerWidget {
                           children: [
                             SiteThumb(
                               siteType: list[i].siteType,
-                              imageUrl: list[i].heroImageUrl,
+                              imageUrl: siteThumbImageUrl(list[i]),
                               width: 58,
                               height: 58,
                               radius: 14,

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../core/models/dive_site.dart';
+import 'site_hero.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/nearby_site.dart';
 import '../../core/models/operator.dart';
@@ -443,98 +444,9 @@ class _NearbyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final row = details;
     final count = sightings;
-    return AppCard(
-      padding: const EdgeInsets.all(12),
-      onTap: () => context.push('/dive-sites/${site.id}'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              AppBadge(
-                label: units.distanceKm(site.distanceM / 1000),
-                icon: Icons.near_me_outlined,
-              ),
-              const Spacer(),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onSaved,
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(
-                    saved ? Icons.bookmark : Icons.bookmark_border,
-                    size: 18,
-                    color: saved ? AppColors.signal : ink3On(context),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const Spacer(),
-          Text(
-            site.name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Barlow Condensed',
-              fontSize: 21,
-              fontWeight: FontWeight.w700,
-              height: 1.05,
-              color: inkOn(context),
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            row == null
-                ? site.region ?? countryName(site.countryCode)
-                : '${row.siteType.label} · '
-                    '${units.depthRange(row.depthMin, row.depthMax)}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Barlow',
-              fontSize: 12.5,
-              color: ink2On(context),
-            ),
-          ),
-          if (row != null) ...[
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                AppBadge(label: row.difficulty.label, tone: BadgeTone.warn),
-                if (count != null) ...[
-                  const SizedBox(width: 6),
-                  AppBadge(
-                    label: '$count',
-                    tone: BadgeTone.ok,
-                    icon: Icons.visibility_outlined,
-                  ),
-                ],
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _SiteCard extends StatelessWidget {
-  const _SiteCard({
-    required this.site,
-    required this.units,
-    required this.saved,
-    required this.onSaved,
-  });
-
-  final DiveSite site;
-  final Units units;
-  final bool saved;
-  final VoidCallback onSaved;
-
-  @override
-  Widget build(BuildContext context) {
-    final hero = site.heroImageUrl;
+    // Pictured like the other site cards once the full row has loaded:
+    // catalogue photo, else the satellite view of the point.
+    final hero = row == null ? null : siteCardImageUrl(row);
     final onPhoto = hero != null;
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -542,8 +454,8 @@ class _SiteCard extends StatelessWidget {
         Row(
           children: [
             AppBadge(
-              label: units.depthRange(site.depthMin, site.depthMax),
-              icon: Icons.water,
+              label: units.distanceKm(site.distanceM / 1000),
+              icon: Icons.near_me_outlined,
             ),
             const Spacer(),
             GestureDetector(
@@ -582,15 +494,36 @@ class _SiteCard extends StatelessWidget {
         ),
         const SizedBox(height: 3),
         Text(
-          site.region ?? site.countryCode,
+          row == null
+              ? site.region ?? countryName(site.countryCode)
+              : '${row.siteType.label} · '
+                  '${units.depthRange(row.depthMin, row.depthMax)}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontFamily: 'Barlow',
             fontSize: 12.5,
-            color: onPhoto ? Colors.white.withValues(alpha: 0.85) : ink2On(context),
+            color: onPhoto
+                ? Colors.white.withValues(alpha: 0.85)
+                : ink2On(context),
           ),
         ),
+        if (row != null) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              AppBadge(label: row.difficulty.label, tone: BadgeTone.warn),
+              if (count != null) ...[
+                const SizedBox(width: 6),
+                AppBadge(
+                  label: '$count',
+                  tone: BadgeTone.ok,
+                  icon: Icons.visibility_outlined,
+                ),
+              ],
+            ],
+          ),
+        ],
       ],
     );
     return AppCard(
@@ -600,31 +533,158 @@ class _SiteCard extends StatelessWidget {
           ? ClipRRect(
               borderRadius: BorderRadius.circular(AppRadius.lg),
               child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image.network(
-                  hero,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                ),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0x26000000), Color(0xB3000000)],
-                      stops: [0.3, 1],
+                fit: StackFit.expand,
+                children: [
+                  Image.network(
+                    hero,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x26000000), Color(0xB3000000)],
+                        stops: [0.3, 1],
+                      ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: content,
-                ),
-              ],
-            ),
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: content,
+                  ),
+                  if (row?.heroImageUrl == null)
+                    const Positioned(
+                      right: 6,
+                      bottom: 4,
+                      child: Text(
+                        'Esri',
+                        style: TextStyle(
+                          fontSize: 8,
+                          color: Color(0xB3FFFFFF),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             )
           : content,
+    );
+  }
+}
+
+class _SiteCard extends StatelessWidget {
+  const _SiteCard({
+    required this.site,
+    required this.units,
+    required this.saved,
+    required this.onSaved,
+  });
+
+  final DiveSite site;
+  final Units units;
+  final bool saved;
+  final VoidCallback onSaved;
+
+  @override
+  Widget build(BuildContext context) {
+    // Every card is pictured: catalogue photo when one exists, else the
+    // satellite view of the point (credited in the corner).
+    final hero = siteCardImageUrl(site);
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            AppBadge(
+              label: units.depthRange(site.depthMin, site.depthMax),
+              icon: Icons.water,
+            ),
+            const Spacer(),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onSaved,
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Icon(
+                  saved ? Icons.bookmark : Icons.bookmark_border,
+                  size: 18,
+                  color: saved ? AppColors.signal : Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const Spacer(),
+        Text(
+          site.name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontFamily: 'Barlow Condensed',
+            fontSize: 21,
+            fontWeight: FontWeight.w700,
+            height: 1.05,
+            color: Colors.white,
+            shadows: [Shadow(color: Color(0x8C000000), blurRadius: 8)],
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          site.region ?? site.countryCode,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: 'Barlow',
+            fontSize: 12.5,
+            color: Colors.white.withValues(alpha: 0.85),
+          ),
+        ),
+      ],
+    );
+    return AppCard(
+      padding: EdgeInsets.zero,
+      onTap: () => context.push('/dive-sites/${site.id}'),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.network(
+              hero,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x26000000), Color(0xB3000000)],
+                  stops: [0.3, 1],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: content,
+            ),
+            if (site.heroImageUrl == null)
+              const Positioned(
+                right: 6,
+                bottom: 4,
+                child: Text(
+                  'Esri',
+                  style: TextStyle(
+                    fontSize: 8,
+                    color: Color(0xB3FFFFFF),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -658,7 +718,7 @@ class _SiteRow extends StatelessWidget {
       onTap: () => context.push('/dive-sites/${site.id}'),
       child: Row(
         children: [
-          SiteThumb(siteType: site.siteType, imageUrl: site.heroImageUrl),
+          SiteThumb(siteType: site.siteType, imageUrl: siteThumbImageUrl(site)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

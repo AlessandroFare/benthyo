@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/country_names.dart';
 import '../../sightings/sightings_providers.dart';
 import '../dive_sites_providers.dart';
+import '../site_hero.dart';
 
 /// Default height of the Explore sheet when open, so the chart can lift its
 /// own controls above it before the sheet reports its real height.
@@ -550,7 +551,7 @@ class _NearbyCard extends StatelessWidget {
       gradient: palette,
     );
     // Catalogue photo when the row carries one; the drawn tile otherwise.
-    final heroUrl = row?.heroImageUrl;
+    final heroUrl = row == null ? null : siteThumbImageUrl(row);
     final art = heroUrl == null
         ? tile
         : ClipRRect(

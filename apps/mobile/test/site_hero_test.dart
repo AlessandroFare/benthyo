@@ -22,6 +22,11 @@ void main() {
       expect(bbox[2] - bbox[0], greaterThan(bbox[3] - bbox[1]));
     });
 
+    test('satelliteHeroUrl takes a thumb width for list rows', () {
+      final url = satelliteHeroUrl(const LatLng(10, 20), width: 300);
+      expect(url, contains('size=300,169'));
+    });
+
     test('satelliteHeroUrl widens the box near the poles', () {
       final polar = satelliteHeroUrl(const LatLng(80, 0));
       final bbox = Uri.parse(polar)

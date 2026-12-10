@@ -16,6 +16,7 @@ import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/site_thumb.dart';
 import '../../core/widgets/species_thumb.dart';
 import '../../core/widgets/ui_kit.dart';
+import '../dive_sites/site_hero.dart';
 import '../dive_sites/dive_sites_providers.dart';
 import '../dive_sites/map_explore_providers.dart';
 import '../operators/operator_list_screen.dart';
@@ -243,7 +244,7 @@ class _SitesPanel extends ConsumerWidget {
                     children: [
                       SiteThumb(
                         siteType: site.siteType,
-                        imageUrl: site.heroImageUrl,
+                        imageUrl: siteThumbImageUrl(site),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -876,7 +877,11 @@ class _SpeciesHubCard extends ConsumerWidget {
                               children: [
                                 SiteThumb(
                                   siteType: siteById[link.siteId]?.siteType,
-                                  imageUrl: siteById[link.siteId]?.heroImageUrl,
+                                  imageUrl: siteById[link.siteId] == null
+                                      ? null
+                                      : siteThumbImageUrl(
+                                          siteById[link.siteId]!,
+                                        ),
                                   width: 34,
                                   height: 34,
                                   radius: 10,
