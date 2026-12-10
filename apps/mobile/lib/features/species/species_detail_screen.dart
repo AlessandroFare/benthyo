@@ -38,6 +38,19 @@ String? _imageCredit(Species species) {
     if (author.isEmpty) return base;
     return license.isEmpty ? '$base · $author' : '$base · $author · $license';
   }
+  if (species.isFamilyPhoto) {
+    final name = species.familyPhotoName;
+    final author =
+        (species.metadata['family_attribution'] as String?)?.trim() ?? '';
+    final license =
+        (species.metadata['family_license'] as String?)?.trim() ?? '';
+    final fam = species.family;
+    final base = name == null
+        ? 'Photo of a relative (same family)'
+        : 'Photo of $name${fam == null ? '' : ', same family $fam'}';
+    if (author.isEmpty) return base;
+    return license.isEmpty ? '$base · $author' : '$base · $author · $license';
+  }
   final author = (species.imageAttribution ?? '').trim();
   final license = (species.imageLicense ?? '').trim();
   final noun = species.imageSource == 'wikimedia_illustration'

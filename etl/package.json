@@ -34,6 +34,7 @@
     "species:import": "tsx species-csv/index.ts import",
     "species:photos": "node species-photos/index.mjs",
     "species:congener": "node species-congener/index.mjs",
+    "species:photo-fill": "node species-photo-fill/index.mjs",
     "operator-logos": "node operator-logos/index.mjs",
     "inat:observations": "tsx inat-observations/index.ts",
     "inat:taxon-lookup": "tsx inat-taxon-lookup/index.ts",

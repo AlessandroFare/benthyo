@@ -94,8 +94,24 @@ class Species {
 
   bool get isCongenerPhoto => imageUrl == null && congenerImageUrl != null;
 
-  /// Own photo first, congener lookalike second, generated thumb last.
-  String? get displayImageUrl => imageUrl ?? congenerImageUrl;
+  /// Photograph of a relative in the same family, for species uncovered by
+  /// both their own photo and the congener layer. Same honesty contract.
+  String? get familyImageUrl {
+    final v = metadata['family_image_url'] as String?;
+    return v == null || v.isEmpty ? null : v;
+  }
+
+  String? get familyPhotoName {
+    final v = metadata['family_name'] as String?;
+    return v == null || v.isEmpty ? null : v;
+  }
+
+  bool get isFamilyPhoto =>
+      imageUrl == null && congenerImageUrl == null && familyImageUrl != null;
+
+  /// Own photo first, congener lookalike second, family lookalike third,
+  /// generated thumb last.
+  String? get displayImageUrl => imageUrl ?? congenerImageUrl ?? familyImageUrl;
 
   /// Two-letter watermark for the generated thumb ("Gx" for a binomial):
   /// genus initial + epithet initial, from the scientific name.

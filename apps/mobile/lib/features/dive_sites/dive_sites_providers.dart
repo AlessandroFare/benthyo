@@ -207,22 +207,27 @@ class DiveSitesRepository {
         for (final id in ids) {
           final row = byId[id];
           // Own photo first, then the same-genus lookalike the congener ETL
-          // stored — both are real photographs, honestly captioned below.
+          // stored, then the same-family one — all real photographs,
+          // honestly captioned below.
           final meta = (row?['metadata'] as Map?)?.cast<String, dynamic>() ??
               const <String, dynamic>{};
-          final url = (row?['image_url'] as String?) ??
-              meta['congener_image_url'] as String?;
+          final own = row?['image_url'] as String?;
+          final congener = meta['congener_image_url'] as String?;
+          final family = meta['family_image_url'] as String?;
+          final url = own ?? congener ?? family;
           if (url == null || url.isEmpty) continue;
-          final isOwn = row?['image_url'] != null;
-          final name = isOwn
+          final name = own != null
               ? ((row?['common_name'] as String?) ??
                   (row?['scientific_name'] as String?) ??
                   'marine life')
-              : 'a relative of it';
+              : congener != null
+                  ? 'a relative of it'
+                  : 'a family relative';
           return SiteHero(
             url: url,
             kind: SiteHeroKind.speciesPhoto,
-            caption: isOwn ? 'Seen here: $name' : 'Seen here: photo of $name',
+            caption:
+                own != null ? 'Seen here: $name' : 'Seen here: photo of $name',
           );
         }
       }
