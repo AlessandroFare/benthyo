@@ -40,6 +40,15 @@ class DiveSite {
   final String? createdBy;
   final bool verified;
   final Map<String, dynamic> metadata;
+
+  /// Catalogue hero photo (Commons/iNaturalist ETL, mirrored with licence).
+  /// Null on most rows — list thumbs then fall back to the drawn site art;
+  /// the detail page resolves richer layers (sighting/species/satellite).
+  String? get heroImageUrl {
+    final v = metadata['hero_image'] as String?;
+    return v == null || v.isEmpty ? null : v;
+  }
+
   final DateTime createdAt;
   final DateTime updatedAt;
 

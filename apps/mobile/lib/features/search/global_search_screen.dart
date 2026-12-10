@@ -240,7 +240,10 @@ class _SitesPanel extends ConsumerWidget {
                   onTap: () => context.push('/dive-sites/${site.id}'),
                   child: Row(
                     children: [
-                      SiteThumb(siteType: site.siteType),
+                      SiteThumb(
+                        siteType: site.siteType,
+                        imageUrl: site.heroImageUrl,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -633,9 +636,9 @@ class _SpeciesRow extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.md),
-            child: species.imageUrl != null
+            child: species.displayImageUrl != null
                 ? Image.network(
-                    species.imageUrl!,
+                    species.displayImageUrl!,
                     width: 46,
                     height: 46,
                     fit: BoxFit.cover,
@@ -730,9 +733,9 @@ class _SpeciesHubCard extends ConsumerWidget {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(AppRadius.md),
-                  child: species.imageUrl != null
+                  child: species.displayImageUrl != null
                       ? Image.network(
-                          species.imageUrl!,
+                          species.displayImageUrl!,
                           width: 58,
                           height: 58,
                           fit: BoxFit.cover,
@@ -879,6 +882,7 @@ class _SpeciesHubCard extends ConsumerWidget {
                               children: [
                                 SiteThumb(
                                   siteType: siteById[link.siteId]?.siteType,
+                                  imageUrl: siteById[link.siteId]?.heroImageUrl,
                                   width: 34,
                                   height: 34,
                                   radius: 10,

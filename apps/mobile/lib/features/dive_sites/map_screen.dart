@@ -882,6 +882,14 @@ class _MapScreenState extends ConsumerState<MapScreen>
     final overlayRight = (rail ? MainNavigationBar.railWidth(context) : 0.0) +
         (rightPage ? _sitePanelWidth : 0.0) +
         AppSpacing.md;
+    // The toggle/scale/credit overlays sit above the floating tab bar when
+    // the explore sheet is hidden (centres dataset). footprint = max(system
+    // inset, bar 70 + 16 bottom padding). paddingOf cannot be used here: this
+    // build context is above the Scaffold's extendBody MediaQuery wrapper,
+    // so it only sees the system inset (0 on web) and the overlays would
+    // slide under the pill.
+    final viewBottom = MediaQuery.viewPaddingOf(context).bottom;
+    final navBottom = viewBottom > 86 ? viewBottom : 86.0;
 
     return Scaffold(
       backgroundColor: AppColors.backgroundDark,
@@ -1003,7 +1011,8 @@ class _MapScreenState extends ConsumerState<MapScreen>
                   ),
                   _ChartScaleBar(
                     units: units,
-                    bottomInset: showExploreSheet ? _sheetHeight + 8 : 10,
+                    bottomInset:
+                        showExploreSheet ? _sheetHeight + 8 : navBottom + 8,
                   ),
                   // Plain chart credit line: the RichAttributionWidget adds
                   // the flutter_map logo and an info button that read as
@@ -1015,7 +1024,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                         10,
                         0,
                         96,
-                        showExploreSheet ? mapExploreSheetHeight + 12 : 34,
+                        showExploreSheet ? _sheetHeight + 12 : navBottom + 12,
                       ),
                       child: Text(
                         [
@@ -1358,7 +1367,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
           if (!showPanel)
             Positioned(
               left: AppSpacing.md,
-              bottom: showExploreSheet ? _sheetHeight + 14 : 70,
+              bottom: showExploreSheet ? _sheetHeight + 14 : navBottom + 14,
               child: _DatasetToggle(
                 centres: _showCentres,
                 onChanged: _toggleDataset,

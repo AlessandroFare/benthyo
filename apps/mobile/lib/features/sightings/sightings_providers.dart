@@ -40,7 +40,7 @@ class SightingsRepository {
     final data = await _client
         .from('sightings')
         .select(
-          '*, dive_sites(name), species(scientific_name, common_name, image_url)',
+          '*, dive_sites(name), species(scientific_name, common_name, image_url, metadata)',
         )
         .order('observed_at', ascending: false, nullsFirst: true)
         .limit(limit);
@@ -112,7 +112,7 @@ class SightingsRepository {
     if (speciesIds.isEmpty && siteIds.isEmpty) return const [];
 
     const select =
-        '*, dive_sites(name), species(common_name, scientific_name, image_url)';
+        '*, dive_sites(name), species(common_name, scientific_name, image_url, metadata)';
     Future<List<Map<String, dynamic>>> page(
       String column,
       List<String> ids,
@@ -193,7 +193,8 @@ class SightingsRepository {
         params: {'p_user_id': userId},
       );
       return CitizenScienceImpact.fromJson(
-          Map<String, dynamic>.from(data as Map),);
+        Map<String, dynamic>.from(data as Map),
+      );
     } catch (_) {
       return const CitizenScienceImpact(
         totalSightings: 0,
@@ -257,7 +258,7 @@ class SightingsRepository {
     final data = await _client
         .from('sightings')
         .select(
-          '*, dive_sites(name), species(scientific_name, common_name, image_url)',
+          '*, dive_sites(name), species(scientific_name, common_name, image_url, metadata)',
         )
         .eq('user_id', userId)
         .order('observed_at', ascending: false);
@@ -270,7 +271,7 @@ class SightingsRepository {
     final data = await _client
         .from('sightings')
         .select(
-          '*, dive_sites(name), species(scientific_name, common_name, image_url)',
+          '*, dive_sites(name), species(scientific_name, common_name, image_url, metadata)',
         )
         .eq('dive_log_id', diveLogId)
         .order('created_at');

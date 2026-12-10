@@ -7,6 +7,7 @@ import '../../../core/models/enums.dart';
 import '../../../core/settings/units.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/country_names.dart';
+import '../../../core/widgets/app_network_image.dart';
 import '../../../core/widgets/async_value_widget.dart';
 import '../../../core/widgets/bottom_padding.dart';
 import '../dive_sites_providers.dart';
@@ -35,6 +36,10 @@ class SitePreviewSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final conditionsAsync = ref.watch(siteConditionsProvider(site.id));
+    // Same hero cascade as the detail page: catalogue photo now, richer
+    // layers (sighting/species/satellite) as they resolve.
+    final heroAsync = ref.watch(siteHeroProvider(site.id));
+    final heroUrl = heroAsync.valueOrNull?.url ?? site.heroImageUrl;
     final liveCurrentAsync = ref.watch(siteLiveCurrentProvider(site.location));
     final seaAsync = ref.watch(seaConditionsProvider(site.location));
     final units = ref.watch(unitsProvider);
@@ -78,9 +83,13 @@ class SitePreviewSheet extends ConsumerWidget {
       child: SafeArea(
         // The docked panel is a page beside the system column: its top needs
         // the status inset, but the column inset is already handled by the map
-        // placing the panel left of the rail.
+        // placing the panel left of the rail. Bottom stays on in sheet mode:
+        // the map Scaffold extends its body under the floating tab bar, so
+        // padding.bottom carries the bar footprint and BottomPadding.of
+        // (scroll padding below) lifts the actions clear of it. In docked
+        // mode the panel sits beside the rail — no bar underneath.
         top: docked,
-        bottom: false,
+        bottom: !docked,
         left: !docked,
         right: !docked,
         child: SingleChildScrollView(
@@ -122,6 +131,32 @@ class SitePreviewSheet extends ConsumerWidget {
                   ),
                 ),
               const SizedBox(height: AppSpacing.xs),
+
+              if (heroUrl != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  child: AppNetworkImage(
+                    heroUrl,
+                    width: double.infinity,
+                    height: 150,
+                    fit: BoxFit.cover,
+                    cacheWidth: 800,
+                    webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                ),
+                if (heroAsync.valueOrNull?.caption != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    heroAsync.valueOrNull!.caption!,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: AppColors.chartInk2,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.md),
+              ],
 
               // Eyebrow + close
               Row(

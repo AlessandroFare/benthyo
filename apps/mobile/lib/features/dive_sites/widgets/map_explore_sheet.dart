@@ -143,13 +143,17 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
           name: name,
           count: 1,
           species: {if (sighting.speciesName != null) sighting.speciesName!},
-          imageUrl: sighting.speciesImageUrl,
+          // The sighting's own photo wins over the species catalogue photo:
+          // it is what the sighting detail page opens with.
+          imageUrl: sighting.photoUrls.firstOrNull ?? sighting.speciesImageUrl,
         );
       } else {
         entry.count++;
         final species = sighting.speciesName;
         if (species != null) entry.species.add(species);
-        entry.imageUrl ??= sighting.speciesImageUrl;
+        entry.imageUrl = sighting.photoUrls.firstOrNull ??
+            entry.imageUrl ??
+            sighting.speciesImageUrl;
       }
     }
     final ranked = bySite.values.toList()
@@ -535,6 +539,31 @@ class _NearbyCard extends StatelessWidget {
             units.depthRange(row.depthMin, row.depthMax),
             row.difficulty.label,
           ].join(' · ');
+    final tile = _ArtTile(
+      icon: row == null
+          ? Icons.scuba_diving_outlined
+          : switch (row.siteType) {
+              SiteType.wreck => Icons.directions_boat_outlined,
+              SiteType.cave => Icons.dark_mode_outlined,
+              SiteType.wall => Icons.vertical_split_outlined,
+              _ => Icons.waves,
+            },
+      gradient: palette,
+    );
+    // Catalogue photo when the row carries one; the drawn tile otherwise.
+    final heroUrl = row?.heroImageUrl;
+    final art = heroUrl == null
+        ? tile
+        : ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.field),
+            child: Image.network(
+              heroUrl,
+              width: 64,
+              height: 64,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => tile,
+            ),
+          );
     return _SheetCard(
       onTap: onTap,
       overline: count == null
@@ -549,17 +578,7 @@ class _NearbyCard extends StatelessWidget {
         size: 18,
         color: ink3On(context),
       ),
-      art: _ArtTile(
-        icon: row == null
-            ? Icons.scuba_diving_outlined
-            : switch (row.siteType) {
-                SiteType.wreck => Icons.directions_boat_outlined,
-                SiteType.cave => Icons.dark_mode_outlined,
-                SiteType.wall => Icons.vertical_split_outlined,
-                _ => Icons.waves,
-              },
-        gradient: palette,
-      ),
+      art: art,
     );
   }
 }

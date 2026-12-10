@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/species.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/paging.dart';
+import '../../../core/widgets/species_thumb.dart';
 import '../../species/species_providers.dart';
 
 class SpeciesPickerSheet extends ConsumerStatefulWidget {
@@ -125,6 +126,30 @@ class _SpeciesPickerSheetState extends ConsumerState<SpeciesPickerSheet> {
                               ),
                               child: Row(
                                 children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: s.displayImageUrl != null
+                                        ? Image.network(
+                                            s.displayImageUrl!,
+                                            width: 44,
+                                            height: 44,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) =>
+                                                SpeciesThumb(
+                                              width: 44,
+                                              height: 44,
+                                              variant: s.id.hashCode,
+                                              group: s.critterGroupName,
+                                            ),
+                                          )
+                                        : SpeciesThumb(
+                                            width: 44,
+                                            height: 44,
+                                            variant: s.id.hashCode,
+                                            group: s.critterGroupName,
+                                          ),
+                                  ),
+                                  const SizedBox(width: 10),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
@@ -136,8 +161,7 @@ class _SpeciesPickerSheetState extends ConsumerState<SpeciesPickerSheet> {
                                         ),
                                         Text(
                                           s.scientificName,
-                                          style:
-                                              textTheme.labelSmall?.copyWith(
+                                          style: textTheme.labelSmall?.copyWith(
                                             color: scheme.onSurfaceVariant,
                                             fontStyle: FontStyle.italic,
                                           ),

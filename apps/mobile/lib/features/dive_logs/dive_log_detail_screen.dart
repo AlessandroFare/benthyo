@@ -1065,7 +1065,7 @@ class _MarineLifeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final imageUrl = sighting.speciesImageUrl;
+    final imageUrl = sighting.photoUrls.firstOrNull ?? sighting.speciesImageUrl;
     final title =
         sighting.speciesName ?? sighting.speciesScientificName ?? 'Species';
     final (confidenceLabel, color) = switch (sighting.confidenceLevel) {

@@ -214,7 +214,9 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
                                 : _SightingCardContent(
                                     id: line.sighting.id,
                                     speciesId: line.sighting.speciesId,
-                                    imageUrl: line.sighting.speciesImageUrl,
+                                    imageUrl:
+                                        line.sighting.photoUrls.firstOrNull ??
+                                            line.sighting.speciesImageUrl,
                                     title: line.sighting.speciesName ??
                                         line.sighting.speciesScientificName ??
                                         'Unknown',

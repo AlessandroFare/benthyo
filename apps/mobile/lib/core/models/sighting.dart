@@ -139,6 +139,7 @@ class SightingWithDetails extends Sighting {
   final String? speciesName;
   final String? speciesScientificName;
   final String? speciesImageUrl;
+
   /// True when the underlying row was soft-deleted but the caller
   /// still has a cached copy (e.g. from the offline queue). The feed
   /// should render a "Removed" placeholder instead of crashing on
@@ -176,8 +177,24 @@ class SightingWithDetails extends Sighting {
       siteName: site?['name'] as String?,
       speciesName: species?['common_name'] as String?,
       speciesScientificName: species?['scientific_name'] as String?,
-      speciesImageUrl: species?['image_url'] as String?,
+      speciesImageUrl: _speciesDisplayImage(species),
       isRemoved: json['deleted_at'] != null,
     );
   }
+}
+
+/// The species thumb the lists show: its own photo, else the congener or
+/// family lookalike stored in metadata by the fallback ETLs. Mirrors
+/// `Species.displayImageUrl` for embeds that only select image columns.
+String? _speciesDisplayImage(Map<String, dynamic>? species) {
+  final own = species?['image_url'] as String?;
+  if (own != null && own.isNotEmpty) return own;
+  final meta = species?['metadata'];
+  if (meta is Map) {
+    for (final key in ['congener_image_url', 'family_image_url']) {
+      final v = meta[key] as String?;
+      if (v != null && v.isNotEmpty) return v;
+    }
+  }
+  return null;
 }

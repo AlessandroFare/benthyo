@@ -260,7 +260,7 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
                         padding: const EdgeInsets.only(bottom: 9),
                         child: _LifeListRow(
                           key: ValueKey(species.id),
-                          imageUrl: species.imageUrl,
+                          imageUrl: species.displayImageUrl,
                           displayName: species.displayName(),
                           scientificName: species.scientificName,
                           meta:

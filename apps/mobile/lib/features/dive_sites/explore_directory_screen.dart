@@ -534,59 +534,97 @@ class _SiteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(12),
-      onTap: () => context.push('/dive-sites/${site.id}'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              AppBadge(
-                label: units.depthRange(site.depthMin, site.depthMax),
-                icon: Icons.water,
-              ),
-              const Spacer(),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onSaved,
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(
-                    saved ? Icons.bookmark : Icons.bookmark_border,
-                    size: 18,
-                    color: saved ? AppColors.signal : ink3On(context),
-                  ),
+    final hero = site.heroImageUrl;
+    final onPhoto = hero != null;
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            AppBadge(
+              label: units.depthRange(site.depthMin, site.depthMax),
+              icon: Icons.water,
+            ),
+            const Spacer(),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onSaved,
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Icon(
+                  saved ? Icons.bookmark : Icons.bookmark_border,
+                  size: 18,
+                  color: saved
+                      ? AppColors.signal
+                      : onPhoto
+                          ? Colors.white
+                          : ink3On(context),
                 ),
               ),
-            ],
-          ),
-          const Spacer(),
-          Text(
-            site.name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Barlow Condensed',
-              fontSize: 21,
-              fontWeight: FontWeight.w700,
-              height: 1.05,
-              color: inkOn(context),
             ),
+          ],
+        ),
+        const Spacer(),
+        Text(
+          site.name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: 'Barlow Condensed',
+            fontSize: 21,
+            fontWeight: FontWeight.w700,
+            height: 1.05,
+            color: onPhoto ? Colors.white : inkOn(context),
+            shadows: onPhoto
+                ? const [Shadow(color: Color(0x8C000000), blurRadius: 8)]
+                : null,
           ),
-          const SizedBox(height: 3),
-          Text(
-            site.region ?? site.countryCode,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Barlow',
-              fontSize: 12.5,
-              color: ink2On(context),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          site.region ?? site.countryCode,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: 'Barlow',
+            fontSize: 12.5,
+            color: onPhoto ? Colors.white.withValues(alpha: 0.85) : ink2On(context),
+          ),
+        ),
+      ],
+    );
+    return AppCard(
+      padding: onPhoto ? EdgeInsets.zero : const EdgeInsets.all(12),
+      onTap: () => context.push('/dive-sites/${site.id}'),
+      child: onPhoto
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.network(
+                  hero,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x26000000), Color(0xB3000000)],
+                      stops: [0.3, 1],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: content,
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
+            )
+          : content,
     );
   }
 }
@@ -620,7 +658,7 @@ class _SiteRow extends StatelessWidget {
       onTap: () => context.push('/dive-sites/${site.id}'),
       child: Row(
         children: [
-          SiteThumb(siteType: site.siteType),
+          SiteThumb(siteType: site.siteType, imageUrl: site.heroImageUrl),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

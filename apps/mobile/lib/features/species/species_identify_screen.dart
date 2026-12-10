@@ -299,7 +299,7 @@ class _SpeciesMatchView extends StatelessWidget {
                 activeIndex: matchIndex,
               ),
               const SizedBox(height: AppSpacing.md),
-              _HeroImage(imageUrl: heroImageUrl ?? species.imageUrl),
+              _HeroImage(imageUrl: heroImageUrl ?? species.displayImageUrl),
               const SizedBox(height: AppSpacing.md),
               Text(
                 species.displayName(),

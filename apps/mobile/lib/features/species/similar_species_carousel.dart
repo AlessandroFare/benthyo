@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,7 @@ class SimilarSpecies {
     required this.scientificName,
     required this.commonName,
     required this.similarity,
+    this.imageUrl,
   });
 
   final String id;
@@ -23,12 +25,27 @@ class SimilarSpecies {
   final String? commonName;
   final double similarity;
 
+  /// Own photo, else the congener/family lookalike stored in metadata,
+  /// else null (the card then draws the generated thumb).
+  final String? imageUrl;
+
   factory SimilarSpecies.fromJson(Map<String, dynamic> json) => SimilarSpecies(
         id: json['id'] as String,
         scientificName: json['scientific_name'] as String,
         commonName: json['common_name'] as String?,
         similarity: (json['similarity'] as num).toDouble(),
+        imageUrl: _displayImage(json),
       );
+
+  static String? _displayImage(Map<String, dynamic> json) {
+    final own = json['image_url'] as String?;
+    if (own != null && own.isNotEmpty) return own;
+    final meta = (json['metadata'] as Map?)?.cast<String, dynamic>();
+    final congener = meta?['congener_image_url'] as String?;
+    if (congener != null && congener.isNotEmpty) return congener;
+    final family = meta?['family_image_url'] as String?;
+    return family == null || family.isEmpty ? null : family;
+  }
 }
 
 /// Resolves related species for the given species id. Uses the
@@ -77,7 +94,7 @@ final similarSpeciesProvider =
   try {
     var query = client
         .from('species')
-        .select('id, scientific_name, common_name')
+        .select('id, scientific_name, common_name, image_url, metadata')
         .neq('id', speciesId);
     query =
         genus != null ? query.eq('genus', genus) : query.eq('family', family!);
@@ -90,6 +107,7 @@ final similarSpeciesProvider =
             scientificName: r['scientific_name'] as String,
             commonName: r['common_name'] as String?,
             similarity: 0.0,
+            imageUrl: SimilarSpecies._displayImage(r),
           ),
         )
         .toList();
@@ -155,18 +173,18 @@ class SimilarSpeciesCarousel extends ConsumerWidget {
                 height: 156,
                 child: EdgeFade(
                   child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    itemCount: items.length,
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(width: AppSpacing.sm),
+                    itemBuilder: (context, i) {
+                      final item = items[i];
+                      return _SimilarSpeciesCard(item: item);
+                    },
                   ),
-                  itemCount: items.length,
-                  separatorBuilder: (_, __) =>
-                      const SizedBox(width: AppSpacing.sm),
-                  itemBuilder: (context, i) {
-                    final item = items[i];
-                    return _SimilarSpeciesCard(item: item);
-                  },
-                ),
                 ),
               ),
             ],
@@ -211,13 +229,30 @@ class _SimilarSpeciesCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                     border: Border.all(color: scheme.outline),
                   ),
-                  child: SpeciesThumb(
-                    width: 124,
-                    height: 64,
-                    radius: AppRadius.sm,
-                    color: scheme.surface,
-                    variant: item.scientificName.length,
-                  ),
+                  child: item.imageUrl != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          child: CachedNetworkImage(
+                            imageUrl: item.imageUrl!,
+                            width: 124,
+                            height: 64,
+                            fit: BoxFit.cover,
+                            errorWidget: (_, __, ___) => SpeciesThumb(
+                              width: 124,
+                              height: 64,
+                              radius: AppRadius.sm,
+                              color: scheme.surface,
+                              variant: item.scientificName.length,
+                            ),
+                          ),
+                        )
+                      : SpeciesThumb(
+                          width: 124,
+                          height: 64,
+                          radius: AppRadius.sm,
+                          color: scheme.surface,
+                          variant: item.scientificName.length,
+                        ),
                 ),
                 const SizedBox(height: 6),
                 Text(

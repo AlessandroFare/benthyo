@@ -11,6 +11,7 @@ import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/site_thumb.dart';
 import '../../core/widgets/ui_kit.dart';
 import 'dive_sites_providers.dart';
 
@@ -69,7 +70,13 @@ class SavedSitesScreen extends ConsumerWidget {
                         onTap: () => context.push('/dive-sites/${list[i].id}'),
                         child: Row(
                           children: [
-                            _SiteThumb(seed: list[i].name.hashCode),
+                            SiteThumb(
+                              siteType: list[i].siteType,
+                              imageUrl: list[i].heroImageUrl,
+                              width: 58,
+                              height: 58,
+                              radius: 14,
+                            ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
@@ -136,47 +143,6 @@ class SavedSitesScreen extends ConsumerWidget {
           );
         },
       ),
-    );
-  }
-}
-
-/// Dive sites carry no photo yet, so the cover is one of the deep-water
-/// gradients the chart covers use - picked by [seed] so a list of sites reads
-/// as different places instead of identical squares.
-class _SiteThumb extends StatelessWidget {
-  const _SiteThumb({this.seed = 0});
-
-  final int seed;
-
-  static const _gradients = [
-    AppColors.deepCtaGradient,
-    LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFF1C6B6E), Color(0xFF0A2436)],
-    ),
-    LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFF3A5A8A), Color(0xFF14243A)],
-    ),
-    LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFF7A3A2A), Color(0xFF2E1A14)],
-    ),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 58,
-      height: 58,
-      decoration: BoxDecoration(
-        gradient: _gradients[seed.abs() % _gradients.length],
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: const Icon(Icons.scuba_diving, color: Colors.white, size: 24),
     );
   }
 }
