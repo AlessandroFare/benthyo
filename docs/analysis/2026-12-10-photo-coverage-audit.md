@@ -175,3 +175,44 @@ the rest get a clean generated monogram instead of a blank.
 5. **UGC growth**: "add a photo to this site" upload (sighting flow already
    uploads photos; a site-photo gallery per site is the long-term layer 1).
 
+## Round 3 — species cascades (2026-12-10)
+
+Same treatment for species and their sightings. Baseline: 4,780/9,978 species
+(47.9%) had a photo; only 2,198/220,690 sightings (1%) carry their own photo,
+but 87% of photo-less sightings have a species photo to show.
+
+Measured layers on the 2,250 species with neither own photo nor congener:
+
+| Layer | Coverage of the residual pool |
+|---|---|
+| Same-family photo already in DB | 77.2% (1,736) — zero network |
+| Own sighting photo (user/manual sightings) | 24 species |
+| iNaturalist observations by taxon (marine, CC0/BY/BY-SA, open-data) | 9/49 checked (18%) |
+| GBIF occurrence media | 62/73 have media, **0** with a commercial-safe licence in the first 5 — dead end |
+| Openverse by binomial (both words in title) | 45/102 (44%) |
+| Wikipedia pageimage by scientific name | 0/120 — dead end |
+
+Implemented:
+
+- `species-congener` family pass: 1,736 same-family lookalikes stored in
+  metadata with licence; app caption "Photo of X, same family Y".
+- `species-photo-fill` ETL: sighting → iNat taxon observations → Openverse
+  by binomial (thumbnail preferred to dodge bucket size limits; tautonym
+  titles must repeat the word). Dry-run eyeballed: exact-binomial hits.
+- App: `displayImageUrl` = own → congener → family → generated thumb
+  (gradient + group glyph + binomial initials); sighting cards always
+  render a thumb; site-hero species layer uses the same chain.
+
+Snapshot after the first fill minutes: own photo 4,842 (48.5%), congener
+2,948, family 1,736, **511 species (5.1%) with no relative photo** — those
+render the generated thumb. Photo-fill keeps converting the residual pool
+to own photos; the Commons illustration pass (`species-photos
+--illustration`) is the next lever for whatever remains.
+
+Centres snapshot: cover_url on 2,786 operators, mirrored logo_url on
+4,750 (of 6,447 with a website; 1,122 fetches failed on dead sites and
+retry idempotently; runtime Google-favicon derivation covers the rest).
+Sites: hero_image 3,515 (9.6%), of which commons-geo 75 + commons-name 112
++ inat 173 newly mirrored with licences; DiveSSI hotlinks 3,058 at snapshot
+time, being replaced by `--recheck` in batches.
+
