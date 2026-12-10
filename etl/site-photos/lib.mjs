@@ -53,7 +53,7 @@ export function nameTokens(name) {
 // cats. Matched on the file's own naming, not on categories (a category such
 // as "Dahab" also sits on good photos).
 const JUNK =
-  /(?<![a-z])(map|maps|diagram|chart|logo|coa|stamp|poster|plaque|memorial|memorials|grave|cemetery|signpost|sign|signage|label|screenshot|drawing|sketch|engraving|lithograph|cat|cats|dog|dogs|portrait|market|restaurant|hotel|menu|statue|monument)(?![a-z])/i;
+  /(?<![a-z])(map|maps|diagram|chart|logo|coa|stamp|poster|plaque|memorial|memorials|grave|cemetery|signpost|signage|information (board|sign|panel)|label|screenshot|drawing|sketch|engraving|lithograph|cat|cats|dog|dogs|portrait|market|restaurant|hotel|menu|statue|monument)(?![a-z])|(?<![a-z])sign(?![a-z])/i;
 
 /** The file's own text (title, object name, description). */
 export function fileText(info) {
@@ -126,4 +126,86 @@ export function creditLine(artist, licence) {
   if (clean.length > 70) clean = `${clean.slice(0, 67).trimEnd()}…`;
   const who = clean || 'Wikimedia Commons';
   return `${who} · ${licence} · Wikimedia Commons`;
+}
+
+// ── name-search subject guard ──────────────────────────────────────────────
+// Name search alone is a false-friend machine (measured 2026-12-10: strict
+// scorer 52.5% hits, eyeball-checked mostly wrong — "Kogyo" → a university,
+// "Zero Fighter" → warplanes, "Traktor Wreck" → land tractors). A candidate
+// survives only when its own text/categories say underwater, or the file is
+// geotagged near the site, and it never names a land subject.
+const UNDERWATER =
+  /\b(underwater|submerged|scuba|diving|diver|snorkel|coral reef|shipwreck|wreck diving|marine life|cenote|blue hole)\b/i;
+const LAND_SUBJECT =
+  /\b(aircraft|fighter|bomber|jet|airplane|aeroplane|tractor|building|city hall|main street|university|institute|school|church|castle|restaurant|hotel|railway station)\b/i;
+
+/** Great-circle distance in metres between two {lat,lng} points. */
+export function haversineM(a, b) {
+  const R = 6371000;
+  const dLa = ((b.lat - a.lat) * Math.PI) / 180;
+  const dLo = ((b.lng - a.lng) * Math.PI) / 180;
+  const la1 = (a.lat * Math.PI) / 180;
+  const la2 = (b.lat * Math.PI) / 180;
+  const h =
+    Math.sin(dLa / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * Subject guard for name-search candidates. `distanceM` is the file's own
+ * geotag distance to the site, or null when the file carries none.
+ */
+export function passesSubjectGuard(info, distanceM = null) {
+  const text = fileText(info);
+  if (LAND_SUBJECT.test(text)) return false;
+  const catsAndDesc =
+    `${stripHtml(info.extmetadata?.Categories?.value)} ${stripHtml(info.extmetadata?.ImageDescription?.value)}`;
+  if (UNDERWATER.test(catsAndDesc)) return true;
+  return distanceM != null && distanceM <= 15000;
+}
+
+// ── iNaturalist open-data photos ───────────────────────────────────────────
+// Only CC0/CC-BY/CC-BY-SA (never NC: Benthyo has paid plans) and only the
+// open-data S3 domain — static.inaturalist.org photos carry no open licence.
+const INAT_LICENCES = {
+  cc0: 'CC0',
+  'cc-by': 'CC BY',
+  'cc-by-sa': 'CC BY-SA',
+};
+
+export function normaliseInatLicence(code) {
+  return INAT_LICENCES[String(code ?? '').toLowerCase()] ?? null;
+}
+
+export function isOpenDataPhotoUrl(url) {
+  try {
+    return new URL(url).hostname === 'inaturalist-open-data.s3.amazonaws.com';
+  } catch {
+    return false;
+  }
+}
+
+// Shore sites sit where land observations also happen (a stink bug at a reef
+// is not a hero). Accept only marine iconic taxa, or any taxon observed with
+// a recorded depth.
+const MARINE_ICONIC = new Set([
+  'Actinopterygii', // ray-finned fishes
+  'Anthozoa',
+  'Bivalvia',
+  'Cephalopoda',
+  'Chlorophyta',
+  'Cnidaria',
+  'Ctenophora',
+  'Echinodermata',
+  'Gastropoda',
+  'Malacostraca',
+  'Mollusca',
+  'Phaeophyceae',
+  'Porifera',
+  'Rhodophyta',
+]);
+
+export function isMarineObservation(obs) {
+  if (obs?.depth != null && Number(obs.depth) > 0) return true;
+  return MARINE_ICONIC.has(obs?.taxon?.iconic_taxon_name ?? '');
 }

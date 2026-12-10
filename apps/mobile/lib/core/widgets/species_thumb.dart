@@ -13,6 +13,7 @@ class SpeciesThumb extends StatelessWidget {
     this.color,
     this.radius = 0,
     this.group,
+    this.initials,
   });
 
   final double width;
@@ -26,6 +27,10 @@ class SpeciesThumb extends StatelessWidget {
   /// The critter group ("Sharks", "Corals"...). When given, the mark matches
   /// the kind of animal instead of a random slot.
   final String? group;
+
+  /// Binomial initials ("Gx") as a quiet watermark, so two neighbouring
+  /// photo-less species do not read as the same tile twice.
+  final String? initials;
 
   static const _gradients = [
     [Color(0xFF0B2A3A), Color(0xFF12556B)],
@@ -119,6 +124,21 @@ class SpeciesThumb extends StatelessWidget {
               size: iconSize,
               color: Colors.white.withValues(alpha: 0.30),
             ),
+            if (initials != null && width >= 90)
+              Positioned(
+                left: 10,
+                bottom: 8,
+                child: Text(
+                  initials!,
+                  style: TextStyle(
+                    fontFamily: 'Barlow Condensed',
+                    fontSize: (height * 0.16).clamp(10.0, 20.0),
+                    fontWeight: FontWeight.w600,
+                    fontStyle: FontStyle.italic,
+                    color: Colors.white.withValues(alpha: 0.55),
+                  ),
+                ),
+              ),
           ],
         ),
       ),

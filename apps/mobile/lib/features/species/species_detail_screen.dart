@@ -24,6 +24,20 @@ import 'species_providers.dart';
 /// already repeats it (species.blue writes "… / Wikimedia Commons (CC BY-SA 4.0)").
 /// CC BY / CC BY-SA require naming the author wherever the photo is shown.
 String? _imageCredit(Species species) {
+  // Congener fallback: the photo is of another species in the same genus and
+  // must say so, with that species' own licence line when we have it.
+  if (species.isCongenerPhoto) {
+    final name = species.congenerName;
+    final author =
+        (species.metadata['congener_attribution'] as String?)?.trim() ?? '';
+    final license =
+        (species.metadata['congener_license'] as String?)?.trim() ?? '';
+    final base = name == null
+        ? 'Photo of a close relative (same genus)'
+        : 'Photo of $name, same genus';
+    if (author.isEmpty) return base;
+    return license.isEmpty ? '$base · $author' : '$base · $author · $license';
+  }
   final author = (species.imageAttribution ?? '').trim();
   final license = (species.imageLicense ?? '').trim();
   final noun = species.imageSource == 'wikimedia_illustration'
@@ -139,7 +153,8 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final hasPhoto = species.imageUrl != null;
+    final imageUrl = species.displayImageUrl;
+    final hasPhoto = imageUrl != null;
     final topInset = MediaQuery.paddingOf(context).top;
 
     return SizedBox(
@@ -151,7 +166,7 @@ class _Hero extends StatelessWidget {
             Hero(
               tag: 'species-${species.id}',
               child: CachedNetworkImage(
-                imageUrl: species.imageUrl!,
+                imageUrl: imageUrl,
                 fit: BoxFit.cover,
                 placeholder: (context, url) => Container(
                   color: AppColors.abyss,
@@ -161,6 +176,7 @@ class _Hero extends StatelessWidget {
                   height: 330,
                   variant: species.displayName().hashCode,
                   group: species.critterGroupName,
+                  initials: species.binomialInitials,
                 ),
               ),
             )
@@ -172,6 +188,7 @@ class _Hero extends StatelessWidget {
                 height: 330,
                 variant: species.displayName().hashCode,
                 group: species.critterGroupName,
+                initials: species.binomialInitials,
               ),
             ),
           // Two scrims: one for the back control, one for the name.

@@ -45,6 +45,37 @@ class Operator {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  /// Public cover image (the centre's own site share image, harvested by the
+  /// operator-logos ETL into metadata.cover_url). Null until one is known;
+  /// the detail page then leads with the logo tile instead.
+  String? get coverUrl {
+    final v = metadata['cover_url'] as String?;
+    return v == null || v.isEmpty ? null : v;
+  }
+
+  /// The centre's brand mark: the harvested logo when stored, else the
+  /// favicon of its own website at 128px. Identification use only — the
+  /// image stays on the centre's / Google's CDN, nothing is re-hosted here.
+  String? get logoUrl {
+    final direct = metadata['logo_url'] as String?;
+    if (direct != null && direct.isNotEmpty) return direct;
+    final host = _websiteHost;
+    if (host == null) return null;
+    return 'https://www.google.com/s2/favicons?domain=$host&sz=128';
+  }
+
+  String? get googlePlaceId {
+    final v = metadata['google_place_id'] as String?;
+    return v == null || v.isEmpty ? null : v;
+  }
+
+  String? get _websiteHost {
+    final w = website?.trim();
+    if (w == null || w.isEmpty) return null;
+    final host = Uri.tryParse(w.startsWith('http') ? w : 'https://$w')?.host;
+    return host == null || host.isEmpty ? null : host;
+  }
+
   factory Operator.fromJson(Map<String, dynamic> json) => Operator(
         id: json['id'] as String,
         name: json['name'] as String,

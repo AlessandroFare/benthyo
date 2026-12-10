@@ -79,6 +79,34 @@ class Species {
     return commonName ?? scientificName;
   }
 
+  /// Photograph of a congener (same genus), filled by the species-congener
+  /// ETL for species with no photo of their own. Shown only as a lookalike
+  /// and always captioned as such — never presented as this species.
+  String? get congenerImageUrl {
+    final v = metadata['congener_image_url'] as String?;
+    return v == null || v.isEmpty ? null : v;
+  }
+
+  String? get congenerName {
+    final v = metadata['congener_name'] as String?;
+    return v == null || v.isEmpty ? null : v;
+  }
+
+  bool get isCongenerPhoto => imageUrl == null && congenerImageUrl != null;
+
+  /// Own photo first, congener lookalike second, generated thumb last.
+  String? get displayImageUrl => imageUrl ?? congenerImageUrl;
+
+  /// Two-letter watermark for the generated thumb ("Gx" for a binomial):
+  /// genus initial + epithet initial, from the scientific name.
+  String get binomialInitials {
+    final parts = scientificName.trim().split(RegExp(r'\s+'));
+    final first = parts.isEmpty ? '?' : parts.first[0].toUpperCase();
+    final epithet = parts.skip(1).where((p) => !p.startsWith('('));
+    final second = epithet.isEmpty ? '' : epithet.first[0].toUpperCase();
+    return '$first$second';
+  }
+
   factory Species.fromJson(Map<String, dynamic> json) => Species(
         id: json['id'] as String,
         scientificName: json['scientific_name'] as String,
@@ -105,8 +133,8 @@ class Species {
         imageAttribution: json['image_attribution'] as String?,
         imageSource: json['image_source'] as String?,
         metadata: parseMetadata(json['metadata']),
-        critterGroupName:
-            (json['critter_groups'] as Map<String, dynamic>?)?['name'] as String?,
+        critterGroupName: (json['critter_groups']
+            as Map<String, dynamic>?)?['name'] as String?,
         createdAt: DateTime.parse(json['created_at'] as String),
         updatedAt: DateTime.parse(json['updated_at'] as String),
       );

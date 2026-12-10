@@ -47,7 +47,8 @@ class OperatorDetailScreen extends ConsumerWidget {
           final hasContact = op.address.isUsable ||
               op.email.isUsable ||
               op.phone.isUsable ||
-              op.website.isUsable;
+              op.website.isUsable ||
+              op.googlePlaceId != null;
           return ListView(
             padding: EdgeInsets.fromLTRB(
               16,
@@ -64,6 +65,22 @@ class OperatorDetailScreen extends ConsumerWidget {
                 actions: [_FollowCentre(operatorId: operatorId)],
               ).enter(context),
               const SizedBox(height: 18),
+              if (op.coverUrl != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: AppNetworkImage(
+                      op.coverUrl!,
+                      cacheWidth: 900,
+                      fit: BoxFit.cover,
+                      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ).enter(context, order: 1),
+                const SizedBox(height: 18),
+              ],
               _MessageCentre(operatorId: operatorId, operatorName: op.name)
                   .enter(context, order: 1),
               if ((op.description?.trim()).isUsable) ...[
@@ -118,6 +135,19 @@ class OperatorDetailScreen extends ConsumerWidget {
                           icon: Icons.language_outlined,
                           text: op.website!,
                           uri: _websiteUri(op.website!),
+                        ),
+                      // Google's photos stay on Google (no reusable licence);
+                      // the place id is all we may keep, and it is enough to
+                      // link straight to the listing's photo gallery.
+                      if (op.googlePlaceId != null)
+                        _ContactRow(
+                          icon: Icons.photo_library_outlined,
+                          text: 'Photos on Google Maps',
+                          uri: Uri.https(
+                            'www.google.com',
+                            '/maps/place/',
+                            {'q': 'place_id:${op.googlePlaceId}'},
+                          ),
                         ),
                     ],
                   ),

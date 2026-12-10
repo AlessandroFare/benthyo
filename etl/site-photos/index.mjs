@@ -12,6 +12,12 @@
 //   node etl/site-photos/index.mjs --limit 200 --concurrency 2
 //   node etl/site-photos/index.mjs --popular --limit 1500   # sites with species
 //   node etl/site-photos/index.mjs --recheck --ids ids.json
+//   node etl/site-photos/index.mjs --popular --name-search --inat --dry --limit 50
+//
+// Cascade per site: Commons geosearch (strict) → Commons name search under
+// the subject guard → iNaturalist research-grade photos near the point with
+// an open licence on the open-data domain. The app's own hero cascade
+// (sighting photo → species photo → satellite) covers whatever this misses.
 //
 // shortcut: only the first 30 geosearch hits within --radius are scored, one
 // Commons call per site. Widen the radius or page the results when the miss
@@ -21,7 +27,19 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { UA, creditLine, nameTokens, pickBest, scoreCandidate, stripHtml } from './lib.mjs';
+import {
+  UA,
+  creditLine,
+  haversineM,
+  isMarineObservation,
+  isOpenDataPhotoUrl,
+  nameTokens,
+  normaliseInatLicence,
+  passesSubjectGuard,
+  pickBest,
+  scoreCandidate,
+  stripHtml,
+} from './lib.mjs';
 
 // ---- args ------------------------------------------------------------------
 const argv = process.argv.slice(2);
@@ -34,6 +52,8 @@ const flag = (name) => argv.includes(`--${name}`);
 const DRY = flag('dry');
 const RECHECK = flag('recheck');
 const POPULAR = flag('popular');
+const NAME_SEARCH = flag('name-search');
+const INAT = flag('inat');
 const LIMIT = Number(opt('limit', 0));
 const CONCURRENCY = Math.max(1, Number(opt('concurrency', 1)));
 // 1 km, not 300 m: dive photos are geotagged from the boat and a wreck like
@@ -104,10 +124,9 @@ async function pickFor(site) {
     iiprop: 'url|size|mime|extmetadata',
     iiurlwidth: 1600,
   });
-  const pages = data?.query?.pages ?? [];
   const tokens = nameTokens(site.name);
   const candidates = [];
-  for (const page of pages) {
+  for (const page of data?.query?.pages ?? []) {
     // The file name lives on the page, not on imageinfo: without it the name
     // match and the junk filter would never see the title.
     const info = { ...(page.imageinfo?.[0] ?? {}), title: page.title };
@@ -116,7 +135,106 @@ async function pickFor(site) {
     if (!scored) continue;
     candidates.push({ ...scored, info });
   }
-  return pickBest(candidates, MIN_SCORE);
+  const best = pickBest(candidates, MIN_SCORE);
+  if (!best) return null;
+  return {
+    score: best.score,
+    licence: best.licence,
+    credit: creditLine(best.info.extmetadata?.Artist?.value, best.licence),
+    label: stripHtml(String(best.info.title ?? '').replace(/^File:/, '')),
+    sourceUrl: best.info.descriptionurl ?? null,
+    imageUrl: best.info.thumburl || best.info.url,
+    kind: 'commons-geo',
+  };
+}
+
+async function pickByName(site) {
+  const data = await commons({
+    action: 'query',
+    generator: 'search',
+    gsrsearch: `${site.name} filetype:bitmap`,
+    gsrnamespace: 6,
+    gsrlimit: 20,
+    prop: 'imageinfo|coordinates',
+    iiprop: 'url|size|mime|extmetadata',
+    iiurlwidth: 1600,
+  });
+  const tokens = nameTokens(site.name);
+  const candidates = [];
+  for (const page of data?.query?.pages ?? []) {
+    const info = { ...(page.imageinfo?.[0] ?? {}), title: page.title };
+    if (!info.url) continue;
+    const scored = scoreCandidate(info, tokens, Math.max(page.index ?? 0, 0));
+    if (!scored) continue;
+    const geo = page.coordinates?.[0];
+    const distanceM = geo ? haversineM(site, { lat: geo.lat, lng: geo.lon }) : null;
+    if (!passesSubjectGuard(info, distanceM)) continue;
+    candidates.push({ ...scored, info });
+  }
+  const best = pickBest(candidates, MIN_SCORE);
+  if (!best) return null;
+  return {
+    score: best.score,
+    licence: best.licence,
+    credit: creditLine(best.info.extmetadata?.Artist?.value, best.licence),
+    label: stripHtml(String(best.info.title ?? '').replace(/^File:/, '')),
+    sourceUrl: best.info.descriptionurl ?? null,
+    imageUrl: best.info.thumburl || best.info.url,
+    kind: 'commons-name',
+  };
+}
+
+async function pickInat(site) {
+  const d = 0.005; // ~550 m half-box around the catalogue point
+  const url = new URL('https://api.inaturalist.org/v1/observations');
+  for (const [k, v] of Object.entries({
+    swlat: site.lat - d,
+    swlng: site.lng - d,
+    nelat: site.lat + d,
+    nelng: site.lng + d,
+    quality_grade: 'research',
+    captive: 'false',
+    photos: 'true',
+    per_page: 10,
+    page: 1,
+    order: 'desc',
+    order_by: 'votes',
+  })) {
+    url.searchParams.set(k, String(v));
+  }
+  const r = await fetch(url, { headers: { 'User-Agent': UA } });
+  if (!r.ok) throw new Error(`inat ${r.status}`);
+  const data = await r.json();
+  for (const obs of data.results ?? []) {
+    if (!isMarineObservation(obs)) continue;
+    const photo = obs.photos?.[0];
+    const licence = normaliseInatLicence(photo?.license_code);
+    if (!licence) continue;
+    const imageUrl = String(photo?.url ?? '').replace(/\/square\./, '/medium.');
+    if (!isOpenDataPhotoUrl(imageUrl)) continue;
+    const who = stripHtml(photo?.attribution ?? '') || 'iNaturalist observer';
+    return {
+      score: 50,
+      licence,
+      credit: `${who} · ${licence} · iNaturalist`,
+      label: obs.taxon?.preferred_common_name ?? obs.taxon?.name ?? 'iNaturalist observation',
+      sourceUrl: obs.uri ?? (obs.id ? `https://www.inaturalist.org/observations/${obs.id}` : null),
+      imageUrl,
+      kind: 'inat',
+    };
+  }
+  return null;
+}
+
+async function pickPhoto(site) {
+  const geo = await pickFor(site);
+  if (geo) return geo;
+  if (NAME_SEARCH) {
+    const byName = await pickByName(site).catch(() => null);
+    if (byName) return byName;
+  }
+  if (INAT) return pickInat(site).catch(() => null);
+  return null;
 }
 
 // ---- storage ---------------------------------------------------------------
@@ -138,8 +256,8 @@ async function ensureBucket() {
 
 const extFor = (mime) => (mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg');
 
-async function mirror(siteId, pick) {
-  const source = pick.info.thumburl || pick.info.url;
+async function mirror(siteId, imageUrl) {
+  const source = imageUrl;
   let img;
   for (let i = 0; i < 3; i++) {
     img = await fetch(source, { headers: { 'User-Agent': UA } });
@@ -196,7 +314,12 @@ async function loadSites() {
     for (const site of page) {
       const c = coords.get(site.id);
       if (!c) continue;
-      if (!RECHECK && site.metadata?.hero_image) continue;
+      const hero = site.metadata?.hero_image;
+      if (hero && !RECHECK) continue;
+      // --recheck re-picks the DiveSSI hotlinks (no licence recorded) plus
+      // any explicit --ids list; licensed heroes are left alone.
+      if (hero && RECHECK && !IDS && !String(hero).includes('divessi.com')) continue;
+      if (hero && RECHECK && IDS && !IDS.has(site.id)) continue;
       out.push({ ...site, ...c });
     }
     if (page.length < 1000) break;
@@ -243,28 +366,28 @@ async function worker() {
     const site = queue.shift();
     if (!site) return;
     try {
-      const pick = await pickFor(site);
+      const pick = await pickPhoto(site);
       if (!pick) {
         misses += 1;
         console.log(`  - ${site.name}: no usable photo`);
       } else {
-        const title = stripHtml(String(pick.info.title ?? '').replace(/^File:/, ''));
         if (DRY) {
           console.log(
-            `${String(++done).padStart(4)} ${site.name.slice(0, 32).padEnd(32)} score ${pick.score} ${pick.licence.padEnd(11)} ${title}`,
+            `${String(++done).padStart(4)} ${site.name.slice(0, 32).padEnd(32)} score ${pick.score} ${pick.licence.padEnd(11)} [${pick.kind}] ${pick.label}`,
           );
         } else {
-          const url = await mirror(site.id, pick);
+          const url = await mirror(site.id, pick.imageUrl);
           await patch(site.id, {
             ...(site.metadata ?? {}),
             hero_image: url,
             hero_image_licence: pick.licence,
-            hero_image_credit: creditLine(pick.info.extmetadata?.Artist?.value, pick.licence),
-            hero_image_source: pick.info.descriptionurl ?? null,
+            hero_image_credit: pick.credit,
+            hero_image_source: pick.sourceUrl ?? null,
+            hero_image_kind: pick.kind,
             hero_image_version: 1,
           });
           console.log(
-            `${String(++done).padStart(4)} ${site.name.slice(0, 32).padEnd(32)} score ${pick.score} ${pick.licence.padEnd(11)} ${title}`,
+            `${String(++done).padStart(4)} ${site.name.slice(0, 32).padEnd(32)} score ${pick.score} ${pick.licence.padEnd(11)} [${pick.kind}] ${pick.label}`,
           );
         }
       }

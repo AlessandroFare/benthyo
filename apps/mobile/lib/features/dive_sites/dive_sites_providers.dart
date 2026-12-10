@@ -19,6 +19,7 @@ import '../../core/offline/site_catalog_cache.dart';
 import '../../core/settings/saved_sites.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/utils/country_names.dart';
+import 'site_hero.dart';
 
 class DiveSitesRepository {
   DiveSitesRepository(this._client);
@@ -45,7 +46,8 @@ class DiveSitesRepository {
   Future<List<DiveSite>> fetchByIds(List<String> ids) async {
     if (ids.isEmpty) return const [];
     try {
-      final data = await _client.from('dive_sites').select().inFilter('id', ids);
+      final data =
+          await _client.from('dive_sites').select().inFilter('id', ids);
       final rows = (data as List).cast<Map<String, dynamic>>();
       unawaited(SiteCatalogCache.saveSites(rows));
       return rows.map(DiveSite.fromJson).toList();
@@ -142,6 +144,96 @@ class DiveSitesRepository {
       params: {'p_site_id': siteId},
     );
     return SiteConditions.fromJson(data);
+  }
+
+  /// The hero the detail page shows once the catalogue photo is missing.
+  ///
+  /// Order: ETL site photo (already mirrored, licensed) → a photo from a
+  /// sighting actually logged at this site → the top species seen here →
+  /// a satellite view of the point, which always resolves. A dive-site hero
+  /// that is `null` therefore never happens on the detail page; the drawn
+  /// soundings in [ParallaxHeroPhoto] remain the last resort for a broken
+  /// image URL.
+  Future<SiteHero> fetchHero(DiveSite site) async {
+    final metaHero = (site.metadata['hero_image'] as String?)?.trim();
+    if (metaHero != null && metaHero.isNotEmpty) {
+      final credit = (site.metadata['hero_image_credit'] as String?)?.trim();
+      return SiteHero(
+        url: metaHero,
+        kind: SiteHeroKind.sitePhoto,
+        caption: credit == null || credit.isEmpty ? null : 'Photo: $credit',
+      );
+    }
+    try {
+      final rows = await _client
+          .from('sightings')
+          .select('photo_urls')
+          .eq('dive_site_id', site.id)
+          .order('observed_at', ascending: false)
+          .limit(10);
+      for (final row in (rows as List).cast<Map<String, dynamic>>()) {
+        final url = firstPhotoUrl(row['photo_urls']);
+        if (url != null) {
+          return SiteHero(
+            url: url,
+            kind: SiteHeroKind.sightingPhoto,
+            caption: 'Photo from a sighting at this site',
+          );
+        }
+      }
+    } catch (_) {
+      // No sighting access: fall through to the species layer.
+    }
+    try {
+      final stats = await _client
+          .from('species_dive_site_stats')
+          .select('species_id')
+          .eq('dive_site_id', site.id)
+          .order('sighting_count', ascending: false)
+          .limit(3);
+      final ids = [
+        for (final row in (stats as List).cast<Map<String, dynamic>>())
+          if (row['species_id'] != null) row['species_id'] as String,
+      ];
+      if (ids.isNotEmpty) {
+        final species = await _client
+            .from('species')
+            .select('id,image_url,common_name,scientific_name,metadata')
+            .inFilter('id', ids);
+        final byId = {
+          for (final row in (species as List).cast<Map<String, dynamic>>())
+            row['id'] as String: row,
+        };
+        for (final id in ids) {
+          final row = byId[id];
+          // Own photo first, then the same-genus lookalike the congener ETL
+          // stored — both are real photographs, honestly captioned below.
+          final meta = (row?['metadata'] as Map?)?.cast<String, dynamic>() ??
+              const <String, dynamic>{};
+          final url = (row?['image_url'] as String?) ??
+              meta['congener_image_url'] as String?;
+          if (url == null || url.isEmpty) continue;
+          final isOwn = row?['image_url'] != null;
+          final name = isOwn
+              ? ((row?['common_name'] as String?) ??
+                  (row?['scientific_name'] as String?) ??
+                  'marine life')
+              : 'a relative of it';
+          return SiteHero(
+            url: url,
+            kind: SiteHeroKind.speciesPhoto,
+            caption: isOwn ? 'Seen here: $name' : 'Seen here: photo of $name',
+          );
+        }
+      }
+    } catch (_) {
+      // Stats not built for this site: the satellite layer below still works.
+    }
+    return SiteHero(
+      url: satelliteHeroUrl(site.location),
+      kind: SiteHeroKind.satellite,
+      caption: 'Satellite view · Esri, Maxar, Earthstar Geographics',
+    );
   }
 
   /// Monthly sea temperature from the climatology ETL. Null when the site has
@@ -540,6 +632,18 @@ final diveSiteProvider = FutureProvider.family<DiveSite?, String>((ref, id) {
   return ref.watch(diveSitesRepositoryProvider).fetchById(id);
 });
 
+/// The resolved hero for the detail page (see DiveSitesRepository.fetchHero).
+/// Keyed by site id; the site row itself comes from [diveSiteProvider]'s
+/// cache, so the detail page pays no extra request for the common case.
+final siteHeroProvider =
+    FutureProvider.family<SiteHero, String>((ref, id) async {
+  final site = await ref.watch(diveSiteProvider(id).future);
+  if (site == null) {
+    throw StateError('No dive site $id for hero resolution');
+  }
+  return ref.watch(diveSitesRepositoryProvider).fetchHero(site);
+});
+
 final diveSiteSearchProvider =
     FutureProvider.family<List<DiveSite>, String>((ref, query) {
   return ref.watch(diveSitesRepositoryProvider).search(query);
@@ -708,7 +812,8 @@ class SiteBriefingData {
       (mooringNotes?.isNotEmpty ?? false) ||
       (hazards?.isNotEmpty ?? false);
 
-  bool get isEmpty => !hasText && entryLat == null && exitLat == null && mooringLat == null;
+  bool get isEmpty =>
+      !hasText && entryLat == null && exitLat == null && mooringLat == null;
 
   Map<String, dynamic> toJson() => {
         'entry_notes': entryNotes,
@@ -748,7 +853,8 @@ final siteBriefingProvider =
     final site = await client
         .from('dive_sites')
         .select(
-            'entry_lat, entry_lng, exit_lat, exit_lng, mooring_lat, mooring_lng',)
+          'entry_lat, entry_lng, exit_lat, exit_lng, mooring_lat, mooring_lng',
+        )
         .eq('id', siteId)
         .maybeSingle();
     if (site == null) return null;

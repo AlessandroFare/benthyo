@@ -3,8 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   creditLine,
   fileText,
+  haversineM,
+  isMarineObservation,
+  isOpenDataPhotoUrl,
   nameTokens,
+  normaliseInatLicence,
   normaliseLicence,
+  passesSubjectGuard,
   pickBest,
   scoreCandidate,
 } from './lib.mjs';
@@ -139,5 +144,63 @@ describe('fileText', () => {
     expect(
       fileText(file('Torpedo.jpg', {}, { ObjectName: { value: 'Torpedo panthera' } })),
     ).toBe('Torpedo.jpg Torpedo panthera');
+  });
+});
+
+describe('passesSubjectGuard', () => {
+  it('accepts an underwater file by category', () => {
+    const info = file('Ponta do Garajau underwater.jpg', {}, {
+      Categories: { value: 'Underwater photographs of Madeira' },
+    });
+    expect(passesSubjectGuard(info, null)).toBe(true);
+  });
+
+  it('accepts a geotagged file near the site', () => {
+    const info = file('Ponta do Garajau.jpg');
+    expect(passesSubjectGuard(info, 800)).toBe(true);
+  });
+
+  it('refuses the classic name-search traps', () => {
+    expect(passesSubjectGuard(file('Zero fighter aircraft Rabaul.jpg'), 500)).toBe(false);
+    expect(passesSubjectGuard(file('University building.jpg'), null)).toBe(false);
+    expect(passesSubjectGuard(file('Ponta do Garajau.jpg'), null)).toBe(false);
+    expect(passesSubjectGuard(file('Ponta do Garajau.jpg'), 40000)).toBe(false);
+  });
+});
+
+describe('haversineM', () => {
+  it('measures a degree of longitude at the equator', () => {
+    const d = haversineM({ lat: 0, lng: 0 }, { lat: 0, lng: 1 });
+    expect(d).toBeGreaterThan(110000);
+    expect(d).toBeLessThan(112000);
+  });
+});
+
+describe('iNaturalist open-data licence', () => {
+  it('accepts only commercial-safe licences', () => {
+    expect(normaliseInatLicence('cc0')).toBe('CC0');
+    expect(normaliseInatLicence('CC-BY')).toBe('CC BY');
+    expect(normaliseInatLicence('cc-by-sa')).toBe('CC BY-SA');
+    expect(normaliseInatLicence('cc-by-nc')).toBeNull();
+    expect(normaliseInatLicence('cc-by-nc-sa')).toBeNull();
+    expect(normaliseInatLicence(null)).toBeNull();
+  });
+
+  it('requires the open-data S3 domain', () => {
+    expect(
+      isOpenDataPhotoUrl('https://inaturalist-open-data.s3.amazonaws.com/photos/1/medium.jpg'),
+    ).toBe(true);
+    expect(isOpenDataPhotoUrl('https://static.inaturalist.org/photos/1/medium.jpg')).toBe(false);
+    expect(isOpenDataPhotoUrl('not a url')).toBe(false);
+  });
+
+  it('keeps marine taxa and drops land observations at shore sites', () => {
+    expect(isMarineObservation({ taxon: { iconic_taxon_name: 'Actinopterygii' } })).toBe(true);
+    expect(isMarineObservation({ taxon: { iconic_taxon_name: 'Insecta' } })).toBe(false);
+    expect(isMarineObservation({ taxon: { iconic_taxon_name: 'Aves' } })).toBe(false);
+    expect(
+      isMarineObservation({ depth: 12, taxon: { iconic_taxon_name: 'Reptilia' } }),
+    ).toBe(true);
+    expect(isMarineObservation({})).toBe(false);
   });
 });

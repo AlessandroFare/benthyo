@@ -761,7 +761,7 @@ class _SpeciesTile extends StatelessWidget {
                       // Unseen reads as a silhouette only when there is a
                       // photograph to mute; the drawn thumb keeps its sea
                       // colours, just dimmed, instead of going flat grey.
-                      if (species.imageUrl == null) {
+                      if (species.displayImageUrl == null) {
                         return Opacity(opacity: 0.8, child: photo);
                       }
                       return Opacity(
@@ -844,13 +844,14 @@ class _SpeciesPhoto extends StatelessWidget {
             constraints.maxWidth.isFinite ? constraints.maxWidth : 200.0;
         final height =
             constraints.maxHeight.isFinite ? constraints.maxHeight : 140.0;
-        final url = species.imageUrl;
+        final url = species.displayImageUrl;
         if (url == null) {
           return SpeciesThumb(
             width: width,
             height: height,
             variant: variant,
             group: species.critterGroupName,
+            initials: species.binomialInitials,
           );
         }
         return CachedNetworkImage(
@@ -861,12 +862,14 @@ class _SpeciesPhoto extends StatelessWidget {
             height: height,
             variant: variant,
             group: species.critterGroupName,
+            initials: species.binomialInitials,
           ),
           errorWidget: (_, __, ___) => SpeciesThumb(
             width: width,
             height: height,
             variant: variant,
             group: species.critterGroupName,
+            initials: species.binomialInitials,
           ),
         );
       },

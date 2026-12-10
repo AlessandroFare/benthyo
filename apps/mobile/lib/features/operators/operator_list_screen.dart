@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/models/enums.dart';
 import '../../core/models/operator.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/country_names.dart';
@@ -178,6 +179,58 @@ class _OperatorListScreenState extends ConsumerState<OperatorListScreen> {
       );
 }
 
+/// A centre's brand mark at list size: its logo when one resolves, else the
+/// initial tile the catalogue has always used. The generated tile is the
+/// floor, never an empty slot — same contract as the site hero cascade.
+class OperatorMark extends StatelessWidget {
+  const OperatorMark({super.key, required this.operator, this.size = 42});
+
+  final Operator operator;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    // Imported names can start with a quote or an ampersand; the stamp takes
+    // the first letter or digit, not that punctuation.
+    final initial = operator.name.replaceFirst(RegExp(r'^[^A-Za-z0-9]+'), '');
+    final monogram = Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.water,
+        borderRadius: BorderRadius.circular(size * 0.31),
+      ),
+      child: Text(
+        initial.isEmpty ? '?' : initial[0].toUpperCase(),
+        style: TextStyle(
+          fontFamily: 'Barlow Condensed',
+          fontSize: size * 0.48,
+          fontWeight: FontWeight.w700,
+          color: kickerOn(context),
+        ),
+      ),
+    );
+    final logo = operator.logoUrl;
+    if (logo == null) return monogram;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.31),
+      child: Container(
+        width: size,
+        height: size,
+        color: cardOn(context),
+        child: AppNetworkImage(
+          logo,
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => monogram,
+        ),
+      ),
+    );
+  }
+}
+
 class _OperatorRow extends StatelessWidget {
   const _OperatorRow({required this.operator});
 
@@ -185,10 +238,6 @@ class _OperatorRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Imported names can start with a quote or an ampersand; the stamp takes
-    // the first letter or digit, not that punctuation.
-    final initial = operator.name.replaceFirst(RegExp(r'^[^A-Za-z0-9]+'), '');
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
       child: AppCard(
@@ -196,24 +245,7 @@ class _OperatorRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(
           children: [
-            Container(
-              width: 42,
-              height: 42,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.water,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Text(
-                initial.isEmpty ? '?' : initial[0].toUpperCase(),
-                style: TextStyle(
-                  fontFamily: 'Barlow Condensed',
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: kickerOn(context),
-                ),
-              ),
-            ),
+            OperatorMark(operator: operator),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

@@ -41,6 +41,9 @@ class DiveSiteDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final siteAsync = ref.watch(diveSiteProvider(siteId));
+    // Hero cascade: catalogue photo → sighting photo → species seen here →
+    // satellite. While it resolves, the catalogue photo (if any) shows.
+    final heroAsync = ref.watch(siteHeroProvider(siteId));
     final saved = ref.watch(savedSitesProvider).contains(siteId);
 
     return AppScaffold(
@@ -57,7 +60,8 @@ class DiveSiteDetailScreen extends ConsumerWidget {
               onAction: () => context.canPop() ? context.pop() : null,
             );
           }
-          final imageUrl = site.metadata['hero_image'] as String?;
+          final imageUrl = heroAsync.valueOrNull?.url ??
+              site.metadata['hero_image'] as String?;
           final tabBar = TabBar(
             dividerColor: Colors.transparent,
             indicatorSize: TabBarIndicatorSize.tab,
@@ -156,7 +160,10 @@ class DiveSiteDetailScreen extends ConsumerWidget {
                   body: TabBarView(
                     children: [
                       _OverviewTab(site: site),
-                      _AboutTab(site: site),
+                      _AboutTab(
+                        site: site,
+                        caption: heroAsync.valueOrNull?.caption,
+                      ),
                       _WeatherTab(site: site),
                       _NearbyTab(site: site),
                     ],
@@ -664,14 +671,24 @@ class _Fact extends StatelessWidget {
 // ── About ──────────────────────────────────────────────────────────────────
 
 class _AboutTab extends ConsumerWidget {
-  const _AboutTab({required this.site});
+  const _AboutTab({required this.site, this.caption});
 
   final DiveSite site;
+
+  /// Ready-to-render hero caption from the cascade (licence credit, "Seen
+  /// here: …" or the satellite attribution). Null keeps the old behaviour:
+  /// the catalogue credit straight from metadata.
+  final String? caption;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final units = ref.watch(unitsProvider);
     final textTheme = Theme.of(context).textTheme;
+    final metaCredit = (site.metadata['hero_image_credit'] as String?)?.trim();
+    final heroCaption = caption ??
+        (metaCredit == null || metaCredit.isEmpty
+            ? null
+            : 'Photo: $metaCredit');
 
     return ListView(
       key: const PageStorageKey('site-about'),
@@ -682,14 +699,12 @@ class _AboutTab extends ConsumerWidget {
         BottomPadding.of(context, minimum: 104),
       ),
       children: [
-        // The hero in the app bar is a Commons photo on some sites; the
-        // licence needs the credit on the page, not only in the metadata.
-        if ((site.metadata['hero_image_credit'] as String?)
-                ?.trim()
-                .isNotEmpty ??
-            false) ...[
+        // The hero is a Commons photo on some sites, a sighting or species
+        // photo on others, a satellite view on the rest; the caption says
+        // which, and the licence needs the credit on the page either way.
+        if (heroCaption != null) ...[
           Text(
-            'Photo: ${site.metadata['hero_image_credit']}',
+            heroCaption,
             style: textTheme.bodySmall?.copyWith(color: ink3On(context)),
           ),
           const SizedBox(height: AppSpacing.md),
