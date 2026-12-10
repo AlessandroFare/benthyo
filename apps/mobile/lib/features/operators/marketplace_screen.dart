@@ -13,6 +13,7 @@ import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/ui_kit.dart';
+import 'operator_list_screen.dart';
 
 final marketplaceListingsProvider =
     FutureProvider<List<Map<String, dynamic>>>((ref) async {
@@ -220,30 +221,26 @@ class _ListingCard extends StatelessWidget {
       else if ((op['country_code'] as String?)?.isNotEmpty == true)
         countryName(op['country_code'] as String),
     ].join(' · ');
+    // Brand mark: harvested logo, else the website favicon, else the
+    // monogram inside OperatorMark.
+    final opMeta = op['metadata'] as Map<String, dynamic>?;
+    var logoUrl = opMeta?['logo_url'] as String?;
+    if (logoUrl == null) {
+      final website = (op['website'] as String?)?.trim() ?? '';
+      final host = Uri.tryParse(
+        website.startsWith('http') ? website : 'https://$website',
+      )?.host;
+      if (host != null && host.isNotEmpty) {
+        logoUrl = 'https://www.google.com/s2/favicons?domain=$host&sz=128';
+      }
+    }
 
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       onTap: onTap,
       child: Row(
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: AppColors.deep,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              opName.isEmpty ? 'O' : opName.substring(0, 1).toUpperCase(),
-              style: const TextStyle(
-                fontFamily: 'Barlow Condensed',
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
+          OperatorMark.fromData(name: opName, logoUrl: logoUrl),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

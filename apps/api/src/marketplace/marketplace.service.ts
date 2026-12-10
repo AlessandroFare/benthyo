@@ -14,7 +14,7 @@ export class MarketplaceService {
     const client = this.supabase.anonClient();
     let query = client
       .from('operator_marketplace_listings')
-      .select('*, operator:operators(id, name, slug, country_code)')
+      .select('*, operator:operators(id, name, slug, country_code, website, metadata)')
       .eq('is_active', true)
       .order('created_at', { ascending: false })
       .limit(50);

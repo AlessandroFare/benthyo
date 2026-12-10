@@ -143,8 +143,7 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
           name: name,
           count: 1,
           species: {if (sighting.speciesName != null) sighting.speciesName!},
-          // The sighting's own photo wins over the species catalogue photo:
-          // it is what the sighting detail page opens with.
+          // This sighting's own photo first, then the species display image.
           imageUrl: sighting.photoUrls.firstOrNull ?? sighting.speciesImageUrl,
         );
       } else {

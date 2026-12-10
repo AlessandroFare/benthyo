@@ -214,6 +214,9 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
                                 : _SightingCardContent(
                                     id: line.sighting.id,
                                     speciesId: line.sighting.speciesId,
+                                    // The sighting's own photo first (the
+                                    // moment that was logged), then the
+                                    // species display image.
                                     imageUrl:
                                         line.sighting.photoUrls.firstOrNull ??
                                             line.sighting.speciesImageUrl,

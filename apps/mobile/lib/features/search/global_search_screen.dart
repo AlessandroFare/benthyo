@@ -18,6 +18,7 @@ import '../../core/widgets/species_thumb.dart';
 import '../../core/widgets/ui_kit.dart';
 import '../dive_sites/dive_sites_providers.dart';
 import '../dive_sites/map_explore_providers.dart';
+import '../operators/operator_list_screen.dart';
 import '../operators/operators_providers.dart';
 import '../species/species_providers.dart';
 
@@ -475,14 +476,7 @@ class _CentreCard extends StatelessWidget {
       onTap: () => context.push('/operators/${centre.id}'),
       child: Row(
         children: [
-          const _EntityTile(
-            icon: Icons.sailing_outlined,
-            gradient: [
-              Color(0xFF0A5F68),
-              Color(0xFF0B3F52),
-            ],
-            square: true,
-          ),
+          OperatorMark(operator: centre, size: 46),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -963,37 +957,6 @@ String _speciesDepth(Units units, Species species) {
   if (max == null) return units.depth(min!, decimals: 0);
   if (min == null || min <= 0) return units.depth(max);
   return units.depthRange(min, max);
-}
-
-class _EntityTile extends StatelessWidget {
-  const _EntityTile({
-    required this.icon,
-    required this.gradient,
-    this.square = false,
-  });
-
-  final IconData icon;
-  final List<Color> gradient;
-  final bool square;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 46,
-      height: 46,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: gradient,
-        ),
-        borderRadius: BorderRadius.circular(
-          square ? AppRadius.sm : AppRadius.md,
-        ),
-      ),
-      child: Icon(icon, size: 21, color: AppColors.data),
-    );
-  }
 }
 
 class _ResultCount extends StatelessWidget {

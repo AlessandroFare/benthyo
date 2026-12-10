@@ -904,7 +904,7 @@ class _LoadingGrid extends StatelessWidget {
 Species? _speciesOfTheDay(List<Species> catalogue) {
   // First page only, so the card does not change identity while the catalogue
   // pages in behind it.
-  final pool = catalogue.take(50).where((s) => s.imageUrl != null).toList();
+  final pool = catalogue.take(50).where((s) => s.displayImageUrl != null).toList();
   if (pool.isEmpty) return null;
   final now = DateTime.now();
   final day = now.difference(DateTime(now.year)).inDays;

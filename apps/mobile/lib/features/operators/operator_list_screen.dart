@@ -183,16 +183,32 @@ class _OperatorListScreenState extends ConsumerState<OperatorListScreen> {
 /// initial tile the catalogue has always used. The generated tile is the
 /// floor, never an empty slot — same contract as the site hero cascade.
 class OperatorMark extends StatelessWidget {
-  const OperatorMark({super.key, required this.operator, this.size = 42});
+  const OperatorMark({super.key, required this.operator, this.size = 42})
+      : _name = null,
+        _logoUrl = null;
 
-  final Operator operator;
+  /// For rows that carry only an operator name + embed (marketplace API):
+  /// same mark, logo resolved by the caller.
+  const OperatorMark.fromData({
+    super.key,
+    required String name,
+    required String? logoUrl,
+    this.size = 42,
+  })  : operator = null,
+        _name = name,
+        _logoUrl = logoUrl;
+
+  final Operator? operator;
+  final String? _name;
+  final String? _logoUrl;
   final double size;
 
   @override
   Widget build(BuildContext context) {
+    final name = _name ?? operator!.name;
     // Imported names can start with a quote or an ampersand; the stamp takes
     // the first letter or digit, not that punctuation.
-    final initial = operator.name.replaceFirst(RegExp(r'^[^A-Za-z0-9]+'), '');
+    final initial = name.replaceFirst(RegExp(r'^[^A-Za-z0-9]+'), '');
     final monogram = Container(
       width: size,
       height: size,
@@ -211,7 +227,7 @@ class OperatorMark extends StatelessWidget {
         ),
       ),
     );
-    final logo = operator.logoUrl;
+    final logo = _logoUrl ?? operator!.logoUrl;
     if (logo == null) return monogram;
     return ClipRRect(
       borderRadius: BorderRadius.circular(size * 0.31),
