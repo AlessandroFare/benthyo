@@ -1,24 +1,35 @@
-/* Benthyo — one ground, one accent, one type pair.
+/* Benthyo landing — tokens and type scale from REDESIGN/03-direzione-finale.md
+ * (§1 colours measured there, §2 Plus Jakarta Sans scale, §3 radii/shadow) and
+ * REDESIGN-WEB/02-modalita.md v3 §B (landing mode). Dark water stays the hero
+ * and download ground; light bands move to canvas white. One accent only:
+ * coral fill #ff7a55 with dark on-accent text (never white on coral).
  *
- * The whole site is dark water. There is no second light ground: the tokens
- * that used to paint "salt paper" bands now resolve to raised water, so a
- * section that changes ground still changes *value*, never hue.
- *
- * Two signals, each with one job. Foam — the white of a gauge face — is the
- * chart's ink: links, figures, ratings, the dots on the map. Coral is action
- * and the live marker. The sea lives in the ground and in the map's water,
- * never as a tint on body text.
- *
- * The one place hue carries information is the map legend: white dive site,
- * coral wreck, sea-glass centre. Nothing else gets a third colour.
- *
- * Tokens follow the dark scheme in apps/mobile/lib/core/theme/app_theme.dart
- * (darkGround / darkInk / darkRule…), kept in step with it on purpose so the
- * site, the dashboard and the app read as one product.
+ * Font: Plus Jakarta Sans self-hosted, latin subset, variable wght 400–700
+ * (21 KB woff2), font-display swap. Fallback face metric-matched to Arial:
+ * overrides measured with fontTools on the shipped file vs arial.ttf
+ * (a–z average advance 0.5403em vs 0.4895em -> size-adjust; hhea ascent/
+ * descent 1038/-222 of 1000 upem). `tnum` feature present in the file (GSUB),
+ * verified with fontTools.
  */
 
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("fonts/plus-jakarta-sans-var.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Arial");
+  size-adjust: 110.37%;
+  ascent-override: 94.05%;
+  descent-override: 20.11%;
+  line-gap-override: 0%;
+}
+
 :root {
-  /* Water — the only ground */
+  /* Dark water — 03 §1.3 */
   --ground: #00161d;
   --raised: #05232b;
   --inset: #112e36;
@@ -29,7 +40,7 @@
   --data: #67e0d2;
   --link: #67e0d2;
 
-  /* Raised ground — what used to be "salt paper" bands */
+  /* Aliases for the dark sections already written against these names */
   --paper: #00161d;
   --sheet: #05232b;
   --ink-on-paper: #eaf6f7;
@@ -40,18 +51,32 @@
   --deep: #eaf6f7;
   --operator: #67e0d2;
 
+  /* Light bands — 03 §1.1/1.2 */
+  --canvas: #ffffff;
+  --surface-soft: #f7f7f7;
+  --ink-light: #08262e;
+  --body-light: #42646a;
+  --muted-light: #527378;
+  --outline-light: #6a8b90;
+  --hairline: #dddddd;
+  --hairline-soft: #ebebeb;
+  --accent-text-light: #d62f00;
+
   /* The accent, and only it */
   --signal: #ff7a55;
   --on-signal: #10202a;
 
-  --display: "Barlow Condensed", system-ui, sans-serif;
-  --body: "Barlow", system-ui, sans-serif;
+  --sans: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", system-ui, "Segoe UI", Roboto, sans-serif;
+  --display: var(--sans);
+  --body: var(--sans);
 
   --page: 1120px;
   --pad: 24px;
-  --radius-sheet: 26px;
-  --radius-card: 18px;
-  --radius-control: 14px;
+  --radius-sheet: 20px;
+  --radius-card: 14px;
+  --radius-control: 8px;
+  /* The one system shadow (03 §3), floating surfaces only */
+  --shadow-floating: rgba(8, 38, 46, 0.02) 0 0 0 1px, rgba(8, 38, 46, 0.04) 0 2px 6px 0, rgba(8, 38, 46, 0.1) 0 4px 8px 0;
 }
 
 * { box-sizing: border-box; }
@@ -64,7 +89,9 @@ body {
   color: var(--ink-on-paper);
   font-family: var(--body);
   font-size: 16px;
-  line-height: 1.55;
+  font-weight: 500;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -74,10 +101,10 @@ img { display: block; max-width: 100%; }
 a { color: inherit; }
 
 h1, h2, h3 {
-  font-family: var(--display);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.02;
+  font-family: var(--sans);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.2;
   margin: 0;
   text-wrap: balance;
 }
@@ -90,6 +117,8 @@ p { margin: 0; text-wrap: pretty; }
   outline: 2px solid var(--signal);
   outline-offset: 3px;
 }
+/* On light bands coral as a ring is 2.57:1 (03 §1.2) — ink instead (15.82:1). */
+.section-surface :focus-visible { outline-color: var(--ink-light); }
 
 .wrap { width: 100%; max-width: var(--page); margin: 0 auto; padding: 0 var(--pad); }
 
@@ -99,7 +128,8 @@ section[id] { scroll-margin-top: 80px; }
 .eyebrow {
   font-family: var(--body);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.33;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
@@ -122,13 +152,14 @@ section[id] { scroll-margin-top: 80px; }
   border-radius: var(--radius-control);
   font-family: var(--body);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
   text-decoration: none;
   cursor: pointer;
   border: 1px solid transparent;
   transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease;
 }
-.btn:active { transform: translateY(1px); }
+/* Press feedback (03 §5): scale(0.92), off under reduced-motion below. */
+.btn:active { transform: scale(0.92); }
 
 .btn-signal { background: var(--signal); color: var(--on-signal); }
 .btn-signal:hover { background: #ff8f70; }
@@ -187,7 +218,7 @@ section[id] { scroll-margin-top: 80px; }
 .nav-split-main,
 .nav-split-arrow { min-height: 44px; }
 .nav-links > a { display: inline-flex; align-items: center; }
-.nav .btn { min-height: 40px; padding: 0 18px; }
+.nav .btn { min-height: 48px; padding: 0 18px; }
 .nav-toggle { display: none; }
 
 /* --------------------------------------------------------------------- hero */
@@ -226,14 +257,17 @@ section[id] { scroll-margin-top: 80px; }
 }
 
 .hero h1 {
-  font-size: clamp(38px, 5.6vw, 64px);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   margin: 18px 0 0;
-  max-width: 15ch;
+  max-width: 20ch;
 }
 .hero .lede {
   margin-top: 22px;
   max-width: 46ch;
-  font-size: 20px;
+  font-size: 16px;
   line-height: 1.5;
   color: var(--ink2);
 }
@@ -253,6 +287,90 @@ section[id] { scroll-margin-top: 80px; }
   border-bottom: 1px solid transparent;
 }
 .hero-explore a:hover { border-bottom-color: var(--link); }
+
+/* Hero search pill (02 §B.1, pattern Airbnb search-bar-pill adapted).
+ * White pill on the dark hero; the "Where" segment is a real GET search to
+ * /explore?q= (existing client-side catalogue filter); "When"/"Who" are
+ * navigation links to existing pages — no seasonality filter exists in the
+ * landing dataset, so nothing is faked. Orb: coral fill, dark icon (white
+ * on coral would be 2.57:1, 03 §1.2). */
+.search-pill {
+  margin-top: 28px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 560px;
+  padding: 8px 8px 8px 12px;
+  background: var(--canvas);
+  border-radius: 9999px;
+  box-shadow: var(--shadow-floating);
+}
+.search-pill :focus-visible { outline: 2px solid var(--ink-light); outline-offset: -2px; }
+.search-seg {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 6px 16px;
+  border-radius: 9999px;
+  color: var(--ink-light);
+  text-decoration: none;
+}
+.search-seg + .search-seg { border-left: 1px solid var(--hairline); }
+.search-seg .seg-label {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.33;
+  color: var(--ink-light);
+}
+.search-seg .seg-value {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.43;
+  color: var(--body-light);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-seg input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.43;
+  color: var(--body-light);
+}
+.search-seg input::placeholder { color: var(--muted-light); }
+.search-seg input:focus { outline: none; }
+.search-seg:focus-within { outline: 2px solid var(--ink-light); outline-offset: -2px; }
+.search-orb {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--signal);
+  color: var(--on-signal);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 140ms ease-out, background-color 140ms ease;
+}
+.search-orb:active { transform: scale(0.92); }
+.search-orb svg { width: 20px; height: 20px; }
+@media (max-width: 640px) {
+  .search-pill { flex-direction: column; align-items: stretch; border-radius: 24px; padding: 8px; }
+  .search-seg { width: 100%; }
+  .search-seg + .search-seg { border-left: 0; border-top: 1px solid var(--hairline); }
+  .search-orb { width: 100%; height: 48px; border-radius: 9999px; }
+}
 
 /* A quiet in-text link after a paragraph, where the section has no button of its own. */
 .quiet-link { margin-top: 26px; font-size: 15px; color: var(--ink2); }
@@ -386,12 +504,15 @@ section[id] { scroll-margin-top: 80px; }
 
 .section-head { max-width: 60ch; margin-bottom: 52px; }
 .section-head h2 {
-  font-size: clamp(32px, 4.4vw, 48px);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.44px;
   margin-top: 14px;
 }
 .section-head p {
   margin-top: 16px;
-  font-size: 18px;
+  font-size: 16px;
   color: var(--ink2-on-paper);
 }
 .band-dark .section-head p { color: var(--ink2); }
@@ -428,15 +549,18 @@ section[id] { scroll-margin-top: 80px; }
   color: var(--link);
 }
 .reason-copy h3 {
-  font-size: clamp(30px, 4.2vw, 52px);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.18px;
   margin: 12px 0 0;
-  max-width: 18ch;
+  max-width: 26ch;
 }
 .reason-copy p {
   margin-top: 18px;
   max-width: 46ch;
   color: var(--ink2-on-paper);
-  font-size: 18px;
+  font-size: 16px;
 }
 .reason-copy p a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
 .reason-panel .phone { width: min(320px, 34vh); justify-self: center; }
@@ -455,7 +579,7 @@ section[id] { scroll-margin-top: 80px; }
   letter-spacing: 0.1em;
   color: var(--link);
 }
-.reason h3 { font-size: 26px; margin: 10px 0 0; }
+.reason h3 { font-size: 20px; font-weight: 600; line-height: 1.2; letter-spacing: -0.18px; margin: 10px 0 0; }
 .reason p { margin-top: 12px; color: var(--ink2-on-paper); font-size: 16px; }
 .reason p a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
 
@@ -492,8 +616,8 @@ section[id] { scroll-margin-top: 80px; }
   letter-spacing: 0.1em;
   color: var(--link);
 }
-.look-inner h3 { font-size: clamp(28px, 3.8vw, 44px); margin: 12px 0 0; max-width: 16ch; }
-.look-inner p { margin-top: 16px; max-width: 42ch; font-size: 18px; color: var(--ink2); }
+.look-inner h3 { font-size: 20px; font-weight: 600; line-height: 1.2; letter-spacing: -0.18px; margin: 12px 0 0; max-width: 24ch; }
+.look-inner p { margin-top: 16px; max-width: 42ch; font-size: 16px; color: var(--ink2); }
 .look-panel .phone { width: min(330px, 33vh); justify-self: center; }
 
 /* One real reef, full bleed, between the product screens. */
@@ -510,10 +634,11 @@ section[id] { scroll-margin-top: 80px; }
 .depth-quote {
   margin-top: 12px;
   max-width: 22ch;
-  font-family: var(--display);
-  font-size: clamp(32px, 5vw, 56px);
-  font-weight: 700;
-  line-height: 1.02;
+  font-family: var(--sans);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   color: var(--ink);
   text-wrap: balance;
 }
@@ -522,16 +647,18 @@ section[id] { scroll-margin-top: 80px; }
 /* The operator side gets one light band, the gauge face of the site. Its
    tones are the app's light scheme (app_theme.dart light tokens). */
 .section-surface {
-  background: #f1fbff;
-  color: #08262e;
+  background: var(--canvas);
+  color: var(--ink-light);
 }
-.section-surface .eyebrow { color: #0e7c86; }
-/* The quiet link sits on the light band here, so it takes that band's ink. */
-.section-surface .quiet-link { color: #42646a; }
-.section-surface .quiet-link a { color: #0e7c86; }
-.section-surface .quiet-link a:hover { border-bottom-color: #0e7c86; }
-.section-surface .prose p { color: #42646a; }
-.section-surface .section-head p { color: #42646a; }
+.section-surface .eyebrow { color: var(--body-light); }
+/* The quiet link sits on the light band here, so it takes that band's body
+   ink (6.44:1 on canvas, 03 §1.1); accent text #d62f00 is reserved in
+   landing for nothing inline — links here stay ink/body per 02 §B.4. */
+.section-surface .quiet-link { color: var(--body-light); }
+.section-surface .quiet-link a { color: var(--ink-light); }
+.section-surface .quiet-link a:hover { border-bottom-color: var(--ink-light); }
+.section-surface .prose p { color: var(--body-light); }
+.section-surface .section-head p { color: var(--body-light); }
 .brief-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -542,13 +669,13 @@ section[id] { scroll-margin-top: 80px; }
   display: grid;
   gap: 4px;
   padding: 18px 20px;
-  background: #ffffff;
-  border: 1px solid #d7eaf0;
-  border-radius: 12px;
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
 }
-.brief-card b { font-size: 16px; color: #08262e; }
-.brief-card span { font-size: 14px; line-height: 1.5; color: #42646a; }
-.operator-note { margin: 0 0 4px; font-size: 14px; color: #42646a; max-width: 60ch; }
+.brief-card b { font-size: 16px; font-weight: 600; color: var(--ink-light); }
+.brief-card span { font-size: 14px; line-height: 1.5; color: var(--body-light); }
+.operator-note { margin: 0 0 4px; font-size: 14px; color: var(--body-light); max-width: 60ch; }
 .operator-cta { margin: 26px 0 0; }
 .operator-cta + .quiet-link { margin-top: 14px; }
 .operator {
@@ -557,21 +684,20 @@ section[id] { scroll-margin-top: 80px; }
   gap: 36px;
 }
 .operator-copy { max-width: 640px; }
-.operator h2 { font-size: clamp(32px, 4.4vw, 50px); margin-top: 12px; max-width: 16ch; }
-.operator .lede { margin-top: 16px; max-width: 44ch; font-size: 18px; color: #42646a; }
-.operator-list { list-style: none; margin: 26px 0 30px; padding: 0; display: grid; gap: 0; border-top: 1px solid #d7eaf0; }
-.operator-list li { display: grid; gap: 3px; padding: 13px 0; border-bottom: 1px solid #d7eaf0; }
-.operator-list b { font-size: 16px; }
-.operator-list span { font-size: 14px; color: #42646a; }
+.operator h2 { font-size: 22px; font-weight: 600; line-height: 1.18; letter-spacing: -0.44px; margin-top: 12px; max-width: 16ch; }
+.operator .lede { margin-top: 16px; max-width: 44ch; font-size: 16px; color: var(--body-light); }
+.operator-list { list-style: none; margin: 26px 0 30px; padding: 0; display: grid; gap: 0; border-top: 1px solid var(--hairline-soft); }
+.operator-list li { display: grid; gap: 3px; padding: 13px 0; border-bottom: 1px solid var(--hairline-soft); }
+.operator-list b { font-size: 16px; font-weight: 600; }
+.operator-list span { font-size: 14px; color: var(--body-light); }
 .operator-shot { margin: 0; }
 .operator-shot img {
   width: 100%;
   height: auto;
-  border-radius: 10px;
-  border: 1px solid #d7eaf0;
-  box-shadow: 0 24px 60px rgba(8, 38, 46, 0.18);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--hairline);
 }
-.operator-shot figcaption { margin-top: 10px; font-size: 12px; color: #52737a; }
+.operator-shot figcaption { margin-top: 10px; font-size: 12px; color: var(--muted-light); }
 
 
 /* The closing rule: the app's own chart rule with the coral scale tick. */
@@ -601,8 +727,8 @@ section[id] { scroll-margin-top: 80px; }
   border-top: 1px solid var(--rule);
   padding-top: 40px;
 }
-.not h2 { font-size: 26px; line-height: 1.15; }
-.not p { font-size: 18px; color: var(--ink2-on-paper); }
+.not h2 { font-size: 22px; font-weight: 600; line-height: 1.18; letter-spacing: -0.44px; }
+.not p { font-size: 16px; color: var(--ink2-on-paper); }
 
 /* ---------------------------------------------------------------------- faq */
 
@@ -615,9 +741,11 @@ section[id] { scroll-margin-top: 80px; }
   padding: 22px 0;
   cursor: pointer;
   list-style: none;
-  font-family: var(--display);
-  font-size: 22px;
+  font-family: var(--sans);
+  font-size: 20px;
   font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.18px;
   color: var(--ink-on-paper);
 }
 .faq summary::-webkit-details-marker { display: none; }
@@ -635,8 +763,8 @@ section[id] { scroll-margin-top: 80px; }
 /* ----------------------------------------------------------------- download */
 
 .download { text-align: center; padding: 96px 0; }
-.download h2 { font-size: clamp(34px, 5vw, 56px); margin-top: 16px; }
-.download .lede { margin: 18px auto 0; max-width: 46ch; color: var(--ink2); font-size: 18px; }
+.download h2 { font-size: 22px; font-weight: 600; line-height: 1.18; letter-spacing: -0.44px; margin-top: 16px; }
+.download .lede { margin: 18px auto 0; max-width: 46ch; color: var(--ink2); font-size: 16px; }
 
 .stores {
   display: flex;
@@ -749,13 +877,11 @@ section[id] { scroll-margin-top: 80px; }
 @media (max-width: 760px) {
   .nav-links { display: none; }
   .section { padding: 64px 0; }
-  .hero h1 { font-size: clamp(40px, 12vw, 56px); }
   .footer-top { grid-template-columns: 1fr; gap: 22px; }
   .footer nav { margin-left: 0; }
 }
 
 @media (max-width: 520px) {
-  .hero .lede { font-size: 18px; }
   .hero-phone .phone { width: 100%; max-width: 320px; }
   .sounding { margin-top: 48px; }
   .footer-cols { grid-template-columns: 1fr; gap: 26px; }
@@ -766,6 +892,7 @@ section[id] { scroll-margin-top: 80px; }
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }
   .js .reveal { opacity: 1 !important; transform: none !important; }
+  .btn:active, .search-orb:active { transform: none; }
 }
 
 /* ------------------------------------------------------------- motion */
@@ -865,7 +992,7 @@ section[id] { scroll-margin-top: 80px; }
   background: none;
   border: 1px solid var(--rule-dark);
   border-radius: 10px;
-  width: 40px; height: 40px;
+  width: 48px; height: 48px;
   padding: 10px 9px;
   cursor: pointer;
   flex-direction: column;
@@ -900,10 +1027,11 @@ section[id] { scroll-margin-top: 80px; }
 .dock-copy b { font-family: var(--display); font-size: 20px; font-weight: 600; }
 .dock-copy span { font-size: 13px; color: var(--ink3); }
 .dock-actions { display: flex; align-items: center; gap: 10px; }
-.dock .btn { min-height: 42px; }
+.dock .btn { min-height: 48px; }
 .dock-x {
   background: none; border: 0; color: var(--ink3);
   font-size: 22px; line-height: 1; cursor: pointer; padding: 4px 6px;
+  min-width: 48px; min-height: 48px;
 }
 .dock-x:hover { color: var(--ink); }
 /* reserve the dock's height so the end of the page can scroll clear of it */
@@ -918,8 +1046,8 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 .loading, .empty-page { padding-top: 60px; color: var(--ink3); }
 
 .hub-head { padding-top: 18px; }
-.hub-head h1 { font-size: clamp(34px, 5.4vw, 60px); margin-top: 12px; max-width: 20ch; }
-.hub-lede { margin-top: 16px; max-width: 68ch; font-size: 18px; color: var(--ink2); }
+.hub-head h1 { font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; margin-top: 12px; max-width: 24ch; }
+.hub-lede { margin-top: 16px; max-width: 68ch; font-size: 16px; color: var(--ink2); }
 
 .hub-tools {
   display: flex;
@@ -973,7 +1101,7 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
   transition: border-color 140ms ease, background-color 140ms ease;
 }
 .cc-card:hover { border-color: #2c5a5f; background: var(--inset); }
-.cc-card b { display: block; font-size: 18px; font-weight: 600; }
+.cc-card b { display: block; font-size: 16px; font-weight: 600; }
 .cc-card em { font-style: normal; font-size: 13px; color: var(--ink3); }
 .cc-card i { color: var(--ink3); font-style: normal; font-size: 20px; }
 
@@ -1030,7 +1158,7 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
   gap: 24px;
   flex-wrap: wrap;
 }
-.rec-head h1 { font-size: clamp(30px, 4.6vw, 52px); max-width: 22ch; }
+.rec-head h1 { font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; max-width: 26ch; }
 .rec-sub { margin-top: 12px; color: var(--ink2); font-size: 16px; max-width: 70ch; }
 .rec-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
 
@@ -1222,6 +1350,36 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 .rec-body em { font-style: normal; font-size: 13px; color: var(--ink3); }
 .rec-go { color: var(--ink3); font-style: normal; font-size: 20px; }
 
+/* Entity cards (03 §4): photo first at 4:3, radius 14, meta below the photo,
+   never text over the photo, no shadow. Sites without a real photo get a
+   satellite miniature from their coordinates (credit always visible below
+   the photo); centres get a typographic card (name + meta, real coords). */
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px 16px;
+  margin: 4px auto 0;
+  padding: 0;
+  list-style: none;
+}
+.entity-card { display: block; text-decoration: none; color: var(--ink); border-radius: var(--radius-card); }
+.entity-photo { display: block; border-radius: var(--radius-card); overflow: hidden; background: var(--inset); }
+.entity-photo img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.entity-credit { display: block; padding-top: 6px; font-size: 11px; line-height: 1.4; color: var(--ink3); }
+.entity-meta { display: grid; gap: 2px; padding-top: 10px; }
+.entity-meta b { font-size: 16px; font-weight: 600; line-height: 1.25; }
+.entity-meta em { font-style: normal; font-size: 14px; font-weight: 500; line-height: 1.43; color: var(--ink2); }
+.entity-card:hover .entity-meta b { text-decoration: underline; text-underline-offset: 2px; }
+.entity-type {
+  background: var(--sheet);
+  border: 1px solid var(--rule-dark);
+  padding: 16px 18px;
+  transition: border-color 140ms ease;
+}
+.entity-type:hover { border-color: #2c5a5f; }
+.entity-type .entity-meta { padding-top: 0; }
+.entity-type .entity-meta b { font-size: 20px; font-weight: 600; line-height: 1.2; letter-spacing: -0.18px; }
+
 .tag {
   font-size: 12px;
   letter-spacing: 0.08em;
@@ -1315,10 +1473,10 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 }
 .sp-card {
   display: grid;
-  grid-template-rows: 150px auto;
+  grid-template-rows: auto auto;
   background: var(--sheet);
   border: 1px solid var(--rule-dark);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   overflow: hidden;
   text-decoration: none;
   color: var(--ink);
@@ -1326,7 +1484,7 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 }
 .sp-card:hover { border-color: #2c5a5f; }
 .sp-card img, .sp-blank {
-  width: 100%; height: 150px; object-fit: cover; display: block;
+  width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; display: block;
   background: var(--inset);
 }
 .sp-blank { display: grid; place-items: center; color: var(--ink3); font-size: 12px; }
@@ -1344,7 +1502,7 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 }
 .sp-detail figure { margin: 0; border: 1px solid var(--rule-dark); border-radius: var(--radius-card); overflow: hidden; }
 .sp-detail figure img { width: 100%; height: auto; }
-.sp-detail h1 { font-size: clamp(34px, 5vw, 48px); font-style: italic; }
+.sp-detail h1 { font-size: 28px; font-weight: 600; line-height: 1.2; }
 
 /* ===========================================================================
    Marketing pages — prose, cards, steps, tables, timelines, forms
@@ -1353,12 +1511,12 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 .page { padding: 0 0 120px; }
 .page > * { width: 100%; max-width: var(--page); margin: 0 auto; padding: 0 var(--pad); }
 .page-head { padding-top: 56px; padding-bottom: 8px; }
-.page-head h1 { font-size: clamp(36px, 6vw, 68px); max-width: 18ch; margin-top: 14px; }
-.page-head .lede { margin-top: 20px; max-width: 62ch; font-size: 18px; color: var(--ink2); }
+.page-head h1 { font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; max-width: 26ch; margin-top: 14px; }
+.page-head .lede { margin-top: 20px; max-width: 62ch; font-size: 16px; color: var(--ink2); }
 
 .prose { max-width: 70ch; }
 .prose > * + * { margin-top: 18px; }
-.prose h2 { font-size: clamp(24px, 3vw, 34px); margin-top: 52px; }
+.prose h2 { font-size: 22px; font-weight: 600; line-height: 1.18; letter-spacing: -0.44px; margin-top: 52px; }
 .prose h3 { font-size: 20px; margin-top: 32px; }
 .prose p, .prose li { color: var(--ink2); font-size: 16px; line-height: 1.62; }
 .prose ul, .prose ol { padding-left: 20px; display: grid; gap: 8px; }
@@ -1387,7 +1545,7 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
   gap: 10px;
 }
 .card .num { font-family: var(--display); font-size: 16px; letter-spacing: 0.1em; color: var(--ink3); }
-.card h3 { font-size: 22px; }
+.card h3 { font-size: 20px; font-weight: 600; line-height: 1.2; letter-spacing: -0.18px; }
 .card p { color: var(--ink2); font-size: 16px; }
 .card .go { margin-top: auto; color: var(--link); text-decoration: none; font-weight: 600; font-size: 14px; }
 .card .go:hover { text-decoration: underline; }
@@ -1491,7 +1649,7 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
 }
 .post:hover { border-color: #2c5a5f; }
 .post .kind { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink3); }
-.post h3 { font-size: 22px; }
+.post h3 { font-size: 20px; font-weight: 600; line-height: 1.2; letter-spacing: -0.18px; }
 .post p { color: var(--ink2); font-size: 16px; }
 .post time { font-size: 12px; color: var(--ink3); }
 
@@ -1647,6 +1805,7 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
   position: absolute; top: 18px; right: 22px;
   background: none; border: 0; color: var(--ink);
   font-size: 30px; line-height: 1; cursor: pointer;
+  min-width: 48px; min-height: 48px;
 }
 
 /* Divers' favourites */
@@ -1728,12 +1887,12 @@ body:has(.dock:not([hidden])) { padding-bottom: 132px; }
   .map { height: 300px; }
   .map-tall { height: 340px; }
   .sp-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-  .sp-card { grid-template-rows: 120px auto; }
-  .sp-card img, .sp-blank { height: 120px; }
+  .sp-card { grid-template-rows: auto auto; }
+  .sp-card img, .sp-blank { height: auto; aspect-ratio: 4 / 3; }
   .dock .wrap { gap: 10px 12px; padding: 12px 14px; }
   .dock-copy { flex: 1 1 auto; }
   .dock-copy span { display: none; }
-  .dock .btn { min-height: 38px; padding: 0 14px; font-size: 14px; }
+  .dock .btn { min-height: 48px; padding: 0 14px; font-size: 14px; }
   .facts { grid-template-columns: 1fr; }
   .facts dt { border-bottom: 0; padding-bottom: 0; }
   .tl li { grid-template-columns: 1fr; gap: 4px; }

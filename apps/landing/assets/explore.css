@@ -57,7 +57,10 @@ body.explore-page {
 .explore-head .eyebrow { color: var(--ink3); margin-bottom: 6px; }
 
 .explore-head h1 {
-  font-size: clamp(30px, 3.4vw, 42px);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   color: var(--ink);
 }
 
@@ -98,14 +101,15 @@ body.explore-page {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border: 0;
-  border-radius: 11px;
+  border-radius: 10px;
   background: var(--signal);
   color: var(--on-signal);
   cursor: pointer;
 }
+.explore-search-btn:active { transform: scale(0.92); }
 
 .explore-tabs {
   display: grid;
@@ -316,7 +320,7 @@ body.explore-page {
 
 .species-card figure {
   margin: 0;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 4 / 3;
   background: var(--ground);
   display: grid;
   place-items: center;
