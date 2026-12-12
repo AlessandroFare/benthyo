@@ -180,7 +180,7 @@ class AppIconButton extends StatelessWidget {
     this.onTap,
     this.tooltip,
     this.dark = false,
-    this.size = 44,
+    this.size = 48,
     this.iconSize = 21,
     this.radius = AppRadius.full,
   });
@@ -194,6 +194,21 @@ class AppIconButton extends StatelessWidget {
   final double size;
   final double iconSize;
   final double radius;
+
+  /// The one back button shape, everywhere: a 48dp circle. Use for every
+  /// arrow_back so navigation reads the same on all pages (photo heroes
+  /// included — pass [dark] there).
+  static Widget back(
+    BuildContext context, {
+    required VoidCallback onTap,
+    bool dark = false,
+  }) =>
+      AppIconButton(
+        icon: Icons.arrow_back,
+        tooltip: 'Back',
+        dark: dark,
+        onTap: onTap,
+      );
 
   @override
   Widget build(BuildContext context) {

@@ -145,9 +145,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                     children: [
                       Row(
                         children: [
-                          _RoundBackButton(
-                            onTap: () => context.go('/login'),
-                          ),
+                          AppIconButton.back(context,
+                              dark: true,
+                              onTap: () => context.go('/login'),
+                            ),
                           const Spacer(),
                           Hero(
                             tag: 'benthyo-logo',
@@ -423,28 +424,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RoundBackButton extends StatelessWidget {
-  const _RoundBackButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.16),
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: const Padding(
-          padding: EdgeInsets.all(9),
-          child: Icon(Icons.arrow_back, size: 20, color: Colors.white),
         ),
       ),
     );

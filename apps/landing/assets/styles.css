@@ -326,15 +326,18 @@ section[id] { scroll-margin-top: 80px; }
   line-height: 1.33;
   color: var(--ink-light);
 }
-.search-seg .seg-value {
+.search-seg .seg-value { display: none; }
+.search-links {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
   font-size: 14px;
   font-weight: 500;
-  line-height: 1.43;
-  color: var(--body-light);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: var(--ink3);
 }
+.search-links a { color: var(--link); text-decoration: none; }
+.search-links a:hover { text-decoration: underline; }
 .search-seg input {
   width: 100%;
   min-width: 0;

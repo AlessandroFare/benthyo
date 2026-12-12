@@ -125,19 +125,19 @@ class DiveSiteDetailScreen extends ConsumerWidget {
                               top: MediaQuery.paddingOf(context).top + 6,
                               child: Row(
                                 children: [
-                                  _HeroButton(
-                                    icon: Icons.arrow_back,
-                                    tooltip: 'Back',
-                                    onTap: () => context.pop(),
-                                  ),
+                                  AppIconButton.back(context,
+                                      dark: true,
+                                      onTap: () => context.pop(),
+                                    ),
                                   const Spacer(),
-                                  _HeroButton(
+                                  AppIconButton(
                                     icon: saved
                                         ? Icons.bookmark
                                         : Icons.bookmark_border,
                                     tooltip: saved
                                         ? 'Remove from saved sites'
                                         : 'Save this site',
+                                    dark: true,
                                     onTap: () => ref
                                         .read(savedSitesProvider.notifier)
                                         .toggle(siteId),
@@ -209,45 +209,6 @@ class _HeroTag extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.2,
                 ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeroButton extends StatelessWidget {
-  const _HeroButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipOval(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Material(
-          color: Colors.white.withValues(alpha: 0.22),
-          shape: CircleBorder(
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
-          ),
-          child: Tooltip(
-            message: tooltip,
-            child: InkWell(
-              onTap: onTap,
-              customBorder: const CircleBorder(),
-              child: SizedBox(
-                width: 44,
-                height: 44,
-                child: Icon(icon, size: 21, color: Colors.white),
-              ),
-            ),
           ),
         ),
       ),

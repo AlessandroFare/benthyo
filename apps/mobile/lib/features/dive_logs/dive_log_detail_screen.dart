@@ -337,11 +337,7 @@ class DiveLogDetailScreen extends ConsumerWidget {
                 top: topInset + 6,
                 child: Row(
                   children: [
-                    _HeaderButton(
-                      icon: Icons.arrow_back,
-                      tooltip: 'Back',
-                      onTap: () => context.pop(),
-                    ),
+                    AppIconButton.back(context, onTap: () => context.pop()),
                     const Spacer(),
                     _HeaderButton(
                       icon: Icons.ios_share,

@@ -216,19 +216,18 @@ class _ListingCard extends StatelessWidget {
       else if ((op['country_code'] as String?)?.isNotEmpty == true)
         countryName(op['country_code'] as String),
     ].join(' · ');
-    // Brand mark: harvested logo, else the website favicon, else the
-    // monogram inside OperatorMark.
+    // Brand mark: harvested logo only (no favicon service: its default
+    // globe reads as a broken icon); monogram inside OperatorMark else.
     final opMeta = op['metadata'] as Map<String, dynamic>?;
-    var logoUrl = opMeta?['logo_url'] as String?;
-    if (logoUrl == null) {
-      final website = (op['website'] as String?)?.trim() ?? '';
-      final host = Uri.tryParse(
-        website.startsWith('http') ? website : 'https://$website',
-      )?.host;
-      if (host != null && host.isNotEmpty) {
-        logoUrl = 'https://www.google.com/s2/favicons?domain=$host&sz=128';
-      }
-    }
+    final harvested = opMeta?['logo_url'] as String?;
+    final logoUrl = (harvested == null ||
+            harvested.isEmpty ||
+            RegExp(
+              r'facebook|instagram|youtube|twitter|google\.com/s2|gstatic',
+              caseSensitive: false,
+            ).hasMatch(harvested))
+        ? null
+        : harvested;
 
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

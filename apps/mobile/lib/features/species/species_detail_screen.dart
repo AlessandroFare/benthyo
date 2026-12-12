@@ -226,10 +226,10 @@ class _Hero extends StatelessWidget {
           Positioned(
             left: 16,
             top: topInset + 12,
-            child: _GlassCircleButton(
-              icon: Icons.arrow_back,
-              onTap: () => context.pop(),
-            ),
+            child: AppIconButton.back(context,
+                dark: true,
+                onTap: () => context.pop(),
+              ),
           ),
           Positioned(
             left: 20,
@@ -269,30 +269,6 @@ class _Hero extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _GlassCircleButton extends StatelessWidget {
-  const _GlassCircleButton({required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.18),
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Icon(icon, size: 20, color: Colors.white),
-        ),
       ),
     );
   }

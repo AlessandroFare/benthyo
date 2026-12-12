@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/utils/num_x.dart';
+import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/ui_kit.dart';
 
 /// A dive site drawn from a slot: the linked catalogue site when the operator
@@ -13,6 +14,32 @@ String slotSiteName(Map<String, dynamic> slot) {
   return site?['name'] as String? ??
       slot['site_label'] as String? ??
       'Dive site';
+}
+
+/// Catalogue photo of the slot's pinned site (metadata.hero_image), for the
+/// row thumb. Null when the slot has no pinned site or the site has no photo.
+String? slotSiteHeroUrl(Map<String, dynamic> slot) {
+  final site = slot['dive_site'] as Map<String, dynamic>?;
+  final meta = site?['metadata'];
+  if (meta is! Map) return null;
+  final v = meta['hero_image'] as String?;
+  return v == null || v.isEmpty ? null : v;
+}
+
+/// Harvested centre logo from the operator embed (same junk filter as
+/// Operator.logoUrl), for the booking row mark.
+String? operatorLogoUrl(Map<String, dynamic> operator) {
+  final meta = operator['metadata'];
+  if (meta is! Map) return null;
+  final v = meta['logo_url'] as String?;
+  if (v == null || v.isEmpty) return null;
+  if (RegExp(
+    r'facebook|instagram|youtube|twitter|google\.com/s2|gstatic',
+    caseSensitive: false,
+  ).hasMatch(v)) {
+    return null;
+  }
+  return v;
 }
 
 /// A seat price. Zero is "Free" rather than "0.00": a centre running a
@@ -153,10 +180,17 @@ class SlotRows extends StatelessWidget {
         for (final slot in slots)
           _SlotRow(
             siteName: slotSiteName(slot),
+            siteHeroUrl: slotSiteHeroUrl(slot),
             operatorName: showOperator
                 ? ((slot['operator'] as Map<String, dynamic>?)?['name']
                         as String? ??
                     'Operator')
+                : null,
+            operatorLogoUrl: showOperator
+                ? operatorLogoUrl(
+                    slot['operator'] as Map<String, dynamic>? ??
+                        const <String, dynamic>{},
+                  )
                 : null,
             date: _parseDate(slot['trip_date'] as String?),
             departTime: _departTime(slot['depart_at'] as String?),
@@ -164,7 +198,8 @@ class SlotRows extends StatelessWidget {
               (slot['price_cents'] as num?)?.toInt() ?? 0,
               slot['currency'] as String? ?? 'eur',
             ),
-            capacityLabel: '${((slot['booked_count'] as num?)?.toInt() ?? 0).humanizedCount()}/'
+            capacityLabel:
+                '${((slot['booked_count'] as num?)?.toInt() ?? 0).humanizedCount()}/'
                 '${(slot['max_capacity'] as num?)?.toInt() ?? 0} booked',
             booked: bookedSlotIds.contains(slot['id'] as String),
             waitlisted: waitlistedSlotIds.contains(slot['id'] as String),
@@ -195,7 +230,9 @@ class SlotRows extends StatelessWidget {
 class _SlotRow extends StatelessWidget {
   const _SlotRow({
     required this.siteName,
+    this.siteHeroUrl,
     required this.operatorName,
+    this.operatorLogoUrl,
     required this.date,
     required this.departTime,
     required this.priceLabel,
@@ -209,7 +246,9 @@ class _SlotRow extends StatelessWidget {
   });
 
   final String siteName;
+  final String? siteHeroUrl;
   final String? operatorName;
+  final String? operatorLogoUrl;
   final DateTime? date;
   final String? departTime;
   final String priceLabel;
@@ -236,37 +275,51 @@ class _SlotRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 50,
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              decoration: BoxDecoration(
-                color: insetOn(context),
+            if (siteHeroUrl != null) ...[
+              ClipRRect(
                 borderRadius: BorderRadius.circular(13),
+                child: AppNetworkImage(
+                  siteHeroUrl!,
+                  width: 50,
+                  height: 50,
+                  fit: BoxFit.cover,
+                  cacheWidth: 120,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
               ),
-              child: Column(
-                children: [
-                  Text(
-                    date != null ? DateFormat.d().format(date!) : '—',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      height: 1,
-                      color: kickerOn(context),
-                    ),
-                  ),
-                  if (date != null)
+              const SizedBox(width: 12),
+            ] else
+              Container(
+                width: 50,
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                decoration: BoxDecoration(
+                  color: insetOn(context),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Column(
+                  children: [
                     Text(
-                      DateFormat.MMM().format(date!).toUpperCase(),
+                      date != null ? DateFormat.d().format(date!) : '—',
                       style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.8,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        height: 1,
                         color: kickerOn(context),
                       ),
                     ),
-                ],
+                    if (date != null)
+                      Text(
+                        DateFormat.MMM().format(date!).toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.8,
+                          color: kickerOn(context),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -283,14 +336,35 @@ class _SlotRow extends StatelessWidget {
                     ),
                   ),
                   if (operatorName != null)
-                    Text(
-                      operatorName!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: ink2On(context),
-                      ),
+                    Row(
+                      children: [
+                        if (operatorLogoUrl != null) ...[
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: AppNetworkImage(
+                              operatorLogoUrl!,
+                              width: 18,
+                              height: 18,
+                              fit: BoxFit.contain,
+                              cacheWidth: 54,
+                              errorBuilder: (_, __, ___) =>
+                                  const SizedBox.shrink(),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: Text(
+                            operatorName!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: ink2On(context),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   const SizedBox(height: 3),
                   Text(

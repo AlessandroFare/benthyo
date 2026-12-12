@@ -10,6 +10,7 @@ import '../../core/config/api_config.dart';
 import '../../core/sound/app_sound.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/bottom_padding.dart';
+import '../../core/widgets/app_network_image.dart';
 import '../../core/utils/string_x.dart';
 import '../../core/widgets/app_dialog.dart';
 import '../../core/supabase/supabase_client.dart';
@@ -114,7 +115,9 @@ class BookingListScreen extends ConsumerWidget {
                   child: _BookingRow(
                     slot: slot,
                     siteName: slotSiteName(slot),
+                    siteHeroUrl: slotSiteHeroUrl(slot),
                     operatorName: operator['name'] as String? ?? 'Operator',
+                    operatorLogoUrl: operatorLogoUrl(operator),
                     date: date,
                     status: status,
                     priceLabel: slotPriceLabel(
@@ -211,7 +214,9 @@ class _BookingRow extends StatelessWidget {
   const _BookingRow({
     required this.slot,
     required this.siteName,
+    this.siteHeroUrl,
     required this.operatorName,
+    this.operatorLogoUrl,
     required this.date,
     required this.status,
     required this.priceLabel,
@@ -224,7 +229,9 @@ class _BookingRow extends StatelessWidget {
 
   final Map<String, dynamic> slot;
   final String siteName;
+  final String? siteHeroUrl;
   final String operatorName;
+  final String? operatorLogoUrl;
   final DateTime? date;
   final String status;
   final String priceLabel;
@@ -254,37 +261,50 @@ class _BookingRow extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 50,
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                decoration: BoxDecoration(
-                  color: insetOn(context),
+              if (siteHeroUrl != null)
+                ClipRRect(
                   borderRadius: BorderRadius.circular(13),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      date != null ? DateFormat.d().format(date!) : '—',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        height: 1,
-                        color: kickerOn(context),
-                      ),
-                    ),
-                    if (date != null)
+                  child: AppNetworkImage(
+                    siteHeroUrl!,
+                    width: 50,
+                    height: 50,
+                    fit: BoxFit.cover,
+                    cacheWidth: 120,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                )
+              else
+                Container(
+                  width: 50,
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  decoration: BoxDecoration(
+                    color: insetOn(context),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Column(
+                    children: [
                       Text(
-                        DateFormat.MMM().format(date!).toUpperCase(),
+                        date != null ? DateFormat.d().format(date!) : '—',
                         style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.8,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          height: 1,
                           color: kickerOn(context),
                         ),
                       ),
-                  ],
+                      if (date != null)
+                        Text(
+                          DateFormat.MMM().format(date!).toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.8,
+                            color: kickerOn(context),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -301,14 +321,35 @@ class _BookingRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      operatorName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: ink2On(context),
-                      ),
+                    Row(
+                      children: [
+                        if (operatorLogoUrl != null) ...[
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: AppNetworkImage(
+                              operatorLogoUrl!,
+                              width: 18,
+                              height: 18,
+                              fit: BoxFit.contain,
+                              cacheWidth: 54,
+                              errorBuilder: (_, __, ___) =>
+                                  const SizedBox.shrink(),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: Text(
+                            operatorName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: ink2On(context),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 7),
                     Wrap(

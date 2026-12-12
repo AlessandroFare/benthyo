@@ -265,9 +265,8 @@ class _AlbumHeader extends StatelessWidget {
         children: [
           Row(
             children: [
-              AppIconButton(
-                icon: Icons.arrow_back,
-                tooltip: 'Back',
+              AppIconButton.back(
+                context,
                 onTap: () =>
                     context.canPop() ? context.pop() : context.go('/trips'),
               ),

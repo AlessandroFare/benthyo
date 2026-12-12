@@ -53,27 +53,26 @@ class Operator {
     return v == null || v.isEmpty ? null : v;
   }
 
-  /// The centre's brand mark: the harvested logo when stored, else the
-  /// favicon of its own website at 128px. Identification use only — the
-  /// image stays on the centre's / Google's CDN, nothing is re-hosted here.
+  /// The centre's brand mark: the harvested logo when stored. No favicon
+  /// service fallback: Google's default globe for unknown sites reads as
+  /// a broken icon (owner screenshot 2026-12-12). Centres without a
+  /// harvested logo render the typographic monogram instead.
   String? get logoUrl {
     final direct = metadata['logo_url'] as String?;
-    if (direct != null && direct.isNotEmpty) return direct;
-    final host = _websiteHost;
-    if (host == null) return null;
-    return 'https://www.google.com/s2/favicons?domain=$host&sz=128';
+    if (direct == null || direct.isEmpty) return null;
+    // Junk harvested icons (social/default placeholders) never render.
+    if (RegExp(
+      r'facebook|instagram|youtube|twitter|google\.com/s2|gstatic',
+      caseSensitive: false,
+    ).hasMatch(direct)) {
+      return null;
+    }
+    return direct;
   }
 
   String? get googlePlaceId {
     final v = metadata['google_place_id'] as String?;
     return v == null || v.isEmpty ? null : v;
-  }
-
-  String? get _websiteHost {
-    final w = website?.trim();
-    if (w == null || w.isEmpty) return null;
-    final host = Uri.tryParse(w.startsWith('http') ? w : 'https://$w')?.host;
-    return host == null || host.isEmpty ? null : host;
   }
 
   factory Operator.fromJson(Map<String, dynamic> json) => Operator(
