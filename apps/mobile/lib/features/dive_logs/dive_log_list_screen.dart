@@ -15,6 +15,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/glass_hero_chip.dart';
 import '../../core/widgets/main_navigation.dart';
 import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/sparkline.dart';
@@ -195,12 +196,36 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
                     AppSpacing.md,
                     AppSpacing.xs,
                   ),
+                  // Typed like _DiveLogRow: date/site/meta lines on the
+                  // left, the big depth figure on the right.
                   child: ShimmerSkeleton(
                     child: Container(
                       height: 92,
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(AppRadius.list),
+                      ),
+                      child: const Padding(
+                        padding: EdgeInsets.fromLTRB(14, 12, 10, 12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SkeletonBox(width: 84, height: 11),
+                                  SizedBox(height: 6),
+                                  SkeletonBox(width: 150, height: 23),
+                                  SizedBox(height: 6),
+                                  SkeletonBox(width: 110, height: 11),
+                                ],
+                              ),
+                            ),
+                            SizedBox(width: AppSpacing.sm),
+                            SkeletonBox(width: 54, height: 40),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -379,13 +404,13 @@ class _DivesHero extends StatelessWidget {
                   ),
                 ),
               ),
-              _GlassChip(
+              GlassHeroChip(
                 icon: Icons.cloud_upload_outlined,
                 label: 'Import',
                 onTap: onImport,
               ),
               const SizedBox(width: 8),
-              _GlassChip(
+              GlassHeroChip(
                 icon: Icons.ios_share,
                 label: 'Export',
                 onTap: onExport,
@@ -461,49 +486,6 @@ class _HeroStat extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _GlassChip extends StatelessWidget {
-  const _GlassChip({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.16),
-      shape: StadiumBorder(
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 15, color: Colors.white),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -706,9 +688,16 @@ class _SearchRow extends StatelessWidget {
               for (final option in _LogSort.values)
                 PopupMenuItem(value: option, child: Text(option.label)),
             ],
-            child: AppChip(
-              label: sort.label,
-              leading: Icon(Icons.sort, size: 15, color: ink2On(context)),
+            // AppChip without onTap has no 48px hit wrapper (the popup owns
+            // the tap), so the popup child itself carries the 48px minimum.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Center(
+                child: AppChip(
+                  label: sort.label,
+                  leading: Icon(Icons.sort, size: 15, color: ink2On(context)),
+                ),
+              ),
             ),
           ),
         ],

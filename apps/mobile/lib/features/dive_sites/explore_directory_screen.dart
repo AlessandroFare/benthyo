@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/models/dive_site.dart';
 import 'site_hero.dart';
 import '../../core/models/enums.dart';
@@ -14,6 +15,7 @@ import '../../core/settings/units.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/bottom_padding.dart';
+import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/main_navigation.dart';
 import '../../core/widgets/site_thumb.dart';
 import '../../core/widgets/ui_kit.dart';
@@ -197,20 +199,28 @@ class _ExploreDirectoryScreenState
               chevron: false,
               trailing: _query.isEmpty
                   ? null
-                  : GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                  : Semantics(
+                      button: true,
+                      label: 'Clear filter',
                       onTap: () {
                         _searchController.clear();
                         setState(() => _query = '');
                       },
-                      child: SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: Center(
-                          child: Icon(
-                            Icons.close,
-                            size: 18,
-                            color: ink3On(context),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          _searchController.clear();
+                          setState(() => _query = '');
+                        },
+                        child: SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Center(
+                            child: Icon(
+                              Icons.close,
+                              size: 18,
+                              color: ink3On(context),
+                            ),
                           ),
                         ),
                       ),
@@ -258,28 +268,49 @@ class _ExploreDirectoryScreenState
                 ),
               ),
             ],
+            if (_query.isEmpty &&
+                !loadFailed &&
+                (sitesAsync.isLoading || savedAsync.isLoading) &&
+                saved.isEmpty &&
+                nearby.isEmpty &&
+                centres.isEmpty &&
+                topSites.isEmpty &&
+                sites.isEmpty) ...[
+              const SizedBox(height: 22),
+              const _DirectorySkeleton(),
+            ],
             if (nearby.isNotEmpty || centres.isNotEmpty) ...[
               const SizedBox(height: 22),
               SectionTitle(
                 'Nearby',
                 kicker: 'Within 100 km',
-                trailing: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                trailing: Semantics(
+                  button: true,
+                  label: 'See all',
                   onTap: () => context.push('/search'),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Kicker(
-                        'See all',
-                        color: Theme.of(context).colorScheme.secondary,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => context.push('/search'),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Center(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Kicker(
+                              'See all',
+                              color: Theme.of(context).colorScheme.secondary,
+                            ),
+                            const SizedBox(width: 3),
+                            Icon(
+                              Icons.arrow_forward,
+                              size: 13,
+                              color: Theme.of(context).colorScheme.secondary,
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(width: 3),
-                      Icon(
-                        Icons.arrow_forward,
-                        size: 13,
-                        color: Theme.of(context).colorScheme.secondary,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -410,21 +441,154 @@ class _ExploreDirectoryScreenState
                 sites.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 28),
-                child: Column(
-                  children: [
-                    Icon(Icons.search_off, size: 28, color: ink3On(context)),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Nothing matches "$_query".',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                            fontSize: 14,
-                            color: ink2On(context),
-                          ),
-                    ),
-                  ],
+                child: EmptyState(
+                  mascot: MascotMood.think,
+                  title: 'Nothing matches "$_query".',
+                  actionLabel: 'Clear filter',
+                  onAction: () {
+                    _searchController.clear();
+                    setState(() => _query = '');
+                  },
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Typed loading placeholder shaped like the loaded page: one 4:3 photo
+/// card (nearby, 220x246) over site rows (64px thumb + meta + pill).
+/// Dummy strings are paint only: AppSkeleton bones them and semantics are
+/// excluded.
+class _DirectorySkeleton extends StatelessWidget {
+  const _DirectorySkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return ExcludeSemantics(
+      child: AppSkeleton(
+        enabled: true,
+        child: Column(
+          children: [
+            SizedBox(
+              width: 220,
+              child: AppCard(
+                padding: EdgeInsets.zero,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AspectRatio(
+                        aspectRatio: 4 / 3,
+                        child: Container(color: insetOn(context)),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Site name',
+                              maxLines: 1,
+                              style: textTheme.titleMedium!.copyWith(
+                                fontSize: 16,
+                                color: inkOn(context),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Region · Reef',
+                              maxLines: 1,
+                              style: textTheme.bodyMedium!.copyWith(
+                                fontSize: 14,
+                                color: ink3On(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 22),
+            for (var i = 0; i < 3; i++) const _SkeletonSiteRow(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SkeletonSiteRow extends StatelessWidget {
+  const _SkeletonSiteRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: insetOn(context),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Site name',
+                    maxLines: 1,
+                    style: textTheme.titleMedium!.copyWith(
+                      fontSize: 16,
+                      color: inkOn(context),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Region · Reef',
+                    maxLines: 1,
+                    style: textTheme.bodyMedium!.copyWith(
+                      fontSize: 14,
+                      color: ink3On(context),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '10 m · Easy',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: monoFont,
+                      fontSize: 12,
+                      color: ink2On(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              width: 72,
+              height: 22,
+              decoration: BoxDecoration(
+                color: insetOn(context),
+                borderRadius: BorderRadius.circular(AppRadius.full),
+              ),
+            ),
           ],
         ),
       ),

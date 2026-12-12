@@ -179,6 +179,60 @@ class ProfileScreen extends ConsumerWidget {
                   speciesSeen: _speciesSeries(lifeList),
                 ),
               ),
+              if (statsAsync.isLoading && stats == null) ...[
+                const SectionHeader(title: 'Recent dives'),
+                SizedBox(
+                  height: 112,
+                  child: ExcludeSemantics(
+                    child: AppSkeleton(
+                      enabled: true,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        itemCount: 3,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(width: AppSpacing.sm),
+                        itemBuilder: (ctx, i) => Container(
+                          width: 130,
+                          padding:
+                              const EdgeInsets.all(AppSpacing.sm + 2),
+                          decoration: BoxDecoration(
+                            color: cardOn(context),
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.lg),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '01/01/2026',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(color: ink3On(context)),
+                              ),
+                              Text(
+                                '20 m',
+                                style: Theme.of(context).textTheme.displayMedium,
+                              ),
+                              Text(
+                                '40 min',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(color: ink2On(context)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               if (stats != null && stats.recentLogs.isNotEmpty) ...[
                 SectionHeader(
                   title: 'Recent dives',
@@ -291,6 +345,7 @@ class ProfileScreen extends ConsumerWidget {
               const SectionHeader(title: 'Badges'),
               AsyncValueWidget(
                 value: badgesAsync,
+                loading: const _BadgesSkeleton(),
                 onRetry: () => ref.invalidate(userBadgesProvider),
                 isEmpty: (badges) => badges.isEmpty,
                 empty: const Padding(
@@ -398,6 +453,45 @@ IconData _tierIcon(int tier) {
     2 => Icons.star_outline,
     _ => Icons.military_tech_outlined,
   };
+}
+
+/// Typed loading placeholder for the badges wrap: three pill chips at the
+/// loaded chips' height. Dummy strings are paint only (AppSkeleton bones
+/// them; semantics excluded).
+class _BadgesSkeleton extends StatelessWidget {
+  const _BadgesSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: AppSkeleton(
+        enabled: true,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              for (var i = 0; i < 3; i++)
+                Container(
+                  height: 34,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: insetOn(context),
+                    borderRadius: BorderRadius.circular(AppRadius.full),
+                  ),
+                  child: Text(
+                    'Badge name',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // --- Profile header -----------------------------------------------------------

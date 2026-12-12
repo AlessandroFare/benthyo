@@ -11,6 +11,7 @@ import '../../core/utils/date_time_x.dart';
 import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/glass_hero_chip.dart';
 import '../../core/widgets/main_navigation.dart';
 import '../../core/widgets/wave_header.dart';
 import '../../core/widgets/ui_kit.dart';
@@ -75,6 +76,8 @@ class TripListScreen extends ConsumerWidget {
                           AppSpacing.md,
                           0,
                         ),
+                        // Typed like _TripCard: date stamp, name/dates/
+                        // region lines, nights figure.
                         child: ShimmerSkeleton(
                           child: Container(
                             height: 88,
@@ -84,6 +87,31 @@ class TripListScreen extends ConsumerWidget {
                                   .surfaceContainerHighest,
                               borderRadius:
                                   BorderRadius.circular(AppRadius.list),
+                            ),
+                            child: const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: Row(
+                                children: [
+                                  SkeletonBox(width: 56, height: 52, radius: 13),
+                                  SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        SkeletonBox(width: 140, height: 16),
+                                        SizedBox(height: 5),
+                                        SkeletonBox(width: 170, height: 12),
+                                        SizedBox(height: 5),
+                                        SkeletonBox(width: 80, height: 10),
+                                      ],
+                                    ),
+                                  ),
+                                  SizedBox(width: 8),
+                                  SkeletonBox(width: 28, height: 28),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -319,7 +347,7 @@ class _TripsHero extends StatelessWidget {
                 ),
               ),
             ),
-            _HeroChip(
+            GlassHeroChip(
               icon: Icons.event_note_outlined,
               label: 'Bookings',
               onTap: onBookings,
@@ -377,49 +405,6 @@ class _HeroStat extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _HeroChip extends StatelessWidget {
-  const _HeroChip({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.16),
-      shape: StadiumBorder(
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 15, color: Colors.white),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

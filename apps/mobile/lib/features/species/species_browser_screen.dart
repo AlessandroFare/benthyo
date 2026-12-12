@@ -171,7 +171,7 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
             loading: _LoadingGrid(),
             isEmpty: (list) => list.isEmpty,
             empty: EmptyState(
-              icon: Icons.travel_explore_outlined,
+              mascot: MascotMood.think,
               title: _query.isNotEmpty
                   ? 'No species match "$_query"'
                   : 'No species yet',
@@ -267,18 +267,18 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
                               AppSpacing.md,
                               AppSpacing.xl,
                             ),
-                            child: Text(
-                              _filter == _SpeciesFilter.seen
-                                  ? 'No species seen in this page yet. Keep scrolling or log a dive.'
-                                  : 'Every species on this page is already on your life list.',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.copyWith(
-                                    color: ink2On(context),
+                            child: _filter == _SpeciesFilter.seen
+                                ? const EmptyState(
+                                    mascot: MascotMood.think,
+                                    title: 'No species seen in this page yet.',
+                                    subtitle:
+                                        'Keep scrolling or log a dive.',
+                                  )
+                                : const EmptyState(
+                                    mascot: MascotMood.hello,
+                                    title:
+                                        'Every species on this page is already on your life list.',
                                   ),
-                            ),
                           ),
                         )
                       else
@@ -339,7 +339,9 @@ class _TaxonStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 46,
+      // 6px top padding + the chip's 48px hit area: the row must fit the
+      // whole target, not clip its bottom edge.
+      height: 54,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(AppSpacing.md, 6, AppSpacing.md, 0),
         scrollDirection: Axis.horizontal,
@@ -347,10 +349,16 @@ class _TaxonStrip extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: 6),
         itemBuilder: (context, i) {
           final group = groups[i];
-          return AppChip(
-            label: group,
+          return Semantics(
+            button: true,
             selected: selected == group,
+            label: group,
             onTap: () => onTap(group),
+            child: AppChip(
+              label: group,
+              selected: selected == group,
+              onTap: () => onTap(group),
+            ),
           );
         },
       ),
@@ -889,11 +897,33 @@ class _LoadingGrid extends StatelessWidget {
         mainAxisExtent: 190,
       ),
       itemCount: 6,
+      // Typed like _SpeciesTile: 116px photo block over two text lines,
+      // same 190px tile extent as the loaded grid.
       itemBuilder: (_, __) => ShimmerSkeleton(
         child: Container(
           decoration: BoxDecoration(
             color: cardOn(context),
             borderRadius: BorderRadius.circular(AppRadius.data),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: 116,
+                child: SkeletonBox(height: 116, radius: 0),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(11, 9, 11, 9),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBox(width: 110, height: 15),
+                    SizedBox(height: 4),
+                    SkeletonBox(width: 76, height: 11),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

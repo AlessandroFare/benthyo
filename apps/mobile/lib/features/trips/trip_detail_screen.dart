@@ -50,6 +50,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
     return Scaffold(
       body: AsyncValueWidget(
         value: tripAsync,
+        loading: const _TripDetailSkeleton(),
         onRetry: () => ref.invalidate(tripDetailProvider(_tripId)),
         data: (trip) {
           if (trip == null) {
@@ -331,6 +332,139 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
 String _escapeIcs(String value) =>
     value.replaceAll(r'\', r'\\').replaceAll(',', r'\,').replaceAll(';', r'\;');
 
+/// Typed loading placeholder shaped like the loaded page (header, featured
+/// map/recap block, Plan/Timeline tabs, itinerary rows). Dummy strings are
+/// paint only: AppSkeleton bones them and semantics are excluded.
+class _TripDetailSkeleton extends StatelessWidget {
+  const _TripDetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    Widget row() => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
+          child: AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 26,
+                  child: Text(
+                    '1',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      color: kickerOn(context),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Stop name',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
+                          color: inkOn(context),
+                        ),
+                      ),
+                      Text(
+                        'Region',
+                        maxLines: 1,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: ink3On(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+    return ExcludeSemantics(
+      child: AppSkeleton(
+        enabled: true,
+        child: ListView(
+          padding: EdgeInsets.only(
+            top: MediaQuery.paddingOf(context).top + 12,
+          ),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Trip',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: ink3On(context),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Trip name',
+                    maxLines: 1,
+                    style: textTheme.headlineMedium!.copyWith(
+                      fontSize: 24,
+                      color: inkOn(context),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Jan 1, 2026 – Jan 7, 2026',
+                    maxLines: 1,
+                    style: TextStyle(fontSize: 13, color: ink2On(context)),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              child: Container(
+                height: 150,
+                decoration: BoxDecoration(
+                  color: insetOn(context),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+              child: SizedBox(
+                height: 48,
+                child: Row(
+                  children: [
+                    for (final label in const ['Plan', 'Timeline'])
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            label,
+                            style: textTheme.bodyMedium!.copyWith(
+                              fontSize: 14,
+                              color: inkOn(context),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            row(),
+            row(),
+            row(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Plan/Timeline switch as Airbnb category tabs: 2px ink underline on a
 /// hairline rule, 48px hit height. Same labels/styles as the site detail.
 class _UnderlineTabs extends StatelessWidget {
@@ -552,9 +686,23 @@ class _TimelineTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final units = ref.watch(unitsProvider);
     if (loading && dives.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.lg),
-        child: Center(child: CircularProgressIndicator()),
+      // Typed rows like the loaded timeline, not a bare spinner.
+      return ExcludeSemantics(
+        child: AppSkeleton(
+          enabled: true,
+          child: Column(
+            children: [
+              for (var i = 0; i < 3; i++)
+                _TimelineRow(
+                  date: 'Jan 1, 2026',
+                  depth: '20 m',
+                  minutes: 40,
+                  buddy: 'Buddy',
+                  onTap: () {},
+                ),
+            ],
+          ),
+        ),
       );
     }
     if (dives.isEmpty) {
@@ -697,12 +845,24 @@ class _StopRow extends StatelessWidget {
               ),
             ),
             if (onRemove != null)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              Semantics(
+                button: true,
+                label: 'Remove stop',
                 onTap: onRemove,
-                child: Padding(
-                  padding: const EdgeInsets.all(6),
-                  child: Icon(Icons.close, size: 18, color: ink3On(context)),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onRemove,
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Center(
+                      child: Icon(
+                        Icons.close,
+                        size: 18,
+                        color: ink3On(context),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
