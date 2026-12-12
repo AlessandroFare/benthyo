@@ -595,6 +595,14 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
+                    // Price before confirming (Wise transparency pattern):
+                    // the slot's real price_cents × seats, nothing else —
+                    // the payload carries no fee/tax fields to break down.
+                    _BookingPriceCard(
+                      slot: slot,
+                      seats: seats,
+                      useCredit: _creditId != null,
+                    ),
                     AppCta(
                       enabled: !_loading,
                       onTap: _book,
@@ -616,6 +624,68 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The reservation-card price block: per-seat price in evidence, and the
+/// seats total when it differs. Hidden when the slot row has not loaded or
+/// a package/voucher covers the seats (a money total would then mislead).
+class _BookingPriceCard extends StatelessWidget {
+  const _BookingPriceCard({
+    required this.slot,
+    required this.seats,
+    required this.useCredit,
+  });
+
+  final Map<String, dynamic>? slot;
+  final int seats;
+  final bool useCredit;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = slot;
+    if (row == null || useCredit) return const SizedBox.shrink();
+    final cents = (row['price_cents'] as num?)?.toInt() ?? 0;
+    final currency = row['currency'] as String? ?? 'eur';
+    final showTotal = seats > 1 && cents > 0;
+
+    Widget line(String label, String value) => Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 13, color: ink2On(context)),
+              ),
+            ),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: inkOn(context),
+              ),
+            ),
+          ],
+        );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: AppCard(
+        color: insetOn(context),
+        child: Column(
+          children: [
+            line('Price per seat', slotPriceLabel(cents, currency)),
+            if (showTotal) ...[
+              const SizedBox(height: 8),
+              line(
+                'Total for $seats seats',
+                slotPriceLabel(cents * seats, currency),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

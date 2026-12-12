@@ -381,7 +381,12 @@ class _SlotRow extends StatelessWidget {
                     runSpacing: 6,
                     children: [
                       AppBadge(label: priceLabel),
-                      AppBadge(label: capacityLabel),
+                      // Full means waitlist-only: the one attention state
+                      // this row carries (warn pair, 03 §1.4).
+                      AppBadge(
+                        label: capacityLabel,
+                        tone: full ? BadgeTone.warn : BadgeTone.neutral,
+                      ),
                     ],
                   ),
                 ],

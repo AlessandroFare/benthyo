@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import 'contour_painter.dart';
+import 'photo_carousel.dart';
 
 /// A scroll-aware hero image: stays anchored while the page scrolls
 /// under it, then collapses to a regular app-bar-sized header. Use as
@@ -16,9 +17,15 @@ class ParallaxHeroPhoto extends StatelessWidget {
     this.subtitle,
     this.tags = const [],
     this.height = 280,
+    this.imageUrls,
   });
 
   final String? imageUrl;
+
+  /// Every real photo the caller already loaded. 2+ switches the photo
+  /// layer to [PhotoCarousel] (swipe/dots/arrows); 0–1 keeps the single
+  /// image (or contour fallback) below exactly as before.
+  final List<String>? imageUrls;
   final String title;
   final String? subtitle;
   final List<Widget> tags;
@@ -28,15 +35,21 @@ class ParallaxHeroPhoto extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final carouselUrls = (imageUrls ?? [if (imageUrl != null) imageUrl!])
+        .map((u) => u.trim())
+        .where((u) => u.isNotEmpty)
+        .toList(growable: false);
 
     return SizedBox(
       height: height,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (imageUrl != null)
+          if (carouselUrls.length > 1)
+            PhotoCarousel(urls: carouselUrls)
+          else if (carouselUrls.isNotEmpty)
             CachedNetworkImage(
-              imageUrl: imageUrl!,
+              imageUrl: carouselUrls.first,
               fit: BoxFit.cover,
               placeholder: (_, __) => Container(
                 color: scheme.surfaceContainerHighest,

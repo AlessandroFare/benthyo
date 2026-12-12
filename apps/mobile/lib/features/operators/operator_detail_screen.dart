@@ -13,6 +13,7 @@ import '../../core/widgets/app_messenger.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/bottom_padding.dart';
+import '../../core/widgets/photo_carousel.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/ui_kit.dart';
 import '../bookings/bookings_providers.dart';
@@ -81,12 +82,11 @@ class OperatorDetailScreen extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(AppRadius.xl),
                         child: AspectRatio(
                           aspectRatio: 16 / 9,
-                          child: AppNetworkImage(
-                            op.coverUrl!,
+                          // Single cover today (Operator.coverUrl): the
+                          // carousel degrades to this one photo, no dots.
+                          child: PhotoCarousel(
+                            urls: [op.coverUrl!],
                             cacheWidth: 900,
-                            fit: BoxFit.cover,
-                            webHtmlElementStrategy:
-                                WebHtmlElementStrategy.fallback,
                             errorBuilder: (_, __, ___) =>
                                 const SizedBox.shrink(),
                           ),

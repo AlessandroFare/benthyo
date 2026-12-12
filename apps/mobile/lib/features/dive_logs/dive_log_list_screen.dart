@@ -941,7 +941,10 @@ class _DiveLogRow extends StatelessWidget {
                     ],
                     if (!synced) ...[
                       const SizedBox(height: 6),
-                      const AppBadge(label: 'Pending sync'),
+                      const AppBadge(
+                        label: 'Pending sync',
+                        tone: BadgeTone.warn,
+                      ),
                     ],
                   ],
                 ),

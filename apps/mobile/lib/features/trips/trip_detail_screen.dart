@@ -127,10 +127,11 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                 ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-                child: AppSegmented(
+                // Underline tabs like the dive-site detail (Airbnb category
+                // pattern, REDESIGN/04 §2) instead of the filled pill.
+                child: _UnderlineTabs(
                   items: const ['Plan', 'Timeline'],
                   index: _view,
-                  expand: true,
                   onChanged: (i) {
                     AppSound.play(SoundMoment.toggle);
                     setState(() => _view = i);
@@ -329,6 +330,79 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
 
 String _escapeIcs(String value) =>
     value.replaceAll(r'\', r'\\').replaceAll(',', r'\,').replaceAll(';', r'\;');
+
+/// Plan/Timeline switch as Airbnb category tabs: 2px ink underline on a
+/// hairline rule, 48px hit height. Same labels/styles as the site detail.
+class _UnderlineTabs extends StatelessWidget {
+  const _UnderlineTabs({
+    required this.items,
+    required this.index,
+    required this.onChanged,
+  });
+
+  final List<String> items;
+  final int index;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: ruleOn(context))),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < items.length; i++)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: i == index,
+                label: items[i],
+                onTap: () => onChanged(i),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(i),
+                  child: SizedBox(
+                    height: 48,
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              items[i],
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium!
+                                  .copyWith(
+                                    fontSize: 14,
+                                    fontWeight: i == index
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: i == index
+                                        ? inkOn(context)
+                                        : ink3On(context),
+                                  ),
+                            ),
+                          ),
+                        ),
+                        Container(
+                          height: 2,
+                          margin: const EdgeInsets.symmetric(horizontal: 12),
+                          color: i == index
+                              ? inkOn(context)
+                              : Colors.transparent,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 /// A `.k` section label with the mockup's 22/10 rhythm.
 class _SectionLabel extends StatelessWidget {

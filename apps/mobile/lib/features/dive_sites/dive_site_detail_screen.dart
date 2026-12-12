@@ -42,6 +42,12 @@ class DiveSiteDetailScreen extends ConsumerWidget {
     // Hero cascade: catalogue photo → sighting photo → species seen here →
     // satellite. While it resolves, the catalogue photo (if any) shows.
     final heroAsync = ref.watch(siteHeroProvider(siteId));
+    // Same provider the Overview tab already watches (cached, no new query):
+    // only the count, for the verified badge under the title.
+    final verifiedSightings = ref.watch(
+      sitePublicCardProvider(siteId)
+          .select((card) => card.valueOrNull?.verifiedSightings),
+    );
     final saved = ref.watch(savedSitesProvider).contains(siteId);
 
     return AppScaffold(
@@ -110,6 +116,13 @@ class DiveSiteDetailScreen extends ConsumerWidget {
                             // hero (next sliver), not overlaid at 40px.
                             ParallaxHeroPhoto(
                               imageUrl: imageUrl,
+                              // SiteHero exposes one resolved photo today, so
+                              // this stays the single-photo hero (no dots);
+                              // the carousel lights up if the cascade ever
+                              // hands the detail more than one real URL.
+                              imageUrls: [
+                                if (imageUrl != null) imageUrl,
+                              ],
                               title: '',
                             ),
                             Positioned(
@@ -190,6 +203,18 @@ class DiveSiteDetailScreen extends ConsumerWidget {
                                   label: '${site.siteType.label} · '
                                       '${site.accessType.label}',
                                 ),
+                                // Guest-favorite analogue, data-gated
+                                // (REDESIGN/04 §3): moderator-verified site
+                                // with >=10 verified sightings. Below the
+                                // photo, never over it (03 §4).
+                                if (site.verified &&
+                                    (verifiedSightings ?? 0) >= 10)
+                                  AppBadge(
+                                    label: '${verifiedSightings!.humanizedCount()} '
+                                        'verified sightings',
+                                    tone: BadgeTone.ok,
+                                    icon: Icons.verified_outlined,
+                                  ),
                               ],
                             ),
                           ],
