@@ -57,6 +57,50 @@ void main() {
     expect(find.text('Nothing yet'), findsOneWidget);
   });
 
+  testWidgets('default spinner waits 300ms, then holds for 500ms',
+      (tester) async {
+    Widget app(AsyncValue<String> value) => MaterialApp(
+          home: AsyncValueWidget<String>(
+            value: value,
+            data: (data) => Text(data),
+          ),
+        );
+
+    await tester.pumpWidget(app(const AsyncValue.loading()));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    // Data lands inside the minimum display window: the spinner holds.
+    await tester.pumpWidget(app(const AsyncValue.data('done')));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('done'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('done'), findsOneWidget);
+  });
+
+  testWidgets('a caller skeleton shows at once, with no spinner delay',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AsyncValueWidget<String>(
+          value: const AsyncValue.loading(),
+          loading: const Text('skeleton'),
+          data: (data) => Text(data),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('skeleton'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
   testWidgets('secondary inks are registered for each theme', (tester) async {
     final light = AppTheme.lightTheme.extension<BenthyoInk>();
     final dark = AppTheme.darkTheme.extension<BenthyoInk>();

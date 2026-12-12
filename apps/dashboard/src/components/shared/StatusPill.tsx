@@ -1,5 +1,5 @@
 import { type ReactNode } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 /**
@@ -59,6 +59,9 @@ export function StatusPill({
   className,
 }: StatusPillProps) {
   const styles = TONE_STYLES[tone];
+  // MotionConfig only stops transform/layout values; this pulse animates
+  // opacity on a loop, so it needs its own reduced-motion gate.
+  const reduceMotion = useReducedMotion();
   return (
     <span
       className={cn(
@@ -70,7 +73,7 @@ export function StatusPill({
       )}
     >
       <span className="relative flex h-1 w-1">
-        {pulse && (
+        {pulse && !reduceMotion && (
           <motion.span
             className={cn("absolute inline-flex h-full w-full", styles.dot)}
             animate={{ opacity: [1, 0.25] }}

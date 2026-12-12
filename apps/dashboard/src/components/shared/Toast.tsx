@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CheckCircle2, AlertCircle, Info, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -61,6 +61,9 @@ const DEFAULT_DURATION = 4500;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  // MotionConfig stops the x/scale spring under reduced motion, but the
+  // opacity leg would still spring; cut it to an instant transition.
+  const reduceMotion = useReducedMotion();
 
   const dismiss = useCallback((id: string) => {
     setToasts((current) => current.filter((t) => t.id !== id));
@@ -105,7 +108,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 initial={{ opacity: 0, x: 32, scale: 0.96 }}
                 animate={{ opacity: 1, x: 0, scale: 1 }}
                 exit={{ opacity: 0, x: 32, scale: 0.96 }}
-                transition={{ type: "spring", stiffness: 320, damping: 26 }}
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : { type: "spring", stiffness: 320, damping: 26 }
+                }
                 className={cn(
                   "pointer-events-auto relative flex items-start gap-3 rounded-sm border bg-popover p-3 pr-8 text-popover-foreground shadow-[0_18px_48px_-24px_rgba(19,37,42,0.45)]",
                   VARIANT_BORDER[t.variant],

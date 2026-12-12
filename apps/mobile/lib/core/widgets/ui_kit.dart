@@ -161,7 +161,7 @@ class AppCard extends StatelessWidget {
     // Press feedback comes from the Listener in PressScale, so the tap still
     // reaches the detector below it.
     return PressScale(
-      scale: 0.985,
+      scale: 0.92,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -308,7 +308,7 @@ class AppCta extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: enabled ? onTap : null,
         child: PressScale(
-          scale: 0.97,
+          scale: 0.92,
           enabled: enabled,
           child: Container(
             height: 54,
@@ -386,7 +386,7 @@ class AppGhostButton extends StatelessWidget {
     );
 
     return PressScale(
-      scale: 0.97,
+      scale: 0.92,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -486,7 +486,7 @@ class AppChip extends StatelessWidget {
     );
     if (onTap == null) return chip;
     return PressScale(
-      scale: 0.95,
+      scale: 0.92,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -662,7 +662,7 @@ class AppSegmented extends StatelessWidget {
                   for (var i = 0; i < n; i++)
                     Expanded(
                       child: PressScale(
-                        scale: 0.96,
+                        scale: 0.92,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: onChanged == null ? null : () => onChanged!(i),
@@ -685,7 +685,7 @@ class AppSegmented extends StatelessWidget {
       children: [
         for (var i = 0; i < n; i++)
           PressScale(
-            scale: 0.96,
+            scale: 0.92,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onChanged == null ? null : () => onChanged!(i),
@@ -835,7 +835,7 @@ class AppField extends StatelessWidget {
     );
     if (onTap == null) return field;
     return PressScale(
-      scale: 0.99,
+      scale: 0.92,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,

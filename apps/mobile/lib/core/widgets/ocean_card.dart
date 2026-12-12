@@ -54,7 +54,7 @@ class _OceanCardState extends State<OceanCard> {
     final card = AnimatedScale(
       // Reduce motion: the card stays put and dims instead, so the press still
       // answers. Down is quick and lands; back up keeps a little spring.
-      scale: _pressed && !reduce ? 0.98 : 1.0,
+      scale: _pressed && !reduce ? 0.92 : 1.0,
       duration: _pressed ? AppDurations.fast : AppDurations.base,
       curve: _pressed ? AppCurves.standard : AppCurves.spring,
       child: AnimatedOpacity(

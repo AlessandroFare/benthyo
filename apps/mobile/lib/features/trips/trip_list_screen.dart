@@ -78,7 +78,8 @@ class TripListScreen extends ConsumerWidget {
                         ),
                         // Typed like _TripCard: date stamp, name/dates/
                         // region lines, nights figure.
-                        child: ShimmerSkeleton(
+                        child: AppSkeleton(
+                          enabled: true,
                           child: Container(
                             height: 88,
                             decoration: BoxDecoration(

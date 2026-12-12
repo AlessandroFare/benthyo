@@ -13,7 +13,6 @@ import '../../core/models/sighting.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/navigation/tab_scroll_registry.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/utils/paging.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -131,7 +130,8 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
                   AppSpacing.md,
                   AppSpacing.sm,
                 ),
-                child: ShimmerSkeleton(
+                child: AppSkeleton(
+                  enabled: true,
                   child: Container(
                     height: 120,
                     decoration: BoxDecoration(

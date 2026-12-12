@@ -658,7 +658,7 @@ class _NavItem extends StatelessWidget {
           containedInkWell: true,
           highlightShape: BoxShape.rectangle,
           child: PressScale(
-            scale: 0.96,
+            scale: 0.92,
             child: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

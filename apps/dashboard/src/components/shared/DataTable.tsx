@@ -5,7 +5,7 @@ import {
   type Key,
   type CSSProperties,
 } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
@@ -106,6 +106,9 @@ export function DataTable<T extends { id?: Key }>({
   className,
   rowClassName,
 }: DataTableProps<T>) {
+  // MotionConfig stops the rows' y transform, but the per-row delay would
+  // still stagger the opacity fade; under reduced motion rows start visible.
+  const reduceMotion = useReducedMotion();
   const [search, setSearch] = useState(initialSearch);
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>(null);
@@ -241,7 +244,7 @@ export function DataTable<T extends { id?: Key }>({
               <motion.tr
                 key={keyExtractor(row)}
                 custom={i}
-                initial="hidden"
+                initial={reduceMotion ? false : "hidden"}
                 animate="visible"
                 variants={rowVariants}
                 className={cn("border-border transition-colors", rowClassName?.(row))}

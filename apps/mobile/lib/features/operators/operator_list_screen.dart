@@ -9,7 +9,6 @@ import '../../core/models/enums.dart';
 import '../../core/models/operator.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_network_image.dart';
-import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -119,7 +118,8 @@ class _OperatorListScreenState extends ConsumerState<OperatorListScreen> {
                 itemCount: 6,
                 itemBuilder: (_, __) => Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
-                  child: ShimmerSkeleton(
+                  child: AppSkeleton(
+                    enabled: true,
                     child: Container(
                       height: 64,
                       decoration: BoxDecoration(

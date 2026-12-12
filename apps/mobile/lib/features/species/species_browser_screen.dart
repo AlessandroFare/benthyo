@@ -899,7 +899,8 @@ class _LoadingGrid extends StatelessWidget {
       itemCount: 6,
       // Typed like _SpeciesTile: 116px photo block over two text lines,
       // same 190px tile extent as the loaded grid.
-      itemBuilder: (_, __) => ShimmerSkeleton(
+      itemBuilder: (_, __) => AppSkeleton(
+        enabled: true,
         child: Container(
           decoration: BoxDecoration(
             color: cardOn(context),

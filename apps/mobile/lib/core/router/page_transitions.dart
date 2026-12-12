@@ -14,6 +14,7 @@ class FadeUpPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
     final curved = CurvedAnimation(
       parent: animation,
       curve: Curves.easeOutCubic,
@@ -69,6 +70,7 @@ class SharedAxisHorizontalTransitionsBuilder extends PageTransitionsBuilder {
     Widget child,
   ) {
     return _sharedAxisHorizontal(
+      context: context,
       animation: animation,
       secondaryAnimation: secondaryAnimation,
       child: child,
@@ -77,10 +79,12 @@ class SharedAxisHorizontalTransitionsBuilder extends PageTransitionsBuilder {
 }
 
 Widget _sharedAxisHorizontal({
+  required BuildContext context,
   required Animation<double> animation,
   required Animation<double> secondaryAnimation,
   required Widget child,
 }) {
+  if (MediaQuery.disableAnimationsOf(context)) return child;
   // Incoming page slides in from right + fades
   final enterCurve = CurvedAnimation(
     parent: animation,
@@ -127,6 +131,7 @@ CustomTransitionPage<T> drillDownPage<T>({
     reverseTransitionDuration: const Duration(milliseconds: 240),
     transitionsBuilder: (context, animation, secondaryAnimation, child) =>
         _sharedAxisHorizontal(
+      context: context,
       animation: animation,
       secondaryAnimation: secondaryAnimation,
       child: child,
@@ -149,6 +154,7 @@ CustomTransitionPage<T> modalPage<T>({
     transitionDuration: const Duration(milliseconds: 260),
     reverseTransitionDuration: const Duration(milliseconds: 200),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (MediaQuery.disableAnimationsOf(context)) return child;
       final curved = CurvedAnimation(
         parent: animation,
         curve: Curves.easeOutCubic,
@@ -175,6 +181,7 @@ class ScaleFadeTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
     final curved = CurvedAnimation(
       parent: animation,
       curve: Curves.easeOutQuart,

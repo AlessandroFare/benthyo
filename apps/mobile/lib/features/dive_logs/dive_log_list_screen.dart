@@ -198,7 +198,8 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
                   ),
                   // Typed like _DiveLogRow: date/site/meta lines on the
                   // left, the big depth figure on the right.
-                  child: ShimmerSkeleton(
+                  child: AppSkeleton(
+                    enabled: true,
                     child: Container(
                       height: 92,
                       decoration: BoxDecoration(

@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, type LucideIcon } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { AnimatedNumber } from "@/components/shared/AnimatedNumber";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +33,9 @@ export function KpiCard({
   decimals = 0,
 }: KpiCardProps) {
   const positive = (trend ?? 0) >= 0;
+  // The count-up itself is AnimatedNumber, already reduced-motion gated;
+  // only this sparkline draw (pathLength, not a transform) needs a gate.
+  const reduceMotion = useReducedMotion();
 
   const sparkline = (spark ?? []).slice(-12);
   const max = Math.max(1, ...sparkline);
@@ -101,7 +104,7 @@ export function KpiCard({
             stroke="hsl(var(--primary))"
             strokeWidth={1}
             strokeLinejoin="round"
-            initial={{ pathLength: 0 }}
+            initial={reduceMotion ? false : { pathLength: 0 }}
             animate={{ pathLength: 1 }}
             transition={{ duration: 0.9, ease: "easeOut", delay: 0.1 }}
           />

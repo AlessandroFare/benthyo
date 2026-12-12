@@ -15,7 +15,6 @@ import '../../core/utils/string_x.dart';
 import '../../core/widgets/app_dialog.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/ui_kit.dart';
@@ -47,7 +46,8 @@ class BookingListScreen extends ConsumerWidget {
             for (var i = 0; i < 3; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: ShimmerSkeleton(
+                child: AppSkeleton(
+                  enabled: true,
                   child: Container(
                     height: 92,
                     decoration: BoxDecoration(

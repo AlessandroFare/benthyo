@@ -209,7 +209,7 @@ class _SitesPanel extends ConsumerWidget {
 
     return AsyncValueWidget<List<DiveSite>>(
       value: async,
-      loading: const ListSkeleton(itemCount: 5),
+      loading: const _SearchRowsSkeleton(),
       onRetry: () => ref.invalidate(diveSiteSearchProvider(query)),
       data: (sites) {
         if (sites.isEmpty) return const _Empty(text: 'No dive sites match.');
@@ -356,7 +356,7 @@ class _CentresPanel extends ConsumerWidget {
       final async = ref.watch(operatorDirectorySearchProvider(query));
       return AsyncValueWidget<List<Operator>>(
         value: async,
-        loading: const ListSkeleton(itemCount: 5),
+        loading: const _SearchRowsSkeleton(),
         onRetry: () => ref.invalidate(operatorDirectorySearchProvider(query)),
         data: (centres) {
           if (centres.isEmpty) return const _Empty(text: 'No centres match.');
@@ -551,7 +551,7 @@ class _SpeciesPanel extends ConsumerWidget {
 
     return AsyncValueWidget<List<Species>>(
       value: async,
-      loading: const ListSkeleton(itemCount: 5),
+      loading: const _SearchRowsSkeleton(),
       onRetry: () => ref.invalidate(speciesSearchProvider(query)),
       data: (species) {
         if (species.isEmpty) return const _Empty(text: 'No species match.');
@@ -991,6 +991,54 @@ class _Empty extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Ruled search rows (leading stamp, two text lines, trailing marker),
+/// boned by [AppSkeleton]: same shapes and sizes as the previous list
+/// skeleton this replaces.
+class _SearchRowsSkeleton extends StatelessWidget {
+  const _SearchRowsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AppSkeleton(
+      enabled: true,
+      child: ListView.builder(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        itemCount: 5,
+        itemBuilder: (context, index) {
+          return Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm + 2,
+            ),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: scheme.outline)),
+            ),
+            child: const Row(
+              children: [
+                SkeletonBox(width: 40, height: 40, radius: AppRadius.sm),
+                SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonBox(width: 160, height: 16),
+                      SizedBox(height: AppSpacing.sm),
+                      SkeletonBox(width: 100, height: 12),
+                    ],
+                  ),
+                ),
+                SkeletonBox(width: 56, height: 24, radius: AppRadius.sm),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

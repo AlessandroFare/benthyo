@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/app_theme.dart';
 import 'empty_state.dart';
 
-class AsyncValueWidget<T> extends StatelessWidget {
+class AsyncValueWidget<T> extends StatefulWidget {
   const AsyncValueWidget({
     super.key,
     required this.value,
@@ -29,76 +31,187 @@ class AsyncValueWidget<T> extends StatelessWidget {
   final VoidCallback? onRetry;
 
   @override
+  State<AsyncValueWidget<T>> createState() => _AsyncValueWidgetState<T>();
+}
+
+class _AsyncValueWidgetState<T> extends State<AsyncValueWidget<T>> {
+  // The default spinner only: a fast (cached) load must not flash it, and
+  // once shown it stays long enough to read as intentional. A caller-provided
+  // `loading` (a typed skeleton) bypasses both timers and shows at once.
+  static const _spinnerDelay = Duration(milliseconds: 300);
+  static const _minSpinnerDisplay = Duration(milliseconds: 500);
+
+  Timer? _delayTimer;
+  Timer? _holdTimer;
+  bool _showSpinner = false;
+  bool _holdingSpinner = false;
+  DateTime? _spinShownAt;
+
+  bool get _isDefaultLoading =>
+      widget.loading == null &&
+      widget.value.when(
+        loading: () => true,
+        error: (_, __) => false,
+        data: (_) => false,
+      );
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isDefaultLoading) _armDelay();
+  }
+
+  @override
+  void didUpdateWidget(covariant AsyncValueWidget<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncSpinner();
+  }
+
+  @override
+  void dispose() {
+    _delayTimer?.cancel();
+    _holdTimer?.cancel();
+    super.dispose();
+  }
+
+  void _armDelay() {
+    _delayTimer = Timer(_spinnerDelay, () {
+      _delayTimer = null;
+      if (!mounted) return;
+      setState(() {
+        _showSpinner = true;
+        _spinShownAt = DateTime.now();
+      });
+    });
+  }
+
+  void _syncSpinner() {
+    if (widget.loading != null) {
+      // A typed skeleton owns the loading state: no spinner timers at all.
+      _delayTimer?.cancel();
+      _delayTimer = null;
+      _holdTimer?.cancel();
+      _holdTimer = null;
+      _showSpinner = false;
+      _holdingSpinner = false;
+      _spinShownAt = null;
+      return;
+    }
+    if (_isDefaultLoading) {
+      _holdTimer?.cancel();
+      _holdTimer = null;
+      _holdingSpinner = false;
+      if (!_showSpinner && _delayTimer == null) _armDelay();
+      return;
+    }
+    _delayTimer?.cancel();
+    _delayTimer = null;
+    if (_showSpinner && !_holdingSpinner) {
+      final shownAt = _spinShownAt;
+      final elapsed = shownAt == null
+          ? _minSpinnerDisplay
+          : DateTime.now().difference(shownAt);
+      final remaining = _minSpinnerDisplay - elapsed;
+      if (remaining > Duration.zero) {
+        _holdingSpinner = true;
+        _holdTimer = Timer(remaining, () {
+          if (!mounted) return;
+          setState(() {
+            _holdTimer = null;
+            _holdingSpinner = false;
+            _showSpinner = false;
+            _spinShownAt = null;
+          });
+        });
+      } else {
+        _showSpinner = false;
+        _spinShownAt = null;
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final child = value.when(
-      loading: () =>
-          loading ??
-          Center(
-            child: CircularProgressIndicator(
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-      error: (err, stack) =>
-          error?.call(err, stack) ??
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.cloud_off_outlined,
-                    size: 48,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    "Couldn't load this",
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Check your connection and try again.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                  // The raw exception helps a developer, never the diver.
-                  if (kDebugMode) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      err.toString(),
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                  ],
-                  if (onRetry != null) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    OutlinedButton.icon(
-                      onPressed: onRetry,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Try again'),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-      data: (d) {
-        if (isEmpty != null && isEmpty!(d)) {
-          return empty ??
-              const EmptyState(
-                icon: Icons.inbox_outlined,
-                title: 'Nothing here yet',
-                subtitle: 'When there is something to show, it will appear here.',
-              );
-        }
-        return data(d);
-      },
+    final spinner = Center(
+      child: CircularProgressIndicator(
+        color: Theme.of(context).colorScheme.onSurface,
+      ),
     );
+    final child = _holdingSpinner
+        ? spinner
+        : widget.value.when(
+            loading: () =>
+                widget.loading ??
+                (_showSpinner ? spinner : const SizedBox.shrink()),
+            error: (err, stack) =>
+                widget.error?.call(err, stack) ??
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.cloud_off_outlined,
+                          size: 48,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          "Couldn't load this",
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          'Check your connection and try again.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                        ),
+                        // The raw exception helps a developer, never the diver.
+                        if (kDebugMode) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            err.toString(),
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                        if (widget.onRetry != null) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          OutlinedButton.icon(
+                            onPressed: widget.onRetry,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Try again'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+            data: (d) {
+              if (widget.isEmpty != null && widget.isEmpty!(d)) {
+                return widget.empty ??
+                    const EmptyState(
+                      icon: Icons.inbox_outlined,
+                      title: 'Nothing here yet',
+                      subtitle:
+                          'When there is something to show, it will appear here.',
+                    );
+              }
+              return widget.data(d);
+            },
+          );
 
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return child;
 
@@ -107,7 +220,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
     // must not re-fade. No crossfade on purpose - it would keep two scrollables
     // alive for a moment, and both would attach to the primary controller.
     return TweenAnimationBuilder<double>(
-      key: ValueKey(_phase),
+      key: ValueKey(_holdingSpinner ? 'loading' : _phase),
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 220),
       curve: AppCurves.standard,
@@ -118,9 +231,10 @@ class AsyncValueWidget<T> extends StatelessWidget {
 
   /// Which of the four states is on screen. Data refreshes keep the key, so
   /// only a real state change animates.
-  String get _phase => value.when(
+  String get _phase => widget.value.when(
         loading: () => 'loading',
         error: (_, __) => 'error',
-        data: (d) => isEmpty != null && isEmpty!(d) ? 'empty' : 'data',
+        data: (d) =>
+            widget.isEmpty != null && widget.isEmpty!(d) ? 'empty' : 'data',
       );
 }
