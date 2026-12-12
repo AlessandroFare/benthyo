@@ -54,6 +54,10 @@ Fonti: `00-inventario.md` (59 route mobile, 14 sezioni landing, 17 viste dashboa
 | 19 | Empty/loading con copy esistente coerente (niente frasi nuove inventate) | stati vuoti app/web | copy |
 | 20 | Gating reduced-motion transizioni pagina app (300/260ms) | page_transitions.dart | motion friction |
 
+## Scope approvato (utente, 2026-12-12)
+
+**Tutte** le correzioni dei finding Fase 1 (01a/01b/01cd), non solo la top 20. La top 20 resta l'ordinamento per impatto. Unità a rischio alto (strutturali: rebuild scope mappa/My Dives/Profile) restano documentate come proposte se il fix tocca provider/logica.
+
 ## Motion (sintesi broken/friction/polish)
 
 - **Broken 3 classi/6 siti** (dashboard JS senza gate ridotto): vedi trasversale 4.
