@@ -134,19 +134,42 @@ class _SpeciesDetailSkeleton extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      SkeletonBox(width: 96, height: 24, radius: AppRadius.full),
+                      SkeletonBox(
+                        width: 96,
+                        height: 24,
+                        radius: AppRadius.full,
+                      ),
                       SizedBox(width: 6),
-                      SkeletonBox(width: 120, height: 24, radius: AppRadius.full),
+                      SkeletonBox(
+                        width: 120,
+                        height: 24,
+                        radius: AppRadius.full,
+                      ),
                     ],
                   ),
                   SizedBox(height: AppSpacing.md),
                   Row(
                     children: [
-                      Expanded(child: SkeletonBox(height: 72, radius: AppRadius.lg)),
+                      Expanded(
+                        child: SkeletonBox(
+                          height: 72,
+                          radius: AppRadius.lg,
+                        ),
+                      ),
                       SizedBox(width: 8),
-                      Expanded(child: SkeletonBox(height: 72, radius: AppRadius.lg)),
+                      Expanded(
+                        child: SkeletonBox(
+                          height: 72,
+                          radius: AppRadius.lg,
+                        ),
+                      ),
                       SizedBox(width: 8),
-                      Expanded(child: SkeletonBox(height: 72, radius: AppRadius.lg)),
+                      Expanded(
+                        child: SkeletonBox(
+                          height: 72,
+                          radius: AppRadius.lg,
+                        ),
+                      ),
                     ],
                   ),
                   SizedBox(height: AppSpacing.md),
@@ -290,10 +313,11 @@ class _Hero extends StatelessWidget {
           Positioned(
             left: 16,
             top: topInset + 12,
-            child: AppIconButton.back(context,
-                dark: true,
-                onTap: () => context.pop(),
-              ),
+            child: AppIconButton.back(
+              context,
+              dark: true,
+              onTap: () => context.pop(),
+            ),
           ),
           Positioned(
             left: 20,
@@ -578,8 +602,8 @@ class _WhereToFind extends ConsumerWidget {
                       (sum, p) => sum + p.sightingCount,
                     );
                     return Text(
-                      '${points.length} sites · '
-                      '${sightings.humanizedCount()} sightings on the map',
+                      '${points.length} ${points.length == 1 ? 'site' : 'sites'} · '
+                      '${sightings.humanizedCount()} ${sightings == 1 ? 'sighting' : 'sightings'} on the map',
                       style: text.bodySmall?.copyWith(color: ink2On(context)),
                     );
                   },
