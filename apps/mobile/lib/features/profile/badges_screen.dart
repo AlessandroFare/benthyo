@@ -26,12 +26,57 @@ class BadgesScreen extends ConsumerWidget {
       for (final ub in earnedAsync.valueOrNull ?? const <UserBadge>[])
         ub.badgeId: ub,
     };
+    final skeletonColor =
+        Theme.of(context).colorScheme.surfaceContainerHighest;
 
     return Scaffold(
       body: AsyncValueWidget(
         value: catalogueAsync,
         onRetry: () => ref.invalidate(badgeCatalogueProvider),
-        loading: const Center(child: CircularProgressIndicator()),
+        loading: ListView(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            MediaQuery.paddingOf(context).top + 12,
+            16,
+            BottomPadding.of(context, minimum: AppSpacing.xl),
+          ),
+          children: [
+            PageHeader(
+              kicker: 'Collection',
+              title: 'Badges',
+              onBack: () =>
+                  context.canPop() ? context.pop() : context.go('/profile'),
+            ),
+            const SizedBox(height: 16),
+            AppSkeleton(
+              enabled: true,
+              child: Container(
+                height: 84,
+                decoration: BoxDecoration(
+                  color: skeletonColor,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const SectionTitle('All badges'),
+            const SizedBox(height: 10),
+            for (var i = 0; i < 4; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: AppSkeleton(
+                  enabled: true,
+                  child: Container(
+                    height: 75,
+                    decoration: BoxDecoration(
+                      color: skeletonColor,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
         isEmpty: (list) => list.isEmpty,
         empty: const EmptyState(
           icon: Icons.military_tech_outlined,
@@ -121,7 +166,7 @@ class _BadgeRow extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: earned ? insetOn(context) : groundOn(context),
-              borderRadius: BorderRadius.circular(15),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: badge.iconUrl != null
                 ? AppNetworkImage(

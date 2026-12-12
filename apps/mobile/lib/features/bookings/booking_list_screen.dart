@@ -263,7 +263,7 @@ class _BookingRow extends StatelessWidget {
             children: [
               if (siteHeroUrl != null)
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   child: AppNetworkImage(
                     siteHeroUrl!,
                     width: 50,
@@ -279,7 +279,7 @@ class _BookingRow extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 7),
                   decoration: BoxDecoration(
                     color: insetOn(context),
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: Column(
                     children: [
@@ -325,7 +325,7 @@ class _BookingRow extends StatelessWidget {
                       children: [
                         if (operatorLogoUrl != null) ...[
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                             child: AppNetworkImage(
                               operatorLogoUrl!,
                               width: 18,

@@ -83,6 +83,63 @@ class _MyPhotosScreenState extends ConsumerState<MyPhotosScreen> {
     return Scaffold(
       body: AsyncValueWidget(
         value: photosAsync,
+        loading: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 0),
+              child: PageHeader(
+                kicker: 'Media',
+                title: 'Photos',
+                onBack: () =>
+                    context.canPop() ? context.pop() : context.go('/profile'),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: AppSkeleton(
+                enabled: true,
+                child: Container(
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color:
+                        Theme.of(context).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(AppRadius.full),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Expanded(
+              child: GridView.builder(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  0,
+                  16,
+                  BottomPadding.of(context, minimum: 16),
+                ),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                ),
+                itemCount: 9,
+                itemBuilder: (context, i) => AppSkeleton(
+                  enabled: true,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
         onRetry: () => ref.invalidate(myPhotosProvider),
         isEmpty: (items) => items.isEmpty,
         empty: const EmptyState(
@@ -158,46 +215,60 @@ class _MyPhotosScreenState extends ConsumerState<MyPhotosScreen> {
                           mainAxisSpacing: 8,
                         ),
                         itemCount: shown.length,
-                        itemBuilder: (context, i) => GestureDetector(
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => isVideoUrl(shown[i])
-                                  ? VideoPlayerScreen(url: shown[i])
-                                  : PhotoViewer(
-                                      urls: images,
-                                      initialIndex: imageIndex(i),
-                                    ),
+                        itemBuilder: (context, i) {
+                          final video = isVideoUrl(shown[i]);
+                          void open() => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => video
+                                      ? VideoPlayerScreen(url: shown[i])
+                                      : PhotoViewer(
+                                          urls: images,
+                                          initialIndex: imageIndex(i),
+                                        ),
+                                ),
+                              );
+                          // The tile carries no text: give its action a
+                          // button label (photo vs video) for screen readers.
+                          return Semantics(
+                            button: true,
+                            label: video ? 'Video' : 'Photo',
+                            excludeSemantics: true,
+                            onTap: open,
+                            child: GestureDetector(
+                              onTap: open,
+                              child: ClipRRect(
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.md),
+                                child: video
+                                    ? Container(
+                                        color: AppColors.abyss,
+                                        child: const Center(
+                                          child: Icon(
+                                            Icons.play_circle_fill,
+                                            color: AppColors.onDeep,
+                                            size: 34,
+                                          ),
+                                        ),
+                                      )
+                                    : AppNetworkImage(
+                                        shown[i],
+                                        cacheWidth: 600,
+                                        fit: BoxFit.cover,
+                                        webHtmlElementStrategy:
+                                            WebHtmlElementStrategy.fallback,
+                                        errorBuilder: (_, __, ___) =>
+                                            Container(
+                                          color: insetOn(context),
+                                          child: Icon(
+                                            Icons.broken_image_outlined,
+                                            color: ink3On(context),
+                                          ),
+                                        ),
+                                      ),
+                              ),
                             ),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(15),
-                            child: isVideoUrl(shown[i])
-                                ? Container(
-                                    color: AppColors.abyss,
-                                    child: const Center(
-                                      child: Icon(
-                                        Icons.play_circle_fill,
-                                        color: Colors.white,
-                                        size: 34,
-                                      ),
-                                    ),
-                                  )
-                                : AppNetworkImage(
-                                    shown[i],
-                                    cacheWidth: 600,
-                                    fit: BoxFit.cover,
-                                    webHtmlElementStrategy:
-                                        WebHtmlElementStrategy.fallback,
-                                    errorBuilder: (_, __, ___) => Container(
-                                      color: insetOn(context),
-                                      child: Icon(
-                                        Icons.broken_image_outlined,
-                                        color: ink3On(context),
-                                      ),
-                                    ),
-                                  ),
-                          ),
-                        ),
+                          );
+                        },
                       ),
               ),
             ],

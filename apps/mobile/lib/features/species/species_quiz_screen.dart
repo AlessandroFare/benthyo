@@ -113,7 +113,7 @@ class _SpeciesQuizScreenState extends ConsumerState<SpeciesQuizScreen> {
                 const SizedBox(height: 12),
                 if (_question?['image_url'] != null)
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                     child: CachedNetworkImage(
                       imageUrl: _question!['image_url'] as String,
                       height: 200,

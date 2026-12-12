@@ -305,7 +305,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                             : _paymentPending
                                 ? AppColors.warnBg
                                 : AppColors.okBg,
-                        borderRadius: BorderRadius.circular(22),
+                        borderRadius: BorderRadius.circular(AppRadius.xl),
                       ),
                       child: Icon(
                         !joined
@@ -411,13 +411,26 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                           'discover': 'Discover Scuba',
                           'companion': 'Companion',
                         }.entries)
-                          AppChip(
-                            label: entry.value,
+                          // AppChip's GestureDetector carries no button
+                          // role or selected state (core debt, 03-sealife):
+                          // expose both here, where the choice is made.
+                          Semantics(
+                            button: true,
                             selected: _participantKind == entry.key,
+                            label: entry.value,
+                            excludeSemantics: true,
                             onTap: () {
                               AppSound.play(SoundMoment.toggle);
                               setState(() => _participantKind = entry.key);
                             },
+                            child: AppChip(
+                              label: entry.value,
+                              selected: _participantKind == entry.key,
+                              onTap: () {
+                                AppSound.play(SoundMoment.toggle);
+                                setState(() => _participantKind = entry.key);
+                              },
+                            ),
                           ),
                       ],
                     ),

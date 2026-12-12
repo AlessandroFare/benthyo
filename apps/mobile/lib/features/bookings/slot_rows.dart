@@ -267,6 +267,11 @@ class _SlotRow extends StatelessWidget {
         : full
             ? (waitlisted ? 'On waitlist' : 'Waitlist')
             : 'Join';
+    final chipTap = booked
+        ? null
+        : full
+            ? (waitlisted ? onLeaveWaitlist : onWaitlist)
+            : onBook;
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 9),
@@ -277,7 +282,7 @@ class _SlotRow extends StatelessWidget {
           children: [
             if (siteHeroUrl != null) ...[
               ClipRRect(
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
                 child: AppNetworkImage(
                   siteHeroUrl!,
                   width: 50,
@@ -294,7 +299,7 @@ class _SlotRow extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 7),
                 decoration: BoxDecoration(
                   color: insetOn(context),
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Column(
                   children: [
@@ -340,7 +345,7 @@ class _SlotRow extends StatelessWidget {
                       children: [
                         if (operatorLogoUrl != null) ...[
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                             child: AppNetworkImage(
                               operatorLogoUrl!,
                               width: 18,
@@ -393,15 +398,26 @@ class _SlotRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            AppChip(
-              label: label,
-              selected: !booked && !full,
-              onTap: booked
-                  ? null
-                  : full
-                      ? (waitlisted ? onLeaveWaitlist : onWaitlist)
-                      : onBook,
-            ),
+            // AppChip's GestureDetector carries no button role (core debt,
+            // 03-sealife): give the tappable chip its button + label here.
+            if (chipTap == null)
+              AppChip(
+                label: label,
+                selected: !booked && !full,
+                onTap: chipTap,
+              )
+            else
+              Semantics(
+                button: true,
+                label: label,
+                excludeSemantics: true,
+                onTap: chipTap,
+                child: AppChip(
+                  label: label,
+                  selected: !booked && !full,
+                  onTap: chipTap,
+                ),
+              ),
           ],
         ),
       ),
