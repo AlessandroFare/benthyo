@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
  *
  * - Column-level sorting (clickable headers).
  * - Quick filter (top-right search input).
- * - Rows animate in on mount with a 25 ms stagger.
+ * - Rows animate in on mount with a 25 ms stagger, capped at the first 6 rows.
  * - No row-enter animation when `data` is the same reference between
  *   renders, so re-fetches don't replay the dance on every poll.
  *
@@ -91,7 +91,7 @@ const rowVariants = {
   visible: (i: number) => ({
     opacity: 1,
     y: 0,
-    transition: { delay: i * 0.025, duration: 0.22, ease: "easeOut" },
+    transition: { delay: Math.min(i, 5) * 0.025, duration: 0.22, ease: "easeOut" },
   }),
 };
 
@@ -180,7 +180,7 @@ export function DataTable<T extends { id?: Key }>({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             aria-label={searchPlaceholder}
-            className="h-9 pl-8 text-sm"
+            className="h-9 min-h-[40px] pl-8 text-sm"
           />
         </div>
       )}
@@ -215,7 +215,7 @@ export function DataTable<T extends { id?: Key }>({
                         type="button"
                         onClick={() => onHeaderClick(c)}
                         className={cn(
-                          "inline-flex w-full items-center gap-1 rounded-sm px-1 -mx-1 py-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                          "inline-flex min-h-[40px] w-full items-center gap-1 rounded-sm px-1 -mx-1 py-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                           align === "right" && "justify-end text-right",
                           align === "center" && "justify-center",
                         )}

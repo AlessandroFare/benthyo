@@ -8,6 +8,7 @@ import {
   signUpWithEmail,
 } from "@/lib/auth";
 import { useAuth } from "@/contexts/AuthContext";
+import { todayLocalISO } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -107,11 +108,25 @@ function MobileContour() {
   );
 }
 
+const CHART_DRAWN_KEY = "benthyo:login-chart-drawn-day";
+
 export function LoginPage() {
   const { session } = useAuth();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const reduceMotion = useReducedMotion();
+  // S4: full contour draw once per day per browser; later logins open on the
+  // finished chart (ContourField renders its final state when animate=false).
+  const [chartDrawnToday] = useState(() => {
+    try {
+      const today = todayLocalISO();
+      if (localStorage.getItem(CHART_DRAWN_KEY) === today) return true;
+      localStorage.setItem(CHART_DRAWN_KEY, today);
+      return false;
+    } catch {
+      return false;
+    }
+  });
   const from =
     (location.state as { from?: { pathname: string } })?.from?.pathname ?? "/";
 
@@ -219,7 +234,7 @@ export function LoginPage() {
     <div className="grid min-h-full bg-background lg:grid-cols-[1.1fr_1fr]">
       {/* Chart side */}
       <div className="relative hidden overflow-hidden border-r border-border lg:block">
-        <ContourField animate={!reduceMotion} />
+        <ContourField animate={!reduceMotion && !chartDrawnToday} />
         <div className="relative z-10 flex h-full flex-col justify-between p-10 xl:p-14">
           <div className="flex items-center gap-3">
             <img
@@ -231,7 +246,7 @@ export function LoginPage() {
           </div>
           <div className="-m-4 max-w-md bg-background/85 p-4">
             <p className="label-chart text-muted-foreground">Operator chart desk</p>
-            <p className="mt-3 font-display text-[44px] leading-[1.05] text-foreground">
+            <p className="mt-3 font-display text-[28px] leading-[1.2] text-foreground">
               Every dive, every site, on one chart.
             </p>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
@@ -271,7 +286,7 @@ export function LoginPage() {
           <form onSubmit={handleSubmit} className="mt-8 space-y-5">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
-              <Input
+              <Input className="min-h-[40px]"
                 id="email"
                 type="email"
                 placeholder="operator@divecenter.com"
@@ -283,7 +298,7 @@ export function LoginPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
-              <Input
+              <Input className="min-h-[40px]"
                 id="password"
                 type="password"
                 value={password}
@@ -303,7 +318,7 @@ export function LoginPage() {
             {mode === "signup" && (
               <div className="space-y-2">
                 <Label htmlFor="confirm">Confirm password</Label>
-                <Input
+                <Input className="min-h-[40px]"
                   id="confirm"
                   type="password"
                   value={confirm}
@@ -315,7 +330,7 @@ export function LoginPage() {
             )}
 
             {error && (
-              <p className="border-l-2 border-signal pl-3 text-[13px] text-signal" role="alert">
+              <p className="border-l-2 border-status-err bg-status-err-bg px-3 py-2 text-[13px] text-status-err" role="alert">
                 {error}
               </p>
             )}
@@ -328,7 +343,7 @@ export function LoginPage() {
               <Button
                 type="button"
                 variant="link"
-                className="h-auto p-0 text-[13px]"
+                className="h-auto min-h-[40px] p-0 text-[13px]"
                 onClick={handleResend}
                 disabled={loading || !email}
               >
@@ -336,7 +351,7 @@ export function LoginPage() {
               </Button>
             )}
 
-            <Button type="submit" variant="signal" className="w-full" disabled={loading}>
+            <Button type="submit" variant="signal" className="min-h-[40px] w-full" disabled={loading}>
               {loading
                 ? mode === "signin"
                   ? "Signing in…"
@@ -348,7 +363,7 @@ export function LoginPage() {
             <Button
               type="button"
               variant="outline"
-              className="w-full"
+              className="min-h-[40px] w-full"
               disabled={loading}
               onClick={handleGoogle}
             >
@@ -363,7 +378,7 @@ export function LoginPage() {
               onClick={() =>
                 switchMode(mode === "signin" ? "signup" : "signin")
               }
-              className="font-semibold text-primary underline underline-offset-4"
+              className="inline-flex min-h-[40px] items-center rounded-sm px-1 font-semibold text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               {mode === "signin" ? "Create an account" : "Sign in"}
             </button>
