@@ -30,7 +30,7 @@
 > v2 non è mai entrata in codice.
 
 **Cosa cambia rispetto alla v2 (sintesi; dettaglio §B.0/§C.0 e §F):**
-tipografia — Inter unica sans al posto di Fraunces+Barlow Condensed,
+tipografia — Plus Jakarta Sans unica sans al posto di Fraunces+Barlow Condensed,
 display modesti 28/22px; colore — canvas bianco puro e coral `#FF7A55`
 di marca al posto di `#F3FAFA`/`#CE421D`; forme — raggi Airbnb
 8/14/20/full e una sola ombra; foto — card con meta sotto la foto, mai
@@ -132,20 +132,24 @@ su chiaro.
 
 | Ruolo | Oggi | Target v3 |
 |---|---|---|
-| Display | Barlow Condensed (app/landing/dashboard) | **Inter** — display 28/600, tracking −0.01em |
-| Titoli sezione/card | Barlow Condensed | **Inter** 22/600 (−0.44px) / 20/600 (−0.18px) |
-| Body/UI | Barlow 400–700 | **Inter 500** (body), 600 titoli; 400 non è più peso body (`03` §2) |
+| Display | Barlow Condensed (app/landing/dashboard) | **Plus Jakarta Sans** — display 28/600, tracking −0.01em |
+| Titoli sezione/card | Barlow Condensed | **Plus Jakarta Sans** 22/600 (−0.44px) / 20/600 (−0.18px) |
+| Body/UI | Barlow 400–700 | **Plus Jakarta Sans 500** (body), 600 titoli; 400 non è più peso body (`03` §2) |
 | Serif editoriale | assente (Fraunces era solo piano v2, mai in codice) | **Assente**: direzione chiusa, nessuna introduzione |
-| Mono numeri | JetBrains Mono in app; dashboard `tnum` Barlow; landing `tabular-nums` sparso | **JetBrains Mono solo dashboard** (subset, cifre tecniche); **landing mai** (numeri in Inter con `tabular-nums`, verifica file §E); app invariata |
+| Mono numeri | JetBrains Mono in app; dashboard `tnum` Barlow; landing `tabular-nums` sparso | **JetBrains Mono solo dashboard** (subset, cifre tecniche); **landing mai** (numeri in Plus Jakarta Sans con `tabular-nums`, verifica file §E); app invariata |
 | Scala | landing clamp hero 38–64 / h2 32–48; app display 38/30; dashboard ad-hoc | Scala `03` §2: 28/22/20/16, body 16/500 (app mantiene taglie 17/15/13 in migrazione futura) |
 
-Scelta Inter motivata in `03` §2.1 dai doc Airbnb (unico sostituto
-open-source dichiarato; Plus Jakarta Sans/Outfit/Figtree assenti dai
-doc → proporzioni/tnum non dichiarati, non scelti per non inventare).
-Caricamento: self-host subset latino pesi 500/600/700, `swap`, fallback
-metrico da misurare sul file reale. I doc Airbnb **non** dichiarano
-`tnum`: se il file spedito non lo espone, eccezione dichiarata = numeri
-landing proporzionali (niente colonne allineate in landing).
+Scelta Plus Jakarta Sans = **decisione utente** (`03` §2.1), non il sostituto
+dichiarato dai doc Airbnb (quello è Inter). Fatti verificati su fonte
+primaria: licenza SIL OFL 1.1 (repo tokotype/PlusJakartaSans); pesi 200–800
+(statici e variabile `wght`) — copre 400/500/600/700+; subset `latin`/
+`latin-ext` su Google Fonts → self-host subset latino fattibile; `tnum`
+**SÌ a sorgente** (feature `tnum` + glifi `.tf` nel `.glyphs`; FONTLOG v2.6).
+Caricamento: self-host subset latino pesi della scala 500/600/700, `swap`,
+fallback metrico da misurare sul file reale. Verifica `tnum` sul file
+spedito resta in §E: se il subset non lo espone, eccezione già dichiarata =
+numeri landing proporzionali (niente colonne allineate in landing) e
+numeri tabulari tecnici in dashboard in JetBrains Mono (piano B).
 
 ### A.3 Raggi, ombre, spacing, motion, focus, breakpoint
 
@@ -206,31 +210,31 @@ landing proporzionali (niente colonne allineate in landing).
 Principio: superficie dark-water `#00161D` per hero e download (invariata),
 bande chiare su **canvas `#FFFFFF`** (prima `#F1FBFF`), banda operatori
 chiara **invariata nel ruolo** (posizione, contenuto, CTA; cambia solo il
-token superficie, dichiarato in §F). La novità è tipografica (Inter unica),
+token superficie, dichiarato in §F). La novità è tipografica (Plus Jakarta Sans unica),
 fotografica (card meta-sotto + fallback) e di forme (raggi/ombra/search).
 
 ### B.0 Cosa cambia rispetto alla v2 (esplicito)
 
 | v2 | v3 |
 |---|---|
-| Fraunces su h1/h2 landing | **Inter unica**; h1 28/600, h2 22/600 con tracking doc |
+| Fraunces su h1/h2 landing | **Plus Jakarta Sans unica**; h1 28/600, h2 22/600 con tracking doc |
 | Display 38–64 / 32–48 invariati | **Modesti 28/22**; peso visivo su foto, non su type |
 | Palette landing «invariata» (`#F1FBFF`) | Bande chiare → **canvas `#FFFFFF`**; dark invariato; signal coral invariato |
 | Nessuna search in hero | **Search pill segmentata** bianca con orb 48 (B.1) |
 | Raggi control14/card18/sheet26 | **8 / 14 / 20 / full**; una sola ombra flottanti |
 | Focus signal globale (FAIL su banda chiara) | Focus per superficie: dark accent (0.15), chiaro ink (0.1) |
 | Foto/scrim come v2 | Stessa foto e scrim; **regola card più stretta**: meta sotto, mai testo sopra in card |
-| JetBrains Mono mai in landing (invariato) | Invariato; numeri `tabular-nums` in Inter (verifica file §E) |
+| JetBrains Mono mai in landing (invariato) | Invariato; numeri `tabular-nums` in Plus Jakarta Sans (verifica file §E) |
 | Motion invariata | Invariata + press scale 0.92 |
 
 ### B.1 Tipografia e search pill
 
-- **Inter unica** (`03` §2): h1 hero 28/600 lh1.20 tracking −0.01em; h2
+- **Plus Jakarta Sans unica** (`03` §2): h1 hero 28/600 lh1.20 tracking −0.01em; h2
   sezione 22/600 lh1.18 −0.44px; h3/card title 20/600 −0.18px; body
   16/500 lh1.5 (taglia landing esistente, peso 500); eyebrow resta
   micro-label 12/700 uppercase come label (mai body). Nessun serif,
   nessun Barlow Condensed nel target.
-- **Numeri in landing: Inter `tabular-nums`, mai JetBrains Mono**
+- **Numeri in landing: Plus Jakarta Sans `tabular-nums`, mai JetBrains Mono**
   (non caricato). Verifica del feature sul file self-hostato in §E;
   eccezione dichiarata in §A.2 se assente.
 - **Search pill (nuova, pattern Airbnb adattato):** contenitore bianco
@@ -265,7 +269,7 @@ fotografica (card meta-sotto + fallback) e di forme (raggi/ombra/search).
   screenshot dichiarati tali); (2) foto specie da `species.json` con
   credito/licenza; (3) imagery mappe Esri già in explore; (4) miniatura
   satellitare siti da coordinate con credito imagery. Centri senza foto:
-  card tipografica (nome Inter 20/600, paese/coordinate in sans tabulare).
+  card tipografica (nome Plus Jakarta Sans 20/600, paese/coordinate in sans tabulare).
 - **Regola card:** foto 4:3 raggio 14 in cima, meta sotto (titolo, riga
   secondaria, riga dato) su canvas/fondo sezione. **Mai testo sopra la
   foto nelle card**, nessun badge testuale flottante, nessuna ombra.
@@ -314,7 +318,7 @@ inventati; stock per siti/centri; orb con icona bianca (2.57).
 
 | v2 | v3 |
 |---|---|
-| Fraunces h1 pagina dashboard | **Inter 22/600** anche nei titoli pagina; nessun serif in dashboard |
+| Fraunces h1 pagina dashboard | **Plus Jakarta Sans 22/600** anche nei titoli pagina; nessun serif in dashboard |
 | Ground `#F3FAFA`, water `#E7F2EE` | **Canvas `#FFFFFF`**, `surfaceSoft #F7F7F7` per inset/filtri chiari; dark invariato |
 | Action `#CE421D`+bianco, testo `#C13E1B` | **Coral `#FF7A55`+onAccent** (0.9); testo inline chiaro `#D62F00` (0.13), dark `#FF7A55` (0.15) |
 | Raggi `--radius 10px` invariati | **8 bottone/input, 14 card, 20 pannelli**, `full` pill/cerchi |
@@ -329,13 +333,13 @@ inventati; stock per siti/centri; orb con icona bianca (2.57).
   raised `#FFFFFF` invariato. Dark invariato
   (`#00161D`/`#05232B`/`#112E36`, misure §0.17–0.21). Colori serie
   grafici/mappa non toccati da questa direzione.
-- **Titoli sans 600:** h1 pagina Inter **22px/600** lh1.18 tracking
-  −0.44px; titoli di sezione/card Inter 16/600; `.label-chart` 11px
+- **Titoli sans 600:** h1 pagina Plus Jakarta Sans **22px/600** lh1.18 tracking
+  −0.44px; titoli di sezione/card Plus Jakarta Sans 16/600; `.label-chart` 11px
   invariata. Nessun Fraunces, nessun Barlow Condensed nel target.
 - **Numeri JetBrains Mono (invariato nella sostanza):** subset latino
   pesi 400/500/600 `swap`, solo cifre tecniche (KPI, colonne numeriche,
   coordinate, prezzi, conteggi), colonne numeriche a destra. Cifre mai
-  in Inter/sans nel ruolo tecnico da strumento.
+  in Plus Jakarta Sans/sans nel ruolo tecnico da strumento.
 - **Bordi interattivi:** chiaro `#6A8B90` su canvas/soft (3.68/3.43,
   0.5); dark `#3E7280` (3.46/3.06, 0.21) con alternativa inset
   `#A9C7CA` (7.98). Hairline solo divisori decorativi. Il confine del
@@ -448,16 +452,17 @@ sort solo-mouse; motion oltre durate esistenti (+press scale).
 | Accent testo dark | data/signal misti | `#FF7A55` (0.15) | `#FF7A55` / `data` esistenti | Misurato |
 | Deep/data | esistenti | Invariati | Invariati (deep solo trend+) | Invariato |
 | Stati | solo app | non applicabili | coppie app 0.23–0.26 | Da attivare in dashboard |
-| Famiglia sans | Barlow Condensed + Barlow | **Inter unica** | **Inter unica** (titoli 600) | Migrato (target) |
+| Famiglia sans | Barlow Condensed + Barlow | **Plus Jakarta Sans unica** | **Plus Jakarta Sans unica** (titoli 600) | Migrato (target) |
 | Serif | assente (Fraunces mai in codice) | assente | assente | Chiuso: mai introdotto |
-| Mono numeri | app sì; dashboard no; landing no | **mai** (Inter tabular) | **JetBrains Mono** subset | Decisione confermata |
+| Mono numeri | app sì; dashboard no; landing no | **mai** (Plus Jakarta Sans tabular) | **JetBrains Mono** subset | Decisione confermata |
 | Raggi | 10/14/18/26 ecc. | 8/14/20/full | 8/14/20/full | Scala Airbnb |
 | Ombre | elevation card | flat + unica su flottanti | flat + unica su flottanti | Mai su card/listing |
 | Spacing/motion/breakpoint | per superficie | invariati (+press scale) | invariati (+press scale) | Invariato |
 | Focus | signal globale / ring debole | dark accent, chiaro ink | ink chiaro, data dark | Per superficie |
 
-**Decisioni chiuse in v3:** famiglia = Inter (sostituto dichiarato dai
-doc Airbnb); serif escluso ovunque; canvas bianco web; coral di marca
+**Decisioni chiuse in v3:** famiglia = Plus Jakarta Sans (decisione utente;
+OFL 1.1, pesi 200–800, subset latino self-hostabile, `tnum` sì a sorgente —
+`03` §2.1); serif escluso ovunque; canvas bianco web; coral di marca
 con onAccent scuro + testo chiaro derivato `#D62F00`; muted testo =
 `#527378`; hairline decorative ≠ bordi interattivi (≥3 misurati);
 raggi 8/14/20/full, ombra unica solo flottanti; search pill landing;
@@ -477,10 +482,10 @@ Checklist bloccante minima (ogni voce provata con misura/screenshot):
       dichiarate 0.4, 0.6–0.8, 0.10–0.12 con ruolo corretto).
 - [ ] `#FF7A55` mai testo normale né icona bianca su coral su chiaro;
       testo-accent chiaro solo `#D62F00`, mai su dark; audit classi.
-- [ ] Font: Inter unica famiglia sans nel render web target (audit
+- [ ] Font: Plus Jakarta Sans unica famiglia sans nel render web target (audit
       `font-family` usati: nessun Barlow/Barlow Condensed/Fraunces);
       JetBrains Mono solo dashboard e solo dati tecnici; landing senza
-      mono; self-host subset `swap`; **verifica `tnum` nel file Inter
+      mono; self-host subset `swap`; **verifica `tnum` nel file Plus Jakarta Sans
       spedito** (se assente: eccezione §A.2, numeri proporzionali);
       override metrici fallback misurati sul file reale, CLS in budget.
 - [ ] Raggi: audit classi — bottoni 8/pill, card 14, pannelli 20, search
@@ -520,7 +525,7 @@ Checklist bloccante minima (ogni voce provata con misura/screenshot):
 ## F) Delta rispetto a oggi
 
 Per la dashboard la **migrazione token §D** (canvas, surfaceSoft, coral,
-Inter, raggi, ombra) si applica a tutte le viste nel layout: sotto è il
+Plus Jakarta Sans, raggi, ombra) si applica a tutte le viste nel layout: sotto è il
 delta specifico **oltre** alla migrazione. «Invariata» è scritto dove la
 vista/sezione non cambia. Fraunces della v2 non è mai entrato in codice:
 dove la v2 prevedeva il serif, la v3 lo sostituisce prima
@@ -530,36 +535,36 @@ dell'implementazione (dichiarato per riga).
 
 | Sezione (file/classe) | Prima → Dopo (v3) | Pattern |
 |---|---|---|
-| Nav (`partials/nav.html`, `.nav`) | Sticky dark invariata; wordmark e link: Barlow Condensed/Barlow → **Inter 600** (ruolo nav-link doc). Altezze/struttura invariate. | Airbnb pattern |
-| Hero (`.hero-band`, h1 `#hero-title`) | h1: clamp Barlow Condensed 38–64 → **Inter 28/600** (−0.01em). **Nuova search pill** Dove/Quando/Chi + orb 48 (§B.1). Telefono, sounding, conteggi invariati (numeri Inter tabular, mai mono); CTA primaria raggio 14→**8** (o pill se featured). | Airbnb |
-| Proof-band (`.proof-band`) | **Invariata** in contenuto/palette dark; numeri in Inter tabulare (solo famiglia). | — |
-| Why (`.section-surface` `#why`, h2) | h2: Barlow Condensed → **Inter 22/600** −0.44px (Fraunces v2 mai implementato). Superficie `#F1FBFF`→**`#FFFFFF`**. Copy invariata. | Airbnb |
-| Reasons (`.section-salt.section-reasons`, h2 + pannelli 01–03) | h2 → **Inter 22/600**; pannelli sticky, telefono, screenshot **invariati** (raggi pannelli grandi →20 dove applicato). | Airbnb |
-| Briefing (`.section-surface` `#briefing`, h2 + `.brief-card`) | h2 → Inter 22/600; banda → canvas bianco; `.brief-card` raggio →14/20 secondo ruolo, flat (mai ombra). Contenuto invariato. | Airbnb |
+| Nav (`partials/nav.html`, `.nav`) | Sticky dark invariata; wordmark e link: Barlow Condensed/Barlow → **Plus Jakarta Sans 600** (ruolo nav-link doc). Altezze/struttura invariate. | Airbnb pattern |
+| Hero (`.hero-band`, h1 `#hero-title`) | h1: clamp Barlow Condensed 38–64 → **Plus Jakarta Sans 28/600** (−0.01em). **Nuova search pill** Dove/Quando/Chi + orb 48 (§B.1). Telefono, sounding, conteggi invariati (numeri Plus Jakarta Sans tabular, mai mono); CTA primaria raggio 14→**8** (o pill se featured). | Airbnb |
+| Proof-band (`.proof-band`) | **Invariata** in contenuto/palette dark; numeri in Plus Jakarta Sans tabulare (solo famiglia). | — |
+| Why (`.section-surface` `#why`, h2) | h2: Barlow Condensed → **Plus Jakarta Sans 22/600** −0.44px (Fraunces v2 mai implementato). Superficie `#F1FBFF`→**`#FFFFFF`**. Copy invariata. | Airbnb |
+| Reasons (`.section-salt.section-reasons`, h2 + pannelli 01–03) | h2 → **Plus Jakarta Sans 22/600**; pannelli sticky, telefono, screenshot **invariati** (raggi pannelli grandi →20 dove applicato). | Airbnb |
+| Briefing (`.section-surface` `#briefing`, h2 + `.brief-card`) | h2 → Plus Jakarta Sans 22/600; banda → canvas bianco; `.brief-card` raggio →14/20 secondo ruolo, flat (mai ombra). Contenuto invariato. | Airbnb |
 | Atmosphere (`.depth-band`, foto reef) | **Invariata.** Foto, scrim, credito invariati; nessun testo aggiunto sopra foto. | — |
-| Showcase / closer (`.section-look` `#closer`, h2 + 3 pannelli) | h2 → Inter 22/600; pannelli e screenshot invariati. | Airbnb |
-| Not (`What Benthyo is not`, h2) | h2 → Inter 22/600. Testo invariato. | Airbnb |
-| FAQ (`#faq`, `.faq details`) | h2 → Inter 22/600; `details/summary`, risposte, ordine invariati. | — |
-| Dive centre / operatori (`.section-surface` `#for-centres`, h2) | h2 → Inter 22/600. **Banda chiara invariata nel ruolo** (posizione/contenuto/`dashboard.jpg`/caption «Demo data»); superficie `#F1FBFF`→`#FFFFFF` come tutte le bande chiare. btn-signal: raggio →8, fill invariato. | Palette dark invariata; token chiaro migrato |
-| Download (`.band-dark.download` `#get-the-app`, h2) | h2 → Inter 22/600. Dark-water, CTA (pill featured ammessa), note store invariati. | Airbnb |
-| Footer (`partials/footer.html`) | **Invariato** in struttura/contenuti; testi in Inter 500/600 (solo famiglia). | — |
-| Dock (`partials/dock.html`, CTA sticky mobile) | **Invariata** in struttura e azione (stessa CTA di hero/download); label in Inter. | — |
+| Showcase / closer (`.section-look` `#closer`, h2 + 3 pannelli) | h2 → Plus Jakarta Sans 22/600; pannelli e screenshot invariati. | Airbnb |
+| Not (`What Benthyo is not`, h2) | h2 → Plus Jakarta Sans 22/600. Testo invariato. | Airbnb |
+| FAQ (`#faq`, `.faq details`) | h2 → Plus Jakarta Sans 22/600; `details/summary`, risposte, ordine invariati. | — |
+| Dive centre / operatori (`.section-surface` `#for-centres`, h2) | h2 → Plus Jakarta Sans 22/600. **Banda chiara invariata nel ruolo** (posizione/contenuto/`dashboard.jpg`/caption «Demo data»); superficie `#F1FBFF`→`#FFFFFF` come tutte le bande chiare. btn-signal: raggio →8, fill invariato. | Palette dark invariata; token chiaro migrato |
+| Download (`.band-dark.download` `#get-the-app`, h2) | h2 → Plus Jakarta Sans 22/600. Dark-water, CTA (pill featured ammessa), note store invariati. | Airbnb |
+| Footer (`partials/footer.html`) | **Invariato** in struttura/contenuti; testi in Plus Jakarta Sans 500/600 (solo famiglia). | — |
+| Dock (`partials/dock.html`, CTA sticky mobile) | **Invariata** in struttura e azione (stessa CTA di hero/download); label in Plus Jakarta Sans. | — |
 
 ### F.2 Landing — altre pagine spedite (`build.mjs`, `scripts/pages.mjs`)
 
 | Pagina | Prima → Dopo |
 |---|---|
-| `explore.html` (+ `explore.css/js`, `catalog.js`) | Titoli → Inter (28/600 h1 pagina, 20/600 card). Card siti: foto 4:3 raggio14 con **meta sotto**; senza foto → **satellitare da coordinate** con credito imagery; card centri **tipografiche**; specie invariate (foto reali + credito, meta sotto). Nessun mono. Search/filtri esistenti invariati nella struttura; se la pill (§B.1) è riusata in header chiaro, bordo `outlineInteractive`. |
-| `dive-sites.html` | Come explore lato siti: satellitare con credito, meta sotto foto, Inter titoli; lista/filtri invariati. |
-| `centres.html` | Card tipografiche Inter 20/600 per centri senza foto (nome + paese/coordinate tabulare in sans); niente stock/placeholder. |
-| `species.html` | **Invariata** salvo titoli in Inter dove presenti (h1 28/600). Foto specie, crediti, meta-sotto invariati. |
-| `support.html`, `privacy.html`, `terms.html`, `404.html`, `relief.html` | **Invariate** in struttura/contenuti/palette; eventuali h1 di template → Inter 28/600. Relief resta com'è. |
-| Pagine generate (`scripts/pages.mjs`: features `/features/{slug}`, updates, compare, converter, blog + post `/blog/{slug}`, write-with-us, contact, privacy, terms, account-deletion) | h1 template → **Inter 28/600** (mai Fraunces: la v2 non è stata implementata); titoli post/articolo 22/600 dove ruolo section-title. Contenuti, struttura, palette invariati. |
+| `explore.html` (+ `explore.css/js`, `catalog.js`) | Titoli → Plus Jakarta Sans (28/600 h1 pagina, 20/600 card). Card siti: foto 4:3 raggio14 con **meta sotto**; senza foto → **satellitare da coordinate** con credito imagery; card centri **tipografiche**; specie invariate (foto reali + credito, meta sotto). Nessun mono. Search/filtri esistenti invariati nella struttura; se la pill (§B.1) è riusata in header chiaro, bordo `outlineInteractive`. |
+| `dive-sites.html` | Come explore lato siti: satellitare con credito, meta sotto foto, Plus Jakarta Sans titoli; lista/filtri invariati. |
+| `centres.html` | Card tipografiche Plus Jakarta Sans 20/600 per centri senza foto (nome + paese/coordinate tabulare in sans); niente stock/placeholder. |
+| `species.html` | **Invariata** salvo titoli in Plus Jakarta Sans dove presenti (h1 28/600). Foto specie, crediti, meta-sotto invariati. |
+| `support.html`, `privacy.html`, `terms.html`, `404.html`, `relief.html` | **Invariate** in struttura/contenuti/palette; eventuali h1 di template → Plus Jakarta Sans 28/600. Relief resta com'è. |
+| Pagine generate (`scripts/pages.mjs`: features `/features/{slug}`, updates, compare, converter, blog + post `/blog/{slug}`, write-with-us, contact, privacy, terms, account-deletion) | h1 template → **Plus Jakarta Sans 28/600** (mai Fraunces: la v2 non è stata implementata); titoli post/articolo 22/600 dove ruolo section-title. Contenuti, struttura, palette invariati. |
 
 ### F.3 Dashboard — viste (`apps/dashboard/src/App.tsx`, route→componente)
 
 Delta globale oltre alla tabella: canvas `#FFFFFF`, `surfaceSoft` inset,
-coral+onAccent, Inter (titoli 600, body 500), raggi 8/14/20, flat+ombra
+coral+onAccent, Plus Jakarta Sans (titoli 600, body 500), raggi 8/14/20, flat+ombra
 unica su flottanti, bordi/focus §C.1.
 
 | Vista (route → componente) | Delta specifico oltre alla migrazione token §D |
@@ -568,11 +573,11 @@ unica su flottanti, bordi/focus §C.1.
 | `overview` (`pages/Dashboard.tsx`) | KPI/chart desk: tile §C.4, numeri mono; sparkline motion ricondotto (reduced-motion). |
 | `sites` (`pages/Sites.tsx`) | Tabella: sort tastiera §C.5, coordinate/prezzi mono a destra; anteprime sito: satellitare→riga tipografica (§C.6), meta sotto foto dove presente. |
 | `customers` (`pages/Customers.tsx`) | Tabella: sort tastiera §C.5, numeri mono a destra. |
-| `customers/:id` (`pages/CustomerDetail.tsx`) | h1 pagina → **Inter 22/600** (mai Fraunces); dettaglio e azioni invariati. |
+| `customers/:id` (`pages/CustomerDetail.tsx`) | h1 pagina → **Plus Jakarta Sans 22/600** (mai Fraunces); dettaglio e azioni invariati. |
 | `messages` (`pages/Messages.tsx`) | **Struttura invariata.** Solo token: bordi interattivi visibili, focus §C.1, raggi. |
 | `analytics` (`pages/Analytics.tsx`) | KPI/chart: tile §C.4, cifre mono; nessun nuovo grafico. |
 | `species` (`pages/Species.tsx`) | Tabella: sort tastiera §C.5; foto specie reali invariate, meta sotto in card/preview. |
-| `species/:id` (`pages/SpeciesDetail.tsx`) | h1 → Inter 22/600; foto/crediti specie invariati. |
+| `species/:id` (`pages/SpeciesDetail.tsx`) | h1 → Plus Jakarta Sans 22/600; foto/crediti specie invariati. |
 | `corrections` (`pages/Corrections.tsx`) | Coda moderazione: sort §C.5; pill rimappate a coppie app (§C.2), warning incluso. |
 | `site-suggestions` (`pages/SiteSuggestions.tsx`) | Come corrections: sort §C.5 + pill rimappate. |
 | `listing-claims` (`pages/ListingClaims.tsx`) | Come corrections: sort §C.5 + pill rimappate. |
@@ -581,9 +586,9 @@ unica su flottanti, bordi/focus §C.1.
 | `packages` (`pages/Packages.tsx`) | Tabelle/liste: sort §C.5, numeri mono; nessun cambio pattern. |
 | `marketplace` (`pages/Marketplace.tsx`) | Card/liste: `outlineInteractive` visibile; foto esistenti con meta sotto, nessun testo sopra; nessun nuovo layout; ombra solo su flottanti. |
 | `settings` (`pages/Settings.tsx`) | Form: bordi interattivi sempre visibili (prima rule FAIL) + focus ring §C.1; campi invariati. |
-| `/login` (`pages/Login.tsx`) | Form: h1 → Inter 22/600 (mai Fraunces); azione coral+onAccent raggio 8; bordi/focus §C.1. |
+| `/login` (`pages/Login.tsx`) | Form: h1 → Plus Jakarta Sans 22/600 (mai Fraunces); azione coral+onAccent raggio 8; bordi/focus §C.1. |
 | `/embed/:slug/book` (`pages/EmbedBooking.tsx`) | Widget incorporato: token azione/testo/bordi §C sulla superficie propria; fondo trasparente/host **invariato**. |
 | `/embed/site/:slug`, `/generate`, `/prep` (`pages/EmbedSite.tsx`) | Come sopra: token sulla superficie propria; generazione/prep invariate nel comportamento. |
 | `/embed/briefing/:slug` (`pages/EmbedBriefing.tsx`) | Come sopra: superficie propria migrata, host invariato. |
-| `/privacy`, `/terms`, `/account-deletion` (`pages/Legal.tsx`) | **Solo h1 → Inter 22/600.** Testi legali invariati. |
+| `/privacy`, `/terms`, `/account-deletion` (`pages/Legal.tsx`) | **Solo h1 → Plus Jakarta Sans 22/600.** Testi legali invariati. |
 | `*` (redirect) | **Invariato.** |

@@ -106,26 +106,30 @@ mai solo colore.
 
 ## 2) Tipografia — una sola famiglia sans stile Cereal
 
-### 2.1 Scelta della famiglia (candidate verificate **nei documenti Airbnb**)
+### 2.1 Scelta della famiglia (decisione utente; fatti verificati su fonte primaria)
 
-| Candidata | Cosa dichiarano i due doc Airbnb | Esito |
+| Candidata | Evidenza | Esito |
 |---|---|---|
-| **Inter** | Entrambi i doc la nominano **«closest open-source substitute»** di Airbnb Cereal VF / Circular; aggiustamento dichiarato: tracking display −0.01em (system doc) / line-height display −2% (analysis doc) | **SCELTA** — unico sostituto open-source dichiarato dai doc; self-hostabile |
-| Plus Jakarta Sans | Assente dai doc: proporzioni e `tnum` **non dichiarati** | Non scelta: richiederebbe motivazioni inventate fuori fonte |
+| **Plus Jakarta Sans** | Assente dai due doc Airbnb (il sostituto dichiarato lì è Inter, vedi riga sotto). **Decisione utente.** Fatti verificati: licenza **SIL OFL 1.1** (`OFL.txt` in github.com/tokotype/PlusJakartaSans); pesi statici 200–800 e variabile `wght` 200–800 (Google Fonts CSS `css2?family=Plus+Jakarta+Sans:...200..800`) — copre 400/500/600/700+; subset `latin` e `latin-ext` serviti da Google Fonts (`unicode-range` U+0000-00FF ecc.) → **self-host subset latino fattibile**; `tnum` **SÌ a sorgente**: feature `tnum` e glifi `.tf` in `sources/PlusJakartaSans.glyphs`, FONTLOG v2.6 «Adding Tabular Figures (.tf)» | **SCELTA (decisione utente)** — una sola famiglia sans, self-hostabile, tabular a sorgente |
+| Inter | Entrambi i doc Airbnb la nominano **«closest open-source substitute»** di Airbnb Cereal VF / Circular; aggiustamento dichiarato: tracking display −0.01em (system doc) / line-height display −2% (analysis doc) | Non scelta in questa fase: sostituita dalla decisione utente sopra |
 | Outfit | Assente dai doc: idem | Non scelta |
 | Figtree | Assente dai doc: idem | Non scelta |
 | Circular Std | Dichiarata ancora commerciale nei doc | Scartata: serve open/self-host |
 
-I doc non dichiarano feature `tnum` per nessuna candidata: per Inter la
-capacità tabular è una verifica di implementazione (§10), non un dato dei
-doc. Se il file self-hostato spedito non esponesse `tnum`, l'eccezione
-dichiarata è: numeri landing in sans proporzionale (mai colonne
-allineate in landing; in dashboard resta JetBrains Mono).
+I doc Airbnb non dichiarano `tnum` per nessuna candidata; per Plus Jakarta Sans
+la fonte primaria lo dichiara a sorgente (sopra). Resta una verifica di
+implementazione sul file self-hostato spedito (§10/§E web): se il subset
+spedito non esponesse `tnum`, l'eccezione già dichiarata resta — numeri
+landing in sans proporzionale (mai colonne allineate in landing) e numeri
+tabulari tecnici in dashboard in JetBrains Mono (piano B, nessun fallback
+inventato).
 
 ### 2.2 Scala (pesi sobri, display modesti — pattern Airbnb)
 
-Una sola famiglia per tutto: **Inter** self-host (subset latino, pesi
-500/600/700, `font-display: swap`, fallback di sistema con override
+Una sola famiglia per tutto: **Plus Jakarta Sans** self-host (subset latino,
+pesi della scala 500/600/700 — la famiglia offre 200–800, quindi anche
+400/800 se un ruolo futuro li richiedesse; 400 resta non-body per la regola
+«500 is the new 400», `font-display: swap`, fallback di sistema con override
 metrici da misurare sul file reale in implementazione).
 
 | Ruolo | Size / peso | Line-height | Tracking | Origine |
@@ -251,7 +255,7 @@ inventato — dove il dato manca, placeholder esplicito.
 ## 7) Decisioni D2/D3/v2 superate da Airbnb (esplicito)
 
 1. **Fraunces (serif editoriale) fuori** — v2 lo approvava per h1/h2
-   landing e h1 dashboard. Sostituito da Inter unica, anche nei titoli
+   landing e h1 dashboard. Sostituito da Plus Jakarta Sans unica, anche nei titoli
    pagina dashboard (sans 600). Mai entrato in codice: sostituito in fase
    di documento.
 2. **Display grandi fuori** — clamp landing 38–64px/32–48px e ruoli
