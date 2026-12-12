@@ -9,6 +9,7 @@ import '../../../core/models/sighting.dart';
 import '../../../core/settings/units.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/country_names.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../../sightings/sightings_providers.dart';
 import '../dive_sites_providers.dart';
 import '../site_hero.dart';
@@ -180,13 +181,23 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
     final sightingsById = {for (final entry in top) entry.id: entry.count};
     final loading = _tab == 0 ? nearbyAsync.isLoading : feed.isLoading;
     final entries = _tab == 0 ? nearby.length : top.length;
+    // An error with nothing cached is not an empty chart: it gets its own
+    // state beside the retry, never the "no sites yet" promise.
+    final tabError = _tab == 0 ? nearbyAsync.hasError : feed.hasError;
+    void retryTab() => _tab == 0
+        ? ref.invalidate(nearbySitesProvider(widget.center))
+        : ref.invalidate(sightingsFeedProvider);
     final height = _height ?? _half(context);
+    final collapsed = height <= _peek(context) + 18;
     final reduce = MediaQuery.disableAnimationsOf(context);
 
     return GestureDetector(
       onVerticalDragUpdate: _onDragUpdate,
       onVerticalDragEnd: _onDragEnd,
       child: AnimatedContainer(
+        // Height is layout here: settled heights drive the chart controls'
+        // clearance, so a transform would desync them. Reduced motion stops
+        // the animated height (instant) instead of animating it.
         duration: _dragging || reduce
             ? Duration.zero
             : const Duration(milliseconds: 260),
@@ -219,27 +230,25 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
         ),
         child: SafeArea(
           top: false,
-          child: Column(
+          // Clip none lets the collapsed handle's invisible 48dp hit box
+          // (overlay below) reach 16dp above the sheet edge without moving
+          // the bar, the hint, or the peek clearance by a pixel.
+          child: Stack(
+            clipBehavior: Clip.none,
             children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _setHeight(
-                  height <= _peek(context) + 18
-                      ? _half(context)
-                      : _peek(context),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 6, bottom: 4),
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: ruleOn(context),
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
+              Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, bottom: 4),
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: ruleOn(context),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ),
                     ),
                   ),
-                ),
-              ),
               // Collapsed shows only the hint; any lift swaps it for the tab
               // buttons, so the affordance never lingers once discovered.
               if (height > _peek(context) + 18) ...[
@@ -284,17 +293,19 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
                     // Collapsed: the cards would overflow a peek-high body.
                     ? const SizedBox.shrink()
                     : loading && entries == 0
-                        ? _Hint(
-                            text: _tab == 0
-                                ? 'Finding dive sites near you…'
-                                : 'Loading recent sightings…',
-                          )
+                        ? const _SheetSkeleton()
                         : entries == 0
-                            ? _Hint(
-                                text: _tab == 0
-                                    ? 'No dive sites near this spot yet.'
-                                    : 'No sightings reported yet.',
-                              )
+                            ? tabError
+                                ? _ErrorHint(
+                                    text: _tab == 0
+                                        ? "Couldn't load sites near this spot."
+                                        : "Couldn't load recent sightings.",
+                                    onRetry: retryTab,
+                                  )
+                                : _EmptyHint(
+                                    tab: _tab,
+                                    onBrowse: widget.onBrowse,
+                                  )
                             : LayoutBuilder(
                                 builder: (context, constraints) {
                                   // Above half height the cards are a grid,
@@ -392,6 +403,25 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
                                 },
                               ),
               ),
+                ],
+              ),
+              if (collapsed)
+                Positioned(
+                  top: -16,
+                  left: 0,
+                  right: 0,
+                  height: 48,
+                  child: Semantics(
+                    button: true,
+                    label: 'Show nearby sites',
+                    onTap: () => _setHeight(_half(context)),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _setHeight(_half(context)),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -442,9 +472,14 @@ class _TabSwitch extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < labels.length; i++)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            Semantics(
+              button: true,
+              selected: i == tab,
+              label: labels[i],
               onTap: () => onChanged(i),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(i),
               // Visual pill stays 38 tall; the hit box grows to 48 (03 §3).
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
@@ -474,6 +509,7 @@ class _TabSwitch extends StatelessWidget {
                   ),
                 ),
               ),
+              ),
             ),
         ],
       ),
@@ -488,15 +524,19 @@ class _BrowsePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return Semantics(
+      button: true,
+      label: 'Browse all sites',
       onTap: onTap,
-      // Visual pill stays 38 tall; the hit box grows to 48 (03 §3).
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Center(
-          child: Container(
-            height: 38,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        // Visual pill stays 38 tall; the hit box grows to 48 (03 §3).
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Center(
+            child: Container(
+              height: 38,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadius.full),
@@ -516,6 +556,7 @@ class _BrowsePill extends StatelessWidget {
                       ),
                 ),
               ],
+            ),
             ),
           ),
         ),
@@ -679,11 +720,15 @@ class _SheetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return Semantics(
+      button: true,
+      label: '$title. $meta',
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: cardOn(context),
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -735,6 +780,7 @@ class _SheetCard extends StatelessWidget {
             const SizedBox(width: 4),
             trailing,
           ],
+          ),
         ),
       ),
     );
@@ -765,10 +811,138 @@ class _ArtTile extends StatelessWidget {
   }
 }
 
-class _Hint extends StatelessWidget {
-  const _Hint({required this.text});
+/// Typed loading placeholder shaped like the cards it stands in for:
+/// 64dp art tile + three text lines, boned by AppSkeleton. Dummy strings
+/// are paint only and semantics are excluded.
+class _SheetSkeleton extends StatelessWidget {
+  const _SheetSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    Widget card() => Container(
+          height: 80,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: cardOn(context),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: ruleOn(context)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: insetOn(context),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      '0 sightings · away',
+                      maxLines: 1,
+                      style: textTheme.bodySmall!.copyWith(
+                        color: ink2On(context),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Site name',
+                      maxLines: 1,
+                      style: textTheme.titleMedium!.copyWith(
+                        fontSize: 16,
+                        color: inkOn(context),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Region · Reef · 10 m · Easy',
+                      maxLines: 1,
+                      style: textTheme.bodySmall!.copyWith(
+                        color: ink2On(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+    return ExcludeSemantics(
+      child: AppSkeleton(
+        enabled: true,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: Column(
+            children: [
+              card(),
+              const SizedBox(height: 10),
+              card(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// True empty for a tab: the nearby one names the spot and offers the way
+/// out that already exists (Browse); sightings has no next step to offer.
+class _EmptyHint extends StatelessWidget {
+  const _EmptyHint({required this.tab, required this.onBrowse});
+
+  final int tab;
+  final VoidCallback onBrowse;
+
+  @override
+  Widget build(BuildContext context) {
+    return _StateBlock(
+      text: tab == 0
+          ? 'No dive sites near this spot yet.'
+          : 'No sightings reported yet.',
+      actionLabel: tab == 0 ? 'Browse all sites' : null,
+      onAction: tab == 0 ? onBrowse : null,
+    );
+  }
+}
+
+/// Load failure with nothing cached: says what failed, how to fix it, and
+/// retries the provider behind the current tab only.
+class _ErrorHint extends StatelessWidget {
+  const _ErrorHint({required this.text, required this.onRetry});
 
   final String text;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return _StateBlock(
+      text: text,
+      subtitle: 'Check your connection and try again.',
+      actionLabel: 'Try again',
+      onAction: onRetry,
+    );
+  }
+}
+
+class _StateBlock extends StatelessWidget {
+  const _StateBlock({
+    required this.text,
+    this.subtitle,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String text;
+  final String? subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -776,11 +950,52 @@ class _Hint extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Text(
-          text,
-          style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                color: ink2On(context),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              text,
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                    color: ink2On(context),
+                  ),
+            ),
+            if (subtitle != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                subtitle!,
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                      color: ink3On(context),
+                    ),
               ),
+            ],
+            if (actionLabel != null && onAction != null)
+              Semantics(
+                button: true,
+                label: actionLabel!,
+                onTap: onAction,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onAction,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        actionLabel!,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall!
+                            .copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.accentText,
+                            ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

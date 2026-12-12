@@ -1206,8 +1206,14 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                     border: InputBorder.none,
                                     enabledBorder: InputBorder.none,
                                     focusedBorder: InputBorder.none,
-                                    hintText: 'Search sites, places, life',
-                                    hintStyle: Theme.of(context)
+                                    // A true label, not a hint: never floats, so
+                                    // it keeps the single-line 64dp pill shape.
+                                    floatingLabelBehavior:
+                                        FloatingLabelBehavior.never,
+                                    labelText: _showCentres
+                                        ? 'Search centres'
+                                        : 'Search dive sites',
+                                    labelStyle: Theme.of(context)
                                         .textTheme
                                         .bodyMedium!
                                         .copyWith(
@@ -1306,7 +1312,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                   if (!_showCentres && !showPanel) ...[
                     const SizedBox(height: AppSpacing.sm),
                     SizedBox(
-                      height: 44,
+                      height: 48,
                       // The row scrolls; fade the right edge so a clipped chip
                       // reads as "more to the right", not as a layout bug.
                       child: ShaderMask(
@@ -1326,7 +1332,11 @@ class _MapScreenState extends ConsumerState<MapScreen>
                           padding: EdgeInsets.zero,
                           children: [
                             _MapChip(
-                              label: 'All ${_total.humanizedCount()}',
+                              // No count until points land: "All 0" during
+                              // load reads as a false empty catalogue.
+                              label: _pointsLoading && _total == 0
+                                  ? 'All'
+                                  : 'All ${_total.humanizedCount()}',
                               selected: filters.siteType == null,
                               onTap: () {
                                 ref
@@ -1698,27 +1708,32 @@ class _MapChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        height: 44,
-        alignment: Alignment.center,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
         child: Container(
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          height: 48,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.deep
-                : AppColors.chartPanel.withValues(alpha: 0.90),
-            borderRadius: BorderRadius.circular(AppRadius.full),
-            border: Border.all(
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
               color: selected
                   ? AppColors.deep
-                  : AppColors.data.withValues(alpha: 0.18),
+                  : AppColors.chartPanel.withValues(alpha: 0.90),
+              borderRadius: BorderRadius.circular(AppRadius.full),
+              border: Border.all(
+                color: selected
+                    ? AppColors.deep
+                    : AppColors.outlineInteractiveDark,
+              ),
             ),
-          ),
           child: Text(
             label,
             style: TextStyle(
@@ -1727,6 +1742,7 @@ class _MapChip extends StatelessWidget {
               color: selected ? Colors.white : AppColors.chartInk,
               letterSpacing: -0.1,
             ),
+          ),
           ),
         ),
       ),
@@ -1853,10 +1869,18 @@ class _MapStatusChip extends StatelessWidget {
       ),
     );
     if (onTap == null) return chip;
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      label: 'Remove filter $label',
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: chip,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Center(child: chip),
+        ),
+      ),
     );
   }
 }
@@ -1954,11 +1978,22 @@ class _DatasetSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Center(
+            child: AnimatedContainer(
+              duration: reduce
+                  ? Duration.zero
+                  : const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? AppColors.signal : Colors.transparent,
@@ -1982,6 +2017,9 @@ class _DatasetSegment extends StatelessWidget {
               ),
             ),
           ],
+            ),
+            ),
+          ),
         ),
       ),
     );

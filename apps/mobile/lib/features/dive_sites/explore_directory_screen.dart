@@ -194,8 +194,11 @@ class _ExploreDirectoryScreenState
               controller: _searchController,
               onChanged: (value) =>
                   setState(() => _query = value.trim().toLowerCase()),
+              // A true label above the field (tips #11): the placeholder
+              // only says what can be typed, it never has to be the label.
+              label: 'Filter this page',
               icon: Icons.search,
-              placeholder: 'Filter this page: sites, centres…',
+              placeholder: 'Sites, centres…',
               chevron: false,
               trailing: _query.isEmpty
                   ? null
@@ -542,7 +545,7 @@ class _SkeletonSiteRow extends StatelessWidget {
               height: 64,
               decoration: BoxDecoration(
                 color: insetOn(context),
-                borderRadius: BorderRadius.circular(AppRadius.md),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
             ),
             const SizedBox(width: 12),
@@ -568,25 +571,31 @@ class _SkeletonSiteRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    '10 m · Easy',
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: monoFont,
-                      fontSize: 12,
-                      color: ink2On(context),
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '10 m · Easy',
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontFamily: monoFont,
+                            fontSize: 12,
+                            color: ink2On(context),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        width: 72,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: insetOn(context),
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(width: 6),
-            Container(
-              width: 72,
-              height: 22,
-              decoration: BoxDecoration(
-                color: insetOn(context),
-                borderRadius: BorderRadius.circular(AppRadius.full),
               ),
             ),
           ],
@@ -1024,7 +1033,9 @@ class _SiteRow extends StatelessWidget {
             imageUrl: siteThumbImageUrl(site),
             width: 64,
             height: 64,
-            radius: AppRadius.md,
+            // Inner radius follows the card (14 − padding 12): the field
+            // token, not a second 14 parallel to the card's corners.
+            radius: AppRadius.sm,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1077,16 +1088,18 @@ class _SiteRow extends StatelessWidget {
                         icon: Icons.verified_outlined,
                       ),
                     ],
+                    // The sightings pill lives in this badge row, never
+                    // beside the title: the name keeps the full row width.
+                    if (trailing != null) ...[
+                      const SizedBox(width: 6),
+                      trailing!,
+                    ],
                   ],
                 ),
               ],
             ),
           ),
           const SizedBox(width: 6),
-          if (trailing != null) ...[
-            trailing!,
-            const SizedBox(width: 6),
-          ],
           _SaveButton(saved: saved, onTap: onSaved, framed: false),
           Icon(Icons.chevron_right, size: 16, color: ink3On(context)),
         ],

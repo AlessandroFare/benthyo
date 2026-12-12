@@ -19,6 +19,7 @@ import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/parallax_hero_photo.dart';
+import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/ui_kit.dart';
 import '../discovery/widgets/buddy_finder_section.dart';
 import '../discovery/widgets/prep_card_section.dart';
@@ -53,6 +54,7 @@ class DiveSiteDetailScreen extends ConsumerWidget {
     return AppScaffold(
       body: AsyncValueWidget(
         value: siteAsync,
+        loading: const _SiteDetailSkeleton(),
         onRetry: () => ref.invalidate(diveSiteProvider(siteId)),
         data: (site) {
           if (site == null) {
@@ -66,6 +68,16 @@ class DiveSiteDetailScreen extends ConsumerWidget {
           }
           final imageUrl = heroAsync.valueOrNull?.url ??
               site.metadata['hero_image'] as String?;
+          // Same caption the About tab renders, put where the image is:
+          // licence credit stays visible on the hero (03 §4), not only
+          // after switching tabs. Null (no resolved credit yet) shows
+          // nothing, exactly as About behaves.
+          final metaCredit =
+              (site.metadata['hero_image_credit'] as String?)?.trim();
+          final heroCaption = heroAsync.valueOrNull?.caption ??
+              (metaCredit == null || metaCredit.isEmpty
+                  ? null
+                  : 'Photo: $metaCredit');
           // Airbnb category tabs (REDESIGN/04): 2px underline on a hairline
           // rule instead of the filled pill; the tab controller and its
           // navigation are unchanged.
@@ -125,6 +137,26 @@ class DiveSiteDetailScreen extends ConsumerWidget {
                               ],
                               title: '',
                             ),
+                            if (heroCaption != null)
+                              Positioned(
+                                left: AppSpacing.md,
+                                right: AppSpacing.md,
+                                bottom: 12,
+                                child: Text(
+                                  heroCaption,
+                                  textAlign: TextAlign.right,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall!
+                                      .copyWith(
+                                        fontSize: 11,
+                                        color: Colors.white
+                                            .withValues(alpha: 0.88),
+                                      ),
+                                ),
+                              ),
                             Positioned(
                               left: AppSpacing.md,
                               right: AppSpacing.md,
@@ -848,19 +880,7 @@ class _WeatherTab extends ConsumerWidget {
               AsyncValueWidget(
                 value: conditionsAsync,
                 onRetry: () => ref.invalidate(siteConditionsProvider(site.id)),
-                loading: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
-                  child: Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.deep,
-                      ),
-                    ),
-                  ),
-                ),
+                loading: const _ConditionsSkeleton(),
                 data: (conditions) => Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.xs),
                   child: SiteConditionsRow(
@@ -889,8 +909,17 @@ class _WeatherTab extends ConsumerWidget {
               child: SiteDriftHintCard(hint: hint, live: live, units: units),
             );
           },
-          loading: () => const SizedBox.shrink(),
-          error: (_, __) => const SizedBox.shrink(),
+          loading: () => const Padding(
+            padding: EdgeInsets.only(top: AppSpacing.md),
+            child: _SkeletonLine(),
+          ),
+          error: (_, __) => Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.md),
+            child: Text(
+              'Live current unavailable.',
+              style: textTheme.bodySmall?.copyWith(color: muted),
+            ),
+          ),
         ),
       ],
     );
@@ -1185,3 +1214,141 @@ String _shortDate(DateTime value) {
   ];
   return '${months[local.month - 1]} ${local.day}, ${local.year}';
 }
+
+/// Typed placeholder for the whole page while the site row loads: hero
+/// block at its real 320 height, title/meta lines, badge row, tab labels.
+/// Dummy strings are paint only; semantics are excluded.
+class _SiteDetailSkeleton extends StatelessWidget {
+  const _SiteDetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return ExcludeSemantics(
+      child: AppSkeleton(
+        enabled: true,
+        child: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          children: [
+            Container(height: 320, color: AppColors.navy),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.xs,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Site name',
+                    maxLines: 1,
+                    style: textTheme.displayMedium!.copyWith(
+                      color: inkOn(context),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Region · Country',
+                    maxLines: 1,
+                    style: textTheme.bodyMedium!.copyWith(
+                      fontSize: 14,
+                      color: ink3On(context),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Container(
+                        width: 96,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: insetOn(context),
+                          borderRadius:
+                              BorderRadius.circular(AppRadius.full),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 120,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: insetOn(context),
+                          borderRadius:
+                              BorderRadius.circular(AppRadius.full),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  for (final label in const [
+                    'Overview',
+                    'About',
+                    'Weather',
+                    'Nearby',
+                  ])
+                    Text(
+                      label,
+                      style: textTheme.bodyMedium!.copyWith(
+                        fontSize: 14,
+                        color: inkOn(context),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Loading shape for the logged-conditions row: two chip slots, the same
+/// pair the loaded row renders side by side.
+class _ConditionsSkeleton extends StatelessWidget {
+  const _ConditionsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ExcludeSemantics(
+      child: AppSkeleton(
+        enabled: true,
+        child: Row(
+          children: [
+            Expanded(child: SkeletonBox(width: 110, height: 16)),
+            SizedBox(width: 12),
+            Expanded(child: SkeletonBox(width: 110, height: 16)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SkeletonLine extends StatelessWidget {
+  const _SkeletonLine();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ExcludeSemantics(
+      child: AppSkeleton(
+        enabled: true,
+        child: SkeletonBox(width: 170, height: 14),
+      ),
+    );
+  }
+}
+
