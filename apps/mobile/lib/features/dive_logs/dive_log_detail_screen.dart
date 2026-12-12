@@ -25,6 +25,7 @@ import '../../core/widgets/app_network_image.dart';
 import '../../core/utils/num_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/species_thumb.dart';
 import '../../core/widgets/video_player_screen.dart';
 import '../../core/widgets/wheel_picker_sheet.dart';
@@ -101,6 +102,9 @@ class DiveLogDetailScreen extends ConsumerWidget {
     return Scaffold(
       body: AsyncValueWidget(
         value: logAsync,
+        // Typed skeleton at the real header/profile/fact sizes: a load past
+        // 1s must not sit on the default spinner (01b).
+        loading: const _DiveLogDetailSkeleton(),
         onRetry: () => ref.invalidate(diveLogProvider(logId)),
         data: (log) {
           if (log == null) {
@@ -381,7 +385,17 @@ class DiveLogDetailScreen extends ConsumerWidget {
                             child: Text('Delete dive'),
                           ),
                         ],
-                        child: const _HeaderCircle(icon: Icons.more_horiz),
+                        // 44dp circle, 48dp hit area (03 §3); the popup
+                        // button owns the tap, tooltip and expanded state.
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          child: const Center(
+                            child: _HeaderCircle(icon: Icons.more_horiz),
+                          ),
+                        ),
                       ),
                     ],
                   ],
@@ -390,6 +404,109 @@ class DiveLogDetailScreen extends ConsumerWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Typed placeholder while the dive row loads: the header block, the depth
+/// profile card (190dp chart) and the fact cards, at their real sizes.
+/// Dummy shapes are paint only; semantics are excluded.
+class _DiveLogDetailSkeleton extends StatelessWidget {
+  const _DiveLogDetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    return ExcludeSemantics(
+      child: AppSkeleton(
+        enabled: true,
+        child: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.only(
+            top: topInset + 64,
+            bottom: AppSpacing.xl,
+          ),
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 4, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SkeletonBox(width: 190, height: 11),
+                  SizedBox(height: 6),
+                  SkeletonBox(width: 240, height: 36),
+                  SizedBox(height: 10),
+                  Row(
+                    children: [
+                      SkeletonBox(width: 90, height: 24, radius: AppRadius.full),
+                      SizedBox(width: 8),
+                      SkeletonBox(width: 150, height: 24, radius: AppRadius.full),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.md,
+                0,
+              ),
+              child: Container(
+                height: 238,
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+                decoration: BoxDecoration(
+                  color: cardOn(context),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: Border.all(color: ruleOn(context)),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        SkeletonBox(width: 110, height: 11),
+                        Spacer(),
+                        SkeletonBox(width: 130, height: 11),
+                      ],
+                    ),
+                    SizedBox(height: 8),
+                    SkeletonBox(height: 190, radius: AppRadius.lg),
+                  ],
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                0,
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: SkeletonBox(height: 68, radius: AppRadius.lg)),
+                      SizedBox(width: AppSpacing.sm + 2),
+                      Expanded(child: SkeletonBox(height: 68, radius: AppRadius.lg)),
+                    ],
+                  ),
+                  SizedBox(height: AppSpacing.sm + 2),
+                  Row(
+                    children: [
+                      Expanded(child: SkeletonBox(height: 68, radius: AppRadius.lg)),
+                      SizedBox(width: AppSpacing.sm + 2),
+                      Expanded(child: SkeletonBox(height: 68, radius: AppRadius.lg)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -722,49 +839,53 @@ class _FactGrid extends StatelessWidget {
         : log.diveType.label;
     final waterTemp = log.waterTempBottomC ?? log.waterTempSurfaceC;
 
+    // Only recorded facts get a card: an unrecorded temperature, visibility
+    // or buddy is absent here, not a "—" dressed up as data (01b). The
+    // sections below stay the place where the same facts are spelled out.
+    final facts = <(IconData, String, String)>[
+      (Icons.air, gas, scuba ? 'Gas' : 'Dive type'),
+      if (waterTemp != null)
+        (
+          Icons.thermostat_outlined,
+          units.temperature(waterTemp),
+          'Temperature',
+        ),
+      if (log.visibilityM != null)
+        (
+          Icons.visibility_outlined,
+          units.depth(log.visibilityM!),
+          'Visibility',
+        ),
+      if (log.buddyName?.trim().isNotEmpty ?? false)
+        (Icons.person_outline, log.buddyName!, 'Buddy'),
+    ];
+
     return Column(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _FactCard(
-                icon: Icons.air,
-                value: gas,
-                label: scuba ? 'Gas' : 'Dive type',
+        for (var i = 0; i < facts.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.sm + 2),
+          Row(
+            children: [
+              Expanded(
+                child: _FactCard(
+                  icon: facts[i].$1,
+                  value: facts[i].$2,
+                  label: facts[i].$3,
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm + 2),
-            Expanded(
-              child: _FactCard(
-                icon: Icons.thermostat_outlined,
-                value: waterTemp == null ? '—' : units.temperature(waterTemp),
-                label: 'Temperature',
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm + 2),
-        Row(
-          children: [
-            Expanded(
-              child: _FactCard(
-                icon: Icons.visibility_outlined,
-                value: log.visibilityM == null
-                    ? '—'
-                    : units.depth(log.visibilityM!),
-                label: 'Visibility',
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm + 2),
-            Expanded(
-              child: _FactCard(
-                icon: Icons.person_outline,
-                value: log.buddyName ?? '—',
-                label: 'Buddy',
-              ),
-            ),
-          ],
-        ),
+              if (i + 1 < facts.length) ...[
+                const SizedBox(width: AppSpacing.sm + 2),
+                Expanded(
+                  child: _FactCard(
+                    icon: facts[i + 1].$1,
+                    value: facts[i + 1].$2,
+                    label: facts[i + 1].$3,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -863,12 +984,24 @@ class _HeaderButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: _HeaderCircle(icon: icon),
+    // The circle stays 44dp visually; the hit area grows to 48dp and the
+    // button role/name come from Semantics, not the tooltip alone.
+    return Semantics(
+      button: true,
+      label: tooltip,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: Tooltip(
+          message: tooltip,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Center(child: _HeaderCircle(icon: icon)),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -908,7 +1041,11 @@ class _DetailRow extends StatelessWidget {
           Flexible(
             child: Text(
               value,
-              style: Theme.of(context).textTheme.bodyMedium,
+              // Values sit in a right column: tabular figures keep their
+              // digits the same width row to row (tips #17).
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
               textAlign: TextAlign.right,
             ),
           ),
@@ -1070,10 +1207,25 @@ class _MarineLifeRow extends StatelessWidget {
       ConfidenceLevel.uncertain => ('UNCERTAIN', ink3On(context)),
     };
     final verified = sighting.verifiedBy != null;
+    final semanticsLabel = [
+      title,
+      if (sighting.count > 1) 'x${sighting.count.humanizedCount()}',
+      if (sighting.speciesScientificName != null &&
+          sighting.speciesScientificName != title)
+        sighting.speciesScientificName!,
+      verified ? 'Verified' : confidenceLabel,
+    ].join('. ');
 
-    return InkWell(
+    // One label for the whole row (name, latin, confidence word): the
+    // stamp draws the state, the label says it.
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
       onTap: () => context.push('/species/${sighting.speciesId}'),
-      child: Container(
+      child: ExcludeSemantics(
+        child: InkWell(
+          onTap: () => context.push('/species/${sighting.speciesId}'),
+          child: Container(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: AppSpacing.sm + 2,
@@ -1092,6 +1244,14 @@ class _MarineLifeRow extends StatelessWidget {
                     ? CachedNetworkImage(
                         imageUrl: imageUrl,
                         fit: BoxFit.cover,
+                        // Same gated 200ms fade as AppNetworkImage: the
+                        // package default ran 500ms ease-in, ungated.
+                        fadeInDuration:
+                            MediaQuery.maybeDisableAnimationsOf(context) ??
+                                false
+                            ? Duration.zero
+                            : const Duration(milliseconds: 200),
+                        fadeInCurve: Curves.easeOut,
                         // R2 has no CORS headers yet, so web needs the <img>
                         // fallback rather than a CanvasKit fetch.
                         placeholder: (_, __) => SpeciesThumb(
@@ -1158,6 +1318,8 @@ class _MarineLifeRow extends StatelessWidget {
               color: ink3On(context),
             ),
           ],
+        ),
+          ),
         ),
       ),
     );
@@ -1248,10 +1410,23 @@ class _MediaTile extends StatelessWidget {
               ),
             ],
           );
-    return GestureDetector(
+    final isVideo = isVideoUrl(url);
+    return Semantics(
+      button: true,
+      label: isVideo
+          ? 'Dive video'
+          : minutes != null
+              ? 'Dive photo, placed at $minutes minutes'
+              : 'Dive photo',
       onTap: onTap,
-      onLongPress: onLongPress,
-      child: child,
+      onLongPress: onLongPress == null ? null : () => onLongPress!(),
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: child,
+        ),
+      ),
     );
   }
 
@@ -1835,7 +2010,7 @@ class _VerificationQrSheet extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             SizedBox(
               width: double.infinity,
-              height: 44,
+              height: 48,
               child: OutlinedButton.icon(
                 onPressed: () => SharePlus.instance.share(
                   ShareParams(
