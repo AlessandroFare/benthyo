@@ -12,6 +12,7 @@ import '../../core/utils/string_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/species_thumb.dart';
 import '../../core/widgets/spring_sheet.dart';
 import '../../core/widgets/ui_kit.dart';
@@ -79,6 +80,9 @@ class SpeciesDetailScreen extends ConsumerWidget {
       showBack: false,
       body: AsyncValueWidget(
         value: speciesAsync,
+        // Typed skeleton at the real hero/stats sizes: a load past 1s must
+        // not sit on a full-screen spinner (01b high).
+        loading: const _SpeciesDetailSkeleton(),
         onRetry: () => ref.invalidate(speciesProvider(speciesId)),
         data: (species) {
           if (species == null) {
@@ -97,6 +101,61 @@ class SpeciesDetailScreen extends ConsumerWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Typed placeholder while the species row loads: the 330dp hero block and
+/// the chip + three fact cards below it, at their real sizes. Dummy shapes
+/// are paint only; semantics are excluded.
+class _SpeciesDetailSkeleton extends StatelessWidget {
+  const _SpeciesDetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: AppSkeleton(
+        enabled: true,
+        child: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          children: [
+            Container(height: 330, color: AppColors.abyss),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      SkeletonBox(width: 96, height: 24, radius: AppRadius.full),
+                      SizedBox(width: 6),
+                      SkeletonBox(width: 120, height: 24, radius: AppRadius.full),
+                    ],
+                  ),
+                  SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(child: SkeletonBox(height: 72, radius: AppRadius.lg)),
+                      SizedBox(width: 8),
+                      Expanded(child: SkeletonBox(height: 72, radius: AppRadius.lg)),
+                      SizedBox(width: 8),
+                      Expanded(child: SkeletonBox(height: 72, radius: AppRadius.lg)),
+                    ],
+                  ),
+                  SizedBox(height: AppSpacing.md),
+                  SkeletonBox(height: 88, radius: AppRadius.lg),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -181,6 +240,11 @@ class _Hero extends StatelessWidget {
               child: CachedNetworkImage(
                 imageUrl: imageUrl,
                 fit: BoxFit.cover,
+                fadeInDuration:
+                    MediaQuery.maybeDisableAnimationsOf(context) ?? false
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
+                fadeInCurve: Curves.easeOut,
                 placeholder: (context, url) => Container(
                   color: AppColors.abyss,
                 ),

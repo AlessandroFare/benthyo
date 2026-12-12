@@ -19,6 +19,7 @@ import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/ui_kit.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/main_navigation.dart';
+import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/species_thumb.dart';
 import '../dive_sites/widgets/species_picker_sheet.dart';
 import 'sightings_providers.dart';
@@ -97,7 +98,14 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
             controller: _searchController,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: 'Search species or dive site',
+              // A true label, not a hint: never floats, so the field keeps
+              // its single-line shape (same pattern as the map search).
+              labelText: 'Search species or site',
+              floatingLabelBehavior: FloatingLabelBehavior.never,
+              labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: ink3On(context),
+                    fontSize: 15,
+                  ),
               prefixIcon: const Icon(Icons.search),
               suffixIcon: searching
                   ? IconButton(
@@ -120,24 +128,22 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
             onRetry: () => searching
                 ? ref.invalidate(sightingsSearchProvider(_query))
                 : ref.invalidate(sightingsFeedProvider),
+            // Typed like _SightingCardContent: 56dp thumb + title/meta lines
+            // in the card padding, not a bare 120dp block.
             loading: ListView.builder(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
               itemCount: 4,
-              itemBuilder: (_, __) => Padding(
-                padding: const EdgeInsets.fromLTRB(
+              itemBuilder: (_, __) => const Padding(
+                padding: EdgeInsets.fromLTRB(
                   AppSpacing.md,
                   AppSpacing.sm,
                   AppSpacing.md,
                   AppSpacing.sm,
                 ),
-                child: AppSkeleton(
-                  enabled: true,
-                  child: Container(
-                    height: 120,
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                    ),
+                child: ExcludeSemantics(
+                  child: AppSkeleton(
+                    enabled: true,
+                    child: _FeedCardSkeleton(),
                   ),
                 ),
               ),
@@ -148,6 +154,12 @@ class _SightingsFeedScreenState extends ConsumerState<SightingsFeedScreen> {
                     icon: Icons.search_off,
                     title: 'No sightings match "$_query"',
                     subtitle: 'Try a species name, or the site you dived.',
+                    actionLabel: 'Clear search',
+                    onAction: () {
+                      _searchDebounce?.cancel();
+                      _searchController.clear();
+                      setState(() => _query = '');
+                    },
                   )
                 : EmptyState(
                     mascot: MascotMood.hello,
@@ -337,17 +349,23 @@ class _SightingsHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          AppChip(
-            label: 'Report',
-            selected: true,
-            coral: true,
-            height: 40,
-            leading: const Icon(
-              Icons.add_a_photo_outlined,
-              size: 16,
-              color: AppColors.onSignal,
-            ),
+          Semantics(
+            button: true,
+            label: 'Report a sighting',
+            excludeSemantics: true,
             onTap: onReport,
+            child: AppChip(
+              label: 'Report',
+              selected: true,
+              coral: true,
+              height: 40,
+              leading: const Icon(
+                Icons.add_a_photo_outlined,
+                size: 16,
+                color: AppColors.onSignal,
+              ),
+              onTap: onReport,
+            ),
           ),
         ],
       ),
@@ -453,7 +471,9 @@ class _AnimatedSightingCardState extends State<_AnimatedSightingCard>
       vsync: this,
       duration: const Duration(milliseconds: 380),
     );
-    final delayIndex = widget.index > 12 ? 12 : widget.index;
+    // Only the first six stagger; the rest arrive with them, so a paged
+    // feed never queues a second of entrances (ux-animation stagger cap).
+    final delayIndex = widget.index > 6 ? 6 : widget.index;
     final delay = Duration(milliseconds: delayIndex * 55);
     _opacity = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
     _offset = Tween<Offset>(
@@ -483,6 +503,40 @@ class _AnimatedSightingCardState extends State<_AnimatedSightingCard>
       child: SlideTransition(
         position: _offset,
         child: widget.child,
+      ),
+    );
+  }
+}
+
+/// One feed card at its loaded size: thumb stamp left, two text lines.
+class _FeedCardSkeleton extends StatelessWidget {
+  const _FeedCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 76,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: cardOn(context),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: const Row(
+        children: [
+          SkeletonBox(width: 56, height: 56, radius: AppRadius.sm),
+          SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SkeletonBox(width: 150, height: 20),
+                SizedBox(height: 4),
+                SkeletonBox(width: 90, height: 11),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -521,8 +575,22 @@ class _SightingCardContent extends StatelessWidget {
       if (site != null) site!,
       if (count > 1) '×$count',
     ].join('  ·  ');
+    // One label for the row: species, site/count, and the confidence word
+    // the stamp only draws.
+    final semanticsLabel = [
+      title,
+      if (meta.isNotEmpty) meta,
+      if (confidence != null) '${confidence!.name} confidence',
+    ].join('. ');
 
-    return Material(
+    return Semantics(
+      button: onTap != null,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: ExcludeSemantics(
+        child: Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
@@ -554,6 +622,12 @@ class _SightingCardContent extends StatelessWidget {
                         ? CachedNetworkImage(
                             imageUrl: imageUrl!,
                             fit: BoxFit.cover,
+                            fadeInDuration:
+                                MediaQuery.maybeDisableAnimationsOf(context) ??
+                                        false
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 200),
+                            fadeInCurve: Curves.easeOut,
                             placeholder: (_, __) => SpeciesThumb(
                               width: 56,
                               height: 56,
@@ -582,7 +656,9 @@ class _SightingCardContent extends StatelessWidget {
                     Text(
                       title,
                       style: textTheme.headlineLarge?.copyWith(fontSize: 20),
-                      maxLines: 1,
+                      // Two lines: the species name is what the row is
+                      // scanned for (01b: cut mid-word at one line).
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     if (meta.isNotEmpty) ...[
@@ -606,6 +682,8 @@ class _SightingCardContent extends StatelessWidget {
             ],
           ),
         ),
+      ),
+      ),
       ),
     );
   }

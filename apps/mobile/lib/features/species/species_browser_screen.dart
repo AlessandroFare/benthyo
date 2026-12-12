@@ -88,6 +88,19 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
     });
   }
 
+  /// Retry/refresh the provider actually on screen: the seen list, a search,
+  /// or the paged catalogue. Invalidating the catalogue while the seen list
+  /// (or a search) is showing would retry nothing the user is looking at.
+  void _refreshCurrent() {
+    if (_query.isNotEmpty) {
+      ref.invalidate(speciesSearchProvider(_query));
+    } else if (_filter == _SpeciesFilter.seen) {
+      ref.invalidate(_seenSpeciesProvider);
+    } else {
+      ref.invalidate(speciesListProvider);
+    }
+  }
+
   void _openIdentify() {
     final query = _searchController.text.trim();
     if (query.isNotEmpty) {
@@ -167,7 +180,7 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
         Expanded(
           child: AsyncValueWidget(
             value: speciesAsync,
-            onRetry: () => ref.invalidate(speciesListProvider),
+            onRetry: _refreshCurrent,
             loading: _LoadingGrid(),
             isEmpty: (list) => list.isEmpty,
             empty: EmptyState(
@@ -196,11 +209,7 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
                 color: Theme.of(context).colorScheme.secondary,
                 onRefresh: () async {
                   await HapticFeedback.selectionClick();
-                  if (_query.isNotEmpty) {
-                    ref.invalidate(speciesSearchProvider(_query));
-                  } else {
-                    ref.invalidate(speciesListProvider);
-                  }
+                  _refreshCurrent();
                 },
                 child: NotificationListener<ScrollNotification>(
                   // Load the next page as the end comes into view, so the whole
@@ -268,16 +277,24 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
                               AppSpacing.xl,
                             ),
                             child: _filter == _SpeciesFilter.seen
-                                ? const EmptyState(
+                                ? EmptyState(
                                     mascot: MascotMood.think,
                                     title: 'No species seen in this page yet.',
                                     subtitle:
                                         'Keep scrolling or log a dive.',
+                                    actionLabel: 'Log a dive',
+                                    onAction: () =>
+                                        context.push('/dive-logs/quick'),
                                   )
-                                : const EmptyState(
+                                : EmptyState(
                                     mascot: MascotMood.hello,
                                     title:
                                         'Every species on this page is already on your life list.',
+                                    actionLabel: 'Show all species',
+                                    onAction: () => setState(() {
+                                      _filter = _SpeciesFilter.all;
+                                      _taxon = null;
+                                    }),
                                   ),
                           ),
                         )
@@ -411,7 +428,14 @@ class _SearchBar extends StatelessWidget {
           onChanged: onChanged,
           onSubmitted: (_) => onSubmit(),
           decoration: InputDecoration(
-            hintText: 'Search or identify species',
+            // A true label, not a hint: never floats, so it keeps the
+            // single-line pill shape (same pattern as the map search).
+            labelText: 'Search species',
+            floatingLabelBehavior: FloatingLabelBehavior.never,
+            labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: ink2On(context),
+                  fontSize: 15,
+                ),
             filled: false,
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -603,6 +627,9 @@ class _FilterPill extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
       child: AppChip(
         label: label,
         selected: selected,
@@ -626,13 +653,21 @@ class _RoundButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppIconButton(
-      icon: icon,
-      tooltip: tooltip,
+    // AppIconButton's hit area already grows to 48dp; this gives it the
+    // button role its tooltip text alone does not carry.
+    return Semantics(
+      button: true,
+      label: tooltip,
+      excludeSemantics: true,
       onTap: onTap,
-      size: 38,
-      iconSize: 19,
-      radius: 19,
+      child: AppIconButton(
+        icon: icon,
+        tooltip: tooltip,
+        onTap: onTap,
+        size: 38,
+        iconSize: 19,
+        radius: 19,
+      ),
     );
   }
 }
@@ -646,13 +681,22 @@ class _SpeciesOfTheDay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = species.displayName();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        AppSpacing.xs,
-      ),
+    final speciesLabel = name == species.scientificName
+        ? name
+        : '$name, ${species.scientificName}';
+    return Semantics(
+      button: true,
+      label: speciesLabel,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.xs,
+          ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppRadius.hero),
         child: Material(
@@ -714,6 +758,8 @@ class _SpeciesOfTheDay extends StatelessWidget {
           ),
         ),
       ),
+      ),
+      ),
     );
   }
 }
@@ -736,8 +782,22 @@ class _SpeciesTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final name = species.displayName();
+    final speciesLabel = name == species.scientificName
+        ? name
+        : '$name, ${species.scientificName}';
+    // One label for the whole tile: name + Latin, and the life-list state
+    // the lock only shows visually.
+    final semanticsLabel = seen
+        ? '$speciesLabel. On your life list.'
+        : '$speciesLabel. Not on your life list.';
 
-    return Material(
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: Material(
       color: cardOn(context),
       elevation: 1.5,
       shadowColor: AppColors.ink.withValues(alpha: 0.10),
@@ -829,6 +889,8 @@ class _SpeciesTile extends StatelessWidget {
           ],
         ),
       ),
+      ),
+      ),
     );
   }
 }
@@ -865,6 +927,11 @@ class _SpeciesPhoto extends StatelessWidget {
         return CachedNetworkImage(
           imageUrl: url,
           fit: BoxFit.cover,
+          fadeInDuration:
+              MediaQuery.maybeDisableAnimationsOf(context) ?? false
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+          fadeInCurve: Curves.easeOut,
           placeholder: (_, __) => SpeciesThumb(
             width: width,
             height: height,

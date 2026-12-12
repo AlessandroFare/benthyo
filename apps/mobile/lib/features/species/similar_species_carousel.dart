@@ -7,7 +7,9 @@ import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/edge_fade.dart';
 import '../../core/widgets/async_value_widget.dart';
+import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/species_thumb.dart';
+import '../../core/widgets/ui_kit.dart';
 
 /// Species ID + name + similarity score. The shape returned by
 /// `find_similar_species` in migration 032.
@@ -146,6 +148,8 @@ class SimilarSpeciesCarousel extends ConsumerWidget {
     final similar = ref.watch(similarSpeciesProvider(speciesId));
     return AsyncValueWidget(
       value: similar,
+      loading: const _SimilarSpeciesSkeleton(),
+      onRetry: () => ref.invalidate(similarSpeciesProvider(speciesId)),
       data: (items) {
         if (items.isEmpty) return const SizedBox.shrink();
         return Padding(
@@ -195,6 +199,73 @@ class SimilarSpeciesCarousel extends ConsumerWidget {
   }
 }
 
+/// Typed placeholder for the carousel while similar species load: header
+/// line plus three cards at the real 140x156 size. Paint only.
+class _SimilarSpeciesSkeleton extends StatelessWidget {
+  const _SimilarSpeciesSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: AppSkeleton(
+        enabled: true,
+        child: Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: SkeletonBox(width: 150, height: 20),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              SizedBox(
+                height: 156,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  itemCount: 3,
+                  separatorBuilder: (_, __) =>
+                      const SizedBox(width: AppSpacing.sm),
+                  itemBuilder: (_, __) => const _SimilarSkeletonCard(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SimilarSkeletonCard extends StatelessWidget {
+  const _SimilarSkeletonCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 140,
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: cardOn(context),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SkeletonBox(width: 124, height: 64, radius: AppRadius.sm),
+          SizedBox(height: 6),
+          SkeletonBox(width: 100, height: 14),
+          SizedBox(height: 4),
+          SkeletonBox(width: 80, height: 11),
+        ],
+      ),
+    );
+  }
+}
+
 class _SimilarSpeciesCard extends StatelessWidget {
   const _SimilarSpeciesCard({required this.item});
   final SimilarSpecies item;
@@ -203,7 +274,18 @@ class _SimilarSpeciesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    return Material(
+    final title = item.commonName ?? item.scientificName;
+    final semanticsLabel = title == item.scientificName
+        ? title
+        : '$title, ${item.scientificName}';
+    void onTap() => context.push('/species/${item.id}');
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: Material(
       color: cardOn(context),
       elevation: 1.5,
       shadowColor: AppColors.ink.withValues(alpha: 0.10),
@@ -237,6 +319,12 @@ class _SimilarSpeciesCard extends StatelessWidget {
                             width: 124,
                             height: 64,
                             fit: BoxFit.cover,
+                            fadeInDuration:
+                                MediaQuery.maybeDisableAnimationsOf(context) ??
+                                        false
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 200),
+                            fadeInCurve: Curves.easeOut,
                             errorWidget: (_, __, ___) => SpeciesThumb(
                               width: 124,
                               height: 64,
@@ -274,6 +362,8 @@ class _SimilarSpeciesCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+      ),
       ),
     );
   }
