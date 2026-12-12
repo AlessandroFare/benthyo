@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,24 +23,73 @@ class _CheckEmailScreenState extends ConsumerState<CheckEmailScreen> {
   String? _message;
   String? _error;
 
+  // Submit spinner discipline (same rule as AsyncValueWidget): the trigger
+  // answers at once (disabled), the spinner shows only after 300 ms and,
+  // once shown, stays at least 500 ms.
+  bool _showSpinner = false;
+  Timer? _spinnerTimer;
+  DateTime? _spinnerShownAt;
+
+  void _beginSpinner() {
+    _spinnerTimer?.cancel();
+    _spinnerTimer = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      _spinnerShownAt = DateTime.now();
+      setState(() => _showSpinner = true);
+    });
+  }
+
+  Future<void> _holdSpinnerMin() async {
+    final shownAt = _spinnerShownAt;
+    if (shownAt == null) return;
+    final remaining = const Duration(milliseconds: 500) -
+        DateTime.now().difference(shownAt);
+    if (remaining > Duration.zero) await Future<void>.delayed(remaining);
+  }
+
+  void _endSpinner() {
+    _spinnerTimer?.cancel();
+    _spinnerTimer = null;
+    _spinnerShownAt = null;
+    if (mounted) {
+      setState(() {
+        _sending = false;
+        _showSpinner = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _spinnerTimer?.cancel();
+    super.dispose();
+  }
+
   Future<void> _resend() async {
     setState(() {
       _sending = true;
       _error = null;
       _message = null;
     });
+    _beginSpinner();
     try {
       await ref
           .read(authRepositoryProvider)
           .resendSignupConfirmation(widget.email);
+      if (!mounted) return;
+      await _holdSpinnerMin();
+      if (!mounted) return;
       setState(
         () => _message =
             'Confirmation email sent. Check your inbox and spam folder.',
       );
     } catch (e) {
+      if (!mounted) return;
+      await _holdSpinnerMin();
+      if (!mounted) return;
       setState(() => _error = friendlyAuthMessage(e));
     } finally {
-      if (mounted) setState(() => _sending = false);
+      _endSpinner();
     }
   }
 
@@ -123,8 +174,8 @@ class _CheckEmailScreenState extends ConsumerState<CheckEmailScreen> {
               AppCta(
                 enabled: !_sending,
                 onTap: _resend,
-                label: _sending ? null : 'Resend confirmation email',
-                child: _sending
+                label: _showSpinner ? null : 'Resend confirmation email',
+                child: _showSpinner
                     ? const SizedBox(
                         height: 24,
                         width: 24,

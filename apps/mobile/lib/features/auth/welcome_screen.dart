@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/mascot/benthyo_mascot.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/ui_kit.dart';
 import 'widgets/social_sign_in_buttons.dart';
@@ -50,13 +51,13 @@ class WelcomeScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Expanded(
-                              child: Text(
+                              child: const Text(
                                 'The dive map, the booking and the logbook, '
                                 'in one place.',
                                 style: TextStyle(
                                   fontSize: 16,
                                   height: 1.4,
-                                  color: Colors.white.withValues(alpha: 0.92),
+                                  color: AppColors.darkInk,
                                 ),
                               ).enter(context, order: 2),
                             ),
@@ -70,10 +71,19 @@ class WelcomeScreen extends StatelessWidget {
                       ],
                     ),
                     const Spacer(flex: 2),
-                    const SocialSignInButtons(compact: true).enter(
-                      context,
-                      order: 3,
-                    ),
+                    // One full coral action (Von Restorff): create account
+                    // first, sign-in as the quiet glass secondary, then the
+                    // neutral social row, then the guest link.
+                    AppCta(
+                      label: 'Create account',
+                      onTap: () => context.push('/register'),
+                    ).enter(context, order: 3),
+                    const SizedBox(height: 11),
+                    AppGhostButton(
+                      label: 'Sign in',
+                      glass: true,
+                      onTap: () => context.push('/login'),
+                    ).enter(context, order: 4),
                     const SizedBox(height: 18),
                     Row(
                       children: [
@@ -83,13 +93,13 @@ class WelcomeScreen extends StatelessWidget {
                             color: Colors.white.withValues(alpha: 0.28),
                           ),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
                           child: Text(
-                            'or with email',
+                            'or continue with',
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.white.withValues(alpha: 0.75),
+                              color: AppColors.darkInk2,
                             ),
                           ),
                         ),
@@ -102,30 +112,27 @@ class WelcomeScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 18),
-                    AppCta(
-                      label: 'Create account',
-                      onTap: () => context.push('/register'),
-                    ).enter(context, order: 4),
-                    const SizedBox(height: 11),
-                    AppGhostButton(
-                      label: 'Sign in',
-                      glass: true,
-                      onTap: () => context.push('/login'),
-                    ).enter(context, order: 5),
-                    const SizedBox(height: 16),
+                    const SocialSignInButtons(compact: true).enter(
+                      context,
+                      order: 5,
+                    ),
+                    const SizedBox(height: 8),
                     Center(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => context.go('/map'),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Text(
-                            'Browse the chart without an account',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white.withValues(alpha: 0.85),
-                            ),
+                      child: TextButton(
+                        onPressed: () => context.go('/map'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.darkInk,
+                          minimumSize: const Size(
+                            AppSpacing.minTapTarget,
+                            AppSpacing.minTapTarget,
+                          ),
+                        ),
+                        child: const Text(
+                          'Browse the chart without an account',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.darkInk,
                           ),
                         ),
                       ),

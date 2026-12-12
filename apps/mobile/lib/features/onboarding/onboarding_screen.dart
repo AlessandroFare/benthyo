@@ -34,6 +34,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   void _go(int step) {
     setState(() => _step = step);
+    if (!animationsEnabled(context)) {
+      _pages.jumpToPage(step);
+      return;
+    }
     _pages.animateToPage(
       step,
       duration: AppDurations.slow,
@@ -148,11 +152,7 @@ class _TopBar extends StatelessWidget {
             width: AppSpacing.minTapTarget,
             child: onBack == null
                 ? null
-                : IconButton(
-                    tooltip: 'Back',
-                    onPressed: onBack,
-                    icon: const Icon(Icons.arrow_back),
-                  ),
+                : AppIconButton.back(context, onTap: onBack!),
           ),
           const SizedBox(width: AppSpacing.sm),
           if (step == 0)
@@ -165,7 +165,9 @@ class _TopBar extends StatelessWidget {
                     if (i > 1) const SizedBox(width: 6),
                     Expanded(
                       child: AnimatedContainer(
-                        duration: AppDurations.base,
+                        duration: animationsEnabled(context)
+                            ? AppDurations.base
+                            : Duration.zero,
                         curve: AppCurves.standard,
                         height: 3,
                         decoration: BoxDecoration(
@@ -227,7 +229,7 @@ class _Eyebrow extends StatelessWidget {
     return Text(
       text.toUpperCase(),
       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: AppColors.deep,
+            color: kickerOn(context),
             fontWeight: FontWeight.w700,
             letterSpacing: 1.4,
           ),
@@ -486,7 +488,7 @@ class _ResultPage extends StatelessWidget {
           Text(
             summary,
             style: text.labelSmall?.copyWith(
-              color: AppColors.deep,
+              color: kickerOn(context),
               fontWeight: FontWeight.w600,
               letterSpacing: 0.4,
             ),
