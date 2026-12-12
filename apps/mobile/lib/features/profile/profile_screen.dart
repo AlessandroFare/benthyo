@@ -734,7 +734,6 @@ class _StatCard extends StatelessWidget {
                         value,
                         maxLines: 1,
                         style: text.headlineLarge?.copyWith(
-                          fontFamily: 'Barlow Condensed',
                           fontSize: 44,
                           fontWeight: FontWeight.w700,
                           height: 0.95,
@@ -751,7 +750,6 @@ class _StatCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: text.bodySmall?.copyWith(
-                    fontFamily: 'Barlow',
                     fontSize: 12.5,
                     letterSpacing: 0.2,
                     color: sub,
@@ -770,7 +768,6 @@ class _StatCard extends StatelessWidget {
                     value,
                     maxLines: 1,
                     style: text.headlineLarge?.copyWith(
-                      fontFamily: 'Barlow Condensed',
                       fontSize: 28,
                       fontWeight: FontWeight.w700,
                       height: 1,
@@ -784,7 +781,6 @@ class _StatCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: text.bodySmall?.copyWith(
-                    fontFamily: 'Barlow',
                     fontSize: 12,
                     color: sub,
                   ),

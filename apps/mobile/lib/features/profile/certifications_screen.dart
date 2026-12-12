@@ -155,7 +155,6 @@ class _ExpiryNotice extends StatelessWidget {
                   ? 'One certification is expiring — renew with your centre.'
                   : '$count certifications are expiring — renew with your centre.',
               style: const TextStyle(
-                fontFamily: 'Barlow',
                 fontSize: 13,
                 color: AppColors.warn,
               ),
@@ -169,7 +168,6 @@ class _ExpiryNotice extends StatelessWidget {
               child: Text(
                 'Scan',
                 style: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: AppColors.warn,
@@ -218,7 +216,6 @@ class _CertHero extends StatelessWidget {
           Text(
             card.certLevel?.isEmpty ?? true ? 'Certification' : card.certLevel!,
             style: const TextStyle(
-              fontFamily: 'Barlow Condensed',
               fontSize: 28,
               fontWeight: FontWeight.w700,
               height: 1.05,
@@ -230,7 +227,6 @@ class _CertHero extends StatelessWidget {
             Text(
               'No. ${card.certNumber}',
               style: const TextStyle(
-                fontFamily: 'Barlow',
                 fontSize: 12.5,
                 color: AppColors.mint,
               ),
@@ -271,7 +267,6 @@ class _CertRow extends StatelessWidget {
                       ? 'Certification'
                       : card.certLevel!,
                   style: TextStyle(
-                    fontFamily: 'Barlow Condensed',
                     fontSize: 24,
                     fontWeight: FontWeight.w700,
                     height: 1.05,
@@ -283,7 +278,6 @@ class _CertRow extends StatelessWidget {
                   Text(
                     'No. ${card.certNumber}',
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 12.5,
                       color: ink2On(context),
                     ),

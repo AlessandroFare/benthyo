@@ -77,7 +77,6 @@ class _OperatorListScreenState extends ConsumerState<OperatorListScreen> {
               controller: _controller,
               textInputAction: TextInputAction.search,
               style: TextStyle(
-                fontFamily: 'Barlow',
                 fontSize: 16,
                 fontWeight: FontWeight.w500,
                 color: inkOn(context),
@@ -85,7 +84,6 @@ class _OperatorListScreenState extends ConsumerState<OperatorListScreen> {
               decoration: InputDecoration(
                 hintText: 'Search dive centres',
                 hintStyle: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 16,
                   color: ink3On(context),
                 ),
@@ -220,7 +218,6 @@ class OperatorMark extends StatelessWidget {
       child: Text(
         initial.isEmpty ? '?' : initial[0].toUpperCase(),
         style: TextStyle(
-          fontFamily: 'Barlow Condensed',
           fontSize: size * 0.48,
           fontWeight: FontWeight.w700,
           color: kickerOn(context),
@@ -270,7 +267,6 @@ class _OperatorRow extends StatelessWidget {
                   Text(
                     operator.name,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: inkOn(context),

@@ -355,7 +355,6 @@ class _DiveSignalsScreenState extends State<DiveSignalsScreen> {
             'The gestures you will see on the boat. Practise them before '
             'the dive: under water nobody can talk.',
             style: TextStyle(
-              fontFamily: 'Barlow',
               fontSize: 14,
               height: 1.45,
               color: ink2On(context),
@@ -387,7 +386,6 @@ class _DiveSignalsScreenState extends State<DiveSignalsScreen> {
                 'Nothing matches "$_query".',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 14,
                   color: ink2On(context),
                 ),
@@ -400,7 +398,6 @@ class _DiveSignalsScreenState extends State<DiveSignalsScreen> {
             'Point at the animal first, then make the gesture: it tells the '
             'buddy what to look for.',
             style: TextStyle(
-              fontFamily: 'Barlow',
               fontSize: 12,
               height: 1.4,
               color: ink3On(context),
@@ -456,7 +453,6 @@ class _SignalCard extends StatelessWidget {
                   Text(
                     signal.name,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 15.5,
                       fontWeight: FontWeight.w600,
                       color: inkOn(context),
@@ -466,7 +462,6 @@ class _SignalCard extends StatelessWidget {
                   Text(
                     signal.meaning,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 13,
                       color: ink2On(context),
                     ),
@@ -475,7 +470,6 @@ class _SignalCard extends StatelessWidget {
                   Text(
                     signal.how,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 12.5,
                       height: 1.35,
                       color: ink3On(context),

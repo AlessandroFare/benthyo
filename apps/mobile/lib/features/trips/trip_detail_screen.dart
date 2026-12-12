@@ -180,7 +180,6 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                   child: Text(
                     'No divers added yet.',
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 13,
                       color: ink3On(context),
                     ),
@@ -381,7 +380,6 @@ class _RecapCard extends ConsumerWidget {
             Text(
               summary,
               style: TextStyle(
-                fontFamily: 'Barlow',
                 fontSize: 13.5,
                 height: 1.5,
                 color: inkOn(context),
@@ -442,7 +440,6 @@ class _PlanTab extends StatelessWidget {
             child: Text(
               'No sites added yet.',
               style: TextStyle(
-                fontFamily: 'Barlow',
                 fontSize: 13,
                 color: ink3On(context),
               ),
@@ -492,7 +489,6 @@ class _TimelineTab extends ConsumerWidget {
         child: Text(
           'No dives logged in this window yet. Log one and it lands here.',
           style: TextStyle(
-            fontFamily: 'Barlow',
             fontSize: 13,
             color: ink3On(context),
           ),
@@ -546,7 +542,6 @@ class _TimelineRow extends StatelessWidget {
                   Text(
                     date,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: inkOn(context),
@@ -560,7 +555,6 @@ class _TimelineRow extends StatelessWidget {
             Text(
               depth,
               style: const TextStyle(
-                fontFamily: 'Barlow Condensed',
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
                 color: AppColors.deep,
@@ -605,7 +599,6 @@ class _StopRow extends StatelessWidget {
               child: Text(
                 '$index',
                 style: TextStyle(
-                  fontFamily: 'Barlow Condensed',
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                   color: kickerOn(context),
@@ -619,7 +612,6 @@ class _StopRow extends StatelessWidget {
                   Text(
                     name,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 15.5,
                       fontWeight: FontWeight.w600,
                       color: inkOn(context),
@@ -681,7 +673,6 @@ class _CrewRow extends StatelessWidget {
                   ? Text(
                       name.substring(0, 1).toUpperCase(),
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: kickerOn(context),
@@ -694,7 +685,6 @@ class _CrewRow extends StatelessWidget {
               child: Text(
                 isMe ? '$name (you)' : name,
                 style: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 14.5,
                   fontWeight: FontWeight.w500,
                   color: inkOn(context),

@@ -54,7 +54,6 @@ class ChallengesScreen extends ConsumerWidget {
                   Text(
                     'Most species\nthis month',
                     style: TextStyle(
-                      fontFamily: 'Barlow Condensed',
                       fontSize: 34,
                       fontWeight: FontWeight.w700,
                       height: 1.02,
@@ -66,7 +65,6 @@ class ChallengesScreen extends ConsumerWidget {
                     'Log dives, report sightings, climb the board. '
                     'Resets the 1st of each month.',
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 14,
                       height: 1.4,
                       color: ink2On(context),
@@ -116,7 +114,6 @@ class ChallengesScreen extends ConsumerWidget {
                       'Ranking resets each month · dive + sighting = species logged',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 12,
                         color: ink3On(context),
                       ),
@@ -219,7 +216,6 @@ class _PodiumEntry extends StatelessWidget {
           Text(
             entry.speciesCount.humanizedCount(),
             style: TextStyle(
-              fontFamily: 'Barlow Condensed',
               fontSize: first ? 30 : 26,
               fontWeight: FontWeight.w700,
               height: 1,
@@ -241,7 +237,6 @@ class _PodiumEntry extends StatelessWidget {
             child: Text(
               '${entry.rank}',
               style: TextStyle(
-                fontFamily: 'Barlow Condensed',
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
                 color: onBar,
@@ -281,7 +276,6 @@ class _LeaderboardRow extends StatelessWidget {
             child: Text(
               '#${entry.rank}',
               style: TextStyle(
-                fontFamily: 'Barlow Condensed',
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
                 color: isCurrentUser ? kickerOn(context) : ink2On(context),
@@ -305,7 +299,6 @@ class _LeaderboardRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
                     color: isCurrentUser ? kickerOn(context) : inkOn(context),
@@ -316,7 +309,6 @@ class _LeaderboardRow extends StatelessWidget {
                     '+${entry.newToLifelist.humanizedCount()} new species'
                     '${isCurrentUser ? ' · you' : ''}',
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 11.5,
                       color: ink2On(context),
                     ),
@@ -327,7 +319,6 @@ class _LeaderboardRow extends StatelessWidget {
           Text(
             entry.speciesCount.humanizedCount(),
             style: TextStyle(
-              fontFamily: 'Barlow Condensed',
               fontSize: 20,
               fontWeight: FontWeight.w700,
               color: kickerOn(context),
@@ -400,7 +391,6 @@ class _AvatarInitial extends StatelessWidget {
       child: Text(
         initials,
         style: TextStyle(
-          fontFamily: 'Barlow Condensed',
           fontSize: size * 0.42,
           fontWeight: FontWeight.w700,
           color: Colors.white,

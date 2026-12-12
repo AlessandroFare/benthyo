@@ -39,7 +39,6 @@ class WelcomeScreen extends StatelessWidget {
                         const Text(
                           'Every dive,\nremembered.',
                           style: TextStyle(
-                            fontFamily: 'Barlow Condensed',
                             fontSize: 52,
                             fontWeight: FontWeight.w700,
                             height: 0.94,
@@ -55,7 +54,6 @@ class WelcomeScreen extends StatelessWidget {
                                 'The dive map, the booking and the logbook, '
                                 'in one place.',
                                 style: TextStyle(
-                                  fontFamily: 'Barlow',
                                   fontSize: 16,
                                   height: 1.4,
                                   color: Colors.white.withValues(alpha: 0.92),
@@ -90,7 +88,6 @@ class WelcomeScreen extends StatelessWidget {
                           child: Text(
                             'or with email',
                             style: TextStyle(
-                              fontFamily: 'Barlow',
                               fontSize: 12,
                               color: Colors.white.withValues(alpha: 0.75),
                             ),
@@ -125,7 +122,6 @@ class WelcomeScreen extends StatelessWidget {
                           child: Text(
                             'Browse the chart without an account',
                             style: TextStyle(
-                              fontFamily: 'Barlow',
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
                               color: Colors.white.withValues(alpha: 0.85),

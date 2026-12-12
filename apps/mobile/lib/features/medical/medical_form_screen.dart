@@ -124,7 +124,6 @@ class _MedicalFormScreenState extends ConsumerState<MedicalFormScreen> {
                       'The medical form is not available right now. Try again later.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 14.5,
                         color: ink2On(context),
                       ),
@@ -185,7 +184,6 @@ class _MedicalFormScreenState extends ConsumerState<MedicalFormScreen> {
                     Text(
                       template['title'] as String? ?? 'Medical statement',
                       style: TextStyle(
-                        fontFamily: 'Barlow Condensed',
                         fontSize: 34,
                         fontWeight: FontWeight.w700,
                         height: 1.02,
@@ -197,7 +195,6 @@ class _MedicalFormScreenState extends ConsumerState<MedicalFormScreen> {
                       'Answer honestly. Any "yes" means consult a dive doctor '
                       'before diving.',
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 13.5,
                         height: 1.4,
                         color: ink2On(context),
@@ -282,7 +279,6 @@ class _MedicalFormScreenState extends ConsumerState<MedicalFormScreen> {
                                     'You answered yes to at least one question — '
                                     'see a dive doctor before diving.',
                                     style: TextStyle(
-                                      fontFamily: 'Barlow',
                                       fontSize: 13,
                                       color: fg,
                                     ),
@@ -313,7 +309,6 @@ class _MedicalFormScreenState extends ConsumerState<MedicalFormScreen> {
                             '$answeredCount of ${questions.length} answered.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontFamily: 'Barlow',
                               fontSize: 13,
                               color: ink3On(context),
                             ),
@@ -372,7 +367,6 @@ class _MedicalQuestion extends StatelessWidget {
             child: Text(
               text,
               style: TextStyle(
-                fontFamily: 'Barlow',
                 fontSize: 14.5,
                 height: 1.35,
                 color: !answered

@@ -223,7 +223,6 @@ class _ExploreDirectoryScreenState
                     Text(
                       "Couldn't load the catalogue",
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                         color: inkOn(context),
@@ -234,7 +233,6 @@ class _ExploreDirectoryScreenState
                       'Check your connection and try again. '
                       'Sites you opened before stay available offline.',
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 13.5,
                         color: ink2On(context),
                       ),
@@ -408,7 +406,6 @@ class _ExploreDirectoryScreenState
                       'Nothing matches "$_query".',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 14,
                         color: ink2On(context),
                       ),
@@ -482,7 +479,6 @@ class _NearbyCard extends StatelessWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontFamily: 'Barlow Condensed',
             fontSize: 21,
             fontWeight: FontWeight.w700,
             height: 1.05,
@@ -501,7 +497,6 @@ class _NearbyCard extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontFamily: 'Barlow',
             fontSize: 12.5,
             color: onPhoto
                 ? Colors.white.withValues(alpha: 0.85)
@@ -622,7 +617,6 @@ class _SiteCard extends StatelessWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
-            fontFamily: 'Barlow Condensed',
             fontSize: 21,
             fontWeight: FontWeight.w700,
             height: 1.05,
@@ -636,7 +630,6 @@ class _SiteCard extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontFamily: 'Barlow',
             fontSize: 12.5,
             color: Colors.white.withValues(alpha: 0.85),
           ),
@@ -729,7 +722,6 @@ class _SiteRow extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: inkOn(context),
@@ -748,7 +740,6 @@ class _SiteRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 12.5,
                     color: ink2On(context),
                   ),
@@ -809,7 +800,6 @@ class _EmptyLine extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontFamily: 'Barlow',
           fontSize: 13.5,
           color: ink2On(context),
         ),
@@ -870,7 +860,6 @@ class _CentreRow extends StatelessWidget {
             child: Text(
               centre.name.isEmpty ? '?' : centre.name[0].toUpperCase(),
               style: TextStyle(
-                fontFamily: 'Barlow Condensed',
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
                 color: Theme.of(context).colorScheme.secondary,
@@ -887,7 +876,6 @@ class _CentreRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: inkOn(context),
@@ -899,7 +887,6 @@ class _CentreRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 12.5,
                       color: ink2On(context),
                     ),

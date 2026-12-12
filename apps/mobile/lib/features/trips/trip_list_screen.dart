@@ -458,7 +458,6 @@ class _TripCard extends StatelessWidget {
                   Text(
                     DateFormat.MMM().format(trip.startDate).toUpperCase(),
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 9,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.8,
@@ -469,7 +468,6 @@ class _TripCard extends StatelessWidget {
                   Text(
                     DateFormat.d().format(trip.startDate),
                     style: TextStyle(
-                      fontFamily: 'Barlow Condensed',
                       fontSize: 26,
                       fontWeight: FontWeight.w700,
                       height: 1,
@@ -487,7 +485,6 @@ class _TripCard extends StatelessWidget {
                   Text(
                     trip.name,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       color: inkOn(context),
@@ -499,7 +496,6 @@ class _TripCard extends StatelessWidget {
                   Text(
                     dates,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 12.5,
                       color: ink2On(context),
                     ),
@@ -518,7 +514,6 @@ class _TripCard extends StatelessWidget {
                 Text(
                   '$nights',
                   style: const TextStyle(
-                    fontFamily: 'Barlow Condensed',
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
                     height: 1,

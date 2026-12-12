@@ -171,7 +171,6 @@ class _SuggestSiteScreenState extends ConsumerState<SuggestSiteScreen> {
               'is and what it is like. A moderator checks it before it goes '
               'live.',
               style: TextStyle(
-                fontFamily: 'Barlow',
                 fontSize: 14,
                 height: 1.45,
                 color: ink2On(context),

@@ -227,7 +227,6 @@ class _SubmitForVerificationScreenState
             const Text(
               'You are sending this dive to your instructor for verification.',
               style: TextStyle(
-                fontFamily: 'Barlow',
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
                 color: AppColors.ink,
@@ -237,7 +236,6 @@ class _SubmitForVerificationScreenState
             Text(
               'Choose how to send it.',
               style: TextStyle(
-                fontFamily: 'Barlow',
                 fontSize: 13.5,
                 color: ink2On(context),
               ),
@@ -263,7 +261,6 @@ class _SubmitForVerificationScreenState
               'Scan your instructor’s diver card',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontFamily: 'Barlow',
                 fontSize: 12.5,
                 color: ink2On(context),
               ),
@@ -283,7 +280,6 @@ class _SubmitForVerificationScreenState
                   child: Text(
                     'No code?',
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 12.5,
                       color: ink2On(context),
                     ),

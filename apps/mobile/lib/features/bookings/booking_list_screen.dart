@@ -266,7 +266,6 @@ class _BookingRow extends StatelessWidget {
                     Text(
                       date != null ? DateFormat.d().format(date!) : '—',
                       style: TextStyle(
-                        fontFamily: 'Barlow Condensed',
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
                         height: 1,
@@ -277,7 +276,6 @@ class _BookingRow extends StatelessWidget {
                       Text(
                         DateFormat.MMM().format(date!).toUpperCase(),
                         style: TextStyle(
-                          fontFamily: 'Barlow',
                           fontSize: 9,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 0.8,
@@ -297,7 +295,6 @@ class _BookingRow extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                         color: inkOn(context),
@@ -309,7 +306,6 @@ class _BookingRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 12.5,
                         color: ink2On(context),
                       ),

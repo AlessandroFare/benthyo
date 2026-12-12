@@ -131,7 +131,6 @@ class SpeciesThumb extends StatelessWidget {
                 child: Text(
                   initials!,
                   style: TextStyle(
-                    fontFamily: 'Barlow Condensed',
                     fontSize: (height * 0.16).clamp(10.0, 20.0),
                     fontWeight: FontWeight.w600,
                     fontStyle: FontStyle.italic,

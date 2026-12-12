@@ -336,7 +336,6 @@ class _AddSightingScreenState extends ConsumerState<AddSightingScreen> {
                 child: Text(
                   _error!,
                   style: const TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 13,
                     color: AppColors.err,
                   ),

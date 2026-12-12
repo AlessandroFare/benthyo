@@ -192,7 +192,6 @@ class _PhotoConsent extends StatelessWidget {
               Text(
                 'Send this photo for identification?',
                 style: TextStyle(
-                  fontFamily: 'Barlow Condensed',
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
                   height: 1.05,
@@ -206,7 +205,6 @@ class _PhotoConsent extends StatelessWidget {
                 'outside Benthyo. The result is a suggestion, not a confirmed '
                 'identification.',
                 style: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 13.5,
                   height: 1.5,
                   color: ink2On(context),
@@ -217,7 +215,6 @@ class _PhotoConsent extends StatelessWidget {
                 'Only send a photo you have the right to share. Avoid sending '
                 'other people\'s faces unless they agreed.',
                 style: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 13,
                   height: 1.5,
                   color: ink3On(context),
@@ -241,7 +238,6 @@ class _PhotoConsent extends StatelessWidget {
           'Asked once per device.',
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontFamily: 'Barlow',
             fontSize: 12,
             color: ink3On(context),
           ),

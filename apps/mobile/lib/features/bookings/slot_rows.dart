@@ -248,7 +248,6 @@ class _SlotRow extends StatelessWidget {
                   Text(
                     date != null ? DateFormat.d().format(date!) : '—',
                     style: TextStyle(
-                      fontFamily: 'Barlow Condensed',
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
                       height: 1,
@@ -259,7 +258,6 @@ class _SlotRow extends StatelessWidget {
                     Text(
                       DateFormat.MMM().format(date!).toUpperCase(),
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 9,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.8,
@@ -279,7 +277,6 @@ class _SlotRow extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 15.5,
                       fontWeight: FontWeight.w600,
                       color: inkOn(context),
@@ -291,7 +288,6 @@ class _SlotRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 12.5,
                         color: ink2On(context),
                       ),
@@ -301,7 +297,6 @@ class _SlotRow extends StatelessWidget {
                     '${date != null ? date!.formattedDate(Localizations.localeOf(context).languageCode) : 'Date TBC'}'
                     '${departTime != null ? ' · $departTime' : ''}',
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 11.5,
                       color: ink3On(context),
                     ),

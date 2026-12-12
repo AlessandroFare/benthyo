@@ -274,7 +274,6 @@ class _SitesPanel extends ConsumerWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontFamily: 'Barlow',
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
                                 color: inkOn(context),
@@ -298,7 +297,6 @@ class _SitesPanel extends ConsumerWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontFamily: 'Barlow',
                                       fontSize: 12.5,
                                       color: ink2On(context),
                                     ),
@@ -379,7 +377,6 @@ class _CentresPanel extends ConsumerWidget {
                 Text(
                   'Showing the first 50: refine the search to narrow it.',
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 12.5,
                     color: ink3On(context),
                   ),
@@ -447,7 +444,6 @@ class _CentresPanel extends ConsumerWidget {
               error: (_, __) => Text(
                 'Could not load more centres.',
                 style: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 12.5,
                   color: errOn(context),
                 ),
@@ -491,7 +487,6 @@ class _CentreCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
                         style: TextStyle(
-                          fontFamily: 'Barlow',
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                           color: inkOn(context),
@@ -517,7 +512,6 @@ class _CentreCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 12.5,
                     color: ink2On(context),
                   ),
@@ -661,7 +655,6 @@ class _SpeciesRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: inkOn(context),
@@ -676,7 +669,6 @@ class _SpeciesRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 12.5,
                     fontStyle: FontStyle.italic,
                     color: ink2On(context),
@@ -772,7 +764,6 @@ class _SpeciesHubCard extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontFamily: 'Barlow Condensed',
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
                           height: 1.02,
@@ -788,7 +779,6 @@ class _SpeciesHubCard extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontFamily: 'Barlow',
                           fontSize: 12.5,
                           fontStyle: FontStyle.italic,
                           color: ink2On(context),
@@ -809,7 +799,6 @@ class _SpeciesHubCard extends ConsumerWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 13,
                   height: 1.4,
                   color: ink2On(context),
@@ -835,7 +824,6 @@ class _SpeciesHubCard extends ConsumerWidget {
               child: Text(
                 'Loading linked sites…',
                 style: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 12.5,
                   color: ink3On(context),
                 ),
@@ -847,7 +835,6 @@ class _SpeciesHubCard extends ConsumerWidget {
               child: Text(
                 'No sightings linked to a site yet.',
                 style: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 12.5,
                   color: ink3On(context),
                 ),
@@ -897,7 +884,6 @@ class _SpeciesHubCard extends ConsumerWidget {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          fontFamily: 'Barlow',
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w600,
                                           color: inkOn(context),
@@ -917,7 +903,6 @@ class _SpeciesHubCard extends ConsumerWidget {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          fontFamily: 'Barlow',
                                           fontSize: 11.5,
                                           color: ink2On(context),
                                         ),
@@ -1001,7 +986,6 @@ class _Empty extends StatelessWidget {
             text,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontFamily: 'Barlow',
               fontSize: 14,
               color: ink2On(context),
             ),

@@ -26,7 +26,7 @@ import 'sightings_providers.dart';
 import 'suggest_correction_sheet.dart';
 
 /// Sightings feed as a ruled chart list: photo stamps, species names in
-/// Barlow Condensed, a tonal confidence stamp.
+/// the theme display role, a tonal confidence stamp.
 class SightingsFeedScreen extends ConsumerStatefulWidget {
   const SightingsFeedScreen({super.key, this.embedded = false});
 
@@ -319,7 +319,6 @@ class _SightingsHeader extends StatelessWidget {
                       : '${NumberFormat.decimalPattern().format(count)}'
                           '${capped ? '+' : ''}',
                   style: TextStyle(
-                    fontFamily: 'Barlow Condensed',
                     fontSize: count == null ? 34 : 46,
                     fontWeight: FontWeight.w700,
                     height: 0.95,

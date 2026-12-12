@@ -333,7 +333,6 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
               child: Text(
                 'Import dives',
                 style: TextStyle(
-                  fontFamily: 'Barlow Condensed',
                   fontSize: 30,
                   fontWeight: FontWeight.w700,
                   height: 1.02,
@@ -349,7 +348,6 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
           'below. Benthyo reads UDDF/UDCF and CSV and keeps the depth and '
           'temperature profile.',
           style: TextStyle(
-            fontFamily: 'Barlow',
             fontSize: 14,
             height: 1.5,
             color: ink2On(context),
@@ -382,7 +380,6 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
                 Text(
                   source.name,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: inkOn(context),
@@ -392,7 +389,6 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
                 Text(
                   source.hint,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 12,
                     color: ink2On(context),
                   ),
@@ -433,7 +429,6 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
                 child: Text(
                   '${dives.length.humanizedCount()} dive${dives.length == 1 ? '' : 's'} found',
                   style: const TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: AppColors.ink,
@@ -446,7 +441,6 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
           Text(
             _fileName ?? '',
             style: TextStyle(
-              fontFamily: 'Barlow',
               fontSize: 12,
               color: ink2On(context),
             ),
@@ -455,7 +449,6 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
           Text(
             first == last ? first : '$first - $last',
             style: TextStyle(
-              fontFamily: 'Barlow',
               fontSize: 12.5,
               color: ink2On(context),
             ),
@@ -465,7 +458,6 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
             Text(
               '$withProfile with a depth/temperature profile',
               style: TextStyle(
-                fontFamily: 'Barlow',
                 fontSize: 12.5,
                 color: ink2On(context),
               ),
@@ -482,7 +474,6 @@ class _DiveLogImportScreenState extends ConsumerState<DiveLogImportScreen> {
       child: Text(
         message,
         style: TextStyle(
-          fontFamily: 'Barlow',
           fontSize: 13,
           height: 1.4,
           color: isError ? AppColors.err : AppColors.ok,

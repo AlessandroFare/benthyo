@@ -338,7 +338,6 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                                     'under My bookings.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 14,
                       height: 1.5,
                       color: ink2On(context),
@@ -367,7 +366,6 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                               '${sea.maxWaveM != null ? ' · waves up to ${sea.maxWaveM!.humanizedCount(decimalDigits: 1)} m' : ''}'
                               '${sea.maxWindKmh != null ? ' · wind ${sea.maxWindKmh!.round()} km/h' : ''}',
                               style: TextStyle(
-                                fontFamily: 'Barlow',
                                 fontSize: 13,
                                 height: 1.4,
                                 color: inkOn(context),
@@ -438,7 +436,6 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                             child: Text(
                               'Seats',
                               style: TextStyle(
-                                fontFamily: 'Barlow',
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
                                 color: inkOn(context),
@@ -455,7 +452,6 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                           Text(
                             '$seats',
                             style: TextStyle(
-                              fontFamily: 'Barlow Condensed',
                               fontSize: 22,
                               fontWeight: FontWeight.w700,
                               color: inkOn(context),
@@ -525,7 +521,6 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                         child: Text(
                           _error!,
                           style: const TextStyle(
-                            fontFamily: 'Barlow',
                             fontSize: 13,
                             height: 1.4,
                             color: AppColors.err,
@@ -551,7 +546,6 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                                 Text(
                                   'Before you dive',
                                   style: TextStyle(
-                                    fontFamily: 'Barlow',
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w600,
                                     color: inkOn(context),
@@ -566,7 +560,6 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                                 child: Text(
                                   '• ${warning['message'] ?? _warningFallback(warning['code'])}',
                                   style: const TextStyle(
-                                    fontFamily: 'Barlow',
                                     fontSize: 12.5,
                                     height: 1.4,
                                     color: AppColors.warn,
@@ -578,7 +571,6 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                               'The centre will check the originals at the boat. '
                               'You can update these in Settings.',
                               style: TextStyle(
-                                fontFamily: 'Barlow',
                                 fontSize: 12,
                                 height: 1.4,
                                 color: AppColors.warn.withValues(alpha: 0.9),

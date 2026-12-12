@@ -88,7 +88,6 @@ class OperatorDetailScreen extends ConsumerWidget {
                 Text(
                   op.description!,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 14.5,
                     height: 1.5,
                     color: ink2On(context),
@@ -261,7 +260,6 @@ class _Departures extends ConsumerWidget {
       ref.watch(myWaitlistProvider).valueOrNull ?? const [],
     );
     final quiet = TextStyle(
-      fontFamily: 'Barlow',
       fontSize: 13.5,
       color: ink2On(context),
     );
@@ -344,7 +342,6 @@ class _Updates extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final postsAsync = ref.watch(operatorFeedProvider(operatorId));
     final quiet = TextStyle(
-      fontFamily: 'Barlow',
       fontSize: 13.5,
       color: ink2On(context),
     );
@@ -407,7 +404,6 @@ class _UpdateTile extends StatelessWidget {
             Text(
               post['body'] as String? ?? '',
               style: TextStyle(
-                fontFamily: 'Barlow',
                 fontSize: 14.5,
                 height: 1.45,
                 color: inkOn(context),
@@ -504,7 +500,6 @@ class _ClaimListing extends ConsumerWidget {
                 child: Text(
                   'Run this centre?',
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 14.5,
                     fontWeight: FontWeight.w500,
                     color: inkOn(context),
@@ -550,7 +545,6 @@ class _ClaimNote extends StatelessWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: inkOn(context),
@@ -560,7 +554,6 @@ class _ClaimNote extends StatelessWidget {
                 Text(
                   body,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 13,
                     height: 1.4,
                     color: ink2On(context),
@@ -617,7 +610,6 @@ class _ContactRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final linkStyle = TextStyle(
-      fontFamily: 'Barlow',
       fontSize: 14.5,
       color: AppColors.deep,
       decoration: TextDecoration.underline,
@@ -635,7 +627,6 @@ class _ContactRow extends StatelessWidget {
                 ? Text(
                     text,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 14.5,
                       color: inkOn(context),
                     ),

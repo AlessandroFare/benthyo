@@ -71,7 +71,6 @@ class _CheckEmailScreenState extends ConsumerState<CheckEmailScreen> {
               Text(
                 'Check your email',
                 style: TextStyle(
-                  fontFamily: 'Barlow Condensed',
                   fontSize: 30,
                   fontWeight: FontWeight.w700,
                   height: 1.05,
@@ -83,7 +82,6 @@ class _CheckEmailScreenState extends ConsumerState<CheckEmailScreen> {
               Text(
                 'We sent a confirmation link to:',
                 style: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 14,
                   color: ink2On(context),
                 ),
@@ -93,7 +91,6 @@ class _CheckEmailScreenState extends ConsumerState<CheckEmailScreen> {
               Text(
                 widget.email,
                 style: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                   color: inkOn(context),
@@ -108,7 +105,6 @@ class _CheckEmailScreenState extends ConsumerState<CheckEmailScreen> {
                   'confirming, return here and sign in with the same password '
                   'you chose during registration.',
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 13.5,
                     height: 1.5,
                     color: ink2On(context),

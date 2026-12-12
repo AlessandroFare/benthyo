@@ -283,7 +283,6 @@ class _AlbumHeader extends StatelessWidget {
           Text(
             album.siteName,
             style: TextStyle(
-              fontFamily: 'Barlow Condensed',
               fontSize: 30,
               fontWeight: FontWeight.w700,
               height: 1.05,
@@ -299,7 +298,6 @@ class _AlbumHeader extends StatelessWidget {
                   if (album.operatorName != null) album.operatorName!,
                 ].join(' · '),
                 style: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 12.5,
                   color: ink2On(context),
                 ),

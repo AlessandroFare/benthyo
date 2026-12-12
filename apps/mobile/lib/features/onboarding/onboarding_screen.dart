@@ -564,7 +564,6 @@ class _OptionCard extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 15.5,
                       fontWeight: FontWeight.w600,
                       color: inkOn(context),
@@ -574,7 +573,6 @@ class _OptionCard extends StatelessWidget {
                   Text(
                     blurb,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 12.5,
                       color: ink2On(context),
                     ),

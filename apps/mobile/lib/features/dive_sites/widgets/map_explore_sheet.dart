@@ -447,7 +447,6 @@ class _TabSwitch extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: i == tab ? Colors.white : ink2On(context),
@@ -486,7 +485,6 @@ class _BrowsePill extends StatelessWidget {
             Text(
               'Browse',
               style: TextStyle(
-                fontFamily: 'Barlow',
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: inkOn(context),
@@ -686,7 +684,6 @@ class _SheetCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontFamily: 'Barlow Condensed',
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
                       height: 1.05,
@@ -699,7 +696,6 @@ class _SheetCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 12,
                       height: 1.25,
                       color: ink2On(context),
@@ -755,7 +751,6 @@ class _Hint extends StatelessWidget {
         child: Text(
           text,
           style: TextStyle(
-            fontFamily: 'Barlow',
             fontSize: 13,
             color: ink2On(context),
           ),

@@ -502,7 +502,6 @@ class _PasswordStrength extends StatelessWidget {
         Text(
           labels[score],
           style: TextStyle(
-            fontFamily: 'Barlow',
             fontSize: 12,
             fontWeight: FontWeight.w600,
             color: color,

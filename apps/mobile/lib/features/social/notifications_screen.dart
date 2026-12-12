@@ -68,7 +68,6 @@ class NotificationsScreen extends ConsumerWidget {
                           child: Text(
                             'Mark all as read',
                             style: TextStyle(
-                              fontFamily: 'Barlow',
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
                               color: kickerOn(context),
@@ -177,7 +176,6 @@ class _NotificationTile extends ConsumerWidget {
                   Text(
                     item.sentence,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 13.5,
                       height: 1.4,
                       fontWeight:
@@ -193,7 +191,6 @@ class _NotificationTile extends ConsumerWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontFamily: 'Barlow',
                           fontSize: 11.5,
                           color: ink3On(context),
                         ),
@@ -210,7 +207,6 @@ class _NotificationTile extends ConsumerWidget {
                   Text(
                     _ago(item.createdAt!),
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 11,
                       color: ink3On(context),
                     ),

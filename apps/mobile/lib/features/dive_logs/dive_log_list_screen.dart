@@ -593,7 +593,6 @@ class _ActivityBars extends StatelessWidget {
                   _initials[i % 12],
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 8.5,
                     fontWeight: i == now ? FontWeight.w700 : FontWeight.w500,
                     color:

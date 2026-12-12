@@ -105,7 +105,6 @@ class _SpeciesQuizScreenState extends ConsumerState<SpeciesQuizScreen> {
                   Text(
                     'Which species is this?',
                     style: TextStyle(
-                      fontFamily: 'Barlow Condensed',
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
                       color: inkOn(context),
@@ -153,7 +152,6 @@ class _SpeciesQuizScreenState extends ConsumerState<SpeciesQuizScreen> {
                           child: Text(
                             _feedback!,
                             style: TextStyle(
-                              fontFamily: 'Barlow',
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
                               color: correct ? AppColors.ok : AppColors.err,

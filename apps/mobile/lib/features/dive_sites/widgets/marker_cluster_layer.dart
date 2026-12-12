@@ -284,7 +284,7 @@ class LabelCollider {
   /// The chip sits this far above the fix, centred on it.
   static const double lift = 27;
 
-  /// Still a guess, not a text measurement: a Barlow 600 name at 10.5 px.
+  /// Still a guess, not a text measurement: a Jakarta Sans 600 name at 10.5 px.
   static const double _perChar = 5.8;
   static const double _maxWidth = 150;
   static const double _height = 18;

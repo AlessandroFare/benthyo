@@ -125,7 +125,6 @@ class SectionHeader extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontFamily: 'Barlow',
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 1.4,

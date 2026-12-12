@@ -92,7 +92,6 @@ class GearListScreen extends ConsumerWidget {
                         '${due.length} item${due.length == 1 ? '' : 's'} due '
                         'for service this month.',
                         style: const TextStyle(
-                          fontFamily: 'Barlow',
                           fontSize: 13,
                           color: AppColors.warn,
                         ),
@@ -429,7 +428,6 @@ class GearListScreen extends ConsumerWidget {
                     child: Text(
                       formError!,
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 13,
                         color: Theme.of(ctx).colorScheme.error,
                       ),

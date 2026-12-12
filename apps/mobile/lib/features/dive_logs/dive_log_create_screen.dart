@@ -2084,7 +2084,6 @@ class _FormRow extends StatelessWidget {
               child: Text(
                 value,
                 style: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 14.5,
                   fontWeight: FontWeight.w500,
                   color: inkOn(context),

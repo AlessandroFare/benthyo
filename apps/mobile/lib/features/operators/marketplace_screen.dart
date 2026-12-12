@@ -93,7 +93,6 @@ class MarketplaceScreen extends ConsumerWidget {
                       child: Text(
                         'Gear and trips from dive operators will appear here.',
                         style: TextStyle(
-                          fontFamily: 'Barlow',
                           fontSize: 12.5,
                           color: ink2On(context),
                         ),
@@ -140,7 +139,6 @@ class MarketplaceScreen extends ConsumerWidget {
               Text(
                 item['title'] as String? ?? '',
                 style: TextStyle(
-                  fontFamily: 'Barlow Condensed',
                   fontSize: 28,
                   fontWeight: FontWeight.w700,
                   height: 1.05,
@@ -151,7 +149,6 @@ class MarketplaceScreen extends ConsumerWidget {
               Text(
                 op['name'] as String? ?? '',
                 style: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 13,
                   color: ink2On(ctx),
                 ),
@@ -160,7 +157,6 @@ class MarketplaceScreen extends ConsumerWidget {
               Text(
                 item['description'] as String? ?? '',
                 style: TextStyle(
-                  fontFamily: 'Barlow',
                   fontSize: 14.5,
                   height: 1.45,
                   color: inkOn(ctx),
@@ -172,7 +168,6 @@ class MarketplaceScreen extends ConsumerWidget {
                   Text(
                     price.humanizedCurrency(currency.toUpperCase()),
                     style: TextStyle(
-                      fontFamily: 'Barlow Condensed',
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
                       color: kickerOn(context),
@@ -252,7 +247,6 @@ class _ListingCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 15.5,
                     fontWeight: FontWeight.w600,
                     color: inkOn(context),
@@ -264,7 +258,6 @@ class _ListingCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 12.5,
                     color: ink2On(context),
                   ),
@@ -276,7 +269,6 @@ class _ListingCard extends StatelessWidget {
           Text(
             price.humanizedCurrency(currency.toUpperCase()),
             style: TextStyle(
-              fontFamily: 'Barlow Condensed',
               fontSize: 21,
               fontWeight: FontWeight.w700,
               color: kickerOn(context),

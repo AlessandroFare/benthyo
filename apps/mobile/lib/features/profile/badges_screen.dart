@@ -73,7 +73,6 @@ class BadgesScreen extends ConsumerWidget {
                         'Dive, report sightings and finish courses to unlock '
                         'them.',
                         style: TextStyle(
-                          fontFamily: 'Barlow',
                           fontSize: 13,
                           height: 1.4,
                           color: ink2On(context),
@@ -144,7 +143,6 @@ class _BadgeRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 15.5,
                     fontWeight: FontWeight.w600,
                     color: earned ? inkOn(context) : ink2On(context),
@@ -156,7 +154,6 @@ class _BadgeRow extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 12.5,
                     height: 1.35,
                     color: ink3On(context),

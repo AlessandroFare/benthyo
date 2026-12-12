@@ -97,7 +97,6 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
                       controller: _searchController,
                       focusNode: _searchFocus,
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 15,
                         color: inkOn(context),
                       ),
@@ -110,7 +109,6 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
                         focusedBorder: InputBorder.none,
                         hintText: 'Search your life list',
                         hintStyle: TextStyle(
-                          fontFamily: 'Barlow',
                           fontSize: 15,
                           color: ink3On(context),
                         ),
@@ -227,7 +225,6 @@ class _LifeListScreenState extends ConsumerState<LifeListScreen> {
                             ? 'No species match these filters.'
                             : 'No species match this search.',
                         style: TextStyle(
-                          fontFamily: 'Barlow',
                           fontSize: 14,
                           color: ink2On(context),
                         ),
@@ -338,7 +335,6 @@ class _LifeListRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontFamily: 'Barlow',
                           fontSize: 15.5,
                           fontWeight: FontWeight.w600,
                           color: inkOn(context),
@@ -353,7 +349,6 @@ class _LifeListRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 12.5,
                     fontStyle: FontStyle.italic,
                     color: ink2On(context),
@@ -365,7 +360,6 @@ class _LifeListRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Barlow',
                     fontSize: 11.5,
                     color: ink3On(context),
                   ),

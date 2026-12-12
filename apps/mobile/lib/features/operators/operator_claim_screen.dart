@@ -122,7 +122,6 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
                           : 'Ask to manage $operatorName. A moderator checks '
                               'every claim before access is granted.',
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 14,
                         height: 1.45,
                         color: inkOn(context),
@@ -133,7 +132,6 @@ class _OperatorClaimScreenState extends ConsumerState<OperatorClaimScreen> {
                       'Free while Benthyo is in launch: no listing fee, no '
                       'commission. Divers book and pay the centre directly.',
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 13,
                         height: 1.45,
                         color: ink2On(context),

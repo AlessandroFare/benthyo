@@ -600,7 +600,6 @@ class _WhereSheet extends ConsumerWidget {
           child: Text(
             message,
             style: TextStyle(
-              fontFamily: 'Barlow',
               fontSize: 13,
               color: ink3On(context),
             ),
@@ -632,7 +631,6 @@ class _WhereSheet extends ConsumerWidget {
             Text(
               'Where to find it',
               style: TextStyle(
-                fontFamily: 'Barlow Condensed',
                 fontSize: 28,
                 fontWeight: FontWeight.w700,
                 color: inkOn(context),
@@ -666,7 +664,6 @@ class _WhereSheet extends ConsumerWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontFamily: 'Barlow',
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
                                   color: inkOn(context),
@@ -757,7 +754,6 @@ class _SightingRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontFamily: 'Barlow',
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       color: inkOn(context),
@@ -767,7 +763,6 @@ class _SightingRow extends StatelessWidget {
                     Text(
                       date,
                       style: TextStyle(
-                        fontFamily: 'Barlow',
                         fontSize: 12,
                         color: ink2On(context),
                       ),

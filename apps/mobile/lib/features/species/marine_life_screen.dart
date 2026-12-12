@@ -49,7 +49,6 @@ class _MarineLifeScreenState extends State<MarineLifeScreen> {
                   Text(
                     'Sea life',
                     style: TextStyle(
-                      fontFamily: 'Barlow Condensed',
                       fontSize: 34,
                       fontWeight: FontWeight.w700,
                       height: 1.02,
