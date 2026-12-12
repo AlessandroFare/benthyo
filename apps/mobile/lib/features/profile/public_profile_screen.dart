@@ -68,7 +68,9 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
           final level = data.verification?.level ?? 1;
           final scheme = Theme.of(context).colorScheme;
           final textTheme = Theme.of(context).textTheme;
-          final follow = followAsync.valueOrNull ?? FollowState.empty;
+          // Null until the follow query lands: never fake 0 counts, and the
+          // Follow button stays disabled until the state is known.
+          final follow = followAsync.valueOrNull;
           final isMe = me != null && profile.id == me.id;
 
           return ListView(
@@ -114,20 +116,28 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                             color: insetOn(context),
                             shape: BoxShape.circle,
                             boxShadow: softShadow(context, y: 6, blur: 16),
-                            image: profile.avatarUrl != null
-                                ? DecorationImage(
-                                    image: CachedNetworkImageProvider(
-                                        profile.avatarUrl!),
-                                    fit: BoxFit.cover,
-                                  )
-                                : null,
                           ),
-                          child: profile.avatarUrl == null
-                              ? Text(
+                          // Initials plate also on network error: a broken
+                          // DecorationImage would leave an empty circle.
+                          child: profile.avatarUrl != null
+                              ? CachedNetworkImage(
+                                  imageUrl: profile.avatarUrl!,
+                                  width: 72,
+                                  height: 72,
+                                  fit: BoxFit.cover,
+                                  placeholder: (_, __) => Text(
+                                    _username[0].toUpperCase(),
+                                    style: textTheme.headlineSmall,
+                                  ),
+                                  errorWidget: (_, __, ___) => Text(
+                                    _username[0].toUpperCase(),
+                                    style: textTheme.headlineSmall,
+                                  ),
+                                )
+                              : Text(
                                   _username[0].toUpperCase(),
                                   style: textTheme.headlineSmall,
-                                )
-                              : null,
+                                ),
                         ),
                         const SizedBox(width: AppSpacing.md),
                         Expanded(
@@ -163,9 +173,15 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                       children: [
                         _Stat(label: 'Dives', value: '${profile.totalDives}'),
                         const SizedBox(width: AppSpacing.lg),
-                        _Stat(label: 'Followers', value: '${follow.followers}'),
+                        _Stat(
+                          label: 'Followers',
+                          value: follow?.followers.toString() ?? '—',
+                        ),
                         const SizedBox(width: AppSpacing.lg),
-                        _Stat(label: 'Following', value: '${follow.following}'),
+                        _Stat(
+                          label: 'Following',
+                          value: follow?.following.toString() ?? '—',
+                        ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.md),
@@ -174,12 +190,17 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                         if (!isMe && profile.id != null)
                           Expanded(
                             child: AppCta(
-                              label:
-                                  follow.isFollowing ? 'Following' : 'Follow',
-                              icon: follow.isFollowing
+                              enabled: follow != null,
+                              label: follow?.isFollowing == true
+                                  ? 'Following'
+                                  : 'Follow',
+                              icon: follow?.isFollowing == true
                                   ? Icons.check
                                   : Icons.person_add_alt_1_outlined,
-                              onTap: () => _toggleFollow(profile.id!, follow),
+                              onTap: () => _toggleFollow(
+                                profile.id!,
+                                follow!.isFollowing,
+                              ),
                             ),
                           ),
                         if (!isMe && profile.id != null)
@@ -268,11 +289,11 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     );
   }
 
-  Future<void> _toggleFollow(String targetId, FollowState follow) async {
+  Future<void> _toggleFollow(String targetId, bool isFollowing) async {
     try {
       await ref
           .read(followRepositoryProvider)
-          .setFollowing(targetId, !follow.isFollowing);
+          .setFollowing(targetId, !isFollowing);
     } catch (error) {
       if (mounted) {
         AppMessenger.error(context, "Couldn't update following. Try again.");
@@ -351,20 +372,24 @@ class _TabStripState extends State<_TabStrip> {
   }
 
   void _scrollTo(int index) {
+    if (!mounted) return;
     final context = _keys[index].currentContext;
     if (context == null) return;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     Scrollable.ensureVisible(
       context,
       alignment: 0.5,
-      duration: const Duration(milliseconds: 200),
+      duration:
+          reduceMotion ? Duration.zero : const Duration(milliseconds: 200),
       curve: Curves.easeInOut,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    // Visual pill stays 38 px; the strip and hit area grow to 48 px (§3).
     return SizedBox(
-      height: 38,
+      height: 48,
       child: EdgeFade(
         child: ListView.separated(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
@@ -373,37 +398,60 @@ class _TabStripState extends State<_TabStrip> {
           separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
           itemBuilder: (context, i) {
             final active = i == widget.selected;
+            void select() {
+              AppSound.play(SoundMoment.toggle);
+              widget.onSelected(i);
+            }
+
             return SoundToggleRegion(
               key: _keys[i],
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  AppSound.play(SoundMoment.toggle);
-                  widget.onSelected(i);
-                },
-                child: Container(
-                  alignment: Alignment.center,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: active ? AppColors.deep : cardOn(context),
-                    borderRadius: BorderRadius.circular(AppRadius.full),
-                    boxShadow: active
-                        ? [
-                            BoxShadow(
-                              color: AppColors.deep.withValues(alpha: 0.35),
-                              blurRadius: 12,
-                              offset: const Offset(0, 5),
-                            ),
-                          ]
-                        : softShadow(context, y: 5, blur: 14),
-                  ),
-                  child: Text(
-                    widget.tabs[i],
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: active ? Colors.white : ink2On(context),
-                          fontWeight: FontWeight.w600,
+              child: Semantics(
+                button: true,
+                selected: active,
+                label: widget.tabs[i],
+                onTap: select,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: select,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Center(
+                      child: ExcludeSemantics(
+                        child: Container(
+                          height: 38,
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                          ),
+                          decoration: BoxDecoration(
+                            color: active ? AppColors.deep : cardOn(context),
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.full),
+                            boxShadow: active
+                                ? [
+                                    BoxShadow(
+                                      color: AppColors.deep
+                                          .withValues(alpha: 0.35),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 5),
+                                    ),
+                                  ]
+                                : softShadow(context, y: 5, blur: 14),
+                          ),
+                          child: Text(
+                            widget.tabs[i],
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelMedium
+                                ?.copyWith(
+                                  color:
+                                      active ? Colors.white : ink2On(context),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
                         ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -434,12 +482,9 @@ class _DivesTab extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     if (!isPublic || dives.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-        child: Center(
-          child:
-              Text('No public dives', style: TextStyle(color: ink3On(context))),
-        ),
+      return const EmptyState(
+        icon: Icons.scuba_diving_outlined,
+        title: 'No public dives',
       );
     }
 
@@ -492,11 +537,9 @@ class _PostsTab extends StatelessWidget {
       value: posts,
       onRetry: onRetry,
       isEmpty: (items) => items.isEmpty,
-      empty: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-        child: Center(
-          child: Text('No posts yet', style: TextStyle(color: ink3On(context))),
-        ),
+      empty: const EmptyState(
+        icon: Icons.article_outlined,
+        title: 'No posts yet',
       ),
       data: (items) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -545,12 +588,9 @@ class _PhotosTab extends StatelessWidget {
       value: photos,
       onRetry: onRetry,
       isEmpty: (items) => items.isEmpty,
-      empty: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-        child: Center(
-          child:
-              Text('No photos yet', style: TextStyle(color: ink3On(context))),
-        ),
+      empty: const EmptyState(
+        icon: Icons.photo_library_outlined,
+        title: 'No photos yet',
       ),
       data: (urls) => GridView.builder(
         shrinkWrap: true,
@@ -598,12 +638,9 @@ class _AboutTab extends StatelessWidget {
         const SizedBox(height: 6),
         Container(height: 1, color: ruleOn(context)),
         if (lifeList.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-            child: Text(
-              'No species logged yet',
-              style: TextStyle(color: ink3On(context)),
-            ),
+          const EmptyState(
+            icon: Icons.pets_outlined,
+            title: 'No species logged yet',
           ),
         for (final e in lifeList.take(10))
           Container(

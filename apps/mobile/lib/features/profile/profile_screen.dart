@@ -135,18 +135,22 @@ class ProfileScreen extends ConsumerWidget {
       bottomNavigationBar: const MainNavigationBar(currentRoute: '/profile'),
       body: AsyncValueWidget(
         value: profileAsync,
+        loading: const _ProfileSkeleton(),
         onRetry: () => ref.invalidate(userProfileProvider),
         data: (profile) {
           if (profile == null) {
-            return const EmptyState(
+            return EmptyState(
               icon: Icons.person_off_outlined,
               title: 'Profile not found',
               subtitle: 'Unable to load your profile data.',
+              actionLabel: 'Try again',
+              onAction: () => ref.invalidate(userProfileProvider),
             );
           }
 
-          final speciesCount =
-              lifeListAsync.whenOrNull(data: (ll) => ll.length) ?? 0;
+          // Null until the provider lands: never a fake 0 (01b). The stats
+          // grid shows a skeleton while loading and '—' on error.
+          final speciesCount = lifeListAsync.valueOrNull?.length;
           final stats = statsAsync.whenOrNull(data: (s) => s);
           final logs = stats?.recentLogs ?? const <DiveLog>[];
           final lifeList = lifeListAsync.whenOrNull(data: (ll) => ll) ??
@@ -166,18 +170,38 @@ class ProfileScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.md),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: _StatsGrid(
-                  totalDives: profile.totalDives,
-                  speciesCount: speciesCount,
-                  maxDepthM: stats?.maxDepthM ?? 0,
-                  units: units,
-                  totalHours: ((stats?.totalMinutes ?? 0) / 60).floorToDouble(),
-                  diveDepths: _diveSeries(logs, (l) => l.maxDepthM),
-                  diveMinutes:
-                      _diveSeries(logs, (l) => l.durationMin.toDouble()),
-                  diveCounts: _countSeries(logs.length),
-                  speciesSeen: _speciesSeries(lifeList),
-                ),
+                child: (statsAsync.isLoading && stats == null) ||
+                        (lifeListAsync.isLoading && speciesCount == null)
+                    ? ExcludeSemantics(
+                        child: AppSkeleton(
+                          enabled: true,
+                          child: _StatsGrid(
+                            totalDives: 0,
+                            speciesCount: 0,
+                            maxDepthM: 0,
+                            units: units,
+                            totalHours: 0,
+                            diveDepths: const [],
+                            diveMinutes: const [],
+                            diveCounts: const [],
+                            speciesSeen: const [],
+                          ),
+                        ),
+                      )
+                    : _StatsGrid(
+                        totalDives: profile.totalDives,
+                        speciesCount: speciesCount,
+                        maxDepthM: stats?.maxDepthM,
+                        units: units,
+                        totalHours: stats == null
+                            ? null
+                            : (stats.totalMinutes / 60).floorToDouble(),
+                        diveDepths: _diveSeries(logs, (l) => l.maxDepthM),
+                        diveMinutes:
+                            _diveSeries(logs, (l) => l.durationMin.toDouble()),
+                        diveCounts: _countSeries(logs.length),
+                        speciesSeen: _speciesSeries(lifeList),
+                      ),
               ),
               if (statsAsync.isLoading && stats == null) ...[
                 const SectionHeader(title: 'Recent dives'),
@@ -369,7 +393,12 @@ class ProfileScreen extends ConsumerWidget {
                     children: badges.map((ub) {
                       final badge = ub.badge;
                       if (badge == null) return const SizedBox.shrink();
-                      return ActionChip(
+                      // Visual chip stays compact; the hit area grows to
+                      // 48 px (AppChip precedent, 03 §3).
+                      return ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Center(
+                          child: ActionChip(
                         avatar: badge.iconUrl != null
                             ? ClipRRect(
                                 borderRadius:
@@ -400,8 +429,11 @@ class ProfileScreen extends ConsumerWidget {
                                     .colorScheme
                                     .onSurfaceVariant,
                               ),
-                        label: Text(badge.name),
-                        onPressed: () => context.push('/badges/${badge.id}'),
+                            label: Text(badge.name),
+                            onPressed: () =>
+                                context.push('/badges/${badge.id}'),
+                          ),
+                        ),
                       );
                     }).toList(),
                   ),
@@ -455,9 +487,9 @@ IconData _tierIcon(int tier) {
   };
 }
 
-/// Typed loading placeholder for the badges wrap: three pill chips at the
-/// loaded chips' height. Dummy strings are paint only (AppSkeleton bones
-/// them; semantics excluded).
+/// Typed loading placeholder for the badges wrap: three pill chips in the
+/// loaded chips' 48 px hit rows. Dummy strings are paint only (AppSkeleton
+/// bones them; semantics excluded).
 class _BadgesSkeleton extends StatelessWidget {
   const _BadgesSkeleton();
 
@@ -474,16 +506,20 @@ class _BadgesSkeleton extends StatelessWidget {
             children: [
               for (var i = 0; i < 3; i++)
                 Container(
-                  height: 34,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  height: 48,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: insetOn(context),
-                    borderRadius: BorderRadius.circular(AppRadius.full),
-                  ),
-                  child: Text(
-                    'Badge name',
-                    style: Theme.of(context).textTheme.bodyMedium,
+                  child: Container(
+                    height: 34,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: insetOn(context),
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                    ),
+                    child: Text(
+                      'Badge name',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
                   ),
                 ),
             ],
@@ -520,6 +556,128 @@ List<double> _speciesSeries(List<UserLifeListEntry> entries) {
   if (byMonth.length < 2) return const [];
   final keys = byMonth.keys.toList()..sort();
   return [for (final key in keys) byMonth[key]!.toDouble()];
+}
+
+/// Root loading placeholder: deep header band, stats grid and nav rows at
+/// their loaded heights, so the profile lands without a blank flash or a
+/// jump. Dummy strings are paint only (semantics excluded).
+class _ProfileSkeleton extends StatelessWidget {
+  const _ProfileSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ExcludeSemantics(
+      child: AppSkeleton(
+        enabled: true,
+        child: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            Container(
+              color: AppColors.deep,
+              padding: EdgeInsets.fromLTRB(
+                20,
+                MediaQuery.paddingOf(context).top + 8,
+                20,
+                64,
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.abyss,
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.abyss,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Container(
+                    width: 90,
+                    height: 90,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.abyss,
+                      border: Border.all(color: AppColors.sun, width: 3),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Diver name',
+                    style: text.displayMedium?.copyWith(fontSize: 34),
+                  ),
+                  const SizedBox(height: 2),
+                  Text('@username', style: text.bodySmall),
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    height: 26,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.mint,
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                    ),
+                    child: Text('Certification', style: text.labelSmall),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Container(
+                    height: 48,
+                    width: 240,
+                    decoration: BoxDecoration(
+                      color: AppColors.signal,
+                      borderRadius: BorderRadius.circular(AppRadius.cta),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            const Padding(
+              padding:
+                  EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: _StatsGrid(
+                totalDives: 0,
+                speciesCount: 0,
+                maxDepthM: 0,
+                units: Units(UnitSystem.metric),
+                totalHours: 0,
+                diveDepths: [],
+                diveMinutes: [],
+                diveCounts: [],
+                speciesSeen: [],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            for (var i = 0; i < 5; i++)
+              Container(
+                height: 56,
+                margin: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                ),
+                decoration: BoxDecoration(
+                  color: cardOn(context),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                ),
+              ),
+            const SizedBox(height: 104),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 // --- Profile header -----------------------------------------------------------
@@ -668,9 +826,9 @@ class _ProfileHeader extends StatelessWidget {
                       label: const Text('Edit profile'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
-                        side: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.5),
-                        ),
+                        // Solid white: alpha 0.5 measured 1.93–2.39:1 on the
+                        // deep header gradient; solid is ≥3.53:1 (override).
+                        side: const BorderSide(color: Colors.white),
                       ),
                     ),
                   ],
@@ -734,10 +892,13 @@ class _StatsGrid extends StatelessWidget {
   });
 
   final int totalDives;
-  final int speciesCount;
-  final double maxDepthM;
+
+  /// Null while the source provider has no data yet (loading/error): the
+  /// card shows '—', never a fake 0.
+  final int? speciesCount;
+  final double? maxDepthM;
   final Units units;
-  final double totalHours;
+  final double? totalHours;
   final List<double> diveDepths;
   final List<double> diveMinutes;
   final List<double> diveCounts;
@@ -745,7 +906,9 @@ class _StatsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final depthValue = units.displayDepth(maxDepthM).toString();
+    final depthValue = maxDepthM == null
+        ? '—'
+        : units.displayDepth(maxDepthM!).toString();
     final hero = _StatCard(
       label: 'Dives logged',
       value: '$totalDives',
@@ -753,15 +916,19 @@ class _StatsGrid extends StatelessWidget {
       hero: true,
     );
     final cards = [
-      _StatCard(label: 'Species', value: '$speciesCount', series: speciesSeen),
+      _StatCard(
+        label: 'Species',
+        value: speciesCount?.toString() ?? '—',
+        series: speciesSeen,
+      ),
       _StatCard(
         label: 'Max depth',
-        value: '$depthValue ${units.depthUnit}',
+        value: maxDepthM == null ? '—' : '$depthValue ${units.depthUnit}',
         series: diveDepths,
       ),
       _StatCard(
         label: 'Hours',
-        value: '${totalHours.toInt()}',
+        value: totalHours?.toInt().toString() ?? '—',
         series: diveMinutes,
       ),
     ];
@@ -1069,7 +1236,14 @@ class _NavItem extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        child: Container(
+        // One label for the whole row (dive-log list precedent): screen
+        // readers should not stitch icon, label and subtitle fragments.
+        child: Semantics(
+          button: true,
+          label: subtitle == null ? label : '$label, $subtitle',
+          onTap: onTap,
+          child: ExcludeSemantics(
+            child: Container(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm + 2,
@@ -1106,6 +1280,8 @@ class _NavItem extends StatelessWidget {
                 color: ink3On(context),
               ),
             ],
+          ),
+            ),
           ),
         ),
       ),
