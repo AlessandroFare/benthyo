@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,25 +60,27 @@ class DiveSiteDetailScreen extends ConsumerWidget {
           }
           final imageUrl = heroAsync.valueOrNull?.url ??
               site.metadata['hero_image'] as String?;
+          // Airbnb category tabs (REDESIGN/04): 2px underline on a hairline
+          // rule instead of the filled pill; the tab controller and its
+          // navigation are unchanged.
           final tabBar = TabBar(
             dividerColor: Colors.transparent,
             indicatorSize: TabBarIndicatorSize.tab,
-            indicator: BoxDecoration(
-              color: AppColors.deep,
-              borderRadius: BorderRadius.circular(AppRadius.full),
+            indicator: UnderlineTabIndicator(
+              borderSide: BorderSide(width: 2, color: inkOn(context)),
+              insets: const EdgeInsets.symmetric(horizontal: 12),
             ),
-            labelColor: Colors.white,
-            unselectedLabelColor: ink2On(context),
-            labelStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.2,
-            ),
-            unselectedLabelStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-            ),
-            splashBorderRadius: BorderRadius.circular(AppRadius.full),
+            labelColor: inkOn(context),
+            unselectedLabelColor: ink3On(context),
+            labelStyle: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+            unselectedLabelStyle:
+                Theme.of(context).textTheme.bodyMedium!.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
             tabs: const [
               Tab(text: 'Overview'),
               Tab(text: 'About'),
@@ -106,18 +106,11 @@ class DiveSiteDetailScreen extends ConsumerWidget {
                         background: Stack(
                           fit: StackFit.expand,
                           children: [
+                            // Photo only: the title sits sober below the
+                            // hero (next sliver), not overlaid at 40px.
                             ParallaxHeroPhoto(
                               imageUrl: imageUrl,
-                              title: site.name,
-                              subtitle:
-                                  '${site.region ?? 'Unknown'}  •  ${countryName(site.countryCode)}',
-                              tags: [
-                                _HeroTag(label: site.difficulty.label),
-                                _HeroTag(
-                                  label:
-                                      '${site.siteType.label} · ${site.accessType.label}',
-                                ),
-                              ],
+                              title: '',
                             ),
                             Positioned(
                               left: AppSpacing.md,
@@ -144,6 +137,60 @@ class DiveSiteDetailScreen extends ConsumerWidget {
                                   ),
                                 ],
                               ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    // Sober title block under the photo (03 §2 display
+                    // 22/600, §4 meta below the photo). Same strings the
+                    // hero overlay used to carry.
+                    SliverToBoxAdapter(
+                      child: Container(
+                        color: groundOn(context),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          AppSpacing.xs,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              site.name,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .displayMedium!
+                                  .copyWith(color: inkOn(context)),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${site.region ?? 'Unknown'} · '
+                              '${countryName(site.countryCode)}',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium!
+                                  .copyWith(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: ink3On(context),
+                                  ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                AppBadge(
+                                  label: site.difficulty.label,
+                                  tone: BadgeTone.warn,
+                                ),
+                                AppBadge(
+                                  label: '${site.siteType.label} · '
+                                      '${site.accessType.label}',
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -184,38 +231,6 @@ class DiveSiteDetailScreen extends ConsumerWidget {
   }
 }
 
-class _HeroTag extends StatelessWidget {
-  const _HeroTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.full),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.18),
-            borderRadius: BorderRadius.circular(AppRadius.full),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
-          ),
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.2,
-                ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// The fixed bar: the one action this page exists for, plus a photo shortcut.
 class _SiteActionBar extends StatelessWidget {
   const _SiteActionBar({required this.siteId});
@@ -227,6 +242,21 @@ class _SiteActionBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: groundOn(context).withValues(alpha: 0.97),
+        // Floating surface (03 §3): hairline top edge plus the mirrored
+        // 3-layer shadow. No price line: sites carry no price field.
+        border: Border(top: BorderSide(color: ruleOn(context))),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.ink.withValues(alpha: 0.04),
+            blurRadius: 6,
+            offset: const Offset(0, -2),
+          ),
+          BoxShadow(
+            color: AppColors.ink.withValues(alpha: 0.10),
+            blurRadius: 8,
+            offset: const Offset(0, -4),
+          ),
+        ],
       ),
       child: SafeArea(
         top: false,
@@ -348,8 +378,7 @@ class _DepthCard extends StatelessWidget {
                             alignment: Alignment.centerLeft,
                             child: Text(
                               '${estimated ? '~' : ''}${units.depth(site.depthMax)}',
-                              style: text.displayMedium?.copyWith(
-                                fontSize: 32,
+                              style: text.displayLarge?.copyWith(
                                 color: inkOn(context),
                               ),
                             ),
@@ -1043,7 +1072,7 @@ class _CentresSection extends ConsumerWidget {
 
 // ── Shared bits ────────────────────────────────────────────────────────────
 
-/// Pins the tab pill under the hero so it never overlaps the site's subtitle.
+/// Pins the tab bar under the title block so it never overlaps content.
 class _TabBarHeader extends SliverPersistentHeaderDelegate {
   _TabBarHeader({required this.tabBar, required this.background});
 
@@ -1051,10 +1080,10 @@ class _TabBarHeader extends SliverPersistentHeaderDelegate {
   final Color background;
 
   @override
-  double get minExtent => tabBar.preferredSize.height + 12;
+  double get minExtent => tabBar.preferredSize.height;
 
   @override
-  double get maxExtent => tabBar.preferredSize.height + 12;
+  double get maxExtent => tabBar.preferredSize.height;
 
   @override
   Widget build(
@@ -1062,28 +1091,15 @@ class _TabBarHeader extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
+    // Underline tabs on a hairline rule (REDESIGN/04): no pill shell, no
+    // shadow — the 2px indicator sits flush above the rule.
     return ColoredBox(
       color: background,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          4,
-          AppSpacing.md,
-          8,
-        ),
-        child: Container(
-          padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        child: DecoratedBox(
           decoration: BoxDecoration(
-            color: cardOn(context),
-            borderRadius: BorderRadius.circular(AppRadius.full),
-            border: Border.all(color: ruleOn(context)),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.ink.withValues(alpha: 0.05),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-            ],
+            border: Border(bottom: BorderSide(color: ruleOn(context))),
           ),
           child: tabBar,
         ),

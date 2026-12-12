@@ -1136,14 +1136,51 @@ class _MapScreenState extends ConsumerState<MapScreen>
                   Row(
                     children: [
                       Expanded(
-                        child: _GlassPanel(
+                        // Airbnb search pill (REDESIGN/04): white, full
+                        // radius, the one three-layer floating shadow
+                        // (03 §3, ink-tinted), coral orb at the right edge.
+                        // Same controller/focus/debounce as before; the orb
+                        // fires the keyboard submit handler.
+                        child: Container(
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.full),
+                            border: Border.all(
+                              color: _searchFocus.hasFocus
+                                  ? AppColors.ink
+                                  : AppColors.outlineInteractive,
+                              width: _searchFocus.hasFocus ? 2 : 1,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color:
+                                    AppColors.ink.withValues(alpha: 0.02),
+                                blurRadius: 0,
+                                spreadRadius: 1,
+                              ),
+                              BoxShadow(
+                                color:
+                                    AppColors.ink.withValues(alpha: 0.04),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                              BoxShadow(
+                                color:
+                                    AppColors.ink.withValues(alpha: 0.10),
+                                blurRadius: 8,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
                           child: Row(
                             children: [
                               const SizedBox(width: AppSpacing.md),
                               const Icon(
                                 Icons.search,
                                 size: 20,
-                                color: AppColors.chartInk3,
+                                color: AppColors.ink2,
                               ),
                               const SizedBox(width: AppSpacing.sm),
                               Expanded(
@@ -1152,29 +1189,34 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                   focusNode: _searchFocus,
                                   textInputAction: TextInputAction.search,
                                   onSubmitted: _applySearch,
-                                  style: const TextStyle(
-                                    color: AppColors.chartInk,
-                                    fontSize: 15,
-                                  ),
-                                  cursorColor: AppColors.data,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium!
+                                      .copyWith(
+                                        color: AppColors.ink,
+                                        fontSize: 15,
+                                      ),
+                                  cursorColor: AppColors.ink,
                                   // Collapsed + no borders: the theme's
                                   // enabledBorder would otherwise draw a pill
                                   // around the hint text on web.
-                                  decoration: const InputDecoration(
+                                  decoration: InputDecoration(
                                     isCollapsed: true,
                                     filled: false,
                                     border: InputBorder.none,
                                     enabledBorder: InputBorder.none,
                                     focusedBorder: InputBorder.none,
                                     hintText: 'Search sites, places, life',
-                                    hintStyle: TextStyle(
-                                      color: AppColors.chartInk3,
-                                      fontSize: 15,
-                                    ),
+                                    hintStyle: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium!
+                                        .copyWith(
+                                          color: AppColors.muted,
+                                          fontSize: 15,
+                                        ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: AppSpacing.sm),
                               if (_query.isNotEmpty)
                                 GestureDetector(
                                   behavior: HitTestBehavior.opaque,
@@ -1186,17 +1228,48 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                         .read(diveSiteFiltersProvider.notifier)
                                         .state = f.copyWith(clearQuery: true);
                                   },
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(AppSpacing.sm),
-                                    child: Icon(
-                                      Icons.close,
-                                      size: 18,
-                                      color: AppColors.chartInk3,
+                                  child: const SizedBox(
+                                    width: 48,
+                                    height: 48,
+                                    child: Center(
+                                      child: Icon(
+                                        Icons.close,
+                                        size: 18,
+                                        color: AppColors.ink2,
+                                      ),
                                     ),
                                   ),
-                                )
-                              else
-                                const SizedBox(width: AppSpacing.md),
+                                ),
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: Semantics(
+                                  button: true,
+                                  label: 'Search',
+                                  onTap: () =>
+                                      _applySearch(_searchController.text),
+                                  child: Tooltip(
+                                    message: 'Search',
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () =>
+                                          _applySearch(_searchController.text),
+                                      child: Container(
+                                        width: 48,
+                                        height: 48,
+                                        decoration: const BoxDecoration(
+                                          color: AppColors.signal,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.search,
+                                          size: 22,
+                                          color: AppColors.onSignal,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -1671,45 +1744,65 @@ class _FilterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // White circle matched to the search pill (REDESIGN/04): same floating
+    // surface and 64px height, so the pair reads as one search row.
     return Tooltip(
       message: 'Filters',
-      child: _GlassPanel(
-        tinted: count > 0,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          onTap: onTap,
-          child: SizedBox(
-            width: 50,
-            height: 50,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                const Icon(Icons.tune, size: 20, color: AppColors.chartInk),
-                if (count > 0)
-                  Positioned(
-                    top: 9,
-                    right: 9,
-                    child: Container(
-                      width: 16,
-                      height: 16,
-                      decoration: const BoxDecoration(
-                        color: AppColors.signal,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        '$count',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.onCoral,
-                          height: 1,
-                        ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.ink.withValues(alpha: 0.02),
+                blurRadius: 0,
+                spreadRadius: 1,
+              ),
+              BoxShadow(
+                color: AppColors.ink.withValues(alpha: 0.04),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+              BoxShadow(
+                color: AppColors.ink.withValues(alpha: 0.10),
+                blurRadius: 8,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              const Icon(Icons.tune, size: 22, color: AppColors.ink),
+              if (count > 0)
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: const BoxDecoration(
+                      color: AppColors.signal,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '$count',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.onCoral,
+                        height: 1,
                       ),
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),

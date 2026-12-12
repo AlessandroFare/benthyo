@@ -197,11 +197,23 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
           borderRadius:
               const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
           border: const Border(top: BorderSide(color: Color(0x2E67E0D2))),
-          boxShadow: const [
+          // The one floating shadow (03 §3), ink-tinted, mirrored upward
+          // because the sheet rises from the bottom of the chart.
+          boxShadow: [
             BoxShadow(
-              color: Color(0x8C000000),
-              blurRadius: 24,
-              offset: Offset(0, -8),
+              color: AppColors.ink.withValues(alpha: 0.02),
+              blurRadius: 0,
+              spreadRadius: 1,
+            ),
+            BoxShadow(
+              color: AppColors.ink.withValues(alpha: 0.04),
+              blurRadius: 6,
+              offset: const Offset(0, -2),
+            ),
+            BoxShadow(
+              color: AppColors.ink.withValues(alpha: 0.10),
+              blurRadius: 8,
+              offset: const Offset(0, -4),
             ),
           ],
         ),
@@ -418,7 +430,8 @@ class _TabSwitch extends StatelessWidget {
     const labels = ['Nearby', 'Top sightings'];
     final reduce = MediaQuery.disableAnimationsOf(context);
     return Container(
-      height: 38,
+      // 48 hit box + the 3px shell padding; the pills inside stay visual.
+      height: 54,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: insetOn(context),
@@ -432,24 +445,32 @@ class _TabSwitch extends StatelessWidget {
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => onChanged(i),
-              child: AnimatedContainer(
-                duration:
-                    reduce ? Duration.zero : const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: i == tab ? AppColors.deep : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadius.full),
-                ),
-                child: Text(
-                  labels[i],
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: i == tab ? Colors.white : ink2On(context),
+              // Visual pill stays 38 tall; the hit box grows to 48 (03 §3).
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Center(
+                  child: AnimatedContainer(
+                    duration: reduce
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    constraints: const BoxConstraints(minHeight: 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: i == tab ? AppColors.deep : Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                    ),
+                    child: Text(
+                      labels[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: i == tab ? Colors.white : ink2On(context),
+                          ),
+                    ),
                   ),
                 ),
               ),
@@ -470,27 +491,33 @@ class _BrowsePill extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Container(
-        height: 38,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.full),
-          border: Border.all(color: ruleOn(context)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.grid_view_outlined, size: 15, color: inkOn(context)),
-            const SizedBox(width: 6),
-            Text(
-              'Browse',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: inkOn(context),
-              ),
+      // Visual pill stays 38 tall; the hit box grows to 48 (03 §3).
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Center(
+          child: Container(
+            height: 38,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.full),
+              border: Border.all(color: ruleOn(context)),
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.grid_view_outlined, size: 15, color: inkOn(context)),
+                const SizedBox(width: 6),
+                Text(
+                  'Browse',
+                  style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: inkOn(context),
+                      ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -553,12 +580,15 @@ class _NearbyCard extends StatelessWidget {
     final art = heroUrl == null
         ? tile
         : ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.field),
+            borderRadius: BorderRadius.circular(AppRadius.md),
             child: Image.network(
               heroUrl,
               width: 64,
               height: 64,
               fit: BoxFit.cover,
+              semanticLabel: row?.heroImageUrl != null
+                  ? 'Photo of ${site.name}'
+                  : 'Satellite view of ${site.name}',
               errorBuilder: (_, __, ___) => tile,
             ),
           );
@@ -596,7 +626,8 @@ class _SightingCard extends StatelessWidget {
       onTap: onTap,
       overline:
           '${site.count} recent ${site.count == 1 ? 'sighting' : 'sightings'}',
-      overlineColor: AppColors.coralDark,
+      // accentText, not coralDark: 4.92 PASS vs 3.40 FAIL on white (04 §1).
+      overlineColor: AppColors.accentText,
       title: site.name,
       meta: site.speciesLine.isEmpty ? 'Sightings this week' : site.speciesLine,
       trailing: Icon(
@@ -610,12 +641,13 @@ class _SightingCard extends StatelessWidget {
               gradient: [Color(0xFF0B3A44), Color(0xFF146B7D)],
             )
           : ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.field),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               child: Image.network(
                 site.imageUrl!,
                 width: 64,
                 height: 64,
                 fit: BoxFit.cover,
+                semanticLabel: 'Photo of ${site.name}',
                 errorBuilder: (_, __, ___) => const _ArtTile(
                   icon: Icons.phishing,
                   gradient: [Color(0xFF0B3A44), Color(0xFF146B7D)],
@@ -651,10 +683,10 @@ class _SheetCard extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: cardOn(context),
-          borderRadius: BorderRadius.circular(AppRadius.data),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: ruleOn(context)),
         ),
         child: Row(
@@ -683,23 +715,19 @@ class _SheetCard extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      height: 1.05,
-                      color: inkOn(context),
-                    ),
+                    style: Theme.of(context).textTheme.titleMedium!.copyWith(
+                          fontSize: 16,
+                          color: inkOn(context),
+                        ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     meta,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.25,
-                      color: ink2On(context),
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                          color: ink2On(context),
+                        ),
                   ),
                 ],
               ),
@@ -730,7 +758,7 @@ class _ArtTile extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: gradient,
         ),
-        borderRadius: BorderRadius.circular(AppRadius.field),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Icon(icon, size: 26, color: AppColors.data),
     );
@@ -750,10 +778,9 @@ class _Hint extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Text(
           text,
-          style: TextStyle(
-            fontSize: 13,
-            color: ink2On(context),
-          ),
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                color: ink2On(context),
+              ),
         ),
       ),
     );

@@ -203,8 +203,17 @@ class _ExploreDirectoryScreenState
                         _searchController.clear();
                         setState(() => _query = '');
                       },
-                      child:
-                          Icon(Icons.close, size: 18, color: ink3On(context)),
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: Icon(
+                            Icons.close,
+                            size: 18,
+                            color: ink3On(context),
+                          ),
+                        ),
+                      ),
                     ),
             ),
             if (loadFailed) ...[
@@ -222,20 +231,21 @@ class _ExploreDirectoryScreenState
                     const SizedBox(height: 10),
                     Text(
                       "Couldn't load the catalogue",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: inkOn(context),
-                      ),
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium!
+                          .copyWith(
+                            fontSize: 16,
+                            color: inkOn(context),
+                          ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Check your connection and try again. '
                       'Sites you opened before stay available offline.',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: ink2On(context),
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                            color: ink2On(context),
+                          ),
                     ),
                     const SizedBox(height: 12),
                     AppGhostButton(
@@ -290,14 +300,17 @@ class _ExploreDirectoryScreenState
                         text: 'No sites within 100 km of this spot.',
                       )
                     : SizedBox(
-                        height: 150,
+                        // Photo-first cards (REDESIGN/04): a 4:3 photo at
+                        // 220px wide plus the meta block below it, instead
+                        // of text overlaid on a 150px-tall photo.
+                        height: 246,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: nearby.length,
                           separatorBuilder: (_, __) =>
                               const SizedBox(width: 10),
                           itemBuilder: (context, i) => SizedBox(
-                            width: 250,
+                            width: 220,
                             child: _NearbyCard(
                               site: nearby[i],
                               units: units,
@@ -375,7 +388,6 @@ class _ExploreDirectoryScreenState
                       for (final site in saved.take(4))
                         SizedBox(
                           width: width,
-                          height: 128,
                           child: _SiteCard(
                             site: site,
                             units: units,
@@ -405,10 +417,10 @@ class _ExploreDirectoryScreenState
                     Text(
                       'Nothing matches "$_query".',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: ink2On(context),
-                      ),
+                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                            fontSize: 14,
+                            color: ink2On(context),
+                          ),
                     ),
                   ],
                 ),
@@ -442,129 +454,253 @@ class _NearbyCard extends StatelessWidget {
     final row = details;
     final count = sightings;
     // Pictured like the other site cards once the full row has loaded:
-    // catalogue photo, else the satellite view of the point.
+    // catalogue photo, else the satellite view of the point. Photo-first
+    // with the meta below it (03 §4); no text over the photo except the
+    // badge, the save circle and the satellite credit.
     final hero = row == null ? null : siteCardImageUrl(row);
-    final onPhoto = hero != null;
-    final content = Column(
+    final textTheme = Theme.of(context).textTheme;
+    final place = site.region ?? countryName(site.countryCode);
+    final meta = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            AppBadge(
-              label: units.distanceKm(site.distanceM / 1000),
-              icon: Icons.near_me_outlined,
-            ),
-            const Spacer(),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onSaved,
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Icon(
-                  saved ? Icons.bookmark : Icons.bookmark_border,
-                  size: 18,
-                  color: saved
-                      ? AppColors.signal
-                      : onPhoto
-                          ? Colors.white
-                          : ink3On(context),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const Spacer(),
         Text(
           site.name,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 21,
-            fontWeight: FontWeight.w700,
-            height: 1.05,
-            color: onPhoto ? Colors.white : inkOn(context),
-            shadows: onPhoto
-                ? const [Shadow(color: Color(0x8C000000), blurRadius: 8)]
-                : null,
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          row == null
-              ? site.region ?? countryName(site.countryCode)
-              : '${row.siteType.label} · '
-                  '${units.depthRange(row.depthMin, row.depthMax)}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12.5,
-            color: onPhoto
-                ? Colors.white.withValues(alpha: 0.85)
-                : ink2On(context),
+          style: textTheme.titleMedium!.copyWith(
+            fontSize: 16,
+            color: inkOn(context),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          row == null ? place : '$place · ${row.siteType.label}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: textTheme.bodyMedium!.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: ink3On(context),
           ),
         ),
         if (row != null) ...[
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              AppBadge(label: row.difficulty.label, tone: BadgeTone.warn),
-              if (count != null) ...[
-                const SizedBox(width: 6),
-                AppBadge(
-                  label: '$count',
-                  tone: BadgeTone.ok,
-                  icon: Icons.visibility_outlined,
-                ),
-              ],
-            ],
+          const SizedBox(height: 2),
+          Text(
+            [
+              units.depthRange(row.depthMin, row.depthMax),
+              row.difficulty.label,
+              if (count != null) '$count sightings',
+            ].join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: monoFont,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: ink2On(context),
+            ),
           ),
         ],
       ],
     );
-    return AppCard(
-      padding: onPhoto ? EdgeInsets.zero : const EdgeInsets.all(12),
-      onTap: () => context.push('/dive-sites/${site.id}'),
-      child: onPhoto
-          ? ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.network(
-                    hero,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x26000000), Color(0xB3000000)],
-                        stops: [0.3, 1],
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: content,
-                  ),
-                  if (row?.heroImageUrl == null)
-                    const Positioned(
-                      right: 6,
-                      bottom: 4,
-                      child: Text(
-                        'Esri',
-                        style: TextStyle(
-                          fontSize: 8,
-                          color: Color(0xB3FFFFFF),
-                        ),
-                      ),
-                    ),
-                ],
+    final Widget child;
+    if (hero == null) {
+      // Full row not loaded yet: no coordinates, so no photo can be
+      // sourced without inventing one. Typographic fallback, as before.
+      child = Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                AppBadge(
+                  label: units.distanceKm(site.distanceM / 1000),
+                  icon: Icons.near_me_outlined,
+                ),
+                const Spacer(),
+                _SaveButton(saved: saved, onTap: onSaved, framed: false),
+              ],
+            ),
+            const SizedBox(height: 8),
+            meta,
+          ],
+        ),
+      );
+    } else {
+      child = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Stack(
+            children: [
+              AspectRatio(
+                aspectRatio: 4 / 3,
+                child: Image.network(
+                  hero,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  semanticLabel: row!.heroImageUrl != null
+                      ? 'Photo of ${site.name}'
+                      : 'Satellite view of ${site.name}',
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
               ),
-            )
-          : content,
+              Positioned(
+                top: 8,
+                left: 8,
+                child: _PhotoBadge(
+                  label: units.distanceKm(site.distanceM / 1000),
+                  icon: Icons.near_me_outlined,
+                ),
+              ),
+              Positioned(
+                top: 0,
+                right: 0,
+                child: _SaveButton(saved: saved, onTap: onSaved),
+              ),
+              if (row.heroImageUrl == null)
+                const Positioned(
+                  right: 8,
+                  bottom: 6,
+                  child: Text(
+                    'Esri',
+                    style: TextStyle(
+                      fontSize: 8,
+                      color: Color(0xB3FFFFFF),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            child: meta,
+          ),
+        ],
+      );
+    }
+    return AppCard(
+      padding: EdgeInsets.zero,
+      onTap: () => context.push('/dive-sites/${site.id}'),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// The white pill over a listing photo (Airbnb `guest-favorite-badge`):
+/// built only from a real field the caller already loaded.
+class _PhotoBadge extends StatelessWidget {
+  const _PhotoBadge({required this.label, this.icon});
+
+  final String label;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.full),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.ink.withValues(alpha: 0.10),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: AppColors.ink),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.ink,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bookmark circle: 48px hit, 40px visual. Saved = coral fill with dark
+/// ink (white on coral is 2.57 FAIL); unsaved = white with ink glyph.
+class _SaveButton extends StatelessWidget {
+  const _SaveButton({
+    required this.saved,
+    required this.onTap,
+    this.framed = true,
+  });
+
+  final bool saved;
+  final VoidCallback onTap;
+
+  /// On a photo: white/coral circle with a light shadow. In a row: the
+  /// same circle with the card's measured border when unsaved.
+  final bool framed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: saved,
+      label: saved ? 'Remove from saved sites' : 'Save this site',
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: saved
+                    ? AppColors.signal
+                    : framed
+                        ? Colors.white
+                        : cardOn(context),
+                border: framed || saved
+                    ? null
+                    : Border.all(color: ruleOn(context)),
+                boxShadow: framed
+                    ? [
+                        BoxShadow(
+                          color: AppColors.ink.withValues(alpha: 0.18),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Icon(
+                saved ? Icons.bookmark : Icons.bookmark_border,
+                size: 20,
+                color: saved
+                    ? AppColors.onSignal
+                    : framed
+                        ? AppColors.ink
+                        : ink2On(context),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -585,96 +721,103 @@ class _SiteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Every card is pictured: catalogue photo when one exists, else the
-    // satellite view of the point (credited in the corner).
+    // satellite view of the point (credited in the corner). Photo-first
+    // with meta below (03 §4); the over-photo badge shows only the real
+    // verified flag, depth moves to the mono line below.
     final hero = siteCardImageUrl(site);
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            AppBadge(
-              label: units.depthRange(site.depthMin, site.depthMax),
-              icon: Icons.water,
-            ),
-            const Spacer(),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onSaved,
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Icon(
-                  saved ? Icons.bookmark : Icons.bookmark_border,
-                  size: 18,
-                  color: saved ? AppColors.signal : Colors.white,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const Spacer(),
-        Text(
-          site.name,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 21,
-            fontWeight: FontWeight.w700,
-            height: 1.05,
-            color: Colors.white,
-            shadows: [Shadow(color: Color(0x8C000000), blurRadius: 8)],
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          site.region ?? site.countryCode,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12.5,
-            color: Colors.white.withValues(alpha: 0.85),
-          ),
-        ),
-      ],
-    );
+    final textTheme = Theme.of(context).textTheme;
     return AppCard(
       padding: EdgeInsets.zero,
       onTap: () => context.push('/dive-sites/${site.id}'),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: Stack(
-          fit: StackFit.expand,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Image.network(
-              hero,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-            ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x26000000), Color(0xB3000000)],
-                  stops: [0.3, 1],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: content,
-            ),
-            if (site.heroImageUrl == null)
-              const Positioned(
-                right: 6,
-                bottom: 4,
-                child: Text(
-                  'Esri',
-                  style: TextStyle(
-                    fontSize: 8,
-                    color: Color(0xB3FFFFFF),
+            Stack(
+              children: [
+                AspectRatio(
+                  aspectRatio: 4 / 3,
+                  child: Image.network(
+                    hero,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    semanticLabel: site.heroImageUrl != null
+                        ? 'Photo of ${site.name}'
+                        : 'Satellite view of ${site.name}',
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                   ),
                 ),
+                if (site.verified)
+                  const Positioned(
+                    top: 8,
+                    left: 8,
+                    child: _PhotoBadge(
+                      label: 'Verified',
+                      icon: Icons.verified_outlined,
+                    ),
+                  ),
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: _SaveButton(saved: saved, onTap: onSaved),
+                ),
+                if (site.heroImageUrl == null)
+                  const Positioned(
+                    right: 8,
+                    bottom: 6,
+                    child: Text(
+                      'Esri',
+                      style: TextStyle(
+                        fontSize: 8,
+                        color: Color(0xB3FFFFFF),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    site.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleMedium!.copyWith(
+                      fontSize: 16,
+                      color: inkOn(context),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${site.region ?? site.countryCode} · '
+                    '${site.siteType.label}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodyMedium!.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: ink3On(context),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${units.depthRange(site.depthMin, site.depthMax)} · '
+                    '${site.difficulty.label}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: monoFont,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: ink2On(context),
+                    ),
+                  ),
+                ],
               ),
+            ),
           ],
         ),
       ),
@@ -706,12 +849,19 @@ class _SiteRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       onTap: () => context.push('/dive-sites/${site.id}'),
       child: Row(
         children: [
-          SiteThumb(siteType: site.siteType, imageUrl: siteThumbImageUrl(site)),
+          SiteThumb(
+            siteType: site.siteType,
+            imageUrl: siteThumbImageUrl(site),
+            width: 64,
+            height: 64,
+            radius: AppRadius.md,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -721,35 +871,39 @@ class _SiteRow extends StatelessWidget {
                   _cleanSiteName(site.name, site.region ?? site.countryCode),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                  style: textTheme.titleMedium!.copyWith(
+                    fontSize: 16,
                     color: inkOn(context),
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  // With the sightings pill beside it, the depth fragment
-                  // only earns an ellipsis; region alone reads clean and
-                  // the type glyph is already in the thumb.
-                  trailing == null
-                      ? '${site.region ?? site.countryCode} · '
-                          '${site.siteType.label} · '
-                          '${units.depthRange(site.depthMin, site.depthMax)}'
-                      : (site.region ?? site.countryCode),
+                  '${site.region ?? site.countryCode} · '
+                  '${site.siteType.label}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: ink2On(context),
+                  style: textTheme.bodyMedium!.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: ink3On(context),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Row(
                   children: [
-                    AppBadge(
-                      label: site.difficulty.label,
-                      tone: BadgeTone.warn,
+                    Flexible(
+                      child: Text(
+                        '${units.depthRange(site.depthMin, site.depthMax)} · '
+                        '${site.difficulty.label}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: monoFont,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: ink2On(context),
+                        ),
+                      ),
                     ),
                     if (site.verified) ...[
                       const SizedBox(width: 6),
@@ -769,18 +923,7 @@ class _SiteRow extends StatelessWidget {
             trailing!,
             const SizedBox(width: 6),
           ],
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onSaved,
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: Icon(
-                saved ? Icons.bookmark : Icons.bookmark_border,
-                size: 18,
-                color: saved ? AppColors.signal : ink3On(context),
-              ),
-            ),
-          ),
+          _SaveButton(saved: saved, onTap: onSaved, framed: false),
           Icon(Icons.chevron_right, size: 16, color: ink3On(context)),
         ],
       ),
@@ -799,10 +942,9 @@ class _EmptyLine extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Text(
         text,
-        style: TextStyle(
-          fontSize: 13.5,
-          color: ink2On(context),
-        ),
+        style: Theme.of(context).textTheme.bodySmall!.copyWith(
+              color: ink2On(context),
+            ),
       ),
     );
   }
@@ -827,7 +969,7 @@ class _SightingPill extends StatelessWidget {
         '$count sightings',
         style: TextStyle(
           fontFamily: monoFont,
-          fontSize: 9.5,
+          fontSize: 11,
           fontWeight: FontWeight.w600,
           letterSpacing: 0.2,
           color: kickerOn(context),
@@ -850,20 +992,19 @@ class _CentreRow extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 48,
+            height: 48,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: insetOn(context),
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Text(
               centre.name.isEmpty ? '?' : centre.name[0].toUpperCase(),
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: Theme.of(context).colorScheme.secondary,
-              ),
+              style: Theme.of(context).textTheme.headlineMedium!.copyWith(
+                    fontSize: 20,
+                    color: Theme.of(context).colorScheme.secondary,
+                  ),
             ),
           ),
           const SizedBox(width: 12),
@@ -875,21 +1016,21 @@ class _CentreRow extends StatelessWidget {
                   centre.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: inkOn(context),
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium!.copyWith(
+                        fontSize: 16,
+                        color: inkOn(context),
+                      ),
                 ),
                 if (centre.address != null)
                   Text(
                     centre.address!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: ink2On(context),
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: ink3On(context),
+                        ),
                   ),
                 const SizedBox(height: 4),
                 AppBadge(

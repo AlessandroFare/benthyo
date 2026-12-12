@@ -72,11 +72,23 @@ class SitePreviewSheet extends ConsumerWidget {
                 ? BorderSide.none
                 : const BorderSide(color: Color(0x2E67E0D2)),
           ),
+          // The one floating shadow (03 §3), ink-tinted and mirrored
+          // toward the chart the panel floats over.
           boxShadow: [
             BoxShadow(
-              color: const Color(0x8C000000),
-              blurRadius: 28,
-              offset: docked ? const Offset(-8, 0) : const Offset(0, -8),
+              color: AppColors.ink.withValues(alpha: 0.02),
+              blurRadius: 0,
+              spreadRadius: 1,
+            ),
+            BoxShadow(
+              color: AppColors.ink.withValues(alpha: 0.04),
+              blurRadius: 6,
+              offset: docked ? const Offset(-2, 0) : const Offset(0, -2),
+            ),
+            BoxShadow(
+              color: AppColors.ink.withValues(alpha: 0.10),
+              blurRadius: 8,
+              offset: docked ? const Offset(-4, 0) : const Offset(0, -4),
             ),
           ],
         ),
@@ -116,7 +128,7 @@ class SitePreviewSheet extends ConsumerWidget {
                     },
                     child: SizedBox(
                       width: 96,
-                      height: 24,
+                      height: 48,
                       child: Center(
                         child: Container(
                           width: 38,
@@ -133,26 +145,33 @@ class SitePreviewSheet extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xs),
 
               if (heroUrl != null) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  child: AppNetworkImage(
-                    heroUrl,
-                    width: double.infinity,
-                    height: 150,
-                    fit: BoxFit.cover,
-                    cacheWidth: 800,
-                    webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                // AppNetworkImage has no semanticLabel parameter (04 §3):
+                // label the photo at the Semantics layer instead.
+                Semantics(
+                  image: true,
+                  label: 'Photo of ${site.name}',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    child: AppNetworkImage(
+                      heroUrl,
+                      width: double.infinity,
+                      height: 150,
+                      fit: BoxFit.cover,
+                      cacheWidth: 800,
+                      webHtmlElementStrategy:
+                          WebHtmlElementStrategy.fallback,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
                   ),
                 ),
                 if (heroAsync.valueOrNull?.caption != null) ...[
                   const SizedBox(height: 6),
                   Text(
                     heroAsync.valueOrNull!.caption!,
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      color: AppColors.chartInk2,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                          fontSize: 11,
+                          color: AppColors.chartInk2,
+                        ),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.md),
@@ -171,18 +190,21 @@ class SitePreviewSheet extends ConsumerWidget {
                           (site.region ?? countryName(site.countryCode))
                               .toUpperCase(),
                         ].join(' · '),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 1.4,
-                          color: AppColors.data,
-                        ),
+                        style:
+                            Theme.of(context).textTheme.labelMedium!.copyWith(
+                                  fontSize: 11,
+                                  letterSpacing: 1.4,
+                                  color: AppColors.data,
+                                ),
                       ),
                     ),
                   ),
                   IconButton(
                     onPressed: onClose,
                     visualDensity: VisualDensity.compact,
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
                     tooltip: 'Close',
                     icon: const Icon(
                       Icons.close,
@@ -214,8 +236,12 @@ class SitePreviewSheet extends ConsumerWidget {
                   site.accessType.label,
                   if (site.verified == true) 'Verified',
                 ].join(' · '),
-                style: const TextStyle(
-                  fontSize: 13,
+                // Technical numbers wear mono (03 §2): distance, type and
+                // access read as one instrument line, not prose.
+                style: TextStyle(
+                  fontFamily: monoFont,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
                   color: AppColors.chartInk2,
                 ),
               ),
@@ -361,7 +387,7 @@ class _SheetButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           textStyle: textStyle,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
         ),
         child: content,
@@ -373,11 +399,13 @@ class _SheetButton extends StatelessWidget {
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(0, 48),
         foregroundColor: AppColors.chartInk,
-        side: const BorderSide(color: AppColors.chartRule),
+        // Measured interactive border on dark (3.06 PASS on raised);
+        // chartRule is decorative only (03 §1/§3).
+        side: const BorderSide(color: AppColors.outlineInteractiveDark),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         textStyle: textStyle,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
       ),
       child: content,
