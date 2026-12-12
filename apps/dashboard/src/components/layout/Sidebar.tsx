@@ -123,7 +123,7 @@ function SidebarBody({
                     rel="noopener noreferrer"
                     title={label}
                     onClick={onNavigate}
-                    className="relative flex h-9 items-center justify-center gap-2.5 px-2 text-[13px] text-sidebar-muted transition-colors hover:bg-sidebar-hover-bg hover:text-sidebar-foreground xl:justify-start"
+                    className="relative flex h-9 items-center justify-center gap-2.5 px-2 text-[13px] text-sidebar-muted transition-colors hover:bg-sidebar-hover-bg hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset xl:justify-start"
                   >
                     <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} />
                     <span className={cn("truncate", labelClass)}>{label}</span>
@@ -137,7 +137,7 @@ function SidebarBody({
                     onClick={onNavigate}
                     className={({ isActive }) =>
                       cn(
-                        "relative flex h-9 items-center justify-center gap-2.5 px-2 text-[13px] transition-colors xl:justify-start",
+                        "relative flex h-9 items-center justify-center gap-2.5 px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset xl:justify-start",
                         isActive
                           ? "bg-sidebar-active-bg font-medium text-sidebar-foreground"
                           : "text-sidebar-muted hover:bg-sidebar-hover-bg hover:text-sidebar-foreground",

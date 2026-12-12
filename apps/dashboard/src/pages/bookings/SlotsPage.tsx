@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from '../../components/ui/select';
 import { EmptyState } from '../../components/shared/EmptyState';
+import { ReadinessBanner, ReadinessLevelBadge } from '../../components/shared/ReadinessBanner';
 import { PageSkeleton } from '../../components/shared/LoadingSkeleton';
 import { AnimatedPage, AnimatedItem } from '../../components/shared/AnimatedPage';
 import { useToast } from '../../components/shared/Toast';
@@ -321,6 +322,8 @@ export function SlotsPage() {
             icon={Calendar}
             title="No departures yet"
             description="Publish the next boat and it appears in the app."
+            actionLabel="New departure"
+            onAction={() => setShowForm(true)}
           />
         ) : (
           <div className="grid gap-3">
@@ -349,7 +352,7 @@ export function SlotsPage() {
                         {slot.return_time ? ` · back by ${time(slot.return_time)}` : ''}
                       </div>
                     )}
-                    <div className="mt-1 text-[11px] tabular text-muted-foreground">
+                    <div className="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
                       {slot.booked_count}/{slot.max_capacity} booked ·{' '}
                       {slot.waitlist_count > 0 ? `${slot.waitlist_count} waiting · ` : ''}
                       {slot.price_cents > 0
@@ -461,7 +464,9 @@ export function SlotsPage() {
           ) : !readiness.data?.length ? (
             <p className="text-[13px] text-muted-foreground">No divers booked yet.</p>
           ) : (
-            <ul className="space-y-2">
+            <>
+              <ReadinessBanner readiness={readiness.data} />
+              <ul className="space-y-2">
               {readiness.data.map((diver) => (
                 <li key={diver.user_id} className="border-b border-border pb-2 last:border-0">
                   <div className="flex items-center justify-between gap-2">
@@ -469,6 +474,7 @@ export function SlotsPage() {
                       {diver.full_name ?? diver.username}
                     </span>
                     <div className="flex flex-wrap justify-end gap-1">
+                      <ReadinessLevelBadge diver={diver} />
                       {diver.participant_kind !== 'diver' && (
                         <Badge variant="outline">
                           {diver.participant_kind === 'discover' ? 'Baptism' : 'Companion'}
@@ -505,7 +511,8 @@ export function SlotsPage() {
                   ) : null}
                 </li>
               ))}
-            </ul>
+              </ul>
+            </>
           )}
           <div className="flex flex-wrap gap-2 border-t border-border pt-3">
             <Button

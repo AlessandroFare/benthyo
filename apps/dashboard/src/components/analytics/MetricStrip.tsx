@@ -30,7 +30,7 @@ export function MetricStrip({ metrics }: MetricStripProps) {
           )}
         >
           <p className="label-chart text-muted-foreground">{metric.label}</p>
-          <p className="mt-1 font-display text-xl leading-none text-foreground tabular">
+          <p className="mt-1 font-mono text-xl leading-none text-foreground tabular-nums">
             {metric.value}
           </p>
           {metric.active && (

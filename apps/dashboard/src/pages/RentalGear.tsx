@@ -200,13 +200,13 @@ export function RentalGearPage() {
                   {overdueCylinderFlags(item).map((flag) => (
                     <p
                       key={flag}
-                      className="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-signal"
+                      className="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-status-err"
                     >
                       {flag}
                     </p>
                   ))}
                   {item.checked_out_to && (
-                    <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-signal">
+                    <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-status-err">
                       Checked out
                     </p>
                   )}

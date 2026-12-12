@@ -1,3 +1,30 @@
+/* Self-hosted fonts (REDESIGN/03 §2): Plus Jakarta Sans variable latin
+   subset, same file as apps/landing/assets/fonts (OFL 1.1, tokotype/
+   PlusJakartaSans via Google Fonts); JetBrains Mono variable latin subset
+   wght 400-800 (OFL 1.1, Google Fonts), technical numbers only. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-var.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Arial");
+  size-adjust: 110.37%;
+  ascent-override: 94.05%;
+  descent-override: 20.11%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-var.woff2") format("woff2");
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -36,7 +63,15 @@
 
     --border: 194 45% 89%;              /* #D7EAF0 rule */
     --input: 194 45% 89%;
-    --ring: 185 81% 29%;
+    --ring: 193 70% 11%;                /* #08262E ink focus (03 §3) */
+
+    /* Semantic status pairs, 03 §1.4 (measured) */
+    --status-ok: #0a6b47;
+    --status-ok-bg: #dcf3e8;
+    --status-warn: #8a5a00;
+    --status-warn-bg: #fcebd3;
+    --status-err: #b3261e;
+    --status-err-bg: #fbe2df;
 
     --water: 197 100% 95%;
     --contour: 186 26% 70%;
@@ -83,7 +118,15 @@
 
     --border: 192 55% 19%;              /* #16414C rule */
     --input: 192 55% 19%;
-    --ring: 173 66% 64%;
+    --ring: 173 66% 64%;                /* #67E0D2 data focus on dark */
+
+    /* Semantic status texts on darkRaised #05232B, 03 §1.4 (measured) */
+    --status-ok: #6fd3a8;
+    --status-ok-bg: #05232b;
+    --status-warn: #f2c36b;
+    --status-warn-bg: #05232b;
+    --status-err: #ffb4a2;
+    --status-err-bg: #05232b;
 
     --water: 193 52% 14%;
     --contour: 193 56% 37%;
@@ -111,7 +154,8 @@
 
   body {
     @apply bg-background text-foreground;
-    font-family: "Barlow", "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-family: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-weight: 500;
     font-feature-settings: "tnum" 1, "lnum" 1;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -120,7 +164,7 @@
   h1,
   h2,
   h3 {
-    font-family: "Barlow Condensed", "Barlow", sans-serif;
+    font-family: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", "Segoe UI", system-ui, sans-serif;
     font-weight: 600;
     letter-spacing: -0.02em;
   }
@@ -152,14 +196,14 @@ body,
 
 @layer utilities {
   .font-display {
-    font-family: "Barlow Condensed", "Barlow", sans-serif;
+    font-family: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", "Segoe UI", system-ui, sans-serif;
     font-weight: 600;
     letter-spacing: -0.02em;
   }
 
   /* The chart label: small, spaced, uppercase. */
   .label-chart {
-    font-family: "Barlow", "Segoe UI", system-ui, sans-serif;
+    font-family: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", "Segoe UI", system-ui, sans-serif;
     font-size: 11px;
     line-height: 1.2;
     font-weight: 600;

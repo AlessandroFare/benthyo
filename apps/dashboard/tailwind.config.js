@@ -46,6 +46,14 @@ export default {
         contour: "hsl(var(--contour))",
         deep: "hsl(var(--deep))",
         rule: "hsl(var(--rule))",
+        status: {
+          ok: "var(--status-ok)",
+          "ok-bg": "var(--status-ok-bg)",
+          warn: "var(--status-warn)",
+          "warn-bg": "var(--status-warn-bg)",
+          err: "var(--status-err)",
+          "err-bg": "var(--status-err-bg)",
+        },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-bg))",
           foreground: "hsl(var(--sidebar-fg))",
@@ -82,9 +90,10 @@ export default {
         full: "9999px",
       },
       fontFamily: {
-        sans: ["Barlow", "Segoe UI", "system-ui", "-apple-system", "sans-serif"],
-        serif: ["Barlow Condensed", "Barlow", "sans-serif"],
-        display: ["Barlow Condensed", "Barlow", "sans-serif"],
+        sans: ["Plus Jakarta Sans", "Plus Jakarta Sans Fallback", "Segoe UI", "system-ui", "-apple-system", "sans-serif"],
+        serif: ["Plus Jakarta Sans", "Plus Jakarta Sans Fallback", "Segoe UI", "system-ui", "sans-serif"],
+        display: ["Plus Jakarta Sans", "Plus Jakarta Sans Fallback", "Segoe UI", "system-ui", "sans-serif"],
+        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       keyframes: {
         "accordion-down": {

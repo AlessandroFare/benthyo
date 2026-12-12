@@ -59,6 +59,8 @@ export interface DataTableColumn<T> {
   className?: string;
   /** Header alignment. */
   align?: "left" | "right" | "center";
+  /** Technical numbers: JetBrains Mono tabular (02 §C.1). */
+  numeric?: boolean;
   /** Header width. */
   width?: string;
 }
@@ -201,26 +203,34 @@ export function DataTable<T extends { id?: Key }>({
                       "text-muted-foreground",
                       align === "right" && "text-right",
                       align === "center" && "text-center",
-                      c.sortable && "cursor-pointer select-none transition-colors hover:text-foreground",
                       c.className,
                     )}
                     style={c.width ? ({ width: c.width } as CSSProperties) : undefined}
-                    onClick={() => onHeaderClick(c)}
                   >
-                    <span className="inline-flex items-center gap-1">
-                      {c.header}
-                      {c.sortable && (
-                        isSorted ? (
+                    {c.sortable ? (
+                      <button
+                        type="button"
+                        onClick={() => onHeaderClick(c)}
+                        className={cn(
+                          "inline-flex w-full items-center gap-1 rounded-sm px-1 -mx-1 py-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                          align === "right" && "justify-end text-right",
+                          align === "center" && "justify-center",
+                        )}
+                      >
+                        {c.header}
+                        {isSorted ? (
                           sortDir === "asc" ? (
-                            <ArrowUp className="h-3 w-3" />
+                            <ArrowUp className="h-3 w-3 shrink-0" aria-hidden="true" />
                           ) : (
-                            <ArrowDown className="h-3 w-3" />
+                            <ArrowDown className="h-3 w-3 shrink-0" aria-hidden="true" />
                           )
                         ) : (
-                          <ArrowUpDown className="h-3 w-3 opacity-30" />
-                        )
-                      )}
-                    </span>
+                          <ArrowUpDown className="h-3 w-3 shrink-0 opacity-30" aria-hidden="true" />
+                        )}
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1">{c.header}</span>
+                    )}
                   </TableHead>
                 );
               })}
@@ -244,6 +254,7 @@ export function DataTable<T extends { id?: Key }>({
                       className={cn(
                         align === "right" && "text-right",
                         align === "center" && "text-center",
+                        c.numeric && "font-mono tabular-nums",
                         c.className,
                       )}
                     >

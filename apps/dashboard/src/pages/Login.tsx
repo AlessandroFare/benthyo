@@ -259,7 +259,7 @@ export function LoginPage() {
           </div>
 
           <p className="label-chart text-muted-foreground">Operator access</p>
-          <h1 className="mt-2 font-display text-[34px] leading-tight text-foreground">
+          <h1 className="mt-2 font-display text-[22px] font-semibold leading-[1.18] tracking-[-0.44px] text-foreground">
             {mode === "signin" ? "Sign in" : "Create your account"}
           </h1>
           <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">

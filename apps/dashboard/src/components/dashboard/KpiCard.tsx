@@ -19,7 +19,7 @@ interface KpiCardProps {
 }
 
 /**
- * A chart reading, not a KPI tile: an uppercase label, a serif figure,
+ * DataTile (02 §C.4): uppercase label, JetBrains Mono figure/trend,
  * one hairline of history. No colored caps, no lifted cards.
  */
 export function KpiCard({
@@ -60,7 +60,7 @@ export function KpiCard({
         <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       </div>
       <div className="mt-2 flex items-baseline gap-2">
-        <span className="font-display text-[30px] leading-none text-foreground">
+        <span className="font-mono text-[30px] leading-none tabular-nums text-foreground">
           {typeof value === "number" ? (
             <AnimatedNumber value={value} decimals={decimals} />
           ) : (
@@ -70,8 +70,8 @@ export function KpiCard({
         {typeof trend === "number" && (
           <span
             className={cn(
-              "inline-flex items-center gap-0.5 text-[11px] font-semibold tabular",
-              positive ? "text-primary" : "text-signal",
+              "inline-flex items-center gap-0.5 font-mono text-[11px] font-semibold tabular-nums",
+              positive ? "text-primary" : "text-status-err",
             )}
           >
             {positive ? (

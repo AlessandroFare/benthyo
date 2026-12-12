@@ -130,6 +130,7 @@ export function SitesPage() {
       cell: (s) => (s.depth_max ? `${s.depth_max}m` : "—"),
       sortable: true,
       align: "right",
+      numeric: true,
       sortValue: (s) => s.depth_max,
     },
     {
@@ -138,6 +139,7 @@ export function SitesPage() {
       cell: (s) => formatNumber(s.sighting_count),
       sortable: true,
       align: "right",
+      numeric: true,
       sortValue: (s) => s.sighting_count,
     },
     {

@@ -21,22 +21,22 @@ const TONE_STYLES: Record<
   { dot: string; border: string; bg: string; text: string }
 > = {
   success: {
-    dot: "bg-primary",
-    border: "border-primary/30",
-    bg: "bg-primary/10",
-    text: "text-primary",
+    dot: "bg-status-ok",
+    border: "border-status-ok",
+    bg: "bg-status-ok-bg",
+    text: "text-status-ok",
   },
   warning: {
-    dot: "bg-signal",
-    border: "border-signal/40",
-    bg: "bg-signal/10",
-    text: "text-signal",
+    dot: "bg-status-warn",
+    border: "border-status-warn",
+    bg: "bg-status-warn-bg",
+    text: "text-status-warn",
   },
   error: {
-    dot: "bg-signal-foreground",
-    border: "border-signal",
-    bg: "bg-signal",
-    text: "text-signal-foreground",
+    dot: "bg-status-err",
+    border: "border-status-err",
+    bg: "bg-status-err-bg",
+    text: "text-status-err",
   },
   info: {
     dot: "bg-contour",

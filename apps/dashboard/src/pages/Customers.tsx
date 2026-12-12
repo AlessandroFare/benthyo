@@ -98,7 +98,7 @@ export function CustomersPage() {
                     <TableHead>Name</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>Certification</TableHead>
-                    <TableHead>Total Dives</TableHead>
+                    <TableHead className="text-right">Total Dives</TableHead>
                     <TableHead>Last Dive</TableHead>
                     <TableHead>Tags</TableHead>
                     <TableHead />
@@ -118,7 +118,7 @@ export function CustomersPage() {
                           ? "Not certified"
                           : customer.certification_level ?? "—"}
                       </TableCell>
-                      <TableCell>{formatNumber(customer.total_dives)}</TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">{formatNumber(customer.total_dives)}</TableCell>
                       <TableCell className="text-muted-foreground">
                         {formatDate(customer.last_dive_at)}
                       </TableCell>
