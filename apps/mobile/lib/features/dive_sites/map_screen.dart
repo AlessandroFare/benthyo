@@ -57,6 +57,11 @@ const _glassColor = Color(0xF207242F);
 const _minZoom = 2.0;
 const _maxZoom = 18.0;
 
+/// Three lines at 10 px / 1.4 (the chart credit's maximum) plus breathing
+/// room: what the bottom-left dataset switch must clear to never sit on the
+/// attribution.
+const _chartCreditReserve = 42.0;
+
 class MapScreen extends ConsumerStatefulWidget {
   const MapScreen({super.key, this.locateOnOpen = false});
 
@@ -1035,7 +1040,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                             if (_showLiveCurrents) 'Open-Meteo Marine',
                           ].join(' · '),
                         ].where((line) => line.isNotEmpty).join('\n'),
-                        maxLines: 2,
+                        maxLines: 3,
                         style: const TextStyle(
                           fontSize: 10,
                           height: 1.4,
@@ -1447,10 +1452,15 @@ class _MapScreenState extends ConsumerState<MapScreen>
             ),
 
           // ── Chart dataset switch (dive sites / dive centres) ─────────────
-          if (!showPanel)
+          // Bottom-left, above the chart credit line (which gets three lines of
+          // 10 px text); small enough that it reads as a map control. It steps
+          // aside once the sheet is pulled up, where the map is only a backdrop.
+          if (!showPanel && _sheetHeight < 260)
             Positioned(
               left: AppSpacing.md,
-              bottom: showExploreSheet ? _sheetHeight + 14 : navBottom + 14,
+              bottom: (showExploreSheet ? _sheetHeight + 12 : navBottom + 12) +
+                  _chartCreditReserve +
+                  8,
               child: _DatasetToggle(
                 centres: _showCentres,
                 onChanged: _toggleDataset,
@@ -1926,9 +1936,9 @@ class _MapFab extends StatelessWidget {
 
 // ── Dataset switch (dive sites / dive centres) ───────────────────────────────
 
-/// Two chart layers in one control, low on the left where it cannot cover the
-/// filters or the preview sheet: the diver flips between dive sites and dive
-/// centres without adding a second crowded layer.
+/// Two chart layers in one small, tight pill, low on the left and clear of the
+/// chart credit line. No glass shell: the container hugs the two segments the
+/// way the Explore mockup's switch does.
 class _DatasetToggle extends StatelessWidget {
   const _DatasetToggle({required this.centres, required this.onChanged});
 
@@ -1937,9 +1947,17 @@ class _DatasetToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _GlassPanel(
-      child: Padding(
-        padding: const EdgeInsets.all(3),
+    // Transparent padding carries the 48dp touch target without showing a
+    // shell bigger than the pills inside it.
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: AppColors.chartPanel.withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(AppRadius.full),
+          border: Border.all(color: AppColors.outlineInteractiveDark),
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1987,37 +2005,40 @@ class _DatasetSegment extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+        child: SizedBox(
+          height: 32,
           child: Center(
             child: AnimatedContainer(
               duration: reduce
                   ? Duration.zero
                   : const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.signal : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.full),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 15,
-              color: selected ? AppColors.onCoral : AppColors.chartInk3,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                color: selected ? AppColors.onCoral : AppColors.chartInk,
+              height: 32,
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              decoration: BoxDecoration(
+                color: selected ? AppColors.signal : Colors.transparent,
+                borderRadius: BorderRadius.circular(AppRadius.full),
               ),
-            ),
-          ],
-            ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 15,
+                    color: selected ? AppColors.onCoral : AppColors.chartInk3,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight:
+                          selected ? FontWeight.w700 : FontWeight.w600,
+                      color:
+                          selected ? AppColors.onCoral : AppColors.chartInk,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
