@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +18,7 @@ import '../../core/widgets/ui_kit.dart';
 import '../discovery/widgets/seasonal_forecast_card.dart';
 import '../dive_sites/map_explore_providers.dart';
 import 'similar_species_carousel.dart';
+import 'species_photo_frame.dart';
 import 'species_providers.dart';
 
 /// "Photo: author · licence", dropping the licence when the author string
@@ -260,18 +260,9 @@ class _Hero extends StatelessWidget {
           if (hasPhoto)
             Hero(
               tag: 'species-${species.id}',
-              child: CachedNetworkImage(
+              child: SpeciesPhotoFrame(
                 imageUrl: imageUrl,
-                fit: BoxFit.cover,
-                fadeInDuration:
-                    MediaQuery.maybeDisableAnimationsOf(context) ?? false
-                        ? Duration.zero
-                        : const Duration(milliseconds: 200),
-                fadeInCurve: Curves.easeOut,
-                placeholder: (context, url) => Container(
-                  color: AppColors.abyss,
-                ),
-                errorWidget: (context, url, error) => SpeciesThumb(
+                fallback: SpeciesThumb(
                   width: double.infinity,
                   height: 330,
                   variant: species.displayName().hashCode,
