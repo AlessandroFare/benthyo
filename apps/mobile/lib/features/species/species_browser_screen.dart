@@ -714,8 +714,12 @@ class _SpeciesOfTheDay extends StatelessWidget {
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Colors.transparent, Color(0xCC052F3A)],
-                            stops: [0.35, 1],
+                            // Gate-finale render probe: eyebrow sits where
+                            // the old 0.35 stop gave only ~0.4 alpha.
+                            // Deepened again at close: 0.95 alpha tail,
+                            // earlier stop (p5 still to re-probe on device).
+                            colors: [Colors.transparent, Color(0xF2052F3A)],
+                            stops: [0.15, 1],
                           ),
                         ),
                       ),

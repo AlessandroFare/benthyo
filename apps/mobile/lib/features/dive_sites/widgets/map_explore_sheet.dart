@@ -275,14 +275,26 @@ class _MapExploreSheetState extends ConsumerState<MapExploreSheet> {
                         color: ink3On(context),
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        'NEARBY SITES · PULL UP',
-                        style: TextStyle(
-                          fontFamily: monoFont,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.8,
-                          color: ink3On(context),
+                      // Gate-finale: at textScale 2.0 this mono label alone
+                      // overflowed the row by 142px. scaleDown (the nav-bar
+                      // pattern) keeps one line without clipping.
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'NEARBY SITES · PULL UP',
+                            style: TextStyle(
+                              fontFamily: monoFont,
+                              fontSize: 10.5,
+                              // Gate-finale: single-line label; explicit
+                              // leading keeps the peek-high column inside
+                              // its 34px at textScale 2.0.
+                              height: 1.0,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.8,
+                              color: ink3On(context),
+                            ),
+                          ),
                         ),
                       ),
                     ],

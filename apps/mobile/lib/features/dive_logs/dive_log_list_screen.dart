@@ -437,17 +437,39 @@ class _DivesHero extends StatelessWidget {
                   ),
                 ),
               ),
-              GlassHeroChip(
-                icon: Icons.cloud_upload_outlined,
-                label: 'Import',
-                onTap: onImport,
-              ),
-              const SizedBox(width: 8),
-              GlassHeroChip(
-                icon: Icons.ios_share,
-                label: 'Export',
-                onTap: onExport,
-              ),
+              // Gate-finale: at textScale 2.0 the two chips + title row
+              // overflowed by 42px. Stack the chips instead of shrinking
+              // them below a usable target; unchanged at scale 1.
+              if (MediaQuery.textScalerOf(context).scale(1) > 1.3) ...[
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    GlassHeroChip(
+                      icon: Icons.cloud_upload_outlined,
+                      label: 'Import',
+                      onTap: onImport,
+                    ),
+                    const SizedBox(height: 8),
+                    GlassHeroChip(
+                      icon: Icons.ios_share,
+                      label: 'Export',
+                      onTap: onExport,
+                    ),
+                  ],
+                ),
+              ] else ...[
+                GlassHeroChip(
+                  icon: Icons.cloud_upload_outlined,
+                  label: 'Import',
+                  onTap: onImport,
+                ),
+                const SizedBox(width: 8),
+                GlassHeroChip(
+                  icon: Icons.ios_share,
+                  label: 'Export',
+                  onTap: onExport,
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 20),
@@ -457,7 +479,12 @@ class _DivesHero extends StatelessWidget {
             ExcludeSemantics(
               child: AppSkeleton(
                 enabled: true,
-                child: Row(
+                // Gate-finale: Wrap (was Row) so the stats reflow instead of
+                // overflowing at textScale 2.0; identical one-line layout
+                // at scale 1.
+                child: Wrap(
+                  spacing: 22,
+                  runSpacing: 12,
                   children: [
                     _HeroStat(
                       value: '$dives',
@@ -465,14 +492,12 @@ class _DivesHero extends StatelessWidget {
                       loading: true,
                       skeletonWidth: 48,
                     ),
-                    const SizedBox(width: 22),
                     _HeroStat(
                       value: '${hours}h',
                       label: 'Bottom time',
                       loading: true,
                       skeletonWidth: 64,
                     ),
-                    const SizedBox(width: 22),
                     _HeroStat(
                       value: '$maxDepth $maxDepthUnit',
                       label: 'Max depth',
@@ -484,12 +509,13 @@ class _DivesHero extends StatelessWidget {
               ),
             )
           else
-            Row(
+            // Gate-finale: Wrap (was Row, +335px overflow at textScale 2.0).
+            Wrap(
+              spacing: 22,
+              runSpacing: 12,
               children: [
                 _HeroStat(value: '$dives', label: 'Dives'),
-                const SizedBox(width: 22),
                 _HeroStat(value: '${hours}h', label: 'Bottom time'),
-                const SizedBox(width: 22),
                 _HeroStat(
                   value: '$maxDepth $maxDepthUnit',
                   label: 'Max depth',

@@ -304,7 +304,10 @@ class _Hero extends StatelessWidget {
           const DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                begin: Alignment.center,
+                // Gate-finale render probe: with begin at centre the title
+                // block (bottom:44) starts where scrim alpha is still ~0,
+                // so glyph-adjacent photo pixels failed AA. Start higher.
+                begin: Alignment(0, -0.3),
                 end: Alignment.bottomCenter,
                 colors: [Color(0x00000000), Color(0xE6052F3A)],
               ),
@@ -339,7 +342,7 @@ class _Hero extends StatelessWidget {
                 Text(
                   species.scientificName,
                   style: text.bodyMedium?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.82),
+                    color: Colors.white.withValues(alpha: 0.95),
                     fontStyle: FontStyle.italic,
                   ),
                 ),
@@ -349,7 +352,7 @@ class _Hero extends StatelessWidget {
                     child: Text(
                       credit!,
                       style: text.labelSmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.62),
+                        color: Colors.white.withValues(alpha: 0.88),
                       ),
                     ),
                   ),

@@ -460,11 +460,11 @@ class AppTheme {
     // Interactive boundaries use the measured ≥3:1 tokens (03 §1); the plain
     // `rule` stays the decorative hairline (outlineVariant, dividers).
     // Sunlight keeps its stronger glare rule.
+    // Sunlight previously used its `rule` (#AFCACD, 1.73 on white) here:
+    // measured below the 3:1 non-text floor for an interactive boundary.
     final interactiveColor = brightness == Brightness.dark
         ? AppColors.outlineInteractiveDark
-        : sunlight
-            ? rule
-            : AppColors.outlineInteractive;
+        : AppColors.outlineInteractive;
     final scheme = ColorScheme.fromSeed(
       seedColor: deep,
       brightness: brightness,

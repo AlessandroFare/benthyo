@@ -356,12 +356,13 @@ class _TripsHero extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 20),
-        Row(
+        // Gate-finale: Wrap (was Row, +171px overflow at textScale 2.0).
+        Wrap(
+          spacing: 22,
+          runSpacing: 12,
           children: [
             _HeroStat(value: '$trips', label: 'Trips'),
-            const SizedBox(width: 22),
             _HeroStat(value: '$upcoming', label: 'Upcoming'),
-            const SizedBox(width: 22),
             _HeroStat(value: '${nights.round()}', label: 'Nights'),
           ],
         ),

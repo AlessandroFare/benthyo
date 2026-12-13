@@ -174,8 +174,13 @@ class _AsyncValueWidgetState<T> extends State<AsyncValueWidget<T>> {
                         // The raw exception helps a developer, never the diver.
                         if (kDebugMode) ...[
                           const SizedBox(height: AppSpacing.sm),
+                          // Gate-finale: cap the raw dump -- at textScale 2.0
+                          // the uncapped exception overflowed the bounded
+                          // error column by ~280px (debug-only text).
                           Text(
                             err.toString(),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
                             style: Theme.of(context)
                                 .textTheme

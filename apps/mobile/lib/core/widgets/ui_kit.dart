@@ -373,8 +373,24 @@ class AppGhostButton extends StatelessWidget {
             Icon(icon, size: 19, color: fg),
             const SizedBox(width: 8),
           ],
+          // Gate-finale: with expand (bounded width) Flexible so a long
+          // label ellipsizes instead of overflowing at textScale 2.0.
+          // Without expand the button may sit in an unbounded Row, where
+          // a flex child would throw instead -- keep the plain child.
           if (child != null)
-            child!
+            if (expand) Flexible(child: child!) else child!
+          else if (expand)
+            Flexible(
+              child: Text(
+                label!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context)
+                    .textTheme
+                    .labelLarge!
+                    .copyWith(color: fg),
+              ),
+            )
           else
             Text(
               label!,
@@ -628,7 +644,8 @@ class AppSegmented extends StatelessWidget {
           boxShadow: softShadow(context, y: 8, blur: 20),
         ),
         child: SizedBox(
-          height: 42,
+          // Gate-finale: was 42, below the 48dp minimum hit target.
+          height: 48,
           child: Stack(
             children: [
               // One pill that glides between cells instead of a per-cell snap.

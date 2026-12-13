@@ -192,6 +192,7 @@ section[id] { scroll-margin-top: 80px; }
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  min-height: 40px;
   text-decoration: none;
   color: var(--ink);
   font-family: var(--display);
@@ -281,6 +282,9 @@ section[id] { scroll-margin-top: 80px; }
 .hero-note span { display: block; }
 .hero-explore { margin-top: 10px; font-size: 14px; }
 .hero-explore a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
   color: var(--link);
   font-weight: 600;
   text-decoration: none;
@@ -336,7 +340,13 @@ section[id] { scroll-margin-top: 80px; }
   font-weight: 500;
   color: var(--ink3);
 }
-.search-links a { color: var(--link); text-decoration: none; }
+.search-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--link);
+  text-decoration: none;
+}
 .search-links a:hover { text-decoration: underline; }
 .search-seg input {
   width: 100%;
@@ -832,7 +842,12 @@ section[id] { scroll-margin-top: 80px; }
   gap: 24px;
   padding-top: 30px;
 }
-.footer-cols nav { display: flex; flex-direction: column; gap: 9px; }
+.footer-cols nav { display: flex; flex-direction: column; gap: 4px; }
+.footer-cols nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+}
 .footer-cols h2 {
   font-family: var(--body);
   font-size: 12px;
@@ -852,6 +867,11 @@ section[id] { scroll-margin-top: 80px; }
   flex-wrap: wrap;
 }
 .footer-legal .cop { flex: 1 1 420px; max-width: 76ch; line-height: 1.5; color: var(--ink3); }
+.footer-legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+}
 
 /* --------------------------------------------------------------- breakpoints */
 
@@ -962,8 +982,10 @@ section[id] { scroll-margin-top: 80px; }
   color: var(--ink3);
   cursor: pointer;
   padding: 0 4px;
+  min-width: 40px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   border-radius: var(--radius-control);
 }
 .nav-split-arrow svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; fill: none; }
