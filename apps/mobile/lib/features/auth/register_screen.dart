@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:percent_indicator/percent_indicator.dart';
@@ -31,17 +29,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
   final _passwordController = TextEditingController();
   final _usernameController = TextEditingController();
   final _nameController = TextEditingController();
-  final _usernameFocus = FocusNode();
-  final _emailFocus = FocusNode();
-  final _passwordFocus = FocusNode();
   bool _loading = false;
-
-  // Submit spinner discipline (same rule as AsyncValueWidget): the trigger
-  // answers at once (disabled), the spinner shows only after 300 ms and,
-  // once shown, stays at least 500 ms.
-  bool _showSpinner = false;
-  Timer? _spinnerTimer;
-  DateTime? _spinnerShownAt;
   bool _obscurePassword = true;
   String? _error;
 
@@ -69,104 +57,28 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
     ).animate(
       CurvedAnimation(parent: _entryController, curve: AppCurves.emphasized),
     );
-    // The strength meter and the readiness line read the controllers on
-    // every keystroke.
-    _passwordController.addListener(_refresh);
-    _emailController.addListener(_refresh);
-    _usernameController.addListener(_refresh);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!animationsEnabled(context)) _entryController.value = 1;
-  }
-
-  void _refresh() {
-    if (mounted) setState(() {});
-  }
-
-  String? _usernameValidator(String? v) {
-    if (v == null || v.length < 3) {
-      return 'Min 3 characters';
-    }
-    if (!RegExp(r'^[a-zA-Z0-9_.-]+$').hasMatch(v)) {
-      return 'Letters, numbers, . _ - only';
-    }
-    return null;
-  }
-
-  String? _emailValidator(String? v) =>
-      v != null && v.contains('@') ? null : 'Enter a valid email';
-
-  String? _passwordValidator(String? v) =>
-      v != null && v.length >= 6 ? null : 'Min 6 characters';
-
-  void _beginSpinner() {
-    _spinnerTimer?.cancel();
-    _spinnerTimer = Timer(const Duration(milliseconds: 300), () {
-      if (!mounted) return;
-      _spinnerShownAt = DateTime.now();
-      setState(() => _showSpinner = true);
+    // The strength meter reads the controller on every keystroke.
+    _passwordController.addListener(() {
+      if (mounted) setState(() {});
     });
-  }
-
-  Future<void> _holdSpinnerMin() async {
-    final shownAt = _spinnerShownAt;
-    if (shownAt == null) return;
-    final remaining = const Duration(milliseconds: 500) -
-        DateTime.now().difference(shownAt);
-    if (remaining > Duration.zero) await Future<void>.delayed(remaining);
-  }
-
-  void _endSpinner() {
-    _spinnerTimer?.cancel();
-    _spinnerTimer = null;
-    _spinnerShownAt = null;
-    if (mounted) {
-      setState(() {
-        _loading = false;
-        _showSpinner = false;
-      });
-    }
   }
 
   @override
   void dispose() {
-    _spinnerTimer?.cancel();
-    _passwordController.removeListener(_refresh);
-    _emailController.removeListener(_refresh);
-    _usernameController.removeListener(_refresh);
     _emailController.dispose();
     _passwordController.dispose();
     _usernameController.dispose();
     _nameController.dispose();
-    _usernameFocus.dispose();
-    _emailFocus.dispose();
-    _passwordFocus.dispose();
     _entryController.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) {
-      // Focus the first field in error; its message is already attached by
-      // the validator. No shake here: the keyed flutter_animate wrapper
-      // recreates the form subtree and would wipe the per-field errors it
-      // just showed (verified in tests). Shake stays for server errors.
-      final firstError = _usernameValidator(_usernameController.text) != null
-          ? _usernameFocus
-          : _emailValidator(_emailController.text) != null
-              ? _emailFocus
-              : _passwordFocus;
-      firstError.requestFocus();
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
     setState(() {
       _loading = true;
       _error = null;
     });
-    _beginSpinner();
     try {
       final email = _emailController.text.trim();
       final result = await ref.read(authRepositoryProvider).signUp(
@@ -177,8 +89,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
           );
 
       if (!mounted) return;
-      await _holdSpinnerMin();
-      if (!mounted) return;
 
       if (result.needsEmailConfirmation) {
         context.go('/check-email?email=${Uri.encodeComponent(email)}');
@@ -187,15 +97,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
 
       context.go('/profile-setup');
     } catch (e) {
-      if (!mounted) return;
-      await _holdSpinnerMin();
-      if (!mounted) return;
       setState(() {
         _error = friendlyAuthMessage(e);
         _shakeCount++;
       });
     } finally {
-      _endSpinner();
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -212,12 +119,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final topInset = MediaQuery.paddingOf(context).top;
-    final usernameReady =
-        _usernameValidator(_usernameController.text) == null;
-    final emailReady = _emailValidator(_emailController.text) == null;
-    final passwordReady =
-        _passwordValidator(_passwordController.text) == null;
-    final formReady = usernameReady && emailReady && passwordReady;
 
     return Scaffold(
       body: FadeTransition(
@@ -233,8 +134,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                 WaveHeader(
                   deep: true,
                   waveHeight: 34,
-                  image: const AssetImage('assets/heroes/register-cuttle.jpg'),
-                  imageCredit: 'Christian Gloor · CC BY 2.0',
                   padding: EdgeInsets.fromLTRB(
                     20,
                     topInset + 8,
@@ -246,10 +145,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                     children: [
                       Row(
                         children: [
-                          AppIconButton.back(context,
-                              dark: true,
-                              onTap: () => context.go('/login'),
-                            ),
+                          _RoundBackButton(
+                            onTap: () => context.go('/login'),
+                          ),
                           const Spacer(),
                           Hero(
                             tag: 'benthyo-logo',
@@ -294,7 +192,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                                   'Create your diver profile and start '
                                   'logging.',
                                   style: textTheme.bodyMedium?.copyWith(
-                                    color: Colors.white,
+                                    color: Colors.white.withValues(alpha: 0.78),
                                   ),
                                 ),
                               ],
@@ -353,7 +251,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                               children: [
                                 TextFormField(
                                   controller: _usernameController,
-                                  focusNode: _usernameFocus,
                                   textInputAction: TextInputAction.next,
                                   decoration: const InputDecoration(
                                     labelText: 'Username',
@@ -361,7 +258,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                                         Icon(Icons.alternate_email_outlined),
                                     hintText: 'e.g. deepdiver42',
                                   ),
-                                  validator: _usernameValidator,
+                                  validator: (v) {
+                                    if (v == null || v.length < 3) {
+                                      return 'Min 3 characters';
+                                    }
+                                    if (!RegExp(r'^[a-zA-Z0-9_.-]+$')
+                                        .hasMatch(v)) {
+                                      return 'Letters, numbers, . _ - only';
+                                    }
+                                    return null;
+                                  },
                                 ),
                                 const SizedBox(height: AppSpacing.md),
                                 TextFormField(
@@ -393,7 +299,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                                 const SizedBox(height: AppSpacing.md),
                                 TextFormField(
                                   controller: _emailController,
-                                  focusNode: _emailFocus,
                                   keyboardType: TextInputType.emailAddress,
                                   autocorrect: false,
                                   autofillHints: const [AutofillHints.email],
@@ -402,12 +307,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                                     labelText: 'Email',
                                     prefixIcon: Icon(Icons.email_outlined),
                                   ),
-                                  validator: _emailValidator,
+                                  validator: (v) => v != null && v.contains('@')
+                                      ? null
+                                      : 'Enter a valid email',
                                 ),
                                 const SizedBox(height: AppSpacing.md),
                                 TextFormField(
                                   controller: _passwordController,
-                                  focusNode: _passwordFocus,
                                   obscureText: _obscurePassword,
                                   autofillHints: const [
                                     AutofillHints.newPassword,
@@ -432,7 +338,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                                       ),
                                     ),
                                   ),
-                                  validator: _passwordValidator,
+                                  validator: (v) => v != null && v.length >= 6
+                                      ? null
+                                      : 'Min 6 characters',
                                 ),
                                 if (_passwordController.text.isNotEmpty) ...[
                                   const SizedBox(height: AppSpacing.sm),
@@ -478,56 +386,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                                     ),
                                   ),
                                 ],
-                                const SizedBox(height: AppSpacing.md),
-                                // S2: depth line = form readiness, always
-                                // paired with its state word. Recomputed from
-                                // the existing validators on every keystroke;
-                                // no animation while typing. Full name is
-                                // optional (no validator) and does not count.
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Container(
-                                        height: 3,
-                                        decoration: BoxDecoration(
-                                          color: ruleOn(context),
-                                          borderRadius:
-                                              BorderRadius.circular(2),
-                                        ),
-                                        child: FractionallySizedBox(
-                                          alignment: Alignment.centerLeft,
-                                          widthFactor: (usernameReady
-                                                  ? 1 / 3
-                                                  : 0) +
-                                              (emailReady ? 1 / 3 : 0) +
-                                              (passwordReady ? 1 / 3 : 0),
-                                          child: Container(
-                                            decoration: BoxDecoration(
-                                              color: AppColors.deep,
-                                              borderRadius:
-                                                  BorderRadius.circular(2),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: AppSpacing.sm),
-                                    Text(
-                                      formReady ? 'Ready' : 'Not ready yet',
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: ink2On(context),
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
                                 const SizedBox(height: AppSpacing.lg),
                                 AppCta(
                                   enabled: !_loading,
                                   onTap: _submit,
-                                  label:
-                                      _showSpinner ? null : 'Create account',
-                                  child: _showSpinner
+                                  label: _loading ? null : 'Create account',
+                                  child: _loading
                                       ? const SizedBox(
                                           height: 22,
                                           width: 22,
@@ -559,6 +423,28 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RoundBackButton extends StatelessWidget {
+  const _RoundBackButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.16),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: const Padding(
+          padding: EdgeInsets.all(9),
+          child: Icon(Icons.arrow_back, size: 20, color: Colors.white),
         ),
       ),
     );
@@ -616,6 +502,7 @@ class _PasswordStrength extends StatelessWidget {
         Text(
           labels[score],
           style: TextStyle(
+            fontFamily: 'Barlow',
             fontSize: 12,
             fontWeight: FontWeight.w600,
             color: color,

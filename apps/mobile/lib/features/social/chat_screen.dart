@@ -443,6 +443,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
+                          fontFamily: 'Barlow Condensed',
                           fontSize: 24,
                           fontWeight: FontWeight.w700,
                           color: AppColors.ink,

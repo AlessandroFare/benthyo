@@ -223,6 +223,7 @@ class _CertCardScanScreenState extends ConsumerState<CertCardScanScreen> {
             'Android), copy the text and paste it here: the fields are read '
             'for you. You can also skip the text and type the details.',
             style: TextStyle(
+              fontFamily: 'Barlow',
               fontSize: 14,
               height: 1.45,
               color: ink2On(context),

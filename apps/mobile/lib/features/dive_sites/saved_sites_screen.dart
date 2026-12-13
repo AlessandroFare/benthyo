@@ -89,6 +89,7 @@ class SavedSitesScreen extends ConsumerWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
+                                      fontFamily: 'Barlow',
                                       fontSize: 16,
                                       fontWeight: FontWeight.w600,
                                       color: inkOn(context),
@@ -101,6 +102,7 @@ class SavedSitesScreen extends ConsumerWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
+                                      fontFamily: 'Barlow',
                                       fontSize: 12.5,
                                       color: ink2On(context),
                                     ),

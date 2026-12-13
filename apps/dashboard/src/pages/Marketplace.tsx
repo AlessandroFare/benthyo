@@ -140,7 +140,7 @@ export function MarketplacePage() {
                   <p className="font-medium">{item.title}</p>
                   <p className="text-[13px] text-muted-foreground">
                     {item.listing_type} · {item.currency}{" "}
-                    <span className="font-mono tabular-nums">{(item.price_cents / 100).toFixed(0)}</span>
+                    {(item.price_cents / 100).toFixed(0)}
                     {item.region ? ` · ${item.region}` : ""}
                   </p>
                 </div>

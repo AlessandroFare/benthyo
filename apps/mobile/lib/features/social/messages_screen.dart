@@ -252,6 +252,7 @@ class MessagesScreen extends ConsumerWidget {
                           Text(
                             'Find a diver',
                             style: TextStyle(
+                              fontFamily: 'Barlow',
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
                               color: inkOn(context),
@@ -261,6 +262,7 @@ class MessagesScreen extends ConsumerWidget {
                           Text(
                             'Start a chat — messages sync in real time',
                             style: TextStyle(
+                              fontFamily: 'Barlow',
                               fontSize: 12.5,
                               color: ink2On(context),
                             ),
@@ -317,6 +319,7 @@ class MessagesScreen extends ConsumerWidget {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
+                                        fontFamily: 'Barlow',
                                         fontSize: 15.5,
                                         fontWeight: FontWeight.w600,
                                         color: inkOn(context),
@@ -335,6 +338,7 @@ class MessagesScreen extends ConsumerWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
+                                  fontFamily: 'Barlow',
                                   fontSize: 12.5,
                                   color: ink2On(context),
                                 ),
@@ -353,6 +357,7 @@ class MessagesScreen extends ConsumerWidget {
                                       )
                                   : '',
                               style: TextStyle(
+                                fontFamily: 'Barlow',
                                 fontSize: 11,
                                 color: ink3On(context),
                               ),

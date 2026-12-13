@@ -112,6 +112,7 @@ class BadgeDetailScreen extends ConsumerWidget {
                 badge.name,
                 textAlign: TextAlign.center,
                 style: TextStyle(
+                  fontFamily: 'Barlow Condensed',
                   fontSize: 32,
                   fontWeight: FontWeight.w700,
                   height: 1.05,
@@ -149,6 +150,7 @@ class BadgeDetailScreen extends ConsumerWidget {
                             Text(
                               'Earned · ${earned.earnedAt.formattedDate(languageCode)}',
                               style: TextStyle(
+                                fontFamily: 'Barlow',
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w600,
                                 color: okOn(context),
@@ -169,6 +171,7 @@ class BadgeDetailScreen extends ConsumerWidget {
                 child: Text(
                   badge.description,
                   style: TextStyle(
+                    fontFamily: 'Barlow',
                     fontSize: 14,
                     height: 1.5,
                     color: ink2On(context),

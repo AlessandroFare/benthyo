@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,14 +12,12 @@ import '../../core/utils/string_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/async_value_widget.dart';
-import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/species_thumb.dart';
 import '../../core/widgets/spring_sheet.dart';
 import '../../core/widgets/ui_kit.dart';
 import '../discovery/widgets/seasonal_forecast_card.dart';
 import '../dive_sites/map_explore_providers.dart';
 import 'similar_species_carousel.dart';
-import 'species_photo_frame.dart';
 import 'species_providers.dart';
 
 /// "Photo: author · licence", dropping the licence when the author string
@@ -80,9 +79,6 @@ class SpeciesDetailScreen extends ConsumerWidget {
       showBack: false,
       body: AsyncValueWidget(
         value: speciesAsync,
-        // Typed skeleton at the real hero/stats sizes: a load past 1s must
-        // not sit on a full-screen spinner (01b high).
-        loading: const _SpeciesDetailSkeleton(),
         onRetry: () => ref.invalidate(speciesProvider(speciesId)),
         data: (species) {
           if (species == null) {
@@ -101,84 +97,6 @@ class SpeciesDetailScreen extends ConsumerWidget {
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-/// Typed placeholder while the species row loads: the 330dp hero block and
-/// the chip + three fact cards below it, at their real sizes. Dummy shapes
-/// are paint only; semantics are excluded.
-class _SpeciesDetailSkeleton extends StatelessWidget {
-  const _SpeciesDetailSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: AppSkeleton(
-        enabled: true,
-        child: ListView(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: EdgeInsets.zero,
-          children: [
-            Container(height: 330, color: AppColors.abyss),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.sm,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      SkeletonBox(
-                        width: 96,
-                        height: 24,
-                        radius: AppRadius.full,
-                      ),
-                      SizedBox(width: 6),
-                      SkeletonBox(
-                        width: 120,
-                        height: 24,
-                        radius: AppRadius.full,
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: AppSpacing.md),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SkeletonBox(
-                          height: 72,
-                          radius: AppRadius.lg,
-                        ),
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: SkeletonBox(
-                          height: 72,
-                          radius: AppRadius.lg,
-                        ),
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: SkeletonBox(
-                          height: 72,
-                          radius: AppRadius.lg,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: AppSpacing.md),
-                  SkeletonBox(height: 88, radius: AppRadius.lg),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -260,9 +178,13 @@ class _Hero extends StatelessWidget {
           if (hasPhoto)
             Hero(
               tag: 'species-${species.id}',
-              child: SpeciesPhotoFrame(
+              child: CachedNetworkImage(
                 imageUrl: imageUrl,
-                fallback: SpeciesThumb(
+                fit: BoxFit.cover,
+                placeholder: (context, url) => Container(
+                  color: AppColors.abyss,
+                ),
+                errorWidget: (context, url, error) => SpeciesThumb(
                   width: double.infinity,
                   height: 330,
                   variant: species.displayName().hashCode,
@@ -295,10 +217,7 @@ class _Hero extends StatelessWidget {
           const DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                // Gate-finale render probe: with begin at centre the title
-                // block (bottom:44) starts where scrim alpha is still ~0,
-                // so glyph-adjacent photo pixels failed AA. Start higher.
-                begin: Alignment(0, -0.3),
+                begin: Alignment.center,
                 end: Alignment.bottomCenter,
                 colors: [Color(0x00000000), Color(0xE6052F3A)],
               ),
@@ -307,9 +226,8 @@ class _Hero extends StatelessWidget {
           Positioned(
             left: 16,
             top: topInset + 12,
-            child: AppIconButton.back(
-              context,
-              dark: true,
+            child: _GlassCircleButton(
+              icon: Icons.arrow_back,
               onTap: () => context.pop(),
             ),
           ),
@@ -333,7 +251,7 @@ class _Hero extends StatelessWidget {
                 Text(
                   species.scientificName,
                   style: text.bodyMedium?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.95),
+                    color: Colors.white.withValues(alpha: 0.82),
                     fontStyle: FontStyle.italic,
                   ),
                 ),
@@ -343,7 +261,7 @@ class _Hero extends StatelessWidget {
                     child: Text(
                       credit!,
                       style: text.labelSmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.88),
+                        color: Colors.white.withValues(alpha: 0.62),
                       ),
                     ),
                   ),
@@ -351,6 +269,30 @@ class _Hero extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _GlassCircleButton extends StatelessWidget {
+  const _GlassCircleButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.18),
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(icon, size: 20, color: Colors.white),
+        ),
       ),
     );
   }
@@ -490,16 +432,11 @@ class _FactCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Scale down instead of truncating: "0-1928 m" must stay whole
-          // in a third-width card, at any text scale.
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              maxLines: 1,
-              style: text.headlineSmall?.copyWith(fontSize: 21),
-            ),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.headlineSmall?.copyWith(fontSize: 21),
           ),
           const SizedBox(height: 4),
           ClipRRect(
@@ -601,8 +538,8 @@ class _WhereToFind extends ConsumerWidget {
                       (sum, p) => sum + p.sightingCount,
                     );
                     return Text(
-                      '${points.length} ${points.length == 1 ? 'site' : 'sites'} · '
-                      '${sightings.humanizedCount()} ${sightings == 1 ? 'sighting' : 'sightings'} on the map',
+                      '${points.length} sites · '
+                      '${sightings.humanizedCount()} sightings on the map',
                       style: text.bodySmall?.copyWith(color: ink2On(context)),
                     );
                   },
@@ -663,6 +600,7 @@ class _WhereSheet extends ConsumerWidget {
           child: Text(
             message,
             style: TextStyle(
+              fontFamily: 'Barlow',
               fontSize: 13,
               color: ink3On(context),
             ),
@@ -694,6 +632,7 @@ class _WhereSheet extends ConsumerWidget {
             Text(
               'Where to find it',
               style: TextStyle(
+                fontFamily: 'Barlow Condensed',
                 fontSize: 28,
                 fontWeight: FontWeight.w700,
                 color: inkOn(context),
@@ -727,6 +666,7 @@ class _WhereSheet extends ConsumerWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
+                                  fontFamily: 'Barlow',
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
                                   color: inkOn(context),
@@ -817,6 +757,7 @@ class _SightingRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       color: inkOn(context),
@@ -826,6 +767,7 @@ class _SightingRow extends StatelessWidget {
                     Text(
                       date,
                       style: TextStyle(
+                        fontFamily: 'Barlow',
                         fontSize: 12,
                         color: ink2On(context),
                       ),

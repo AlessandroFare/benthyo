@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/models/dive_log.dart';
@@ -16,7 +15,6 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_time_x.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/empty_state.dart';
-import '../../core/widgets/glass_hero_chip.dart';
 import '../../core/widgets/main_navigation.dart';
 import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/sparkline.dart';
@@ -114,9 +112,6 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
     final lifetimeHours = ((paperMinutes + loggedMinutes) / 60).round();
     final maxDepth =
         logs.isEmpty ? 0.0 : logs.map((l) => l.maxDepthM).reduce(math.max);
-    // First load only: a refresh keeps the last data on screen, so the hero
-    // stats must not fall back to skeleton (or false zeroes) then.
-    final isInitialLoading = logsAsync.isLoading && logs.isEmpty;
 
     return AppScaffold(
       showBack: false,
@@ -141,14 +136,10 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
                 maxDepth: '${units.displayDepth(maxDepth)}',
                 maxDepthUnit: units.isMetric ? 'M' : 'FT',
                 monthCounts: _monthCounts(logs),
-                loading: isInitialLoading,
                 onImport: () => context.push('/dive-logs/import'),
                 onLogDive: () => context.push('/dive-logs/create'),
                 onQuickLog: () => context.push('/dive-logs/quick'),
                 onExport: () async {
-                  // While the first load is in flight an empty list is not a
-                  // fact yet: stay quiet instead of a false "nothing to export".
-                  if (isInitialLoading) return;
                   if (logs.isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('No dives to export yet.')),
@@ -196,23 +187,6 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
         SliverToBoxAdapter(
           child: Column(
             children: [
-              // The month header the real list opens with, so the rows do
-              // not jump down when the data lands.
-              const Padding(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.xs,
-                ),
-                child: Row(
-                  children: [
-                    SkeletonBox(width: 96, height: 11),
-                    Spacer(),
-                    SkeletonBox(width: 54, height: 11),
-                  ],
-                ),
-              ),
               for (var i = 0; i < 6; i++)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -221,37 +195,12 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
                     AppSpacing.md,
                     AppSpacing.xs,
                   ),
-                  // Typed like _DiveLogRow: date/site/meta lines on the
-                  // left, the big depth figure on the right.
-                  child: AppSkeleton(
-                    enabled: true,
+                  child: ShimmerSkeleton(
                     child: Container(
                       height: 92,
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(AppRadius.list),
-                      ),
-                      child: const Padding(
-                        padding: EdgeInsets.fromLTRB(14, 12, 10, 12),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  SkeletonBox(width: 84, height: 11),
-                                  SizedBox(height: 6),
-                                  SkeletonBox(width: 150, height: 23),
-                                  SizedBox(height: 6),
-                                  SkeletonBox(width: 110, height: 11),
-                                ],
-                              ),
-                            ),
-                            SizedBox(width: AppSpacing.sm),
-                            SkeletonBox(width: 54, height: 40),
-                          ],
-                        ),
                       ),
                     ),
                   ),
@@ -295,7 +244,7 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
       return [
         SliverFillRemaining(
           hasScrollBody: false,
-          child: _NoMatches(onClear: _clearSearch, query: _query.trim()),
+          child: _NoMatches(onClear: _clearSearch),
         ),
       ];
     }
@@ -330,23 +279,19 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
           child: _DiveLogRow(
             key: ValueKey(log.id),
             units: units,
-            diveDate: log.diveDate,
-            languageCode: languageCode,
+            date: log.diveDate.formattedDate(languageCode),
             siteName: log.siteName,
             depth: log.maxDepthM,
             duration: log.durationMin,
             diveType: log.diveType,
             gasMix: log.gasMix.label,
-            diveNumber: log.diveNumber,
             rating: log.rating,
             synced: log.syncedAt != null,
             profile: samples.length >= 2
                 ? samples.map((s) => s.depthM).toList()
                 : const [],
             onTap: () => context.push('/dive-logs/${log.id}'),
-            // First six rows offset, the rest arrive with the sixth: a long
-            // list must not queue a second-long settle (ux-animation).
-            ).enter(context, order: i < 6 ? i : 6),
+          ).enter(context, order: i),
         ),
       );
     }
@@ -394,7 +339,6 @@ class _DivesHero extends StatelessWidget {
     required this.maxDepth,
     required this.maxDepthUnit,
     required this.monthCounts,
-    required this.loading,
     required this.onImport,
     required this.onLogDive,
     required this.onQuickLog,
@@ -406,10 +350,6 @@ class _DivesHero extends StatelessWidget {
   final String maxDepth;
   final String maxDepthUnit;
   final List<int> monthCounts;
-
-  /// True only on the first load (no logs yet): the stats show skeleton
-  /// shapes instead of false zeroes.
-  final bool loading;
   final VoidCallback onImport;
   final VoidCallback onLogDive;
   final VoidCallback onQuickLog;
@@ -423,8 +363,6 @@ class _DivesHero extends StatelessWidget {
     return WaveHeader(
       deep: true,
       waveHeight: 40,
-      image: const AssetImage('assets/heroes/my-dives-hero.jpg'),
-      imageCredit: 'FGBNMS/Eckert · Wikimedia Commons (PD)',
       padding: EdgeInsets.fromLTRB(20, topInset + 14, 20, 40 + AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -441,120 +379,50 @@ class _DivesHero extends StatelessWidget {
                   ),
                 ),
               ),
-              // Icon-only hero targets: 48dp squares with the label on the
-              // tooltip/semantics, so the title row never overflows even at
-              // textScale 2.0 (the labelled chips needed a stacked branch).
-              GlassHeroChip(
+              _GlassChip(
                 icon: Icons.cloud_upload_outlined,
                 label: 'Import',
-                iconOnly: true,
                 onTap: onImport,
               ),
               const SizedBox(width: 8),
-              GlassHeroChip(
+              _GlassChip(
                 icon: Icons.ios_share,
                 label: 'Export',
-                iconOnly: true,
                 onTap: onExport,
               ),
             ],
           ),
           const SizedBox(height: 20),
-          // Skeleton at the real stat sizes on the first load: real zeroes
-          // would claim "0 dives" before the logbook has answered.
-          if (loading)
-            ExcludeSemantics(
-              child: AppSkeleton(
-                enabled: true,
-                // Gate-finale: Wrap (was Row) so the stats reflow instead of
-                // overflowing at textScale 2.0; identical one-line layout
-                // at scale 1.
-                child: Wrap(
-                  spacing: 22,
-                  runSpacing: 12,
-                  children: [
-                    _HeroStat(
-                      value: '$dives',
-                      label: 'Dives',
-                      loading: true,
-                      skeletonWidth: 48,
-                    ),
-                    _HeroStat(
-                      value: '${hours}h',
-                      label: 'Bottom time',
-                      loading: true,
-                      skeletonWidth: 64,
-                    ),
-                    _HeroStat(
-                      value: '$maxDepth $maxDepthUnit',
-                      label: 'Max depth',
-                      loading: true,
-                      skeletonWidth: 88,
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else
-            // Gate-finale: Wrap (was Row, +335px overflow at textScale 2.0).
-            Wrap(
-              spacing: 22,
-              runSpacing: 12,
-              children: [
-                _HeroStat(value: '$dives', label: 'Dives'),
-                _HeroStat(value: '${hours}h', label: 'Bottom time'),
-                _HeroStat(
-                  value: '$maxDepth $maxDepthUnit',
-                  label: 'Max depth',
-                ),
-              ],
-            ),
-          const SizedBox(height: 18),
-          // The chart gets its own glass panel (mockup pattern): on a photo
-          // hero the bars must sit on a calm ground, not on the picture.
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-            decoration: BoxDecoration(
-              color: AppColors.abyss.withValues(alpha: 0.38),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-            ),
-            child: _ActivityBars(counts: monthCounts),
+          Row(
+            children: [
+              _HeroStat(value: '$dives', label: 'Dives'),
+              const SizedBox(width: 22),
+              _HeroStat(value: '${hours}h', label: 'Bottom time'),
+              const SizedBox(width: 22),
+              _HeroStat(value: '$maxDepth $maxDepthUnit', label: 'Max depth'),
+            ],
           ),
+          const SizedBox(height: 18),
+          _ActivityBars(counts: monthCounts),
           const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
-                // button (03 §1.2/§5): white-on-glass over the photo hero
-                // read as a ghost, not as the action to take.
-                child: Semantics(
-                  button: true,
+                child: AppGhostButton(
                   label: 'Log a dive',
+                  icon: Icons.add,
+                  glass: true,
                   onTap: onLogDive,
-                  child: ExcludeSemantics(
-                    child: AppCta(
-                      label: 'Log a dive',
-                      icon: Icons.add,
-                      onTap: onLogDive,
-                    ),
-                  ),
                 ),
               ),
               const SizedBox(width: 10),
               // The forty-second entry for a dive already in the water.
-              Semantics(
-                button: true,
-                label: 'Quick log',
+              AppIconButton(
+                icon: Icons.bolt,
+                tooltip: 'Quick log',
+                dark: true,
+                size: 54,
                 onTap: onQuickLog,
-                child: ExcludeSemantics(
-                  child: AppIconButton(
-                    icon: Icons.bolt,
-                    tooltip: 'Quick log',
-                    dark: true,
-                    size: 54,
-                    onTap: onQuickLog,
-                  ),
-                ),
               ),
             ],
           ),
@@ -565,33 +433,13 @@ class _DivesHero extends StatelessWidget {
 }
 
 class _HeroStat extends StatelessWidget {
-  const _HeroStat({
-    required this.value,
-    required this.label,
-    this.loading = false,
-    this.skeletonWidth = 54,
-  });
+  const _HeroStat({required this.value, required this.label});
 
   final String value;
   final String label;
 
-  /// Placeholder at the real figure/label sizes (40dp value, micro-label
-  /// below) while the first load is in flight; [value] is not shown then.
-  final bool loading;
-  final double skeletonWidth;
-
   @override
   Widget build(BuildContext context) {
-    if (loading) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SkeletonBox(width: skeletonWidth, height: 40),
-          const SizedBox(height: 2),
-          const SkeletonBox(width: 56, height: 11),
-        ],
-      );
-    }
     final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -617,8 +465,50 @@ class _HeroStat extends StatelessWidget {
   }
 }
 
-/// Twelve bars with their months: the shape of the year, readable, with this
-/// month in white so the eye lands on where the diver is now.
+class _GlassChip extends StatelessWidget {
+  const _GlassChip({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.16),
+      shape: StadiumBorder(
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: Colors.white),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Twelve quiet bars with their months: the shape of the year, readable.
 class _ActivityBars extends StatelessWidget {
   const _ActivityBars({required this.counts});
 
@@ -644,38 +534,14 @@ class _ActivityBars extends StatelessWidget {
     final maxCount = counts.isEmpty ? 0 : counts.reduce(math.max);
     final now = DateTime.now().month - 1;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              'DIVE ACTIVITY',
-              style: TextStyle(
-                fontSize: 9.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.2,
-                color: Colors.white.withValues(alpha: 0.7),
-              ),
-            ),
-            const Spacer(),
-            Text(
-              'Last 12 months',
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w500,
-                color: Colors.white.withValues(alpha: 0.45),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
         SizedBox(
-          height: 58,
+          height: 46,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               for (var i = 0; i < counts.length; i++) ...[
-                if (i > 0) const SizedBox(width: 4),
+                if (i > 0) const SizedBox(width: 5),
                 Expanded(
                   child: Tooltip(
                     message:
@@ -688,28 +554,25 @@ class _ActivityBars extends StatelessWidget {
                             '${counts[i]}',
                             style: TextStyle(
                               fontFamily: monoFont,
-                              fontSize: 8.5,
+                              fontSize: 7.5,
                               fontWeight: FontWeight.w600,
                               color: Colors.white.withValues(
-                                alpha: i == now ? 0.95 : 0.58,
+                                alpha: i == now ? 0.95 : 0.6,
                               ),
                             ),
                           ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 2),
                         Container(
                           height: maxCount == 0
-                              ? 8
-                              : 8 + (counts[i] / maxCount) * 38,
+                              ? 6
+                              : 6 + (counts[i] / maxCount) * 28,
                           decoration: BoxDecoration(
                             color: i == now
                                 ? Colors.white
                                 : Colors.white.withValues(
-                                    alpha: counts[i] == 0 ? 0.14 : 0.34,
+                                    alpha: counts[i] == 0 ? 0.16 : 0.35,
                                   ),
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(4),
-                              bottom: Radius.circular(2),
-                            ),
+                            borderRadius: BorderRadius.circular(3),
                           ),
                         ),
                       ],
@@ -720,24 +583,21 @@ class _ActivityBars extends StatelessWidget {
             ],
           ),
         ),
-        Container(
-          height: 1,
-          color: Colors.white.withValues(alpha: 0.14),
-        ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 5),
         Row(
           children: [
             for (var i = 0; i < counts.length; i++) ...[
-              if (i > 0) const SizedBox(width: 4),
+              if (i > 0) const SizedBox(width: 5),
               Expanded(
                 child: Text(
                   _initials[i % 12],
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 9,
+                    fontFamily: 'Barlow',
+                    fontSize: 8.5,
                     fontWeight: i == now ? FontWeight.w700 : FontWeight.w500,
                     color:
-                        Colors.white.withValues(alpha: i == now ? 0.9 : 0.42),
+                        Colors.white.withValues(alpha: i == now ? 0.9 : 0.45),
                   ),
                 ),
               ),
@@ -819,10 +679,7 @@ class _SearchRow extends StatelessWidget {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 isDense: true,
-                // A true label, not a hint that vanishes while typing: it
-                // stays as the field name for assistive tech (tips #11).
-                labelText: 'Search site, buddy, notes',
-                floatingLabelBehavior: FloatingLabelBehavior.never,
+                hintText: 'Search site, buddy, notes',
                 prefixIcon: const Padding(
                   padding: EdgeInsets.only(left: 12, right: 8),
                   child: Icon(Icons.search, size: 18),
@@ -843,25 +700,16 @@ class _SearchRow extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.sm),
           PopupMenuButton<_LogSort>(
-            // The tooltip is the button's accessible name: it carries the
-            // active sort, not just the action.
-            tooltip: 'Sort dives: ${sort.label}',
+            tooltip: 'Sort dives',
             initialValue: sort,
             onSelected: onSortChanged,
             itemBuilder: (context) => [
               for (final option in _LogSort.values)
                 PopupMenuItem(value: option, child: Text(option.label)),
             ],
-            // AppChip without onTap has no 48px hit wrapper (the popup owns
-            // the tap), so the popup child itself carries the 48px minimum.
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              child: Center(
-                child: AppChip(
-                  label: sort.label,
-                  leading: Icon(Icons.sort, size: 15, color: ink2On(context)),
-                ),
-              ),
+            child: AppChip(
+              label: sort.label,
+              leading: Icon(Icons.sort, size: 15, color: ink2On(context)),
             ),
           ),
         ],
@@ -898,12 +746,11 @@ class _OfflineStrip extends ConsumerWidget {
             ? () => ref.read(deadLetterProvider.notifier).retryAll()
             : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          // The strip is a tap-to-retry target: keep its hit area at 48dp
-          // instead of the ~28dp of the bare text row.
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Row(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 6,
+          ),
+          child: Row(
             children: [
               Icon(Icons.cloud_off_outlined, size: 13, color: color),
               const SizedBox(width: 6),
@@ -917,7 +764,6 @@ class _OfflineStrip extends ConsumerWidget {
                 ),
               ),
             ],
-            ),
           ),
         ),
       ),
@@ -964,13 +810,9 @@ class _LogbookError extends StatelessWidget {
 }
 
 class _NoMatches extends StatelessWidget {
-  const _NoMatches({required this.onClear, required this.query});
+  const _NoMatches({required this.onClear});
 
   final VoidCallback onClear;
-
-  /// The active search text, already in hand: the empty names it instead
-  /// of a generic "try again" (S5-2).
-  final String query;
 
   @override
   Widget build(BuildContext context) {
@@ -993,10 +835,7 @@ class _NoMatches extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              query.isEmpty
-                  ? 'Try another site, buddy or year.'
-                  : 'Nothing matches "$query". Try another site, buddy or year.',
-              textAlign: TextAlign.center,
+              'Try another site, buddy or year.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -1017,13 +856,11 @@ class _DiveLogRow extends StatelessWidget {
   const _DiveLogRow({
     super.key,
     required this.units,
-    required this.diveDate,
-    required this.languageCode,
+    required this.date,
     required this.depth,
     required this.duration,
     required this.diveType,
     required this.gasMix,
-    required this.diveNumber,
     required this.synced,
     required this.profile,
     this.siteName,
@@ -1032,14 +869,12 @@ class _DiveLogRow extends StatelessWidget {
   });
 
   final Units units;
-  final DateTime diveDate;
-  final String languageCode;
+  final String date;
   final String? siteName;
   final double depth;
   final int duration;
   final DiveType diveType;
   final String gasMix;
-  final int? diveNumber;
   final int? rating;
   final bool synced;
   final List<double> profile;
@@ -1051,19 +886,8 @@ class _DiveLogRow extends StatelessWidget {
     final meta = <String>[
       '$duration min',
       if (diveType == DiveType.scuba) gasMix else diveType.label,
-      if (diveNumber != null && siteName != null) '#$diveNumber',
       if (rating != null) '$rating/5',
     ];
-
-    final title = siteName ??
-        (diveNumber != null ? 'Dive #$diveNumber' : 'Unnamed dive');
-    final semanticsLabel = [
-      title,
-      diveDate.formattedDate(languageCode),
-      meta.join(', '),
-      '${units.displayDepth(depth)} ${units.isMetric ? 'm' : 'ft'}',
-      if (!synced) 'Pending sync',
-    ].join('. ');
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -1072,58 +896,28 @@ class _DiveLogRow extends StatelessWidget {
         AppSpacing.md,
         AppSpacing.xs,
       ),
-      // One label for the whole row: screen readers should not have to
-      // stitch date, title, meta and depth together from fragments.
-      child: Semantics(
-        button: true,
-        label: semanticsLabel,
-        onTap: onTap,
-        child: ExcludeSemantics(
-          child: AppCard(
+      child: AppCard(
         onTap: onTap,
         padding: EdgeInsets.zero,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
           child: Row(
             children: [
-              // The day leads, the month under it, a hairline between the
-              // date and the dive itself.
-              SizedBox(
-                width: 44,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      DateFormat('d').format(diveDate),
-                      style: text.displayMedium?.copyWith(
-                        fontSize: 26,
-                        height: 1,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      DateFormat('MMM', languageCode)
-                          .format(diveDate)
-                          .toUpperCase(),
-                      style: text.labelSmall?.copyWith(
-                        color: ink3On(context),
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Container(width: 1, height: 44, color: cardRuleOn(context)),
-              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      title,
+                      date.toUpperCase(),
+                      style: text.labelSmall?.copyWith(
+                        color: ink3On(context),
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      siteName ?? 'Unnamed dive',
                       style: text.headlineLarge?.copyWith(fontSize: 23),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1148,10 +942,7 @@ class _DiveLogRow extends StatelessWidget {
                     ],
                     if (!synced) ...[
                       const SizedBox(height: 6),
-                      const AppBadge(
-                        label: 'Pending sync',
-                        tone: BadgeTone.warn,
-                      ),
+                      const AppBadge(label: 'Pending sync'),
                     ],
                   ],
                 ),
@@ -1180,8 +971,6 @@ class _DiveLogRow extends StatelessWidget {
                 color: ink3On(context),
               ),
             ],
-          ),
-        ),
           ),
         ),
       ),

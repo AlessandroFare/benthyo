@@ -34,10 +34,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   void _go(int step) {
     setState(() => _step = step);
-    if (!animationsEnabled(context)) {
-      _pages.jumpToPage(step);
-      return;
-    }
     _pages.animateToPage(
       step,
       duration: AppDurations.slow,
@@ -152,7 +148,11 @@ class _TopBar extends StatelessWidget {
             width: AppSpacing.minTapTarget,
             child: onBack == null
                 ? null
-                : AppIconButton.back(context, onTap: onBack!),
+                : IconButton(
+                    tooltip: 'Back',
+                    onPressed: onBack,
+                    icon: const Icon(Icons.arrow_back),
+                  ),
           ),
           const SizedBox(width: AppSpacing.sm),
           if (step == 0)
@@ -165,9 +165,7 @@ class _TopBar extends StatelessWidget {
                     if (i > 1) const SizedBox(width: 6),
                     Expanded(
                       child: AnimatedContainer(
-                        duration: animationsEnabled(context)
-                            ? AppDurations.base
-                            : Duration.zero,
+                        duration: AppDurations.base,
                         curve: AppCurves.standard,
                         height: 3,
                         decoration: BoxDecoration(
@@ -229,7 +227,7 @@ class _Eyebrow extends StatelessWidget {
     return Text(
       text.toUpperCase(),
       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: kickerOn(context),
+            color: AppColors.deep,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.4,
           ),
@@ -488,7 +486,7 @@ class _ResultPage extends StatelessWidget {
           Text(
             summary,
             style: text.labelSmall?.copyWith(
-              color: kickerOn(context),
+              color: AppColors.deep,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.4,
             ),
@@ -566,6 +564,7 @@ class _OptionCard extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 15.5,
                       fontWeight: FontWeight.w600,
                       color: inkOn(context),
@@ -575,6 +574,7 @@ class _OptionCard extends StatelessWidget {
                   Text(
                     blurb,
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 12.5,
                       color: ink2On(context),
                     ),

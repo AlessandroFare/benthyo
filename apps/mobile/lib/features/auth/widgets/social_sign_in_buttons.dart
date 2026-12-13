@@ -73,6 +73,7 @@ class _SocialSignInButtonsState extends ConsumerState<SocialSignInButtons> {
             Text(
               label,
               style: TextStyle(
+                fontFamily: 'Barlow',
                 fontSize: 16.5,
                 fontWeight: FontWeight.w600,
                 color: foreground,
@@ -125,6 +126,7 @@ class _SocialSignInButtonsState extends ConsumerState<SocialSignInButtons> {
               _error!,
               textAlign: TextAlign.center,
               style: const TextStyle(
+                fontFamily: 'Barlow',
                 fontSize: 13,
                 color: Colors.white,
               ),

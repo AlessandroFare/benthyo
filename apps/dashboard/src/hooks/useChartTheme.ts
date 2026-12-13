@@ -22,7 +22,7 @@ export function useChartTheme() {
       color: isDark ? "#EAF6F7" : "#08262E",
       boxShadow: "none",
       fontSize: 12,
-      fontFamily: '"Plus Jakarta Sans", "Segoe UI", sans-serif',
+      fontFamily: "Barlow, Segoe UI, sans-serif",
     } as React.CSSProperties,
     tooltipLabelStyle: {
       color: isDark ? "#A9C7CA" : "#42646A",

@@ -21,7 +21,6 @@ import {
   SelectValue,
 } from '../../components/ui/select';
 import { EmptyState } from '../../components/shared/EmptyState';
-import { ReadinessBanner, ReadinessLevelBadge } from '../../components/shared/ReadinessBanner';
 import { PageSkeleton } from '../../components/shared/LoadingSkeleton';
 import { AnimatedPage, AnimatedItem } from '../../components/shared/AnimatedPage';
 import { useToast } from '../../components/shared/Toast';
@@ -152,7 +151,7 @@ export function SlotsPage() {
             The roster, the meeting point and the waitlist live here.
           </p>
         </div>
-        <Button variant={showForm ? 'outline' : 'signal'} className="min-h-[40px]" onClick={() => setShowForm(!showForm)}>
+        <Button variant={showForm ? 'outline' : 'signal'} onClick={() => setShowForm(!showForm)}>
           {showForm ? 'Cancel' : 'New departure'}
         </Button>
       </AnimatedItem>
@@ -174,7 +173,7 @@ export function SlotsPage() {
                     Dive site
                   </label>
                   <Select value={siteId} onValueChange={setSiteId}>
-                    <SelectTrigger id="slot-site" className="min-h-[40px]">
+                    <SelectTrigger id="slot-site">
                       <SelectValue placeholder="Choose a site" />
                     </SelectTrigger>
                     <SelectContent>
@@ -192,7 +191,7 @@ export function SlotsPage() {
                     <label className="label-chart text-muted-foreground" htmlFor="slot-label">
                       Site name
                     </label>
-                    <Input className="min-h-[40px]"
+                    <Input
                       id="slot-label"
                       value={siteLabel}
                       onChange={(e) => setSiteLabel(e.target.value)}
@@ -207,13 +206,13 @@ export function SlotsPage() {
                   <label className="label-chart text-muted-foreground" htmlFor="slot-date">
                     Date
                   </label>
-                  <Input className="min-h-[40px]" id="slot-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                  <Input id="slot-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <label className="label-chart text-muted-foreground" htmlFor="slot-depart">
                     Departs
                   </label>
-                  <Input className="min-h-[40px]"
+                  <Input
                     id="slot-depart"
                     type="time"
                     value={departTime}
@@ -224,7 +223,7 @@ export function SlotsPage() {
                   <label className="label-chart text-muted-foreground" htmlFor="slot-meet">
                     Meet at
                   </label>
-                  <Input className="min-h-[40px]"
+                  <Input
                     id="slot-meet"
                     type="time"
                     value={meetingTime}
@@ -235,7 +234,7 @@ export function SlotsPage() {
                   <label className="label-chart text-muted-foreground" htmlFor="slot-return">
                     Back by
                   </label>
-                  <Input className="min-h-[40px]"
+                  <Input
                     id="slot-return"
                     type="time"
                     value={returnTime}
@@ -248,7 +247,7 @@ export function SlotsPage() {
                 <label className="label-chart text-muted-foreground" htmlFor="slot-point">
                   Meeting point
                 </label>
-                <Input className="min-h-[40px]"
+                <Input
                   id="slot-point"
                   value={meetingPoint}
                   onChange={(e) => setMeetingPoint(e.target.value)}
@@ -261,7 +260,7 @@ export function SlotsPage() {
                   <label className="label-chart text-muted-foreground" htmlFor="slot-price">
                     Price (EUR)
                   </label>
-                  <Input className="min-h-[40px]"
+                  <Input
                     id="slot-price"
                     type="number"
                     min="0"
@@ -274,7 +273,7 @@ export function SlotsPage() {
                   <label className="label-chart text-muted-foreground" htmlFor="slot-capacity">
                     Max divers
                   </label>
-                  <Input className="min-h-[40px]"
+                  <Input
                     id="slot-capacity"
                     type="number"
                     min="1"
@@ -287,7 +286,7 @@ export function SlotsPage() {
                   <label className="label-chart text-muted-foreground" htmlFor="slot-note">
                     Note for divers
                   </label>
-                  <Input className="min-h-[40px]"
+                  <Input
                     id="slot-note"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
@@ -308,7 +307,7 @@ export function SlotsPage() {
                 />
               </div>
 
-              <Button className="min-h-[40px]" onClick={publish} disabled={createSlot.isPending}>
+              <Button onClick={publish} disabled={createSlot.isPending}>
                 {createSlot.isPending ? 'Publishing…' : 'Publish departure'}
               </Button>
             </CardContent>
@@ -322,8 +321,6 @@ export function SlotsPage() {
             icon={Calendar}
             title="No departures yet"
             description="Publish the next boat and it appears in the app."
-            actionLabel="New departure"
-            onAction={() => setShowForm(true)}
           />
         ) : (
           <div className="grid gap-3">
@@ -352,7 +349,7 @@ export function SlotsPage() {
                         {slot.return_time ? ` · back by ${time(slot.return_time)}` : ''}
                       </div>
                     )}
-                    <div className="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
+                    <div className="mt-1 text-[11px] tabular text-muted-foreground">
                       {slot.booked_count}/{slot.max_capacity} booked ·{' '}
                       {slot.waitlist_count > 0 ? `${slot.waitlist_count} waiting · ` : ''}
                       {slot.price_cents > 0
@@ -361,21 +358,21 @@ export function SlotsPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" className="min-h-[40px]" onClick={() => setAlbumSlot(slot)}>
+                    <Button variant="outline" size="sm" onClick={() => setAlbumSlot(slot)}>
                       <QrCode className="mr-1 h-3.5 w-3.5" />
                       Album
                     </Button>
-                    <Button variant="outline" size="sm" className="min-h-[40px]" onClick={() => setWaitlistSlot(slot)}>
+                    <Button variant="outline" size="sm" onClick={() => setWaitlistSlot(slot)}>
                       <Users className="mr-1 h-3.5 w-3.5" />
                       Waitlist{slot.waitlist_count > 0 ? ` (${slot.waitlist_count})` : ''}
                     </Button>
-                    <Button variant="outline" size="sm" className="min-h-[40px]" onClick={() => setReadinessSlot(slot)}>
+                    <Button variant="outline" size="sm" onClick={() => setReadinessSlot(slot)}>
                       <UserCheck className="mr-1 h-3.5 w-3.5" />
                       Check divers
                     </Button>
                     <Button
                       variant="outline"
-                      size="sm" className="min-h-[40px]"
+                      size="sm"
                       onClick={() =>
                         duplicateSlot.mutate(
                           { id: slot.id },
@@ -397,8 +394,7 @@ export function SlotsPage() {
                     </Button>
                     <Button
                       variant="outline"
-                      size="sm" className="min-h-[40px]"
-                      disabled={toggleSlot.isPending}
+                      size="sm"
                       onClick={() =>
                         toggleSlot.mutate({ id: slot.id, is_active: !slot.is_active })
                       }
@@ -465,9 +461,7 @@ export function SlotsPage() {
           ) : !readiness.data?.length ? (
             <p className="text-[13px] text-muted-foreground">No divers booked yet.</p>
           ) : (
-            <>
-              <ReadinessBanner readiness={readiness.data} />
-              <ul className="space-y-2">
+            <ul className="space-y-2">
               {readiness.data.map((diver) => (
                 <li key={diver.user_id} className="border-b border-border pb-2 last:border-0">
                   <div className="flex items-center justify-between gap-2">
@@ -475,7 +469,6 @@ export function SlotsPage() {
                       {diver.full_name ?? diver.username}
                     </span>
                     <div className="flex flex-wrap justify-end gap-1">
-                      <ReadinessLevelBadge diver={diver} />
                       {diver.participant_kind !== 'diver' && (
                         <Badge variant="outline">
                           {diver.participant_kind === 'discover' ? 'Baptism' : 'Companion'}
@@ -502,7 +495,7 @@ export function SlotsPage() {
                   </div>
                   {diver.diver_phone ? (
                     <a
-                      className="inline-flex min-h-[40px] items-center rounded-sm text-[11px] text-primary underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className="text-[11px] text-primary underline-offset-2 hover:underline"
                       href={`https://wa.me/${diver.diver_phone.replace(/[^\d]/g, '')}`}
                       target="_blank"
                       rel="noreferrer"
@@ -512,13 +505,12 @@ export function SlotsPage() {
                   ) : null}
                 </li>
               ))}
-              </ul>
-            </>
+            </ul>
           )}
           <div className="flex flex-wrap gap-2 border-t border-border pt-3">
             <Button
               variant="outline"
-              size="sm" className="min-h-[40px]"
+              size="sm"
               disabled={remindSlot.isPending || !readinessSlot}
               onClick={() =>
                 readinessSlot &&
@@ -538,7 +530,7 @@ export function SlotsPage() {
             </Button>
             <Button
               variant="outline"
-              size="sm" className="min-h-[40px]"
+              size="sm"
               disabled={warnWeather.isPending || !readinessSlot}
               onClick={() =>
                 readinessSlot &&
@@ -591,12 +583,7 @@ export function SlotsPage() {
                       key={photo.id}
                       className="group relative aspect-square overflow-hidden rounded border border-border"
                     >
-                      <a
-                        href={photo.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="block h-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                      >
+                      <a href={photo.url} target="_blank" rel="noreferrer">
                         <img
                           src={photo.url}
                           alt={photo.caption ?? 'Trip photo'}
@@ -606,8 +593,7 @@ export function SlotsPage() {
                       <button
                         type="button"
                         aria-label="Remove photo"
-                        disabled={deleteAlbumPhoto.isPending}
-                        className="absolute right-1 top-1 flex min-h-[40px] min-w-[40px] items-center justify-center rounded bg-black/60 p-1 text-white opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        className="absolute right-1 top-1 rounded bg-black/60 p-1 text-white opacity-0 transition group-hover:opacity-100"
                         onClick={() => deleteAlbumPhoto.mutate({ id: photo.id })}
                       >
                         <Trash2 className="h-3.5 w-3.5" />

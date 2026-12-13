@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, type LucideIcon } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { AnimatedNumber } from "@/components/shared/AnimatedNumber";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +19,7 @@ interface KpiCardProps {
 }
 
 /**
- * DataTile (02 §C.4): uppercase label, JetBrains Mono figure/trend,
+ * A chart reading, not a KPI tile: an uppercase label, a serif figure,
  * one hairline of history. No colored caps, no lifted cards.
  */
 export function KpiCard({
@@ -33,9 +33,6 @@ export function KpiCard({
   decimals = 0,
 }: KpiCardProps) {
   const positive = (trend ?? 0) >= 0;
-  // The count-up itself is AnimatedNumber, already reduced-motion gated;
-  // only this sparkline draw (pathLength, not a transform) needs a gate.
-  const reduceMotion = useReducedMotion();
 
   const sparkline = (spark ?? []).slice(-12);
   const max = Math.max(1, ...sparkline);
@@ -63,7 +60,7 @@ export function KpiCard({
         <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       </div>
       <div className="mt-2 flex items-baseline gap-2">
-        <span className="font-mono text-[30px] leading-none tabular-nums text-foreground">
+        <span className="font-display text-[30px] leading-none text-foreground">
           {typeof value === "number" ? (
             <AnimatedNumber value={value} decimals={decimals} />
           ) : (
@@ -73,8 +70,8 @@ export function KpiCard({
         {typeof trend === "number" && (
           <span
             className={cn(
-              "inline-flex items-center gap-0.5 font-mono text-[11px] font-semibold tabular-nums",
-              positive ? "text-primary" : "text-status-err",
+              "inline-flex items-center gap-0.5 text-[11px] font-semibold tabular",
+              positive ? "text-primary" : "text-signal",
             )}
           >
             {positive ? (
@@ -104,7 +101,7 @@ export function KpiCard({
             stroke="hsl(var(--primary))"
             strokeWidth={1}
             strokeLinejoin="round"
-            initial={reduceMotion ? false : { pathLength: 0 }}
+            initial={{ pathLength: 0 }}
             animate={{ pathLength: 1 }}
             transition={{ duration: 0.9, ease: "easeOut", delay: 0.1 }}
           />

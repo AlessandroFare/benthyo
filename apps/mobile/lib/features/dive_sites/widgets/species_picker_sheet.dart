@@ -4,9 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/species.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/paging.dart';
-import '../../../core/widgets/app_network_image.dart';
 import '../../../core/widgets/species_thumb.dart';
-import '../../../core/widgets/ui_kit.dart';
 import '../../species/species_providers.dart';
 
 class SpeciesPickerSheet extends ConsumerStatefulWidget {
@@ -73,7 +71,7 @@ class _SpeciesPickerSheetState extends ConsumerState<SpeciesPickerSheet> {
             const SizedBox(height: AppSpacing.sm),
             TextField(
               decoration: const InputDecoration(
-                labelText: 'Search species',
+                hintText: 'Search species',
                 prefixIcon: Icon(Icons.search),
               ),
               onChanged: (value) => setState(() => _query = value.trim()),
@@ -81,23 +79,7 @@ class _SpeciesPickerSheetState extends ConsumerState<SpeciesPickerSheet> {
             const SizedBox(height: AppSpacing.sm),
             Flexible(
               child: speciesAsync.when(
-                loading: () => AppSkeleton(
-                  enabled: true,
-                  child: ListView(
-                    children: [
-                      for (var i = 0; i < 5; i++)
-                        Container(
-                          height: 64,
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest,
-                            border: Border(
-                              bottom: BorderSide(color: scheme.outline),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                loading: () => const Center(child: CircularProgressIndicator()),
                 error: (e, _) => Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: Text(
@@ -145,15 +127,13 @@ class _SpeciesPickerSheetState extends ConsumerState<SpeciesPickerSheet> {
                               child: Row(
                                 children: [
                                   ClipRRect(
-                                    borderRadius:
-                                        BorderRadius.circular(AppRadius.sm),
+                                    borderRadius: BorderRadius.circular(10),
                                     child: s.displayImageUrl != null
-                                        ? AppNetworkImage(
+                                        ? Image.network(
                                             s.displayImageUrl!,
                                             width: 44,
                                             height: 44,
                                             fit: BoxFit.cover,
-                                            cacheWidth: 132,
                                             errorBuilder: (_, __, ___) =>
                                                 SpeciesThumb(
                                               width: 44,

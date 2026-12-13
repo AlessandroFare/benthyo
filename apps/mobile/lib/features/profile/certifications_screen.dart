@@ -155,6 +155,7 @@ class _ExpiryNotice extends StatelessWidget {
                   ? 'One certification is expiring — renew with your centre.'
                   : '$count certifications are expiring — renew with your centre.',
               style: const TextStyle(
+                fontFamily: 'Barlow',
                 fontSize: 13,
                 color: AppColors.warn,
               ),
@@ -168,6 +169,7 @@ class _ExpiryNotice extends StatelessWidget {
               child: Text(
                 'Scan',
                 style: TextStyle(
+                  fontFamily: 'Barlow',
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: AppColors.warn,
@@ -192,10 +194,9 @@ class _CertHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (tone, label) = _expiryStatus(card.expiryDate, languageCode);
-    // Photo wallet card: the grouper under a deep-water scrim, shadow kept.
-    // Photo: NOAA Fisheries (PD), Wikimedia Commons.
     return Container(
       decoration: BoxDecoration(
+        gradient: AppColors.deepHeaderGradient,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
@@ -205,33 +206,8 @@ class _CertHero extends StatelessWidget {
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: Image.asset(
-                'assets/heroes/certs-grouper.jpg',
-                fit: BoxFit.cover,
-              ),
-            ),
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      AppColors.abyss.withValues(alpha: 0.55),
-                      AppColors.abyss.withValues(alpha: 0.85),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
+      padding: const EdgeInsets.all(18),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Kicker(
@@ -242,6 +218,7 @@ class _CertHero extends StatelessWidget {
           Text(
             card.certLevel?.isEmpty ?? true ? 'Certification' : card.certLevel!,
             style: const TextStyle(
+              fontFamily: 'Barlow Condensed',
               fontSize: 28,
               fontWeight: FontWeight.w700,
               height: 1.05,
@@ -253,6 +230,7 @@ class _CertHero extends StatelessWidget {
             Text(
               'No. ${card.certNumber}',
               style: const TextStyle(
+                fontFamily: 'Barlow',
                 fontSize: 12.5,
                 color: AppColors.mint,
               ),
@@ -261,10 +239,6 @@ class _CertHero extends StatelessWidget {
           const SizedBox(height: 14),
           AppBadge(label: label, tone: tone),
         ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -297,6 +271,7 @@ class _CertRow extends StatelessWidget {
                       ? 'Certification'
                       : card.certLevel!,
                   style: TextStyle(
+                    fontFamily: 'Barlow Condensed',
                     fontSize: 24,
                     fontWeight: FontWeight.w700,
                     height: 1.05,
@@ -308,6 +283,7 @@ class _CertRow extends StatelessWidget {
                   Text(
                     'No. ${card.certNumber}',
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 12.5,
                       color: ink2On(context),
                     ),

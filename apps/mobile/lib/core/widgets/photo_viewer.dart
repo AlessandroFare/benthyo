@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_network_image.dart';
-import 'photo_carousel.dart';
 
 /// Full-screen swipeable photo viewer: the shared viewer for the gallery and
 /// the departure album.
@@ -16,9 +15,15 @@ class PhotoViewer extends StatefulWidget {
 }
 
 class _PhotoViewerState extends State<PhotoViewer> {
-  late int _index = widget.urls.isEmpty
-      ? 0
-      : widget.initialIndex.clamp(0, widget.urls.length - 1);
+  late final PageController _controller =
+      PageController(initialPage: widget.initialIndex);
+  late int _index = widget.initialIndex;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,17 +34,14 @@ class _PhotoViewerState extends State<PhotoViewer> {
         foregroundColor: Colors.white,
         title: Text('${_index + 1} / ${widget.urls.length}'),
       ),
-      // Real multi-photo lists (album/gallery callers): swipe + dots +
-      // circular arrows from PhotoCarousel, pinch-zoom kept per page.
-      body: PhotoCarousel(
-        urls: widget.urls,
-        initialIndex: _index,
-        semanticLabel: 'Photo',
+      body: PageView.builder(
+        controller: _controller,
+        itemCount: widget.urls.length,
         onPageChanged: (i) => setState(() => _index = i),
-        itemBuilder: (context, i, url) => InteractiveViewer(
+        itemBuilder: (context, i) => InteractiveViewer(
           child: Center(
             child: AppNetworkImage(
-              url,
+              widget.urls[i],
               fit: BoxFit.contain,
               webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
             ),

@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_messenger.dart';
-import '../../core/widgets/shimmer_skeleton.dart';
+import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/ui_kit.dart';
 import '../auth/auth_providers.dart';
 import '../uploads/uploads_repository.dart';
@@ -161,43 +160,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     }
   }
 
-  /// Initials from the seeded controllers (name, else handle), shown when
-  /// there is no photo or the photo fails to load.
-  String get _initials {
-    final name = _nameController.text.trim();
-    if (name.isNotEmpty) {
-      return name
-          .split(RegExp(r'\s+'))
-          .take(2)
-          .map((p) => p[0])
-          .join()
-          .toUpperCase();
-    }
-    final handle = _usernameController.text.trim();
-    return handle.isEmpty ? '' : handle[0].toUpperCase();
-  }
-
-  Widget _initialsPlate() {
-    final initials = _initials;
-    return Container(
-      width: 96,
-      height: 96,
-      color: insetOn(context),
-      child: Center(
-        child: initials.isEmpty
-            ? const Icon(
-                Icons.person_outline,
-                size: 40,
-                color: AppColors.deep,
-              )
-            : Text(
-                initials,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-      ),
-    );
-  }
-
   Widget _avatarPreview() {
     final Widget child;
     if (_avatarBytes != null) {
@@ -208,60 +170,22 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         fit: BoxFit.cover,
       );
     } else if (_initialAvatarUrl != null && !_removeAvatar) {
-      // Same initials fallback as the profile header, also on network error
-      // (AppNetworkImage's default error is a broken-image glyph).
-      child = CachedNetworkImage(
-        imageUrl: _initialAvatarUrl!,
+      child = AppNetworkImage(_initialAvatarUrl!, width: 96, height: 96);
+    } else {
+      child = Container(
         width: 96,
         height: 96,
-        fit: BoxFit.cover,
-        placeholder: (_, __) => _initialsPlate(),
-        errorWidget: (_, __, ___) => _initialsPlate(),
+        color: insetOn(context),
+        child: const Icon(
+          Icons.person_outline,
+          size: 40,
+          color: AppColors.deep,
+        ),
       );
-    } else {
-      child = _initialsPlate();
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.md),
       child: child,
-    );
-  }
-
-  /// Typed loading form at the loaded sizes, instead of a bare spinner.
-  Widget _loadingSkeleton() {
-    return ExcludeSemantics(
-      child: AppSkeleton(
-        enabled: true,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            MediaQuery.paddingOf(context).top + 12,
-            16,
-            MediaQuery.paddingOf(context).bottom + 24,
-          ),
-          child: ListView(
-            children: const [
-              SkeletonBox(height: 48),
-              SizedBox(height: 14),
-              SkeletonBox(width: 110, height: 14),
-              SizedBox(height: 7),
-              SkeletonBox(width: 210, height: 40),
-              SizedBox(height: 20),
-              Center(child: SkeletonBox(width: 96, height: 96)),
-              SizedBox(height: AppSpacing.sm),
-              Center(child: SkeletonBox(width: 150, height: 48)),
-              SizedBox(height: AppSpacing.lg),
-              SkeletonBox(height: 56),
-              SizedBox(height: AppSpacing.md),
-              SkeletonBox(height: 56),
-              SizedBox(height: AppSpacing.md),
-              SkeletonBox(height: 100),
-              SizedBox(height: AppSpacing.xl),
-              SkeletonBox(height: 54),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -302,7 +226,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               ),
             )
           : !_loaded
-              ? _loadingSkeleton()
+              ? const Center(child: CircularProgressIndicator())
               : Form(
                   key: _formKey,
                   child: ListView(

@@ -181,6 +181,7 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
                 Text(
                   'Log a dive in seconds',
                   style: TextStyle(
+                    fontFamily: 'Barlow Condensed',
                     fontSize: 38,
                     fontWeight: FontWeight.w700,
                     height: 1,
@@ -192,6 +193,7 @@ class _QuickLogScreenState extends ConsumerState<QuickLogScreen> {
                   'Forty seconds, offline on the boat — it syncs when you '
                   'surface.',
                   style: TextStyle(
+                    fontFamily: 'Barlow',
                     fontSize: 14,
                     height: 1.4,
                     color: ink2On(context),
@@ -367,6 +369,7 @@ class _Metric extends StatelessWidget {
     final number = Text(
       value,
       style: TextStyle(
+        fontFamily: 'Barlow Condensed',
         fontSize: 28,
         fontWeight: FontWeight.w700,
         height: 1,

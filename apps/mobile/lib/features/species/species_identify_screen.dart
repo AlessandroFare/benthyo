@@ -76,7 +76,6 @@ class _SpeciesIdentifyScreenState extends ConsumerState<SpeciesIdentifyScreen> {
             Expanded(
               child: AsyncValueWidget(
                 value: photoAsync,
-                loading: const _IdentifySkeleton(),
                 onRetry: () => ref
                     .invalidate(speciesPhotoIdentifyProvider(widget.imagePath!)),
                 data: (result) {
@@ -123,7 +122,6 @@ class _SpeciesIdentifyScreenState extends ConsumerState<SpeciesIdentifyScreen> {
           Expanded(
             child: AsyncValueWidget(
               value: matchesAsync,
-              loading: const _IdentifySkeleton(),
               isEmpty: (matches) => matches.isEmpty,
               empty: const EmptyState(
                 icon: Icons.search_off_outlined,
@@ -194,6 +192,7 @@ class _PhotoConsent extends StatelessWidget {
               Text(
                 'Send this photo for identification?',
                 style: TextStyle(
+                  fontFamily: 'Barlow Condensed',
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
                   height: 1.05,
@@ -207,6 +206,7 @@ class _PhotoConsent extends StatelessWidget {
                 'outside Benthyo. The result is a suggestion, not a confirmed '
                 'identification.',
                 style: TextStyle(
+                  fontFamily: 'Barlow',
                   fontSize: 13.5,
                   height: 1.5,
                   color: ink2On(context),
@@ -217,6 +217,7 @@ class _PhotoConsent extends StatelessWidget {
                 'Only send a photo you have the right to share. Avoid sending '
                 'other people\'s faces unless they agreed.',
                 style: TextStyle(
+                  fontFamily: 'Barlow',
                   fontSize: 13,
                   height: 1.5,
                   color: ink3On(context),
@@ -240,6 +241,7 @@ class _PhotoConsent extends StatelessWidget {
           'Asked once per device.',
           textAlign: TextAlign.center,
           style: TextStyle(
+            fontFamily: 'Barlow',
             fontSize: 12,
             color: ink3On(context),
           ),
@@ -606,59 +608,6 @@ class _AiBanner extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// Loading shape of the match view below: the 240dp hero and the title/tag
-/// lines it resolves into, so a slow photo identify shows the page's form
-/// instead of the bare spinner.
-class _IdentifySkeleton extends StatelessWidget {
-  const _IdentifySkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    BoxDecoration block(double radius) => BoxDecoration(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(radius),
-        );
-
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md).copyWith(
-        bottom: BottomPadding.of(context, minimum: AppSpacing.md),
-      ),
-      children: [
-        AppSkeleton(
-          enabled: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(height: 240, decoration: block(AppRadius.sm)),
-              const SizedBox(height: AppSpacing.md),
-              Container(
-                height: 28,
-                width: 180,
-                decoration: block(AppRadius.sm),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Container(
-                height: 16,
-                width: 130,
-                decoration: block(AppRadius.sm),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Container(
-                height: 28,
-                width: 220,
-                decoration: block(AppRadius.sm),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Container(height: 120, decoration: block(AppRadius.lg)),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

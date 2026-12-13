@@ -93,6 +93,7 @@ class MarketplaceScreen extends ConsumerWidget {
                       child: Text(
                         'Gear and trips from dive operators will appear here.',
                         style: TextStyle(
+                          fontFamily: 'Barlow',
                           fontSize: 12.5,
                           color: ink2On(context),
                         ),
@@ -139,6 +140,7 @@ class MarketplaceScreen extends ConsumerWidget {
               Text(
                 item['title'] as String? ?? '',
                 style: TextStyle(
+                  fontFamily: 'Barlow Condensed',
                   fontSize: 28,
                   fontWeight: FontWeight.w700,
                   height: 1.05,
@@ -149,6 +151,7 @@ class MarketplaceScreen extends ConsumerWidget {
               Text(
                 op['name'] as String? ?? '',
                 style: TextStyle(
+                  fontFamily: 'Barlow',
                   fontSize: 13,
                   color: ink2On(ctx),
                 ),
@@ -157,6 +160,7 @@ class MarketplaceScreen extends ConsumerWidget {
               Text(
                 item['description'] as String? ?? '',
                 style: TextStyle(
+                  fontFamily: 'Barlow',
                   fontSize: 14.5,
                   height: 1.45,
                   color: inkOn(ctx),
@@ -168,6 +172,7 @@ class MarketplaceScreen extends ConsumerWidget {
                   Text(
                     price.humanizedCurrency(currency.toUpperCase()),
                     style: TextStyle(
+                      fontFamily: 'Barlow Condensed',
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
                       color: kickerOn(context),
@@ -216,18 +221,19 @@ class _ListingCard extends StatelessWidget {
       else if ((op['country_code'] as String?)?.isNotEmpty == true)
         countryName(op['country_code'] as String),
     ].join(' · ');
-    // Brand mark: harvested logo only (no favicon service: its default
-    // globe reads as a broken icon); monogram inside OperatorMark else.
+    // Brand mark: harvested logo, else the website favicon, else the
+    // monogram inside OperatorMark.
     final opMeta = op['metadata'] as Map<String, dynamic>?;
-    final harvested = opMeta?['logo_url'] as String?;
-    final logoUrl = (harvested == null ||
-            harvested.isEmpty ||
-            RegExp(
-              r'facebook|instagram|youtube|twitter|google\.com/s2|gstatic',
-              caseSensitive: false,
-            ).hasMatch(harvested))
-        ? null
-        : harvested;
+    var logoUrl = opMeta?['logo_url'] as String?;
+    if (logoUrl == null) {
+      final website = (op['website'] as String?)?.trim() ?? '';
+      final host = Uri.tryParse(
+        website.startsWith('http') ? website : 'https://$website',
+      )?.host;
+      if (host != null && host.isNotEmpty) {
+        logoUrl = 'https://www.google.com/s2/favicons?domain=$host&sz=128';
+      }
+    }
 
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -246,6 +252,7 @@ class _ListingCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
+                    fontFamily: 'Barlow',
                     fontSize: 15.5,
                     fontWeight: FontWeight.w600,
                     color: inkOn(context),
@@ -257,6 +264,7 @@ class _ListingCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
+                    fontFamily: 'Barlow',
                     fontSize: 12.5,
                     color: ink2On(context),
                   ),
@@ -268,6 +276,7 @@ class _ListingCard extends StatelessWidget {
           Text(
             price.humanizedCurrency(currency.toUpperCase()),
             style: TextStyle(
+              fontFamily: 'Barlow Condensed',
               fontSize: 21,
               fontWeight: FontWeight.w700,
               color: kickerOn(context),

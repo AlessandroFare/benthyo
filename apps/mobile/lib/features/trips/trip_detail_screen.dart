@@ -50,7 +50,6 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
     return Scaffold(
       body: AsyncValueWidget(
         value: tripAsync,
-        loading: const _TripDetailSkeleton(),
         onRetry: () => ref.invalidate(tripDetailProvider(_tripId)),
         data: (trip) {
           if (trip == null) {
@@ -128,11 +127,10 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                 ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-                // Underline tabs like the dive-site detail (Airbnb category
-                // pattern, REDESIGN/04 §2) instead of the filled pill.
-                child: _UnderlineTabs(
+                child: AppSegmented(
                   items: const ['Plan', 'Timeline'],
                   index: _view,
+                  expand: true,
                   onChanged: (i) {
                     AppSound.play(SoundMoment.toggle);
                     setState(() => _view = i);
@@ -182,6 +180,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                   child: Text(
                     'No divers added yet.',
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 13,
                       color: ink3On(context),
                     ),
@@ -332,212 +331,6 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
 String _escapeIcs(String value) =>
     value.replaceAll(r'\', r'\\').replaceAll(',', r'\,').replaceAll(';', r'\;');
 
-/// Typed loading placeholder shaped like the loaded page (header, featured
-/// map/recap block, Plan/Timeline tabs, itinerary rows). Dummy strings are
-/// paint only: AppSkeleton bones them and semantics are excluded.
-class _TripDetailSkeleton extends StatelessWidget {
-  const _TripDetailSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    Widget row() => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
-          child: AppCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 26,
-                  child: Text(
-                    '1',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: kickerOn(context),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Stop name',
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w600,
-                          color: inkOn(context),
-                        ),
-                      ),
-                      Text(
-                        'Region',
-                        maxLines: 1,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: ink3On(context),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-    return ExcludeSemantics(
-      child: AppSkeleton(
-        enabled: true,
-        child: ListView(
-          padding: EdgeInsets.only(
-            top: MediaQuery.paddingOf(context).top + 12,
-          ),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Trip',
-                    style: textTheme.labelSmall?.copyWith(
-                      color: ink3On(context),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Trip name',
-                    maxLines: 1,
-                    style: textTheme.headlineMedium!.copyWith(
-                      fontSize: 24,
-                      color: inkOn(context),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Jan 1, 2026 – Jan 7, 2026',
-                    maxLines: 1,
-                    style: TextStyle(fontSize: 13, color: ink2On(context)),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-              child: Container(
-                height: 150,
-                decoration: BoxDecoration(
-                  color: insetOn(context),
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-              child: SizedBox(
-                height: 48,
-                child: Row(
-                  children: [
-                    for (final label in const ['Plan', 'Timeline'])
-                      Expanded(
-                        child: Center(
-                          child: Text(
-                            label,
-                            style: textTheme.bodyMedium!.copyWith(
-                              fontSize: 14,
-                              color: inkOn(context),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            row(),
-            row(),
-            row(),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Plan/Timeline switch as Airbnb category tabs: 2px ink underline on a
-/// hairline rule, 48px hit height. Same labels/styles as the site detail.
-class _UnderlineTabs extends StatelessWidget {
-  const _UnderlineTabs({
-    required this.items,
-    required this.index,
-    required this.onChanged,
-  });
-
-  final List<String> items;
-  final int index;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: ruleOn(context))),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < items.length; i++)
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: i == index,
-                label: items[i],
-                onTap: () => onChanged(i),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onChanged(i),
-                  child: SizedBox(
-                    height: 48,
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: Center(
-                            child: Text(
-                              items[i],
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium!
-                                  .copyWith(
-                                    fontSize: 14,
-                                    fontWeight: i == index
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                    color: i == index
-                                        ? inkOn(context)
-                                        : ink3On(context),
-                                  ),
-                            ),
-                          ),
-                        ),
-                        Container(
-                          height: 2,
-                          margin: const EdgeInsets.symmetric(horizontal: 12),
-                          color: i == index
-                              ? inkOn(context)
-                              : Colors.transparent,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 /// A `.k` section label with the mockup's 22/10 rhythm.
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.title, {this.trailing});
@@ -588,6 +381,7 @@ class _RecapCard extends ConsumerWidget {
             Text(
               summary,
               style: TextStyle(
+                fontFamily: 'Barlow',
                 fontSize: 13.5,
                 height: 1.5,
                 color: inkOn(context),
@@ -648,6 +442,7 @@ class _PlanTab extends StatelessWidget {
             child: Text(
               'No sites added yet.',
               style: TextStyle(
+                fontFamily: 'Barlow',
                 fontSize: 13,
                 color: ink3On(context),
               ),
@@ -686,23 +481,9 @@ class _TimelineTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final units = ref.watch(unitsProvider);
     if (loading && dives.isEmpty) {
-      // Typed rows like the loaded timeline, not a bare spinner.
-      return ExcludeSemantics(
-        child: AppSkeleton(
-          enabled: true,
-          child: Column(
-            children: [
-              for (var i = 0; i < 3; i++)
-                _TimelineRow(
-                  date: 'Jan 1, 2026',
-                  depth: '20 m',
-                  minutes: 40,
-                  buddy: 'Buddy',
-                  onTap: () {},
-                ),
-            ],
-          ),
-        ),
+      return const Padding(
+        padding: EdgeInsets.all(AppSpacing.lg),
+        child: Center(child: CircularProgressIndicator()),
       );
     }
     if (dives.isEmpty) {
@@ -711,6 +492,7 @@ class _TimelineTab extends ConsumerWidget {
         child: Text(
           'No dives logged in this window yet. Log one and it lands here.',
           style: TextStyle(
+            fontFamily: 'Barlow',
             fontSize: 13,
             color: ink3On(context),
           ),
@@ -764,6 +546,7 @@ class _TimelineRow extends StatelessWidget {
                   Text(
                     date,
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: inkOn(context),
@@ -777,6 +560,7 @@ class _TimelineRow extends StatelessWidget {
             Text(
               depth,
               style: const TextStyle(
+                fontFamily: 'Barlow Condensed',
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
                 color: AppColors.deep,
@@ -821,6 +605,7 @@ class _StopRow extends StatelessWidget {
               child: Text(
                 '$index',
                 style: TextStyle(
+                  fontFamily: 'Barlow Condensed',
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                   color: kickerOn(context),
@@ -834,6 +619,7 @@ class _StopRow extends StatelessWidget {
                   Text(
                     name,
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 15.5,
                       fontWeight: FontWeight.w600,
                       color: inkOn(context),
@@ -845,24 +631,12 @@ class _StopRow extends StatelessWidget {
               ),
             ),
             if (onRemove != null)
-              Semantics(
-                button: true,
-                label: 'Remove stop',
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: onRemove,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onRemove,
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Center(
-                      child: Icon(
-                        Icons.close,
-                        size: 18,
-                        color: ink3On(context),
-                      ),
-                    ),
-                  ),
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Icon(Icons.close, size: 18, color: ink3On(context)),
                 ),
               ),
             Icon(Icons.chevron_right, size: 18, color: ink3On(context)),
@@ -907,6 +681,7 @@ class _CrewRow extends StatelessWidget {
                   ? Text(
                       name.substring(0, 1).toUpperCase(),
                       style: TextStyle(
+                        fontFamily: 'Barlow',
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: kickerOn(context),
@@ -919,6 +694,7 @@ class _CrewRow extends StatelessWidget {
               child: Text(
                 isMe ? '$name (you)' : name,
                 style: TextStyle(
+                  fontFamily: 'Barlow',
                   fontSize: 14.5,
                   fontWeight: FontWeight.w500,
                   color: inkOn(context),

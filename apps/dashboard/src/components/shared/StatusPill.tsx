@@ -1,5 +1,5 @@
 import { type ReactNode } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 /**
@@ -21,22 +21,22 @@ const TONE_STYLES: Record<
   { dot: string; border: string; bg: string; text: string }
 > = {
   success: {
-    dot: "bg-status-ok",
-    border: "border-status-ok",
-    bg: "bg-status-ok-bg",
-    text: "text-status-ok",
+    dot: "bg-primary",
+    border: "border-primary/30",
+    bg: "bg-primary/10",
+    text: "text-primary",
   },
   warning: {
-    dot: "bg-status-warn",
-    border: "border-status-warn",
-    bg: "bg-status-warn-bg",
-    text: "text-status-warn",
+    dot: "bg-signal",
+    border: "border-signal/40",
+    bg: "bg-signal/10",
+    text: "text-signal",
   },
   error: {
-    dot: "bg-status-err",
-    border: "border-status-err",
-    bg: "bg-status-err-bg",
-    text: "text-status-err",
+    dot: "bg-signal-foreground",
+    border: "border-signal",
+    bg: "bg-signal",
+    text: "text-signal-foreground",
   },
   info: {
     dot: "bg-contour",
@@ -59,9 +59,6 @@ export function StatusPill({
   className,
 }: StatusPillProps) {
   const styles = TONE_STYLES[tone];
-  // MotionConfig only stops transform/layout values; this pulse animates
-  // opacity on a loop, so it needs its own reduced-motion gate.
-  const reduceMotion = useReducedMotion();
   return (
     <span
       className={cn(
@@ -73,7 +70,7 @@ export function StatusPill({
       )}
     >
       <span className="relative flex h-1 w-1">
-        {pulse && !reduceMotion && (
+        {pulse && (
           <motion.span
             className={cn("absolute inline-flex h-full w-full", styles.dot)}
             animate={{ opacity: [1, 0.25] }}

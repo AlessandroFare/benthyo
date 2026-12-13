@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,7 +21,6 @@ import '../../core/utils/country_names.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/parallax_hero_photo.dart';
-import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/ui_kit.dart';
 import '../discovery/widgets/buddy_finder_section.dart';
 import '../discovery/widgets/prep_card_section.dart';
@@ -43,18 +44,11 @@ class DiveSiteDetailScreen extends ConsumerWidget {
     // Hero cascade: catalogue photo → sighting photo → species seen here →
     // satellite. While it resolves, the catalogue photo (if any) shows.
     final heroAsync = ref.watch(siteHeroProvider(siteId));
-    // Same provider the Overview tab already watches (cached, no new query):
-    // only the count, for the verified badge under the title.
-    final verifiedSightings = ref.watch(
-      sitePublicCardProvider(siteId)
-          .select((card) => card.valueOrNull?.verifiedSightings),
-    );
     final saved = ref.watch(savedSitesProvider).contains(siteId);
 
     return AppScaffold(
       body: AsyncValueWidget(
         value: siteAsync,
-        loading: const _SiteDetailSkeleton(),
         onRetry: () => ref.invalidate(diveSiteProvider(siteId)),
         data: (site) {
           if (site == null) {
@@ -68,37 +62,25 @@ class DiveSiteDetailScreen extends ConsumerWidget {
           }
           final imageUrl = heroAsync.valueOrNull?.url ??
               site.metadata['hero_image'] as String?;
-          // Same caption the About tab renders, put where the image is:
-          // licence credit stays visible on the hero (03 §4), not only
-          // after switching tabs. Null (no resolved credit yet) shows
-          // nothing, exactly as About behaves.
-          final metaCredit =
-              (site.metadata['hero_image_credit'] as String?)?.trim();
-          final heroCaption = heroAsync.valueOrNull?.caption ??
-              (metaCredit == null || metaCredit.isEmpty
-                  ? null
-                  : 'Photo: $metaCredit');
-          // Airbnb category tabs (REDESIGN/04): 2px underline on a hairline
-          // rule instead of the filled pill; the tab controller and its
-          // navigation are unchanged.
           final tabBar = TabBar(
             dividerColor: Colors.transparent,
             indicatorSize: TabBarIndicatorSize.tab,
-            indicator: UnderlineTabIndicator(
-              borderSide: BorderSide(width: 2, color: inkOn(context)),
-              insets: const EdgeInsets.symmetric(horizontal: 12),
+            indicator: BoxDecoration(
+              color: AppColors.deep,
+              borderRadius: BorderRadius.circular(AppRadius.full),
             ),
-            labelColor: inkOn(context),
-            unselectedLabelColor: ink3On(context),
-            labelStyle: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-            unselectedLabelStyle:
-                Theme.of(context).textTheme.bodyMedium!.copyWith(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
+            labelColor: Colors.white,
+            unselectedLabelColor: ink2On(context),
+            labelStyle: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.2,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+            splashBorderRadius: BorderRadius.circular(AppRadius.full),
             tabs: const [
               Tab(text: 'Overview'),
               Tab(text: 'About'),
@@ -124,130 +106,44 @@ class DiveSiteDetailScreen extends ConsumerWidget {
                         background: Stack(
                           fit: StackFit.expand,
                           children: [
-                            // Photo only: the title sits sober below the
-                            // hero (next sliver), not overlaid at 40px.
                             ParallaxHeroPhoto(
                               imageUrl: imageUrl,
-                              // SiteHero exposes one resolved photo today, so
-                              // this stays the single-photo hero (no dots);
-                              // the carousel lights up if the cascade ever
-                              // hands the detail more than one real URL.
-                              imageUrls: [
-                                if (imageUrl != null) imageUrl,
-                              ],
-                              title: '',
-                            ),
-                            if (heroCaption != null)
-                              Positioned(
-                                left: AppSpacing.md,
-                                right: AppSpacing.md,
-                                bottom: 12,
-                                child: Text(
-                                  heroCaption,
-                                  textAlign: TextAlign.right,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall!
-                                      .copyWith(
-                                        fontSize: 11,
-                                        color: Colors.white
-                                            .withValues(alpha: 0.88),
-                                      ),
+                              title: site.name,
+                              subtitle:
+                                  '${site.region ?? 'Unknown'}  •  ${countryName(site.countryCode)}',
+                              tags: [
+                                _HeroTag(label: site.difficulty.label),
+                                _HeroTag(
+                                  label:
+                                      '${site.siteType.label} · ${site.accessType.label}',
                                 ),
-                              ),
+                              ],
+                            ),
                             Positioned(
                               left: AppSpacing.md,
                               right: AppSpacing.md,
                               top: MediaQuery.paddingOf(context).top + 6,
                               child: Row(
                                 children: [
-                                  AppIconButton.back(context,
-                                      dark: true,
-                                      onTap: () => context.pop(),
-                                    ),
+                                  _HeroButton(
+                                    icon: Icons.arrow_back,
+                                    tooltip: 'Back',
+                                    onTap: () => context.pop(),
+                                  ),
                                   const Spacer(),
-                                  AppIconButton(
+                                  _HeroButton(
                                     icon: saved
                                         ? Icons.bookmark
                                         : Icons.bookmark_border,
                                     tooltip: saved
                                         ? 'Remove from saved sites'
                                         : 'Save this site',
-                                    dark: true,
                                     onTap: () => ref
                                         .read(savedSitesProvider.notifier)
                                         .toggle(siteId),
                                   ),
                                 ],
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    // Sober title block under the photo (03 §2 display
-                    // 22/600, §4 meta below the photo). Same strings the
-                    // hero overlay used to carry.
-                    SliverToBoxAdapter(
-                      child: Container(
-                        color: groundOn(context),
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.md,
-                          AppSpacing.md,
-                          AppSpacing.md,
-                          AppSpacing.xs,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              site.name,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .displayMedium!
-                                  .copyWith(color: inkOn(context)),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${site.region ?? 'Unknown'} · '
-                              '${countryName(site.countryCode)}',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium!
-                                  .copyWith(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                    color: ink3On(context),
-                                  ),
-                            ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                AppBadge(
-                                  label: site.difficulty.label,
-                                  tone: BadgeTone.warn,
-                                ),
-                                AppBadge(
-                                  label: '${site.siteType.label} · '
-                                      '${site.accessType.label}',
-                                ),
-                                // Guest-favorite analogue, data-gated
-                                // (REDESIGN/04 §3): moderator-verified site
-                                // with >=10 verified sightings. Below the
-                                // photo, never over it (03 §4).
-                                if (site.verified &&
-                                    (verifiedSightings ?? 0) >= 10)
-                                  AppBadge(
-                                    label: '${verifiedSightings!.humanizedCount()} '
-                                        'verified sightings',
-                                    tone: BadgeTone.ok,
-                                    icon: Icons.verified_outlined,
-                                  ),
-                              ],
                             ),
                           ],
                         ),
@@ -288,6 +184,77 @@ class DiveSiteDetailScreen extends ConsumerWidget {
   }
 }
 
+class _HeroTag extends StatelessWidget {
+  const _HeroTag({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.full),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(AppRadius.full),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+          ),
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.2,
+                ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroButton extends StatelessWidget {
+  const _HeroButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipOval(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.22),
+          shape: CircleBorder(
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+          ),
+          child: Tooltip(
+            message: tooltip,
+            child: InkWell(
+              onTap: onTap,
+              customBorder: const CircleBorder(),
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Icon(icon, size: 21, color: Colors.white),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The fixed bar: the one action this page exists for, plus a photo shortcut.
 class _SiteActionBar extends StatelessWidget {
   const _SiteActionBar({required this.siteId});
@@ -299,21 +266,6 @@ class _SiteActionBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: groundOn(context).withValues(alpha: 0.97),
-        // Floating surface (03 §3): hairline top edge plus the mirrored
-        // 3-layer shadow. No price line: sites carry no price field.
-        border: Border(top: BorderSide(color: ruleOn(context))),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.ink.withValues(alpha: 0.04),
-            blurRadius: 6,
-            offset: const Offset(0, -2),
-          ),
-          BoxShadow(
-            color: AppColors.ink.withValues(alpha: 0.10),
-            blurRadius: 8,
-            offset: const Offset(0, -4),
-          ),
-        ],
       ),
       child: SafeArea(
         top: false,
@@ -435,7 +387,8 @@ class _DepthCard extends StatelessWidget {
                             alignment: Alignment.centerLeft,
                             child: Text(
                               '${estimated ? '~' : ''}${units.depth(site.depthMax)}',
-                              style: text.displayLarge?.copyWith(
+                              style: text.displayMedium?.copyWith(
+                                fontSize: 32,
                                 color: inkOn(context),
                               ),
                             ),
@@ -880,7 +833,19 @@ class _WeatherTab extends ConsumerWidget {
               AsyncValueWidget(
                 value: conditionsAsync,
                 onRetry: () => ref.invalidate(siteConditionsProvider(site.id)),
-                loading: const _ConditionsSkeleton(),
+                loading: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+                  child: Center(
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.deep,
+                      ),
+                    ),
+                  ),
+                ),
                 data: (conditions) => Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.xs),
                   child: SiteConditionsRow(
@@ -909,17 +874,8 @@ class _WeatherTab extends ConsumerWidget {
               child: SiteDriftHintCard(hint: hint, live: live, units: units),
             );
           },
-          loading: () => const Padding(
-            padding: EdgeInsets.only(top: AppSpacing.md),
-            child: _SkeletonLine(),
-          ),
-          error: (_, __) => Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.md),
-            child: Text(
-              'Live current unavailable.',
-              style: textTheme.bodySmall?.copyWith(color: muted),
-            ),
-          ),
+          loading: () => const SizedBox.shrink(),
+          error: (_, __) => const SizedBox.shrink(),
         ),
       ],
     );
@@ -1126,7 +1082,7 @@ class _CentresSection extends ConsumerWidget {
 
 // ── Shared bits ────────────────────────────────────────────────────────────
 
-/// Pins the tab bar under the title block so it never overlaps content.
+/// Pins the tab pill under the hero so it never overlaps the site's subtitle.
 class _TabBarHeader extends SliverPersistentHeaderDelegate {
   _TabBarHeader({required this.tabBar, required this.background});
 
@@ -1134,10 +1090,10 @@ class _TabBarHeader extends SliverPersistentHeaderDelegate {
   final Color background;
 
   @override
-  double get minExtent => tabBar.preferredSize.height;
+  double get minExtent => tabBar.preferredSize.height + 12;
 
   @override
-  double get maxExtent => tabBar.preferredSize.height;
+  double get maxExtent => tabBar.preferredSize.height + 12;
 
   @override
   Widget build(
@@ -1145,15 +1101,28 @@ class _TabBarHeader extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    // Underline tabs on a hairline rule (REDESIGN/04): no pill shell, no
-    // shadow — the 2px indicator sits flush above the rule.
     return ColoredBox(
       color: background,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        child: DecoratedBox(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          4,
+          AppSpacing.md,
+          8,
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: ruleOn(context))),
+            color: cardOn(context),
+            borderRadius: BorderRadius.circular(AppRadius.full),
+            border: Border.all(color: ruleOn(context)),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.ink.withValues(alpha: 0.05),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
+              ),
+            ],
           ),
           child: tabBar,
         ),
@@ -1214,141 +1183,3 @@ String _shortDate(DateTime value) {
   ];
   return '${months[local.month - 1]} ${local.day}, ${local.year}';
 }
-
-/// Typed placeholder for the whole page while the site row loads: hero
-/// block at its real 320 height, title/meta lines, badge row, tab labels.
-/// Dummy strings are paint only; semantics are excluded.
-class _SiteDetailSkeleton extends StatelessWidget {
-  const _SiteDetailSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return ExcludeSemantics(
-      child: AppSkeleton(
-        enabled: true,
-        child: ListView(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: EdgeInsets.zero,
-          children: [
-            Container(height: 320, color: AppColors.navy),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.xs,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Site name',
-                    maxLines: 1,
-                    style: textTheme.displayMedium!.copyWith(
-                      color: inkOn(context),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Region · Country',
-                    maxLines: 1,
-                    style: textTheme.bodyMedium!.copyWith(
-                      fontSize: 14,
-                      color: ink3On(context),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Container(
-                        width: 96,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: insetOn(context),
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.full),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        width: 120,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: insetOn(context),
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.full),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  for (final label in const [
-                    'Overview',
-                    'About',
-                    'Weather',
-                    'Nearby',
-                  ])
-                    Text(
-                      label,
-                      style: textTheme.bodyMedium!.copyWith(
-                        fontSize: 14,
-                        color: inkOn(context),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Loading shape for the logged-conditions row: two chip slots, the same
-/// pair the loaded row renders side by side.
-class _ConditionsSkeleton extends StatelessWidget {
-  const _ConditionsSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    return const ExcludeSemantics(
-      child: AppSkeleton(
-        enabled: true,
-        child: Row(
-          children: [
-            Expanded(child: SkeletonBox(width: 110, height: 16)),
-            SizedBox(width: 12),
-            Expanded(child: SkeletonBox(width: 110, height: 16)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SkeletonLine extends StatelessWidget {
-  const _SkeletonLine();
-
-  @override
-  Widget build(BuildContext context) {
-    return const ExcludeSemantics(
-      child: AppSkeleton(
-        enabled: true,
-        child: SkeletonBox(width: 170, height: 14),
-      ),
-    );
-  }
-}
-

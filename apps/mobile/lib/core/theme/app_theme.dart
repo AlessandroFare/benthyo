@@ -7,55 +7,32 @@ import 'package:google_fonts/google_fonts.dart';
 /// an instrument, not as prose.
 final monoFont = GoogleFonts.getFont('JetBrains Mono').fontFamily;
 
-/// Benthyo is a descent: light at the surface, deep water below. REDESIGN/03
-/// (Airbnb-led): one sans family (Plus Jakarta Sans) for every text role, one
-/// coral action, one mint data hue; JetBrains Mono only for technical numbers.
+/// Benthyo is a descent: light at the surface, deep water below. Barlow
+/// Condensed carries depths and names, Barlow everything else, one coral
+/// action, one mint data hue.
 ///
 /// [AppColors.ground] is the page; [chartGround] stays the dark instrument
 /// material used by the map and the depth panels. Legacy names are kept because
 /// screens still reference them: [primary] is the data teal, [accent] the
 /// non-action teal used for links and contour lines, [signal] the one coral
-/// action. 03 token names map onto these existing names (aliases where 03 has
-/// no existing name). Values measured in 03 §1.
+/// action.
 class AppColors {
   /// Deliberate literal text sizes remain on chart (dark-water) surfaces and
   /// display overrides: chart labels use bare `TextStyle`s at 9-15 px against
-  /// `chartInk`, and display roles are shrunk via `copyWith(fontSize:)`.
-  /// Those are exceptions, not drift — do not "tokenise" them into text-theme
-  /// roles, which would change size and colour.
+  /// `chartInk`, and display roles are shrunk via `copyWith(fontSize:)` to keep
+  /// the condensed face. Those are exceptions, not drift — do not "tokenise"
+  /// them into text-theme roles, which would change family and colour.
   static const mapPanel = Color(0xFFD9E7EC);
-  // Surface — light ground (03 §1.1: canvas #FFFFFF, inks unchanged)
-  static const ground = Color(0xFFFFFFFF);
+  // Surface — light ground
+  static const ground = Color(0xFFF1FBFF);
   static const raised = Color(0xFFFFFFFF);
   static const ink = Color(0xFF08262E);
   static const ink2 = Color(0xFF42646A);
-
-  /// 03 `muted` text ink (#527378, 5.14 on canvas). The old ink3 hex (#6A8B90,
-  /// 3.68) is demoted to the interactive-border role below: as normal text it
-  /// fails AA, as a border it passes non-text (3.68).
-  static const ink3 = Color(0xFF527378);
-  static const muted = ink3;
-
-  /// 03 `outlineInteractive` (light): the only light border allowed to be the
-  /// sole boundary of an interactive control (3.68 on canvas).
-  static const outlineInteractive = Color(0xFF6A8B90);
-
-  /// 03 `hairline`/`hairlineSoft`: decorative dividers only (1.36/1.19 on
-  /// canvas FAIL non-text — never the sole interactive boundary).
-  static const rule = Color(0xFFDDDDDD);
-  static const hairline = rule;
-  static const hairlineSoft = Color(0xFFEBEBEB);
+  static const ink3 = Color(0xFF6A8B90);
+  static const rule = Color(0xFFD7EAF0);
   static const signal = Color(0xFFFF7A55);
   static const onSignal = Color(0xFF10202A);
-
-  /// 03 `accentText` on light: coral darkened in HSL (L 42%) so normal text
-  /// passes on canvas (4.92). Never on dark (3.77/3.33 FAIL); on dark the fill
-  /// itself is the text accent ([signal], 7.21 on darkGround).
-  static const accentText = Color(0xFFD62F00);
-
-  /// 03 `surfaceSoft` (#F7F7F7): insets/filters only, never the sole boundary.
-  static const surfaceSoft = Color(0xFFF7F7F7);
-  static const water = surfaceSoft;
+  static const water = Color(0xFFE6F8FF);
   static const contour = Color(0xFF9FC3C7);
   static const deep = Color(0xFF0E7C86);
   static const onDeep = Color(0xFFFFFFFF);
@@ -92,10 +69,6 @@ class AppColors {
   static const darkInk2 = Color(0xFFA9C7CA);
   static const darkInk3 = Color(0xFF7B9C9F);
   static const darkRule = Color(0xFF16414C);
-
-  /// 03 `outlineInteractiveDark`: interactive border on dark (3.46 on ground,
-  /// 3.06 on raised PASS; 2.67 on inset FAIL — there use [darkInk2], 7.98).
-  static const outlineInteractiveDark = Color(0xFF3E7280);
   static const darkSignal = Color(0xFFFF7A55);
   static const darkOnSignal = Color(0xFF10202A);
   static const darkWater = Color(0xFF112E36);
@@ -257,15 +230,8 @@ Color kickerOn(BuildContext context) =>
 /// on the dark ground (1.32:1), so dark gets a stronger edge.
 Color fieldRuleOn(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-        ? AppColors.outlineInteractiveDark
+        ? const Color(0xFF3E7280)
         : ruleOn(context);
-
-/// Data-card edge: tone-on-tone against the card fill — a quiet hairline, not
-/// the interactive outline reserved for fields and buttons.
-Color cardRuleOn(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-        ? Colors.white.withValues(alpha: 0.12)
-        : AppColors.ink.withValues(alpha: 0.10);
 
 /// Status inks for text drawn straight on the page: the light-theme status
 /// colours fall to ~2.5:1 on the dark ground, so dark gets lighter variants.
@@ -293,26 +259,24 @@ class AppSpacing {
   static const xxl = 48.0;
 }
 
-/// REDESIGN/03 §3 radius scale (Airbnb-adapted): primary button/input 8, photo
-/// card 14, large panels/sheets/dialogs 20, pills and icon buttons full
-/// (circle). Existing names keep working; their values now carry the 03 scale.
-/// `md`/`lg`/`list` are the photo-card weight (14), `data`/`xl`/`sheet`/`hero`
-/// the panel weight (20).
+/// Three card weights (list 16, data 20, hero 28) plus controls, sheets and
+/// dialogs. The old 10/14/18/26 scale stays for existing callers.
 class AppRadius {
-  static const sm = 8.0;
+  static const sm = 10.0;
   static const md = 14.0;
-  static const lg = 14.0;
-  static const xl = 20.0;
-  static const list = 14.0;
+  static const lg = 18.0;
+  static const xl = 26.0;
+  static const list = 16.0;
   static const data = 20.0;
-  static const hero = 20.0;
+  static const hero = 28.0;
   static const full = 999.0;
 
-  /// Controls: text inputs and the one primary CTA are 8; chips are pills.
-  static const field = 8.0;
-  static const cta = 8.0;
-  static const chip = full;
-  static const sheet = 20.0;
+  /// Controls of the premium system: fields and icon buttons 15, the one CTA
+  /// 16, chips 17, sheets 30. Cards use [lg] (18).
+  static const field = 15.0;
+  static const cta = 16.0;
+  static const chip = 17.0;
+  static const sheet = 30.0;
 }
 
 class AppDurations {
@@ -334,110 +298,111 @@ class AppTheme {
         ? ThemeData.dark(useMaterial3: true).textTheme
         : ThemeData.light(useMaterial3: true).textTheme;
 
-    // REDESIGN/03 §2: Plus Jakarta Sans is the only sans family (weights
-    // 500/600/700; 400 is never body). Display is modest (28/22/20, tracking
-    // −0.01em only ≥20px); existing app sizes 17/15/13 stay, weights migrate
-    // 400→500 ("500 is the new 400"). getFont also registers the family with
-    // google_fonts so it is loaded; font_preload.dart preloads the weights.
-    final jakartaFont = GoogleFonts.getFont('Plus Jakarta Sans').fontFamily;
+    // Condensed carries numerals and names; Barlow carries the interface.
+    // getFont also registers the family with google_fonts so it is loaded.
+    final displayFont = GoogleFonts.getFont('Barlow Condensed').fontFamily;
+    final bodyFont = GoogleFonts.getFont('Barlow').fontFamily;
 
     final text = base.copyWith(
       displayLarge: base.displayLarge?.copyWith(
-        fontFamily: jakartaFont,
-        fontSize: 28,
+        fontFamily: displayFont,
+        fontSize: 38,
         fontWeight: FontWeight.w600,
-        height: 1.2,
-        letterSpacing: -0.28,
+        height: 0.92,
+        letterSpacing: -1.2,
       ),
       displayMedium: base.displayMedium?.copyWith(
-        fontFamily: jakartaFont,
-        fontSize: 22,
+        fontFamily: displayFont,
+        fontSize: 30,
         fontWeight: FontWeight.w600,
-        height: 1.18,
-        letterSpacing: -0.22,
+        height: 1.02,
+        letterSpacing: -0.8,
       ),
       displaySmall: base.displaySmall?.copyWith(
-        fontFamily: jakartaFont,
-        fontSize: 22,
+        fontFamily: displayFont,
+        fontSize: 30,
         fontWeight: FontWeight.w600,
-        height: 1.18,
-        letterSpacing: -0.22,
+        height: 1.02,
+        letterSpacing: -0.8,
       ),
       headlineLarge: base.headlineLarge?.copyWith(
-        fontFamily: jakartaFont,
-        fontSize: 22,
+        fontFamily: displayFont,
+        fontSize: 30,
         fontWeight: FontWeight.w600,
-        height: 1.18,
-        letterSpacing: -0.22,
+        height: 1.02,
+        letterSpacing: -0.8,
       ),
       headlineMedium: base.headlineMedium?.copyWith(
-        fontFamily: jakartaFont,
+        fontFamily: bodyFont,
         fontSize: 20,
-        fontWeight: FontWeight.w600,
-        height: 1.2,
-        letterSpacing: -0.18,
+        fontWeight: FontWeight.w700,
+        height: 1.25,
+        letterSpacing: -0.3,
       ),
       headlineSmall: base.headlineSmall?.copyWith(
-        fontFamily: jakartaFont,
+        fontFamily: bodyFont,
         fontSize: 20,
-        fontWeight: FontWeight.w600,
-        height: 1.2,
-        letterSpacing: -0.18,
+        fontWeight: FontWeight.w700,
+        height: 1.25,
+        letterSpacing: -0.3,
       ),
       titleLarge: base.titleLarge?.copyWith(
-        fontFamily: jakartaFont,
+        fontFamily: bodyFont,
         fontSize: 20,
-        fontWeight: FontWeight.w600,
-        height: 1.2,
-        letterSpacing: -0.18,
+        fontWeight: FontWeight.w700,
+        height: 1.25,
+        letterSpacing: -0.3,
       ),
       titleMedium: base.titleMedium?.copyWith(
-        fontFamily: jakartaFont,
+        fontFamily: bodyFont,
         fontSize: 17,
         fontWeight: FontWeight.w600,
-        height: 1.25,
+        height: 1.3,
+        letterSpacing: -0.2,
       ),
       titleSmall: base.titleSmall?.copyWith(
-        fontFamily: jakartaFont,
+        fontFamily: bodyFont,
         fontSize: 15,
         fontWeight: FontWeight.w600,
         height: 1.3,
       ),
       bodyLarge: base.bodyLarge?.copyWith(
-        fontFamily: jakartaFont,
+        fontFamily: bodyFont,
         fontSize: 17,
-        fontWeight: FontWeight.w500,
-        height: 1.45,
+        fontWeight: FontWeight.w400,
+        height: 1.4,
       ),
       bodyMedium: base.bodyMedium?.copyWith(
-        fontFamily: jakartaFont,
+        fontFamily: bodyFont,
         fontSize: 15,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w400,
         height: 1.45,
       ),
       bodySmall: base.bodySmall?.copyWith(
-        fontFamily: jakartaFont,
+        fontFamily: bodyFont,
         fontSize: 13,
-        fontWeight: FontWeight.w500,
-        height: 1.43,
+        fontWeight: FontWeight.w400,
+        height: 1.4,
       ),
       labelLarge: base.labelLarge?.copyWith(
-        fontFamily: jakartaFont,
-        fontSize: 16,
-        fontWeight: FontWeight.w500,
+        fontFamily: bodyFont,
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
         height: 1.25,
+        letterSpacing: -0.1,
       ),
       labelMedium: base.labelMedium?.copyWith(
-        fontFamily: jakartaFont,
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-        height: 1.33,
+        fontFamily: bodyFont,
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        height: 1.25,
+        letterSpacing: 0.9,
       ),
       labelSmall: base.labelSmall?.copyWith(
-        fontFamily: jakartaFont,
-        fontSize: 12,
+        fontFamily: bodyFont,
+        fontSize: 11,
         fontWeight: FontWeight.w500,
-        height: 1.33,
+        height: 1.25,
         letterSpacing: 0.2,
       ),
     );
@@ -464,14 +429,6 @@ class AppTheme {
     required Color onSignal,
     required bool sunlight,
   }) {
-    // Interactive boundaries use the measured ≥3:1 tokens (03 §1); the plain
-    // `rule` stays the decorative hairline (outlineVariant, dividers).
-    // Sunlight keeps its stronger glare rule.
-    // Sunlight previously used its `rule` (#AFCACD, 1.73 on white) here:
-    // measured below the 3:1 non-text floor for an interactive boundary.
-    final interactiveColor = brightness == Brightness.dark
-        ? AppColors.outlineInteractiveDark
-        : AppColors.outlineInteractive;
     final scheme = ColorScheme.fromSeed(
       seedColor: deep,
       brightness: brightness,
@@ -488,7 +445,7 @@ class AppTheme {
     ).copyWith(
       surfaceContainerHighest: raised,
       onSurfaceVariant: ink2,
-      outline: interactiveColor,
+      outline: rule,
       outlineVariant: rule,
       primaryContainer: water,
       onPrimaryContainer: ink,
@@ -499,11 +456,11 @@ class AppTheme {
     final textTheme = _textTheme(brightness, ink);
     final buttonHeight = sunlight ? 56.0 : 54.0;
     final stroke = sunlight ? 1.5 : 1.0;
-    final interactiveRule = interactiveColor;
-    // Inline text actions on light read in the derived accent text (03 §1.2);
-    // on dark the ink2 body ink stays (10.34 on darkGround).
-    final textButtonColor =
-        brightness == Brightness.light ? AppColors.accentText : ink2;
+    // Fields and other interactive outlines: the plain rule drops to 1.32:1
+    // on the dark ground, under the 3:1 non-text minimum.
+    final interactiveRule =
+        brightness == Brightness.dark ? const Color(0xFF3E7280) : rule;
+    final textButtonColor = brightness == Brightness.light ? deep : ink2;
     final controlColor = brightness == Brightness.light ? deep : accent;
     final snackAction = brightness == Brightness.light ? ground : deep;
 
@@ -561,7 +518,7 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           minimumSize: Size(AppSpacing.minTapTarget, buttonHeight),
           foregroundColor: ink,
-          side: BorderSide(color: interactiveRule, width: stroke),
+          side: BorderSide(color: rule, width: stroke),
           textStyle: textTheme.labelLarge,
           padding: const EdgeInsets.symmetric(horizontal: 20),
           shape: RoundedRectangleBorder(
@@ -600,8 +557,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.field),
-          // 03 §3 focus ring: 2 px in the ink (15.82 on canvas light).
-          borderSide: BorderSide(color: ink, width: 2),
+          borderSide: BorderSide(color: ink, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.field),
@@ -782,7 +738,7 @@ class AppTheme {
               states.contains(WidgetState.selected) ? controlColor : null,
         ),
         checkColor: WidgetStatePropertyAll(ground),
-        side: BorderSide(color: interactiveRule, width: stroke),
+        side: BorderSide(color: rule, width: stroke),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.sm),
         ),

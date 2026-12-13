@@ -15,9 +15,10 @@ const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z
 const outDir = path.join(here, '..', 'dist');
 
 const SITE = 'https://benthyo.pages.dev';
-// Plus Jakarta Sans is self-hosted via @font-face in assets/styles.css
-// (latin subset variable 400–700); no webfont stylesheet is loaded here.
-const FONTS = '';
+const FONTS =
+  '<link rel="preconnect" href="https://fonts.googleapis.com" />' +
+  '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />' +
+  '<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" />';
 
 // The app download block used on the marketing pages. No QR code: the store
 // listings are not live yet, so a code that scans to nothing would be worse

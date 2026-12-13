@@ -78,11 +78,11 @@ function posterHtml(name: string, url: string, qr: string): string {
 <style>
   @page { size: A4 portrait; margin: 0; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Plus Jakarta Sans", system-ui, sans-serif; background: #00161D; color: #EAF6F7; }
+  body { margin: 0; font-family: "Barlow", system-ui, sans-serif; background: #00161D; color: #EAF6F7; }
   .sheet { width: 210mm; height: 297mm; padding: 24mm; display: flex; flex-direction: column;
     align-items: center; justify-content: center; text-align: center; }
-  .brand { font-family: "Plus Jakarta Sans", system-ui, sans-serif; letter-spacing: 0.35em; font-size: 16px; color: #67E0D2; }
-  h1 { font-family: "Plus Jakarta Sans", system-ui, sans-serif; font-weight: 600; font-size: 72px; line-height: 1; margin: 24px 0 8px; text-transform: uppercase; }
+  .brand { font-family: "Barlow Condensed", sans-serif; letter-spacing: 0.35em; font-size: 16px; color: #67E0D2; }
+  h1 { font-family: "Barlow Condensed", sans-serif; font-size: 72px; line-height: 1; margin: 24px 0 8px; text-transform: uppercase; }
   h2 { font-size: 20px; font-weight: 500; color: #A9C7CA; margin: 0 0 40px; }
   .qr { background: #F1FBFF; padding: 16px; width: 120mm; height: 120mm; }
   .qr img { width: 100%; height: 100%; display: block; }

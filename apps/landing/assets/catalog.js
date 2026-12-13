@@ -128,18 +128,6 @@
       (maxDepth(row) != null ? '&depth=' + maxDepth(row) : '');
   }
   function centrePath(row) { return '/centres/' + row[8] + '-' + row[3]; }
-  // Satellite miniature for a site with no real photo (03 §4 fallback chain):
-  // the same Esri World Imagery tiles the maps use, addressed by slippy-tile
-  // maths from the record's own coordinates. Credit rides under each photo.
-  function satelliteUrl(row) {
-    var z = 12, n = Math.pow(2, z);
-    var lat = Math.max(-85, Math.min(85, row[0])) * Math.PI / 180;
-    var x = Math.floor((row[1] + 180) / 360 * n);
-    var y = Math.floor((1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2 * n);
-    x = Math.max(0, Math.min(n - 1, x));
-    y = Math.max(0, Math.min(n - 1, y));
-    return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x;
-  }
   function countryPath(kind, slug) { return (kind === 'centres' ? '/centres/country/' : '/dive-sites/country/') + slug; }
 
   function crumb(parts) {
@@ -472,15 +460,14 @@
   }
 
   function siteList(rows) {
-    return '<div class="entity-grid">' + rows.map(function (r) {
+    return '<ul class="rec-list">' + rows.map(function (r) {
       var meta = [r[5], typeLabel(r[6]), depthRange(r[7], r[8])].filter(Boolean).join(' · ');
-      var tag = r[9] === 'wreck_registry' ? ' · Registry wreck' : '';
-      return '<a class="entity-card" href="' + esc(sitePath(r[4] || 'XX', r)) + '" data-region="' + esc(r[5] || 'Elsewhere') + '">' +
-        '<span class="entity-photo"><img loading="lazy" width="600" height="450" ' +
-        'alt="Satellite imagery of ' + esc(r[2]) + ', ' + esc(r[5] || countryName(r[4])) + '" src="' + esc(satelliteUrl(r)) + '"></span>' +
-        '<span class="entity-credit">Imagery: Esri, Maxar, Earthstar Geographics</span>' +
-        '<span class="entity-meta"><b>' + esc(r[2]) + '</b><em>' + esc(meta + tag) + '</em></span></a>';
-    }).join('') + '</div>';
+      var tag = r[9] === 'wreck_registry' ? '<span class="tag wreck">Registry wreck</span>' : '';
+      return '<li><a class="rec" href="' + esc(sitePath(r[4] || 'XX', r)) + '" data-region="' + esc(r[5] || 'Elsewhere') + '">' +
+        '<span class="rec-dot"></span>' +
+        '<span class="rec-body"><b>' + esc(r[2]) + '</b><em>' + esc(meta) + '</em></span>' +
+        tag + '<i class="rec-go" aria-hidden="true">›</i></a></li>';
+    }).join('') + '</ul>';
   }
 
   async function sitesCountry(slug) {
@@ -685,14 +672,13 @@
       '<p class="xlink"><a href="' + esc(countryPath('sites', slug)) + '">Dive sites in ' + esc(c[2]) + ' →</a></p>';
 
     mountPaged('centre-results', rows.slice().sort(function (a, b) { return a[2].localeCompare(b[2]); }), function (slice) {
-      // Centres carry no photo field: typographic cards (03 §4) — name, type
-      // and the listing's real coordinates, no stock and no placeholder image.
-      return '<div class="entity-grid">' + slice.map(function (r) {
+      return '<ul class="rec-list">' + slice.map(function (r) {
         var meta = [typeLabel(r[5]), r[7] ? 'unclaimed listing' : ''].filter(Boolean).join(' · ');
-        return '<a class="entity-card entity-type" href="' + esc(centrePath(r)) + '">' +
-          '<span class="entity-meta"><b>' + esc(r[2]) + '</b><em>' + esc(meta) + '</em>' +
-          '<em>' + r[0].toFixed(3) + ', ' + r[1].toFixed(3) + '</em></span></a>';
-      }).join('') + '</div>';
+        return '<li><a class="rec" href="' + esc(centrePath(r)) + '">' +
+          '<span class="rec-dot centre"></span>' +
+          '<span class="rec-body"><b>' + esc(r[2]) + '</b><em>' + esc(meta) + '</em></span>' +
+          '<i class="rec-go" aria-hidden="true">›</i></a></li>';
+      }).join('') + '</ul>';
     });
 
     var map = makeMap(document.getElementById('map'), 3);
@@ -763,7 +749,7 @@
       esc([row[3], row[4]].filter(Boolean).join(' · ')),
     ].filter(Boolean).join(' · ');
     return '<a class="sp-card" href="' + esc(href) + '" data-name="' + esc((row[1] + ' ' + row[2]).toLowerCase()) + '">' +
-      (row[5] ? '<img loading="lazy" width="600" height="450" src="' + esc(row[5]) + '" alt="Photo of ' + esc(primary) + '">' : '<span class="sp-blank" aria-hidden="true"></span>') +
+      (row[5] ? '<img loading="lazy" width="600" height="150" src="' + esc(row[5]) + '" alt="">' : '<span class="sp-blank"></span>') +
       '<span class="sp-body"><b>' + esc(primary) + '</b>' +
       (secondary ? '<em>' + secondary + '</em>' : '') +
       '<span class="sp-meta">' + esc([row[7], row[6]].filter(Boolean).join(' · ') || 'Not assessed') + '</span></span></a>';

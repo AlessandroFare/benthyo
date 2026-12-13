@@ -10,8 +10,6 @@ import '../../../core/utils/country_names.dart';
 import '../../../core/widgets/app_network_image.dart';
 import '../../../core/widgets/async_value_widget.dart';
 import '../../../core/widgets/bottom_padding.dart';
-import '../../../core/widgets/shimmer_skeleton.dart';
-import '../../../core/widgets/ui_kit.dart';
 import '../dive_sites_providers.dart';
 import '../map_explore_providers.dart';
 import '../services/marine_currents_service.dart';
@@ -74,23 +72,11 @@ class SitePreviewSheet extends ConsumerWidget {
                 ? BorderSide.none
                 : const BorderSide(color: Color(0x2E67E0D2)),
           ),
-          // The one floating shadow (03 §3), ink-tinted and mirrored
-          // toward the chart the panel floats over.
           boxShadow: [
             BoxShadow(
-              color: AppColors.ink.withValues(alpha: 0.02),
-              blurRadius: 0,
-              spreadRadius: 1,
-            ),
-            BoxShadow(
-              color: AppColors.ink.withValues(alpha: 0.04),
-              blurRadius: 6,
-              offset: docked ? const Offset(-2, 0) : const Offset(0, -2),
-            ),
-            BoxShadow(
-              color: AppColors.ink.withValues(alpha: 0.10),
-              blurRadius: 8,
-              offset: docked ? const Offset(-4, 0) : const Offset(0, -4),
+              color: const Color(0x8C000000),
+              blurRadius: 28,
+              offset: docked ? const Offset(-8, 0) : const Offset(0, -8),
             ),
           ],
         ),
@@ -130,7 +116,7 @@ class SitePreviewSheet extends ConsumerWidget {
                     },
                     child: SizedBox(
                       width: 96,
-                      height: 48,
+                      height: 24,
                       child: Center(
                         child: Container(
                           width: 38,
@@ -147,33 +133,26 @@ class SitePreviewSheet extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xs),
 
               if (heroUrl != null) ...[
-                // AppNetworkImage has no semanticLabel parameter (04 §3):
-                // label the photo at the Semantics layer instead.
-                Semantics(
-                  image: true,
-                  label: 'Photo of ${site.name}',
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                    child: AppNetworkImage(
-                      heroUrl,
-                      width: double.infinity,
-                      height: 150,
-                      fit: BoxFit.cover,
-                      cacheWidth: 800,
-                      webHtmlElementStrategy:
-                          WebHtmlElementStrategy.fallback,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                    ),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  child: AppNetworkImage(
+                    heroUrl,
+                    width: double.infinity,
+                    height: 150,
+                    fit: BoxFit.cover,
+                    cacheWidth: 800,
+                    webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                   ),
                 ),
                 if (heroAsync.valueOrNull?.caption != null) ...[
                   const SizedBox(height: 6),
                   Text(
                     heroAsync.valueOrNull!.caption!,
-                    style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                          fontSize: 11,
-                          color: AppColors.chartInk2,
-                        ),
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: AppColors.chartInk2,
+                    ),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.md),
@@ -192,21 +171,18 @@ class SitePreviewSheet extends ConsumerWidget {
                           (site.region ?? countryName(site.countryCode))
                               .toUpperCase(),
                         ].join(' · '),
-                        style:
-                            Theme.of(context).textTheme.labelMedium!.copyWith(
-                                  fontSize: 11,
-                                  letterSpacing: 1.4,
-                                  color: AppColors.data,
-                                ),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1.4,
+                          color: AppColors.data,
+                        ),
                       ),
                     ),
                   ),
                   IconButton(
                     onPressed: onClose,
                     visualDensity: VisualDensity.compact,
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
                     tooltip: 'Close',
                     icon: const Icon(
                       Icons.close,
@@ -238,12 +214,8 @@ class SitePreviewSheet extends ConsumerWidget {
                   site.accessType.label,
                   if (site.verified == true) 'Verified',
                 ].join(' · '),
-                // Technical numbers wear mono (03 §2): distance, type and
-                // access read as one instrument line, not prose.
-                style: TextStyle(
-                  fontFamily: monoFont,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
+                style: const TextStyle(
+                  fontSize: 13,
                   color: AppColors.chartInk2,
                 ),
               ),
@@ -268,8 +240,6 @@ class SitePreviewSheet extends ConsumerWidget {
               // ── Conditions chips ───────────────────────────────────────
               AsyncValueWidget(
                 value: conditionsAsync,
-                onRetry: () => ref.invalidate(siteConditionsProvider(site.id)),
-                loading: const _ConditionsSkeleton(),
                 data: (conditions) =>
                     SiteConditionsRow(conditions: conditions, units: units),
               ),
@@ -283,10 +253,8 @@ class SitePreviewSheet extends ConsumerWidget {
                 data: (sea) => sea.isEmpty
                     ? const SizedBox.shrink()
                     : SiteSeaStateRow(sea: sea, units: units),
-                loading: () => const _PreviewSkeletonLine(),
-                error: (_, __) => const _UnavailableLine(
-                  text: 'Sea conditions unavailable.',
-                ),
+                loading: () => const SizedBox.shrink(),
+                error: (_, __) => const SizedBox.shrink(),
               ),
 
               // ── Live current / drift hint ──────────────────────────────
@@ -304,10 +272,8 @@ class SitePreviewSheet extends ConsumerWidget {
                   );
                   return SiteDriftHintCard(hint: hint, live: live, units: units);
                 },
-                loading: () => const _PreviewSkeletonLine(),
-                error: (_, __) => const _UnavailableLine(
-                  text: 'Live current unavailable.',
-                ),
+                loading: () => const SizedBox.shrink(),
+                error: (_, __) => const SizedBox.shrink(),
               ),
               const SizedBox(height: AppSpacing.md),
 
@@ -395,7 +361,7 @@ class _SheetButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           textStyle: textStyle,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ),
         child: content,
@@ -407,85 +373,14 @@ class _SheetButton extends StatelessWidget {
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(0, 48),
         foregroundColor: AppColors.chartInk,
-        // Measured interactive border on dark (3.06 PASS on raised);
-        // chartRule is decorative only (03 §1/§3).
-        side: const BorderSide(color: AppColors.outlineInteractiveDark),
+        side: const BorderSide(color: AppColors.chartRule),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         textStyle: textStyle,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
       ),
       child: content,
     );
   }
 }
-
-/// Loading shape for the conditions row: two chip slots over the same
-/// ruled padding the loaded row carries (vertical 12 + 28dp row).
-class _ConditionsSkeleton extends StatelessWidget {
-  const _ConditionsSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: AppSkeleton(
-        enabled: true,
-        child: Container(
-          decoration: const BoxDecoration(
-            border: Border(
-              top: BorderSide(color: AppColors.chartRule),
-              bottom: BorderSide(color: AppColors.chartRule),
-            ),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: const Row(
-            children: [
-              Expanded(child: SkeletonBox(width: 110, height: 16)),
-              SizedBox(width: 12),
-              Expanded(child: SkeletonBox(width: 110, height: 16)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// One reserved line while a secondary model resolves, so its card does
-/// not pop the layout in when it lands.
-class _PreviewSkeletonLine extends StatelessWidget {
-  const _PreviewSkeletonLine();
-
-  @override
-  Widget build(BuildContext context) {
-    return const ExcludeSemantics(
-      child: AppSkeleton(
-        enabled: true,
-        child: SkeletonBox(width: 170, height: 14),
-      ),
-    );
-  }
-}
-
-/// A quiet word where a secondary section failed: it never reads as an
-/// empty field, and it never pretends the section is not there.
-class _UnavailableLine extends StatelessWidget {
-  const _UnavailableLine({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.bodySmall!.copyWith(
-              color: AppColors.chartInk3,
-            ),
-      ),
-    );
-  }
-}
-

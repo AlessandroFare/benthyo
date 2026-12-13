@@ -30,7 +30,6 @@ class AppNetworkImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final scheme = Theme.of(context).colorScheme;
     Widget defaultError(BuildContext context) => Container(
           width: width,
@@ -58,8 +57,7 @@ class AppNetworkImage extends StatelessWidget {
           color: scheme.surfaceContainerHighest,
         ),
         errorWidget: (_, __, ___) => defaultError(context),
-        fadeInDuration:
-            reduceMotion ? Duration.zero : const Duration(milliseconds: 200),
+        fadeInDuration: const Duration(milliseconds: 200),
         fadeInCurve: Curves.easeOut,
       );
     }
@@ -83,8 +81,7 @@ class AppNetworkImage extends StatelessWidget {
         if (wasSynchronouslyLoaded) return child;
         return AnimatedOpacity(
           opacity: frame == null ? 0 : 1,
-          duration:
-              reduceMotion ? Duration.zero : const Duration(milliseconds: 200),
+          duration: const Duration(milliseconds: 200),
           curve: Curves.easeOut,
           child: child,
         );

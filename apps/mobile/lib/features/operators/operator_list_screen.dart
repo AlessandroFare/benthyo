@@ -9,6 +9,7 @@ import '../../core/models/enums.dart';
 import '../../core/models/operator.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_network_image.dart';
+import '../../core/widgets/shimmer_skeleton.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/utils/country_names.dart';
 import '../../core/widgets/async_value_widget.dart';
@@ -76,6 +77,7 @@ class _OperatorListScreenState extends ConsumerState<OperatorListScreen> {
               controller: _controller,
               textInputAction: TextInputAction.search,
               style: TextStyle(
+                fontFamily: 'Barlow',
                 fontSize: 16,
                 fontWeight: FontWeight.w500,
                 color: inkOn(context),
@@ -83,6 +85,7 @@ class _OperatorListScreenState extends ConsumerState<OperatorListScreen> {
               decoration: InputDecoration(
                 hintText: 'Search dive centres',
                 hintStyle: TextStyle(
+                  fontFamily: 'Barlow',
                   fontSize: 16,
                   color: ink3On(context),
                 ),
@@ -118,8 +121,7 @@ class _OperatorListScreenState extends ConsumerState<OperatorListScreen> {
                 itemCount: 6,
                 itemBuilder: (_, __) => Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
-                  child: AppSkeleton(
-                    enabled: true,
+                  child: ShimmerSkeleton(
                     child: Container(
                       height: 64,
                       decoration: BoxDecoration(
@@ -218,6 +220,7 @@ class OperatorMark extends StatelessWidget {
       child: Text(
         initial.isEmpty ? '?' : initial[0].toUpperCase(),
         style: TextStyle(
+          fontFamily: 'Barlow Condensed',
           fontSize: size * 0.48,
           fontWeight: FontWeight.w700,
           color: kickerOn(context),
@@ -267,6 +270,7 @@ class _OperatorRow extends StatelessWidget {
                   Text(
                     operator.name,
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: inkOn(context),

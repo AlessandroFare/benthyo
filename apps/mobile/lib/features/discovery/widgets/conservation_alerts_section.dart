@@ -78,6 +78,7 @@ class ConservationAlertsSection extends ConsumerWidget {
                     const Text(
                       'CONSERVATION ALERTS',
                       style: TextStyle(
+                        fontFamily: 'Barlow',
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.8,
@@ -105,6 +106,7 @@ class ConservationAlertsSection extends ConsumerWidget {
                             a['scientific_name'] as String? ??
                             'Species',
                         style: const TextStyle(
+                          fontFamily: 'Barlow',
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                           color: AppColors.ink,
@@ -123,6 +125,7 @@ class ConservationAlertsSection extends ConsumerWidget {
                             'Nearby',
                         ].join(' · '),
                         style: TextStyle(
+                          fontFamily: 'Barlow',
                           fontSize: 12,
                           color: AppColors.warn.withValues(alpha: 0.85),
                         ),

@@ -88,19 +88,6 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
     });
   }
 
-  /// Retry/refresh the provider actually on screen: the seen list, a search,
-  /// or the paged catalogue. Invalidating the catalogue while the seen list
-  /// (or a search) is showing would retry nothing the user is looking at.
-  void _refreshCurrent() {
-    if (_query.isNotEmpty) {
-      ref.invalidate(speciesSearchProvider(_query));
-    } else if (_filter == _SpeciesFilter.seen) {
-      ref.invalidate(_seenSpeciesProvider);
-    } else {
-      ref.invalidate(speciesListProvider);
-    }
-  }
-
   void _openIdentify() {
     final query = _searchController.text.trim();
     if (query.isNotEmpty) {
@@ -180,11 +167,11 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
         Expanded(
           child: AsyncValueWidget(
             value: speciesAsync,
-            onRetry: _refreshCurrent,
+            onRetry: () => ref.invalidate(speciesListProvider),
             loading: _LoadingGrid(),
             isEmpty: (list) => list.isEmpty,
             empty: EmptyState(
-              mascot: MascotMood.think,
+              icon: Icons.travel_explore_outlined,
               title: _query.isNotEmpty
                   ? 'No species match "$_query"'
                   : 'No species yet',
@@ -209,7 +196,11 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
                 color: Theme.of(context).colorScheme.secondary,
                 onRefresh: () async {
                   await HapticFeedback.selectionClick();
-                  _refreshCurrent();
+                  if (_query.isNotEmpty) {
+                    ref.invalidate(speciesSearchProvider(_query));
+                  } else {
+                    ref.invalidate(speciesListProvider);
+                  }
                 },
                 child: NotificationListener<ScrollNotification>(
                   // Load the next page as the end comes into view, so the whole
@@ -276,25 +267,18 @@ class _SpeciesBrowserScreenState extends ConsumerState<SpeciesBrowserScreen> {
                               AppSpacing.md,
                               AppSpacing.xl,
                             ),
-                            child: _filter == _SpeciesFilter.seen
-                                ? EmptyState(
-                                    mascot: MascotMood.think,
-                                    title: 'No species seen in this page yet.',
-                                    subtitle: 'Keep scrolling or log a dive.',
-                                    actionLabel: 'Log a dive',
-                                    onAction: () =>
-                                        context.push('/dive-logs/quick'),
-                                  )
-                                : EmptyState(
-                                    mascot: MascotMood.hello,
-                                    title:
-                                        'Every species on this page is already on your life list.',
-                                    actionLabel: 'Show all species',
-                                    onAction: () => setState(() {
-                                      _filter = _SpeciesFilter.all;
-                                      _taxon = null;
-                                    }),
+                            child: Text(
+                              _filter == _SpeciesFilter.seen
+                                  ? 'No species seen in this page yet. Keep scrolling or log a dive.'
+                                  : 'Every species on this page is already on your life list.',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(
+                                    color: ink2On(context),
                                   ),
+                            ),
                           ),
                         )
                       else
@@ -355,9 +339,7 @@ class _TaxonStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      // 6px top padding + the chip's 48px hit area: the row must fit the
-      // whole target, not clip its bottom edge.
-      height: 54,
+      height: 46,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(AppSpacing.md, 6, AppSpacing.md, 0),
         scrollDirection: Axis.horizontal,
@@ -365,16 +347,10 @@ class _TaxonStrip extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: 6),
         itemBuilder: (context, i) {
           final group = groups[i];
-          return Semantics(
-            button: true,
-            selected: selected == group,
+          return AppChip(
             label: group,
+            selected: selected == group,
             onTap: () => onTap(group),
-            child: AppChip(
-              label: group,
-              selected: selected == group,
-              onTap: () => onTap(group),
-            ),
           );
         },
       ),
@@ -427,14 +403,7 @@ class _SearchBar extends StatelessWidget {
           onChanged: onChanged,
           onSubmitted: (_) => onSubmit(),
           decoration: InputDecoration(
-            // A true label, not a hint: never floats, so it keeps the
-            // single-line pill shape (same pattern as the map search).
-            labelText: 'Search species',
-            floatingLabelBehavior: FloatingLabelBehavior.never,
-            labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: ink2On(context),
-                  fontSize: 15,
-                ),
+            hintText: 'Search or identify species',
             filled: false,
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -626,9 +595,6 @@ class _FilterPill extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
-      excludeSemantics: true,
-      onTap: onTap,
       child: AppChip(
         label: label,
         selected: selected,
@@ -652,21 +618,13 @@ class _RoundButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // AppIconButton's hit area already grows to 48dp; this gives it the
-    // button role its tooltip text alone does not carry.
-    return Semantics(
-      button: true,
-      label: tooltip,
-      excludeSemantics: true,
+    return AppIconButton(
+      icon: icon,
+      tooltip: tooltip,
       onTap: onTap,
-      child: AppIconButton(
-        icon: icon,
-        tooltip: tooltip,
-        onTap: onTap,
-        size: 38,
-        iconSize: 19,
-        radius: 19,
-      ),
+      size: 38,
+      iconSize: 19,
+      radius: 19,
     );
   }
 }
@@ -680,90 +638,69 @@ class _SpeciesOfTheDay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = species.displayName();
-    final speciesLabel = name == species.scientificName
-        ? name
-        : '$name, ${species.scientificName}';
-    return Semantics(
-      button: true,
-      label: speciesLabel,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.md,
-            AppSpacing.xs,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.hero),
-            child: Material(
-              color: AppColors.darkGround,
-              child: InkWell(
-                onTap: onTap,
-                child: SizedBox(
-                  height: 152,
-                  width: double.infinity,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      _SpeciesPhoto(species: species, variant: name.hashCode),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            // Gate-finale render probe: eyebrow sits where
-                            // the old 0.35 stop gave only ~0.4 alpha.
-                            // Deepened again at close: 0.95 alpha tail,
-                            // earlier stop (p5 still to re-probe on device).
-                            colors: [Colors.transparent, Color(0xF2052F3A)],
-                            stops: [0.15, 1],
-                          ),
-                        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.hero),
+        child: Material(
+          color: AppColors.darkGround,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: 152,
+              width: double.infinity,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _SpeciesPhoto(species: species, variant: name.hashCode),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, Color(0xCC052F3A)],
+                        stops: [0.35, 1],
                       ),
-                      Positioned(
-                        left: 16,
-                        right: 16,
-                        bottom: 14,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'SPECIES OF THE DAY',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelSmall
-                                  ?.copyWith(
+                    ),
+                  ),
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 14,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'SPECIES OF THE DAY',
+                          style:
+                              Theme.of(context).textTheme.labelSmall?.copyWith(
                                     color: AppColors.mint,
                                     letterSpacing: 1.2,
                                     fontWeight: FontWeight.w600,
                                   ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .displayMedium
-                                  ?.copyWith(
-                                    color: Colors.white,
-                                    // Long names ("Mosaic Longarm Octopus") must
-                                    // fit two lines inside the 152px card: the
-                                    // old one-line 30px style truncated them.
-                                    fontSize: 24,
-                                    height: 1.05,
-                                  ),
-                            ),
-                          ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 5),
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .displayMedium
+                              ?.copyWith(
+                                color: Colors.white,
+                                fontSize: 30,
+                              ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),
@@ -791,113 +728,97 @@ class _SpeciesTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final name = species.displayName();
-    final speciesLabel = name == species.scientificName
-        ? name
-        : '$name, ${species.scientificName}';
-    // One label for the whole tile: name + Latin, and the life-list state
-    // the lock only shows visually.
-    final semanticsLabel = seen
-        ? '$speciesLabel. On your life list.'
-        : '$speciesLabel. Not on your life list.';
 
-    return Semantics(
-      button: true,
-      label: semanticsLabel,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: Material(
-          color: cardOn(context),
-          elevation: 1.5,
-          shadowColor: AppColors.ink.withValues(alpha: 0.10),
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.data),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: 116,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Builder(
-                        builder: (context) {
-                          final photo = Hero(
-                            tag: 'species-${species.id}',
-                            child: _SpeciesPhoto(
-                              species: species,
-                              variant: name.hashCode,
-                            ),
-                          );
-                          if (seen) return photo;
-                          // Unseen reads as a silhouette only when there is a
-                          // photograph to mute; the drawn thumb keeps its sea
-                          // colours, just dimmed, instead of going flat grey.
-                          if (species.displayImageUrl == null) {
-                            return Opacity(opacity: 0.8, child: photo);
-                          }
-                          return Opacity(
-                            opacity: 0.55,
-                            child: ColorFiltered(
-                              colorFilter: _greyscale,
-                              child: photo,
-                            ),
-                          );
-                        },
-                      ),
-                      if (!seen)
-                        Positioned(
-                          top: 8,
-                          right: 8,
-                          child: Container(
-                            width: 26,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white.withValues(alpha: 0.88),
-                            ),
-                            child: const Icon(
-                              Icons.lock_outline,
-                              size: 14,
-                              color: AppColors.ink2,
-                            ),
-                          ),
+    return Material(
+      color: cardOn(context),
+      elevation: 1.5,
+      shadowColor: AppColors.ink.withValues(alpha: 0.10),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.data),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 116,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Builder(
+                    builder: (context) {
+                      final photo = Hero(
+                        tag: 'species-${species.id}',
+                        child: _SpeciesPhoto(
+                          species: species,
+                          variant: name.hashCode,
                         ),
-                    ],
+                      );
+                      if (seen) return photo;
+                      // Unseen reads as a silhouette only when there is a
+                      // photograph to mute; the drawn thumb keeps its sea
+                      // colours, just dimmed, instead of going flat grey.
+                      if (species.displayImageUrl == null) {
+                        return Opacity(opacity: 0.8, child: photo);
+                      }
+                      return Opacity(
+                        opacity: 0.55,
+                        child: ColorFiltered(
+                          colorFilter: _greyscale,
+                          child: photo,
+                        ),
+                      );
+                    },
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleSmall?.copyWith(fontSize: 15),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        species.scientificName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.labelSmall?.copyWith(
-                          fontStyle: FontStyle.italic,
-                          color: ink2On(context),
+                  if (!seen)
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.88),
+                        ),
+                        child: const Icon(
+                          Icons.lock_outline,
+                          size: 14,
+                          color: AppColors.ink2,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ],
+                    ),
+                ],
+              ),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleSmall?.copyWith(fontSize: 15),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    species.scientificName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelSmall?.copyWith(
+                      fontStyle: FontStyle.italic,
+                      color: ink2On(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -936,10 +857,6 @@ class _SpeciesPhoto extends StatelessWidget {
         return CachedNetworkImage(
           imageUrl: url,
           fit: BoxFit.cover,
-          fadeInDuration: MediaQuery.maybeDisableAnimationsOf(context) ?? false
-              ? Duration.zero
-              : const Duration(milliseconds: 200),
-          fadeInCurve: Curves.easeOut,
           placeholder: (_, __) => SpeciesThumb(
             width: width,
             height: height,
@@ -972,34 +889,11 @@ class _LoadingGrid extends StatelessWidget {
         mainAxisExtent: 190,
       ),
       itemCount: 6,
-      // Typed like _SpeciesTile: 116px photo block over two text lines,
-      // same 190px tile extent as the loaded grid.
-      itemBuilder: (_, __) => AppSkeleton(
-        enabled: true,
+      itemBuilder: (_, __) => ShimmerSkeleton(
         child: Container(
           decoration: BoxDecoration(
             color: cardOn(context),
             borderRadius: BorderRadius.circular(AppRadius.data),
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: 116,
-                child: SkeletonBox(height: 116, radius: 0),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(11, 9, 11, 9),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SkeletonBox(width: 110, height: 15),
-                    SizedBox(height: 4),
-                    SkeletonBox(width: 76, height: 11),
-                  ],
-                ),
-              ),
-            ],
           ),
         ),
       ),
@@ -1010,8 +904,7 @@ class _LoadingGrid extends StatelessWidget {
 Species? _speciesOfTheDay(List<Species> catalogue) {
   // First page only, so the card does not change identity while the catalogue
   // pages in behind it.
-  final pool =
-      catalogue.take(50).where((s) => s.displayImageUrl != null).toList();
+  final pool = catalogue.take(50).where((s) => s.displayImageUrl != null).toList();
   if (pool.isEmpty) return null;
   final now = DateTime.now();
   final day = now.difference(DateTime(now.year)).inDays;

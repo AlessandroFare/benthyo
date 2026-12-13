@@ -97,7 +97,7 @@ function normaliseLicence(raw) {
 // them ("..._Figure_8.png", "..._orig_0023"), so every rule anchors with
 // `(?<![a-z])term(?![a-z])`: it still refuses "Maprounea" but accepts "_map_".
 const JUNK =
-  /(?<![a-z])(map|distribution|range map|fossil|extinct|skeleton|skull|stamp|logo|coa|diagram|silhouette|taxidermy|label|labels|jar|slide|micrograph|chart|head|closeup|close-up)(?![a-z])/i;
+  /(?<![a-z])(map|distribution|range map|fossil|extinct|skeleton|skull|stamp|logo|coa|diagram|silhouette|taxidermy|label|labels|jar|slide|micrograph|chart)(?![a-z])/i;
 // Drawn, not photographed. FMIB/BHL/PZSL are scanned books; "plate" and
 // "drawing" match as prefixes because the files are named
 // "PZSL1848PlateMollusca1" and "Mactra_solidissima_(8_drawings)".
@@ -113,7 +113,7 @@ const PAGE_SCAN =
 // shortcut: a Naturalis scan can be the label card instead of the shell; there
 // is no text signal that separates the two, so ~4% of specimens are label
 // photos. Upgrade when a vision pass or an OCR check is affordable.
-const SPECIMEN = /(?<![a-z])(shell|specimen|museum|naturalis|rmnh|usnm|mcz|mnhn|preserved|collection|holotype|syntype|lectotype|herbarium|ethanol)(?![a-z])/i;
+const SPECIMEN = /(?<![a-z])(shell|specimen|museum|naturalis|rmnh|usnm|mcz|preserved|collection|holotype|syntype|lectotype|herbarium|ethanol)(?![a-z])/i;
 // Also second tier, but matched on the file's own text only: a category such as
 // "Cuisine of Isla Margarita" is an auto-tag that also sits on good studio
 // photos of the animal, so it must not disqualify them.

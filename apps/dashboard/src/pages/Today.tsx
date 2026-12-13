@@ -5,8 +5,6 @@ import { todayLocalISO } from "@/lib/utils";
 import { AnimatedPage, AnimatedItem } from "@/components/shared/AnimatedPage";
 import { StatusPill, type StatusTone } from "@/components/shared/StatusPill";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Link } from "react-router-dom";
 
 const STATUS_TONE: Record<RosterTrip["status"], StatusTone> = {
   planned: "neutral",
@@ -37,7 +35,7 @@ function TripCard({ trip }: { trip: RosterTrip }) {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" strokeWidth={1.5} />
-              <p className="font-mono text-[22px] leading-none tabular-nums text-foreground">
+              <p className="font-display text-[22px] leading-none tabular-nums text-foreground">
                 {formatTime(trip.depart_at)}
               </p>
             </div>
@@ -58,20 +56,20 @@ function TripCard({ trip }: { trip: RosterTrip }) {
           </div>
           <div className="flex items-center gap-2 text-muted-foreground">
             <Users className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-            <span className={`font-mono text-[11px] font-medium tabular-nums ${overbooked ? "text-status-err" : ""}`}>
+            <span className={`text-[11px] font-medium tabular ${overbooked ? "text-signal" : ""}`}>
               {capacity != null ? `${trip.booked_count}/${capacity}` : trip.booked_count}
             </span>
           </div>
           <div className="flex items-center gap-2 text-muted-foreground">
             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-            <span className="font-mono text-[11px] tabular-nums">{trip.checked_in_count} in</span>
+            <span className="text-[11px]">{trip.checked_in_count} in</span>
           </div>
         </div>
 
         {capacityPct !== null && (
           <div className="mt-3 h-0.5 w-full bg-border" role="presentation">
             <div
-              className={`h-full transition-all duration-500 ${overbooked ? "bg-status-err" : "bg-foreground/70"}`}
+              className={`h-full transition-all duration-500 ${overbooked ? "bg-signal" : "bg-foreground/70"}`}
               style={{ width: `${capacityPct}%` }}
             />
           </div>
@@ -132,7 +130,7 @@ export default function Today() {
       )}
 
       {isError && (
-        <div className="border border-status-err bg-status-err-bg p-6 text-[13px] text-status-err">
+        <div className="border border-signal/40 bg-signal/5 p-6 text-[13px] text-signal">
           Couldn’t load the roster. Check your connection and try again.
         </div>
       )}
@@ -144,9 +142,6 @@ export default function Today() {
           <p className="mt-1 text-[13px] text-muted-foreground">
             Nothing on the water for this date yet.
           </p>
-          <Button variant="outline" size="sm" className="mt-4" asChild>
-            <Link to="/slots">Publish a departure</Link>
-          </Button>
         </div>
       )}
 

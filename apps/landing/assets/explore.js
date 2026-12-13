@@ -849,25 +849,13 @@
       el.status.textContent = 'Failed to load data.';
       return;
     }
-    // The home hero search pill lands here as /explore?q=... and runs through
-    // the same client-side filter as the panel search — no endpoint involved.
-    var q0 = new URLSearchParams(location.search).get('q');
-    if (q0) {
-      el.q.value = q0;
-      state.query = q0.trim().toLowerCase();
-    }
     try {
       await showKind('dive_site');
     } catch (err) {
       el.status.textContent = 'Map rendering failed: ' + err.message;
       return;
     }
-    if (state.query) {
-      renderPanel();
-      fitToMatches(state.tab);
-    } else {
-      renderGroups('dive_site');
-    }
+    renderGroups('dive_site');
     window.__explore = state;
   }
 

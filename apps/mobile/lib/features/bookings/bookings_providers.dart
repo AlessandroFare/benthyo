@@ -26,7 +26,7 @@ final availableSlotsProvider =
       .from('booking_slots')
       .select(
         '*, operator:operators(id, slug, name), '
-        'dive_site:dive_sites(id, name, slug, location, metadata)',
+        'dive_site:dive_sites(id, name, slug, location)',
       )
       .eq('is_active', true)
       .gte('trip_date', today);
@@ -47,8 +47,8 @@ final myBookingsProvider =
   final data = await client
       .from('bookings')
       .select(
-        '*, slot:booking_slots(*, dive_site:dive_sites(id, name, slug, location, metadata)), '
-        'operator:operators(id, slug, name, phone, metadata)',
+        '*, slot:booking_slots(*, dive_site:dive_sites(id, name, slug)), '
+        'operator:operators(id, slug, name, phone)',
       )
       .eq('user_id', me)
       .order('created_at', ascending: false);

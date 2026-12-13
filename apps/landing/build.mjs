@@ -25,7 +25,6 @@ const files = [
   'assets/home.js',
   'assets/app-demo.css', 'assets/app-demo.js',
   'assets/demo.js',
-  'assets/fonts/plus-jakarta-sans-var.woff2',
   'assets/icon.png', 'assets/favicon.png', 'assets/apple-touch-icon.png',
   'assets/appstore.svg', 'assets/googleplay.png',
 ];

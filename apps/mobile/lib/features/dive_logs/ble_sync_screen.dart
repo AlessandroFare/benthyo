@@ -175,6 +175,7 @@ class _BleSyncScreenState extends ConsumerState<BleSyncScreen> {
             'comes in through a UDDF or CSV export — pick it below to see '
             'which.',
             style: TextStyle(
+              fontFamily: 'Barlow',
               fontSize: 14,
               height: 1.45,
               color: ink2On(context),
@@ -203,6 +204,7 @@ class _BleSyncScreenState extends ConsumerState<BleSyncScreen> {
               child: Text(
                 _status!,
                 style: TextStyle(
+                  fontFamily: 'Barlow',
                   fontSize: 13,
                   height: 1.4,
                   color: inkOn(context),
@@ -243,6 +245,7 @@ class _BleSyncScreenState extends ConsumerState<BleSyncScreen> {
                 return Text(
                   'No paired devices yet.',
                   style: TextStyle(
+                    fontFamily: 'Barlow',
                     fontSize: 13,
                     color: ink2On(context),
                   ),
@@ -268,6 +271,7 @@ class _BleSyncScreenState extends ConsumerState<BleSyncScreen> {
             error: (_, __) => Text(
               'Could not load devices',
               style: TextStyle(
+                fontFamily: 'Barlow',
                 fontSize: 13,
                 color: errOn(context),
               ),
@@ -406,6 +410,7 @@ class _BleRow extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: inkOn(context),
@@ -415,6 +420,7 @@ class _BleRow extends StatelessWidget {
                   Text(
                     subtitle,
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 12,
                       color: ink2On(context),
                     ),

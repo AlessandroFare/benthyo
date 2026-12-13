@@ -11,7 +11,6 @@ import '../../core/utils/date_time_x.dart';
 import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/widgets/app_scaffold.dart';
 import '../../core/widgets/empty_state.dart';
-import '../../core/widgets/glass_hero_chip.dart';
 import '../../core/widgets/main_navigation.dart';
 import '../../core/widgets/wave_header.dart';
 import '../../core/widgets/ui_kit.dart';
@@ -49,8 +48,6 @@ class TripListScreen extends ConsumerWidget {
               child: WaveHeader(
                 deep: true,
                 waveHeight: 40,
-                image: const AssetImage('assets/heroes/trips-manta.jpg'),
-                imageCredit: 'Arturo de Frias Marques · CC BY-SA 4.0',
                 padding: EdgeInsets.fromLTRB(
                   20,
                   MediaQuery.paddingOf(context).top + 14,
@@ -78,10 +75,7 @@ class TripListScreen extends ConsumerWidget {
                           AppSpacing.md,
                           0,
                         ),
-                        // Typed like _TripCard: date stamp, name/dates/
-                        // region lines, nights figure.
-                        child: AppSkeleton(
-                          enabled: true,
+                        child: ShimmerSkeleton(
                           child: Container(
                             height: 88,
                             decoration: BoxDecoration(
@@ -90,32 +84,6 @@ class TripListScreen extends ConsumerWidget {
                                   .surfaceContainerHighest,
                               borderRadius:
                                   BorderRadius.circular(AppRadius.list),
-                            ),
-                            child: const Padding(
-                              padding: EdgeInsets.all(12),
-                              child: Row(
-                                children: [
-                                  SkeletonBox(
-                                      width: 56, height: 52, radius: 13),
-                                  SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        SkeletonBox(width: 140, height: 16),
-                                        SizedBox(height: 5),
-                                        SkeletonBox(width: 170, height: 12),
-                                        SizedBox(height: 5),
-                                        SkeletonBox(width: 80, height: 10),
-                                      ],
-                                    ),
-                                  ),
-                                  SizedBox(width: 8),
-                                  SkeletonBox(width: 28, height: 28),
-                                ],
-                              ),
                             ),
                           ),
                         ),
@@ -351,22 +319,20 @@ class _TripsHero extends StatelessWidget {
                 ),
               ),
             ),
-            GlassHeroChip(
+            _HeroChip(
               icon: Icons.event_note_outlined,
               label: 'Bookings',
-              iconOnly: true,
               onTap: onBookings,
             ),
           ],
         ),
         const SizedBox(height: 20),
-        // Gate-finale: Wrap (was Row, +171px overflow at textScale 2.0).
-        Wrap(
-          spacing: 22,
-          runSpacing: 12,
+        Row(
           children: [
             _HeroStat(value: '$trips', label: 'Trips'),
+            const SizedBox(width: 22),
             _HeroStat(value: '$upcoming', label: 'Upcoming'),
+            const SizedBox(width: 22),
             _HeroStat(value: '${nights.round()}', label: 'Nights'),
           ],
         ),
@@ -415,6 +381,49 @@ class _HeroStat extends StatelessWidget {
   }
 }
 
+class _HeroChip extends StatelessWidget {
+  const _HeroChip({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.16),
+      shape: StadiumBorder(
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: Colors.white),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _TripCard extends StatelessWidget {
   const _TripCard({
     required this.trip,
@@ -449,6 +458,7 @@ class _TripCard extends StatelessWidget {
                   Text(
                     DateFormat.MMM().format(trip.startDate).toUpperCase(),
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 9,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.8,
@@ -459,6 +469,7 @@ class _TripCard extends StatelessWidget {
                   Text(
                     DateFormat.d().format(trip.startDate),
                     style: TextStyle(
+                      fontFamily: 'Barlow Condensed',
                       fontSize: 26,
                       fontWeight: FontWeight.w700,
                       height: 1,
@@ -476,6 +487,7 @@ class _TripCard extends StatelessWidget {
                   Text(
                     trip.name,
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       color: inkOn(context),
@@ -487,6 +499,7 @@ class _TripCard extends StatelessWidget {
                   Text(
                     dates,
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 12.5,
                       color: ink2On(context),
                     ),
@@ -505,6 +518,7 @@ class _TripCard extends StatelessWidget {
                 Text(
                   '$nights',
                   style: const TextStyle(
+                    fontFamily: 'Barlow Condensed',
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
                     height: 1,

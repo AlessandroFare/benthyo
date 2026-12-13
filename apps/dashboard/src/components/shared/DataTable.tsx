@@ -5,7 +5,7 @@ import {
   type Key,
   type CSSProperties,
 } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
  *
  * - Column-level sorting (clickable headers).
  * - Quick filter (top-right search input).
- * - Rows animate in on mount with a 25 ms stagger, capped at the first 6 rows.
+ * - Rows animate in on mount with a 25 ms stagger.
  * - No row-enter animation when `data` is the same reference between
  *   renders, so re-fetches don't replay the dance on every poll.
  *
@@ -59,8 +59,6 @@ export interface DataTableColumn<T> {
   className?: string;
   /** Header alignment. */
   align?: "left" | "right" | "center";
-  /** Technical numbers: JetBrains Mono tabular (02 §C.1). */
-  numeric?: boolean;
   /** Header width. */
   width?: string;
 }
@@ -91,7 +89,7 @@ const rowVariants = {
   visible: (i: number) => ({
     opacity: 1,
     y: 0,
-    transition: { delay: Math.min(i, 5) * 0.025, duration: 0.22, ease: "easeOut" },
+    transition: { delay: i * 0.025, duration: 0.22, ease: "easeOut" },
   }),
 };
 
@@ -106,9 +104,6 @@ export function DataTable<T extends { id?: Key }>({
   className,
   rowClassName,
 }: DataTableProps<T>) {
-  // MotionConfig stops the rows' y transform, but the per-row delay would
-  // still stagger the opacity fade; under reduced motion rows start visible.
-  const reduceMotion = useReducedMotion();
   const [search, setSearch] = useState(initialSearch);
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>(null);
@@ -180,7 +175,7 @@ export function DataTable<T extends { id?: Key }>({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             aria-label={searchPlaceholder}
-            className="h-9 min-h-[40px] pl-8 text-sm"
+            className="h-9 pl-8 text-sm"
           />
         </div>
       )}
@@ -206,34 +201,26 @@ export function DataTable<T extends { id?: Key }>({
                       "text-muted-foreground",
                       align === "right" && "text-right",
                       align === "center" && "text-center",
+                      c.sortable && "cursor-pointer select-none transition-colors hover:text-foreground",
                       c.className,
                     )}
                     style={c.width ? ({ width: c.width } as CSSProperties) : undefined}
+                    onClick={() => onHeaderClick(c)}
                   >
-                    {c.sortable ? (
-                      <button
-                        type="button"
-                        onClick={() => onHeaderClick(c)}
-                        className={cn(
-                          "inline-flex min-h-[40px] w-full items-center gap-1 rounded-sm px-1 -mx-1 py-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                          align === "right" && "justify-end text-right",
-                          align === "center" && "justify-center",
-                        )}
-                      >
-                        {c.header}
-                        {isSorted ? (
+                    <span className="inline-flex items-center gap-1">
+                      {c.header}
+                      {c.sortable && (
+                        isSorted ? (
                           sortDir === "asc" ? (
-                            <ArrowUp className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <ArrowUp className="h-3 w-3" />
                           ) : (
-                            <ArrowDown className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <ArrowDown className="h-3 w-3" />
                           )
                         ) : (
-                          <ArrowUpDown className="h-3 w-3 shrink-0 opacity-30" aria-hidden="true" />
-                        )}
-                      </button>
-                    ) : (
-                      <span className="inline-flex items-center gap-1">{c.header}</span>
-                    )}
+                          <ArrowUpDown className="h-3 w-3 opacity-30" />
+                        )
+                      )}
+                    </span>
                   </TableHead>
                 );
               })}
@@ -244,7 +231,7 @@ export function DataTable<T extends { id?: Key }>({
               <motion.tr
                 key={keyExtractor(row)}
                 custom={i}
-                initial={reduceMotion ? false : "hidden"}
+                initial="hidden"
                 animate="visible"
                 variants={rowVariants}
                 className={cn("border-border transition-colors", rowClassName?.(row))}
@@ -257,7 +244,6 @@ export function DataTable<T extends { id?: Key }>({
                       className={cn(
                         align === "right" && "text-right",
                         align === "center" && "text-center",
-                        c.numeric && "font-mono tabular-nums",
                         c.className,
                       )}
                     >

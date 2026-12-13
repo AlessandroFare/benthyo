@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/models/enums.dart';
-import '../../core/models/operator.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/phone_x.dart';
@@ -13,7 +12,6 @@ import '../../core/widgets/app_messenger.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/bottom_padding.dart';
-import '../../core/widgets/photo_carousel.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/ui_kit.dart';
 import '../bookings/bookings_providers.dart';
@@ -68,40 +66,20 @@ class OperatorDetailScreen extends ConsumerWidget {
               ).enter(context),
               const SizedBox(height: 18),
               if (op.coverUrl != null) ...[
-                // Host card (REDESIGN/04): cover with the centre mark
-                // overlapping its lower edge, as in Airbnb's experience
-                // host card. Without a cover the header above stays the
-                // typographic card — no mark is invented to fill it.
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Semantics(
-                      image: true,
-                      label: '${op.name} cover photo',
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.xl),
-                        child: AspectRatio(
-                          aspectRatio: 16 / 9,
-                          // Single cover today (Operator.coverUrl): the
-                          // carousel degrades to this one photo, no dots.
-                          child: PhotoCarousel(
-                            urls: [op.coverUrl!],
-                            cacheWidth: 900,
-                            errorBuilder: (_, __, ___) =>
-                                const SizedBox.shrink(),
-                          ),
-                        ),
-                      ),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: AppNetworkImage(
+                      op.coverUrl!,
+                      cacheWidth: 900,
+                      fit: BoxFit.cover,
+                      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                     ),
-                    Positioned(
-                      left: 16,
-                      bottom: -28,
-                      child: _CentreMark(op: op),
-                    ),
-                  ],
+                  ),
                 ).enter(context, order: 1),
-                // 28 for the overlap below the cover + 18 of breathing room.
-                const SizedBox(height: 46),
+                const SizedBox(height: 18),
               ],
               _MessageCentre(operatorId: operatorId, operatorName: op.name)
                   .enter(context, order: 1),
@@ -109,10 +87,12 @@ class OperatorDetailScreen extends ConsumerWidget {
                 const SizedBox(height: 14),
                 Text(
                   op.description!,
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                        height: 1.5,
-                        color: ink2On(context),
-                      ),
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 14.5,
+                    height: 1.5,
+                    color: ink2On(context),
+                  ),
                 ).enter(context, order: 2),
               ],
               const SizedBox(height: 22),
@@ -122,7 +102,8 @@ class OperatorDetailScreen extends ConsumerWidget {
                 const SectionTitle('Contact'),
                 const SizedBox(height: 10),
                 AppCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                   child: Column(
                     children: [
                       if (op.address.isUsable)
@@ -180,58 +161,6 @@ class OperatorDetailScreen extends ConsumerWidget {
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-/// The centre's mark overlapping the cover: its harvested logo when one
-/// is stored, else the typographic initial (the `_CentreRow` monogram).
-class _CentreMark extends StatelessWidget {
-  const _CentreMark({required this.op});
-
-  final Operator op;
-
-  @override
-  Widget build(BuildContext context) {
-    final monogram = Center(
-      child: Text(
-        op.name.isEmpty ? '?' : op.name[0].toUpperCase(),
-        style: Theme.of(context).textTheme.headlineMedium!.copyWith(
-              fontSize: 22,
-              color: Theme.of(context).colorScheme.secondary,
-            ),
-      ),
-    );
-    return Semantics(
-      image: true,
-      label: '${op.name} logo',
-      child: Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: insetOn(context),
-          border: Border.all(color: Colors.white, width: 3),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.ink.withValues(alpha: 0.18),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: ClipOval(
-          child: op.logoUrl != null
-              ? AppNetworkImage(
-                  op.logoUrl!,
-                  width: 56,
-                  height: 56,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => monogram,
-                )
-              : monogram,
-        ),
       ),
     );
   }
@@ -331,9 +260,11 @@ class _Departures extends ConsumerWidget {
     final waitlisted = waitlistedSlotIds(
       ref.watch(myWaitlistProvider).valueOrNull ?? const [],
     );
-    final quiet = Theme.of(context).textTheme.bodySmall!.copyWith(
-          color: ink2On(context),
-        );
+    final quiet = TextStyle(
+      fontFamily: 'Barlow',
+      fontSize: 13.5,
+      color: ink2On(context),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -412,9 +343,11 @@ class _Updates extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final postsAsync = ref.watch(operatorFeedProvider(operatorId));
-    final quiet = Theme.of(context).textTheme.bodySmall!.copyWith(
-          color: ink2On(context),
-        );
+    final quiet = TextStyle(
+      fontFamily: 'Barlow',
+      fontSize: 13.5,
+      color: ink2On(context),
+    );
 
     final posts = postsAsync.valueOrNull ?? const [];
     // Nothing to say and nothing to load: keep a centre page quiet.
@@ -473,28 +406,25 @@ class _UpdateTile extends StatelessWidget {
           children: [
             Text(
               post['body'] as String? ?? '',
-              style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                    color: inkOn(context),
-                  ),
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 14.5,
+                height: 1.45,
+                color: inkOn(context),
+              ),
             ),
             if (photoUrl != null && photoUrl.isNotEmpty) ...[
               const SizedBox(height: 10),
-              Semantics(
-                image: true,
-                label: author != null && author.isNotEmpty
-                    ? 'Photo by @$author'
-                    : 'Centre update photo',
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  child: AppNetworkImage(
-                    photoUrl,
-                    cacheWidth: 900,
-                    height: 160,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(13),
+                child: AppNetworkImage(
+                  photoUrl,
+                  cacheWidth: 900,
+                  height: 160,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                 ),
               ),
             ],
@@ -573,9 +503,12 @@ class _ClaimListing extends ConsumerWidget {
               Expanded(
                 child: Text(
                   'Run this centre?',
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                        color: inkOn(context),
-                      ),
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w500,
+                    color: inkOn(context),
+                  ),
                 ),
               ),
               AppChip(
@@ -616,17 +549,22 @@ class _ClaimNote extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: Theme.of(context).textTheme.titleSmall!.copyWith(
-                        color: inkOn(context),
-                      ),
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: inkOn(context),
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   body,
-                  style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                        height: 1.4,
-                        color: ink2On(context),
-                      ),
+                  style: TextStyle(
+                    fontFamily: 'Barlow',
+                    fontSize: 13,
+                    height: 1.4,
+                    color: ink2On(context),
+                  ),
                 ),
               ],
             ),
@@ -678,20 +616,15 @@ class _ContactRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final linkStyle = textTheme.bodyMedium!.copyWith(
+    final linkStyle = TextStyle(
+      fontFamily: 'Barlow',
+      fontSize: 14.5,
       color: AppColors.deep,
       decoration: TextDecoration.underline,
       decorationColor: AppColors.deep.withValues(alpha: 0.4),
     );
-    // Amenity-row pattern (REDESIGN/04): icon + label closed by a hairline.
-    // The whole row is the tap target (was the text only) and its padding
-    // keeps the hit area at 48 or taller.
-    final row = Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: ruleOn(context))),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -701,11 +634,17 @@ class _ContactRow extends StatelessWidget {
             child: uri == null
                 ? Text(
                     text,
-                    style: textTheme.bodyMedium!.copyWith(
+                    style: TextStyle(
+                      fontFamily: 'Barlow',
+                      fontSize: 14.5,
                       color: inkOn(context),
                     ),
                   )
-                : Text(text, style: linkStyle),
+                : GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _open(context),
+                    child: Text(text, style: linkStyle),
+                  ),
           ),
           if (uri != null)
             Padding(
@@ -717,17 +656,6 @@ class _ContactRow extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
-    if (uri == null) return row;
-    return Semantics(
-      button: true,
-      label: text,
-      onTap: () => _open(context),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _open(context),
-        child: row,
       ),
     );
   }

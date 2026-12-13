@@ -24,7 +24,7 @@ function LegalShell({
         <p className="mt-12 text-xs uppercase tracking-[0.18em] text-muted-foreground">
           {eyebrow}
         </p>
-        <h1 className="mt-3 font-display text-[22px] font-semibold leading-[1.18] tracking-[-0.44px]">
+        <h1 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">
           {title}
         </h1>
         <p className="mt-3 text-sm text-muted-foreground">

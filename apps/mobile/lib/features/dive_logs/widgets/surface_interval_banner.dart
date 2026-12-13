@@ -63,6 +63,7 @@ class _SurfaceIntervalBannerState extends ConsumerState<SurfaceIntervalBanner> {
                   Text(
                     'Next dive OK in ${formatDuration(status.untilNextDive)}',
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 14,
                       color: inkOn(context),
                     ),
@@ -72,6 +73,7 @@ class _SurfaceIntervalBannerState extends ConsumerState<SurfaceIntervalBanner> {
                     'No-fly until ${status.noFlyAt.hour.toString().padLeft(2, '0')}:${status.noFlyAt.minute.toString().padLeft(2, '0')} '
                     '(${formatDuration(status.untilNoFly)} left)',
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 14,
                       color: inkOn(context),
                     ),
@@ -80,6 +82,7 @@ class _SurfaceIntervalBannerState extends ConsumerState<SurfaceIntervalBanner> {
                   Text(
                     'Multiple dives today — using conservative timers.',
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 12.5,
                       color: ink2On(context),
                     ),

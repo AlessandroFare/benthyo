@@ -506,7 +506,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _ChartRow(
             icon: Icons.military_tech_outlined,
             title: 'Badges',
-            subtitle: 'Badges, levels and what you have earned.',
+            subtitle: 'Everything you can unlock, and what you have',
             onTap: () => context.push('/badges'),
           ),
           _ChartRow(

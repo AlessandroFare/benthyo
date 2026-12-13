@@ -70,7 +70,6 @@ export function SpeciesPage() {
       cell: (s) => formatNumber(s.sighting_count),
       sortable: true,
       align: "right",
-      numeric: true,
       sortValue: (s) => s.sighting_count,
     },
     {
@@ -79,7 +78,6 @@ export function SpeciesPage() {
       cell: (s) => formatNumber(s.site_count),
       sortable: true,
       align: "right",
-      numeric: true,
       sortValue: (s) => s.site_count,
     },
     {

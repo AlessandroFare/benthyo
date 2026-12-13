@@ -13,7 +13,7 @@ class PressScale extends StatefulWidget {
   const PressScale({
     super.key,
     required this.child,
-    this.scale = 0.92,
+    this.scale = 0.97,
     this.enabled = true,
   });
 

@@ -57,18 +57,6 @@ const _glassColor = Color(0xF207242F);
 const _minZoom = 2.0;
 const _maxZoom = 18.0;
 
-/// Three lines at 10 px / 1.4 (the chart credit's maximum) plus breathing
-/// room: what the bottom-left dataset switch must clear to never sit on the
-/// attribution.
-const _chartCreditReserve = 42.0;
-
-/// Hairline between the chart rail pill's buttons.
-final _railDivider = Container(
-  width: 24,
-  height: 1,
-  color: Colors.white.withValues(alpha: 0.14),
-);
-
 class MapScreen extends ConsumerStatefulWidget {
   const MapScreen({super.key, this.locateOnOpen = false});
 
@@ -1047,7 +1035,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                             if (_showLiveCurrents) 'Open-Meteo Marine',
                           ].join(' · '),
                         ].where((line) => line.isNotEmpty).join('\n'),
-                        maxLines: 3,
+                        maxLines: 2,
                         style: const TextStyle(
                           fontSize: 10,
                           height: 1.4,
@@ -1148,51 +1136,14 @@ class _MapScreenState extends ConsumerState<MapScreen>
                   Row(
                     children: [
                       Expanded(
-                        // Airbnb search pill (REDESIGN/04): white, full
-                        // radius, the one three-layer floating shadow
-                        // (03 §3, ink-tinted), coral orb at the right edge.
-                        // Same controller/focus/debounce as before; the orb
-                        // fires the keyboard submit handler.
-                        child: Container(
-                          height: 64,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius:
-                                BorderRadius.circular(AppRadius.full),
-                            border: Border.all(
-                              color: _searchFocus.hasFocus
-                                  ? AppColors.ink
-                                  : AppColors.outlineInteractive,
-                              width: _searchFocus.hasFocus ? 2 : 1,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color:
-                                    AppColors.ink.withValues(alpha: 0.02),
-                                blurRadius: 0,
-                                spreadRadius: 1,
-                              ),
-                              BoxShadow(
-                                color:
-                                    AppColors.ink.withValues(alpha: 0.04),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                              BoxShadow(
-                                color:
-                                    AppColors.ink.withValues(alpha: 0.10),
-                                blurRadius: 8,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
+                        child: _GlassPanel(
                           child: Row(
                             children: [
                               const SizedBox(width: AppSpacing.md),
                               const Icon(
                                 Icons.search,
                                 size: 20,
-                                color: AppColors.ink2,
+                                color: AppColors.chartInk3,
                               ),
                               const SizedBox(width: AppSpacing.sm),
                               Expanded(
@@ -1201,40 +1152,29 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                   focusNode: _searchFocus,
                                   textInputAction: TextInputAction.search,
                                   onSubmitted: _applySearch,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodyMedium!
-                                      .copyWith(
-                                        color: AppColors.ink,
-                                        fontSize: 15,
-                                      ),
-                                  cursorColor: AppColors.ink,
+                                  style: const TextStyle(
+                                    color: AppColors.chartInk,
+                                    fontSize: 15,
+                                  ),
+                                  cursorColor: AppColors.data,
                                   // Collapsed + no borders: the theme's
                                   // enabledBorder would otherwise draw a pill
                                   // around the hint text on web.
-                                  decoration: InputDecoration(
+                                  decoration: const InputDecoration(
                                     isCollapsed: true,
                                     filled: false,
                                     border: InputBorder.none,
                                     enabledBorder: InputBorder.none,
                                     focusedBorder: InputBorder.none,
-                                    // A true label, not a hint: never floats, so
-                                    // it keeps the single-line 64dp pill shape.
-                                    floatingLabelBehavior:
-                                        FloatingLabelBehavior.never,
-                                    labelText: _showCentres
-                                        ? 'Search centres'
-                                        : 'Search dive sites',
-                                    labelStyle: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium!
-                                        .copyWith(
-                                          color: AppColors.muted,
-                                          fontSize: 15,
-                                        ),
+                                    hintText: 'Search sites, places, life',
+                                    hintStyle: TextStyle(
+                                      color: AppColors.chartInk3,
+                                      fontSize: 15,
+                                    ),
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: AppSpacing.sm),
                               if (_query.isNotEmpty)
                                 GestureDetector(
                                   behavior: HitTestBehavior.opaque,
@@ -1246,48 +1186,17 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                         .read(diveSiteFiltersProvider.notifier)
                                         .state = f.copyWith(clearQuery: true);
                                   },
-                                  child: const SizedBox(
-                                    width: 48,
-                                    height: 48,
-                                    child: Center(
-                                      child: Icon(
-                                        Icons.close,
-                                        size: 18,
-                                        color: AppColors.ink2,
-                                      ),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(AppSpacing.sm),
+                                    child: Icon(
+                                      Icons.close,
+                                      size: 18,
+                                      color: AppColors.chartInk3,
                                     ),
                                   ),
-                                ),
-                              Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: Semantics(
-                                  button: true,
-                                  label: 'Search',
-                                  onTap: () =>
-                                      _applySearch(_searchController.text),
-                                  child: Tooltip(
-                                    message: 'Search',
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () =>
-                                          _applySearch(_searchController.text),
-                                      child: Container(
-                                        width: 48,
-                                        height: 48,
-                                        decoration: const BoxDecoration(
-                                          color: AppColors.signal,
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: const Icon(
-                                          Icons.search,
-                                          size: 22,
-                                          color: AppColors.onSignal,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
+                                )
+                              else
+                                const SizedBox(width: AppSpacing.md),
                             ],
                           ),
                         ),
@@ -1324,7 +1233,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                   if (!_showCentres && !showPanel) ...[
                     const SizedBox(height: AppSpacing.sm),
                     SizedBox(
-                      height: 48,
+                      height: 44,
                       // The row scrolls; fade the right edge so a clipped chip
                       // reads as "more to the right", not as a layout bug.
                       child: ShaderMask(
@@ -1344,12 +1253,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                           padding: EdgeInsets.zero,
                           children: [
                             _MapChip(
-                              icon: Icons.grid_view_outlined,
-                              // No count until points land: "All 0" during
-                              // load reads as a false empty catalogue.
-                              label: _pointsLoading && _total == 0
-                                  ? 'All'
-                                  : 'All ${_total.humanizedCount()}',
+                              label: 'All ${_total.humanizedCount()}',
                               selected: filters.siteType == null,
                               onTap: () {
                                 ref
@@ -1361,7 +1265,6 @@ class _MapScreenState extends ConsumerState<MapScreen>
                             for (final type in SiteType.values) ...[
                               const SizedBox(width: 6),
                               _MapChip(
-                                icon: siteTypeIcon(type),
                                 label: type.label,
                                 selected: filters.siteType == type,
                                 onTap: () {
@@ -1376,7 +1279,6 @@ class _MapScreenState extends ConsumerState<MapScreen>
                             ],
                             const SizedBox(width: 6),
                             _MapChip(
-                              icon: Icons.anchor,
                               label: 'Wrecks',
                               selected: _showWrecks,
                               onTap: _toggleWrecks,
@@ -1434,54 +1336,38 @@ class _MapScreenState extends ConsumerState<MapScreen>
             Positioned(
               right: overlayRight,
               top: MediaQuery.paddingOf(context).top + 124,
-              child: _GlassPanel(
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _MapFab(
-                        bare: true,
-                        icon: anyOverlay
-                            ? Icons.layers
-                            : Icons.layers_outlined,
-                        tinted: anyOverlay,
-                        onTap: _openLayerSheet,
-                        tooltip: 'Map layers',
-                      ),
-                      _railDivider,
-                      _MapFab(
-                        bare: true,
-                        icon: Icons.my_location,
-                        tinted: _userLocation != null,
-                        onTap: _locateMe,
-                        tooltip: 'Centre on my location',
-                      ),
-                      if (!_showCentres) ...[
-                        _railDivider,
-                        _MapFab(
-                          bare: true,
-                          icon: Icons.add_location_alt_outlined,
-                          onTap: _suggestSite,
-                          tooltip: 'Suggest a missing site',
-                        ),
-                      ],
-                    ],
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _MapFab(
+                    icon: anyOverlay ? Icons.layers : Icons.layers_outlined,
+                    tinted: anyOverlay,
+                    onTap: _openLayerSheet,
+                    tooltip: 'Map layers',
                   ),
-                ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _MapFab(
+                    icon: Icons.my_location,
+                    tinted: _userLocation != null,
+                    onTap: _locateMe,
+                    tooltip: 'Centre on my location',
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  if (!_showCentres)
+                    _MapFab(
+                      icon: Icons.add_location_alt_outlined,
+                      onTap: _suggestSite,
+                      tooltip: 'Suggest a missing site',
+                    ),
+                ],
               ),
             ),
 
           // ── Chart dataset switch (dive sites / dive centres) ─────────────
-          // Bottom-left, above the chart credit line (which gets three lines of
-          // 10 px text); small enough that it reads as a map control. It steps
-          // aside once the sheet is pulled up, where the map is only a backdrop.
-          if (!showPanel && _sheetHeight < 260)
+          if (!showPanel)
             Positioned(
               left: AppSpacing.md,
-              bottom: (showExploreSheet ? _sheetHeight + 12 : navBottom + 12) +
-                  _chartCreditReserve +
-                  8,
+              bottom: showExploreSheet ? _sheetHeight + 14 : navBottom + 14,
               child: _DatasetToggle(
                 centres: _showCentres,
                 onChanged: _toggleDataset,
@@ -1731,64 +1617,43 @@ class _MapChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
-    this.icon,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
+    return GestureDetector(
       onTap: onTap,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 44,
+        alignment: Alignment.center,
         child: Container(
-          height: 48,
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           alignment: Alignment.center,
-          child: Container(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.deep
+                : AppColors.chartPanel.withValues(alpha: 0.90),
+            borderRadius: BorderRadius.circular(AppRadius.full),
+            border: Border.all(
               color: selected
                   ? AppColors.deep
-                  : AppColors.chartPanel.withValues(alpha: 0.90),
-              borderRadius: BorderRadius.circular(AppRadius.full),
-              border: Border.all(
-                color: selected
-                    ? AppColors.deep
-                    : AppColors.outlineInteractiveDark,
-              ),
+                  : AppColors.data.withValues(alpha: 0.18),
             ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 14,
-                  color: selected ? Colors.white : AppColors.chartInk3,
-                ),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                  color: selected ? Colors.white : AppColors.chartInk,
-                  letterSpacing: -0.1,
-                ),
-              ),
-            ],
           ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+              color: selected ? Colors.white : AppColors.chartInk,
+              letterSpacing: -0.1,
+            ),
           ),
         ),
       ),
@@ -1806,65 +1671,45 @@ class _FilterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // White circle matched to the search pill (REDESIGN/04): same floating
-    // surface and 64px height, so the pair reads as one search row.
     return Tooltip(
       message: 'Filters',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.ink.withValues(alpha: 0.02),
-                blurRadius: 0,
-                spreadRadius: 1,
-              ),
-              BoxShadow(
-                color: AppColors.ink.withValues(alpha: 0.04),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-              BoxShadow(
-                color: AppColors.ink.withValues(alpha: 0.10),
-                blurRadius: 8,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              const Icon(Icons.tune, size: 22, color: AppColors.ink),
-              if (count > 0)
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: Container(
-                    width: 18,
-                    height: 18,
-                    decoration: const BoxDecoration(
-                      color: AppColors.signal,
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      '$count',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.onCoral,
-                        height: 1,
+      child: _GlassPanel(
+        tinted: count > 0,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: onTap,
+          child: SizedBox(
+            width: 50,
+            height: 50,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                const Icon(Icons.tune, size: 20, color: AppColors.chartInk),
+                if (count > 0)
+                  Positioned(
+                    top: 9,
+                    right: 9,
+                    child: Container(
+                      width: 16,
+                      height: 16,
+                      decoration: const BoxDecoration(
+                        color: AppColors.signal,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '$count',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.onCoral,
+                          height: 1,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1915,18 +1760,10 @@ class _MapStatusChip extends StatelessWidget {
       ),
     );
     if (onTap == null) return chip;
-    return Semantics(
-      button: true,
-      label: 'Remove filter $label',
+    return GestureDetector(
       onTap: onTap,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Center(child: chip),
-        ),
-      ),
+      behavior: HitTestBehavior.opaque,
+      child: chip,
     );
   }
 }
@@ -1939,7 +1776,6 @@ class _MapFab extends StatelessWidget {
     required this.onTap,
     this.tinted = false,
     this.tooltip,
-    this.bare = false,
   });
 
   final IconData icon;
@@ -1947,37 +1783,35 @@ class _MapFab extends StatelessWidget {
   final bool tinted;
   final String? tooltip;
 
-  /// No own glass panel: the button sits inside the shared rail pill, so the
-  /// tint shows only in the icon colour.
-  final bool bare;
-
   @override
   Widget build(BuildContext context) {
-    final button = InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      onTap: onTap,
-      child: SizedBox(
-        width: 48,
-        height: 48,
-        child: Icon(
-          icon,
-          size: 21,
-          color: tinted ? AppColors.data : AppColors.chartInk,
-        ),
-      ),
-    );
     return Tooltip(
       message: tooltip ?? '',
-      child: bare ? button : _GlassPanel(tinted: tinted, child: button),
+      child: _GlassPanel(
+        tinted: tinted,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: onTap,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Icon(
+              icon,
+              size: 21,
+              color: tinted ? AppColors.data : AppColors.chartInk,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
 
 // ── Dataset switch (dive sites / dive centres) ───────────────────────────────
 
-/// Two chart layers in one small, tight pill, low on the left and clear of the
-/// chart credit line. No glass shell: the container hugs the two segments the
-/// way the Explore mockup's switch does.
+/// Two chart layers in one control, low on the left where it cannot cover the
+/// filters or the preview sheet: the diver flips between dive sites and dive
+/// centres without adding a second crowded layer.
 class _DatasetToggle extends StatelessWidget {
   const _DatasetToggle({required this.centres, required this.onChanged});
 
@@ -1986,17 +1820,9 @@ class _DatasetToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Transparent padding carries the 48dp touch target without showing a
-    // shell bigger than the pills inside it.
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: AppColors.chartPanel.withValues(alpha: 0.94),
-          borderRadius: BorderRadius.circular(AppRadius.full),
-          border: Border.all(color: AppColors.outlineInteractiveDark),
-        ),
+    return _GlassPanel(
+      child: Padding(
+        padding: const EdgeInsets.all(3),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2035,51 +1861,34 @@ class _DatasetSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
+    return GestureDetector(
       onTap: onTap,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(
-          height: 32,
-          child: Center(
-            child: AnimatedContainer(
-              duration: reduce
-                  ? Duration.zero
-                  : const Duration(milliseconds: 160),
-              height: 32,
-              padding: const EdgeInsets.symmetric(horizontal: 11),
-              decoration: BoxDecoration(
-                color: selected ? AppColors.signal : Colors.transparent,
-                borderRadius: BorderRadius.circular(AppRadius.full),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    icon,
-                    size: 15,
-                    color: selected ? AppColors.onCoral : AppColors.chartInk3,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight:
-                          selected ? FontWeight.w700 : FontWeight.w600,
-                      color:
-                          selected ? AppColors.onCoral : AppColors.chartInk,
-                    ),
-                  ),
-                ],
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.signal : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.full),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 15,
+              color: selected ? AppColors.onCoral : AppColors.chartInk3,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: selected ? AppColors.onCoral : AppColors.chartInk,
               ),
             ),
-          ),
+          ],
         ),
       ),
     );

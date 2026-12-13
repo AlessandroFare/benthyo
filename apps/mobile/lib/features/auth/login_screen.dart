@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,16 +30,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _emailFocus = FocusNode();
-  final _passwordFocus = FocusNode();
   bool _loading = false;
-
-  // Submit spinner discipline (same rule as AsyncValueWidget): the trigger
-  // answers at once (disabled), the spinner shows only after 300 ms and,
-  // once shown, stays at least 500 ms.
-  bool _showSpinner = false;
-  Timer? _spinnerTimer;
-  DateTime? _spinnerShownAt;
   bool _obscurePassword = true;
   String? _error;
   bool _showResendHint = false;
@@ -70,64 +59,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     ).animate(
       CurvedAnimation(parent: _entryController, curve: AppCurves.emphasized),
     );
-    _emailController.addListener(_refresh);
-    _passwordController.addListener(_refresh);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!animationsEnabled(context)) _entryController.value = 1;
-  }
-
-  void _refresh() {
-    if (mounted) setState(() {});
-  }
-
-  String? _emailValidator(String? v) =>
-      v != null && v.contains('@') ? null : 'Enter a valid email';
-
-  String? _passwordValidator(String? v) =>
-      v != null && v.length >= 6 ? null : 'Min 6 characters';
-
-  void _beginSpinner() {
-    _spinnerTimer?.cancel();
-    _spinnerTimer = Timer(const Duration(milliseconds: 300), () {
-      if (!mounted) return;
-      _spinnerShownAt = DateTime.now();
-      setState(() => _showSpinner = true);
-    });
-  }
-
-  Future<void> _holdSpinnerMin() async {
-    final shownAt = _spinnerShownAt;
-    if (shownAt == null) return;
-    final remaining = const Duration(milliseconds: 500) -
-        DateTime.now().difference(shownAt);
-    if (remaining > Duration.zero) await Future<void>.delayed(remaining);
-  }
-
-  void _endSpinner() {
-    _spinnerTimer?.cancel();
-    _spinnerTimer = null;
-    _spinnerShownAt = null;
-    if (mounted) {
-      setState(() {
-        _loading = false;
-        _showSpinner = false;
-      });
-    }
   }
 
   @override
   void dispose() {
-    _spinnerTimer?.cancel();
-    _emailController.removeListener(_refresh);
-    _passwordController.removeListener(_refresh);
     _emailController.dispose();
     _passwordController.dispose();
-    _emailFocus.dispose();
-    _passwordFocus.dispose();
     _entryController.dispose();
     super.dispose();
   }
@@ -139,41 +76,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       _loading = true;
       _error = null;
     });
-    _beginSpinner();
     try {
       await ref.read(authRepositoryProvider).resendSignupConfirmation(email);
       if (!mounted) return;
-      await _holdSpinnerMin();
-      if (!mounted) return;
       context.go('/check-email?email=${Uri.encodeComponent(email)}');
     } catch (e) {
-      if (!mounted) return;
-      await _holdSpinnerMin();
-      if (!mounted) return;
       setState(() => _error = friendlyAuthMessage(e));
     } finally {
-      _endSpinner();
+      if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) {
-      // Focus the first field in error; its message is already attached by
-      // the validator. No shake here: the keyed flutter_animate wrapper
-      // recreates the form subtree and would wipe the per-field errors it
-      // just showed (verified in tests). Shake stays for server errors.
-      final firstError = _emailValidator(_emailController.text) != null
-          ? _emailFocus
-          : _passwordFocus;
-      firstError.requestFocus();
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
     setState(() {
       _loading = true;
       _error = null;
       _showResendHint = false;
     });
-    _beginSpinner();
     try {
       await ref.read(authRepositoryProvider).signIn(
             email: _emailController.text.trim(),
@@ -181,13 +101,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           );
       TextInput.finishAutofillContext();
       if (!mounted) return;
-      await _holdSpinnerMin();
-      if (!mounted) return;
       context.go(_target);
     } catch (e) {
-      if (!mounted) return;
-      await _holdSpinnerMin();
-      if (!mounted) return;
       setState(() {
         _error = friendlyAuthMessage(e);
         _showResendHint =
@@ -195,7 +110,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         _shakeCount++;
       });
     } finally {
-      _endSpinner();
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -223,10 +138,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final topInset = MediaQuery.paddingOf(context).top;
-    final emailReady = _emailValidator(_emailController.text) == null;
-    final passwordReady =
-        _passwordValidator(_passwordController.text) == null;
-    final formReady = emailReady && passwordReady;
 
     return Scaffold(
       body: FadeTransition(
@@ -242,7 +153,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 WaveHeader(
                   deep: true,
                   waveHeight: 40,
-                  image: const AssetImage('assets/heroes/login-reef.jpg'),
                   padding: EdgeInsets.fromLTRB(
                     20,
                     topInset + 16,
@@ -276,7 +186,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                 Text(
                                   'Log dives, track species, explore sites.',
                                   style: textTheme.bodyMedium?.copyWith(
-                                    color: Colors.white,
+                                    color: Colors.white.withValues(alpha: 0.78),
                                   ),
                                 ),
                               ],
@@ -319,7 +229,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               children: [
                                 TextFormField(
                                   controller: _emailController,
-                                  focusNode: _emailFocus,
                                   keyboardType: TextInputType.emailAddress,
                                   autocorrect: false,
                                   autofillHints: const [AutofillHints.email],
@@ -328,12 +237,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                     labelText: 'Email',
                                     prefixIcon: Icon(Icons.email_outlined),
                                   ),
-                                  validator: _emailValidator,
+                                  validator: (v) => v != null && v.contains('@')
+                                      ? null
+                                      : 'Enter a valid email',
                                 ),
                                 const SizedBox(height: AppSpacing.md),
                                 TextFormField(
                                   controller: _passwordController,
-                                  focusNode: _passwordFocus,
                                   obscureText: _obscurePassword,
                                   autofillHints: const [AutofillHints.password],
                                   textInputAction: TextInputAction.done,
@@ -356,14 +266,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                       ),
                                     ),
                                   ),
-                                  validator: _passwordValidator,
+                                  validator: (v) => v != null && v.length >= 6
+                                      ? null
+                                      : 'Min 6 characters',
                                 ),
                                 if (_error != null) ...[
                                   const SizedBox(height: AppSpacing.md),
                                   AnimatedSize(
-                                    duration: animationsEnabled(context)
-                                        ? AppDurations.base
-                                        : Duration.zero,
+                                    duration: AppDurations.base,
                                     child: Container(
                                       padding: const EdgeInsets.all(
                                         AppSpacing.sm + 4,
@@ -410,51 +320,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                     ),
                                   ),
                                 ],
-                                const SizedBox(height: AppSpacing.md),
-                                // S2: depth line = form readiness, always
-                                // paired with its state word. Recomputed from
-                                // the existing validators on every keystroke;
-                                // no animation while typing.
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Container(
-                                        height: 3,
-                                        decoration: BoxDecoration(
-                                          color: ruleOn(context),
-                                          borderRadius:
-                                              BorderRadius.circular(2),
-                                        ),
-                                        child: FractionallySizedBox(
-                                          alignment: Alignment.centerLeft,
-                                          widthFactor: (emailReady ? 0.5 : 0) +
-                                              (passwordReady ? 0.5 : 0),
-                                          child: Container(
-                                            decoration: BoxDecoration(
-                                              color: AppColors.deep,
-                                              borderRadius:
-                                                  BorderRadius.circular(2),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: AppSpacing.sm),
-                                    Text(
-                                      formReady ? 'Ready' : 'Not ready yet',
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: ink2On(context),
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
                                 const SizedBox(height: AppSpacing.lg),
                                 AppCta(
                                   enabled: !_loading,
                                   onTap: _submit,
-                                  label: _showSpinner ? null : 'Sign in',
-                                  child: _showSpinner
+                                  label: _loading ? null : 'Sign in',
+                                  child: _loading
                                       ? const SizedBox(
                                           height: 22,
                                           width: 22,

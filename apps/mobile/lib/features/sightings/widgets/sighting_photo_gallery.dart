@@ -6,7 +6,6 @@ import '../../../core/models/sighting_photo.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/edge_fade.dart';
 import '../../../core/widgets/shimmer_skeleton.dart';
-import '../../../core/widgets/ui_kit.dart';
 import '../sightings_providers.dart';
 
 /// Horizontal scrollable photo gallery for a single sighting.
@@ -304,23 +303,20 @@ class _GalleryShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppSkeleton(
-      enabled: true,
-      child: SizedBox(
-        height: 110,
-        child: EdgeFade(
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.zero,
-            itemCount: 3,
-            separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
-            itemBuilder: (_, __) => const SkeletonBox(
-              width: 110,
-              height: 110,
-              radius: AppRadius.sm,
-            ),
-          ),
+    return SizedBox(
+      height: 110,
+      child: EdgeFade(
+        child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
+        itemCount: 3,
+        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+        itemBuilder: (_, __) => const SkeletonBox(
+          width: 110,
+          height: 110,
+          radius: AppRadius.sm,
         ),
+      ),
       ),
     );
   }

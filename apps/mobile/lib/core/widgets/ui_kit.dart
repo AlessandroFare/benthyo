@@ -11,10 +11,9 @@ import 'press_scale.dart';
 /// The premium design system taken from `benthyo-premium.html`.
 ///
 /// Every screen composes these primitives instead of hand-rolling containers:
-/// cards are flat white with a measured border (REDESIGN/03), controls are
-/// 54 px with an 8 px radius, chips are pills with a ≥48 px hit area, the one
-/// coral action is [AppCta] with dark ink on it. Text styles come from the
-/// theme roles (Plus Jakarta Sans), never from literal families.
+/// cards are white with a soft two-layer shadow and no border, controls are
+/// 54 px with a 16 px radius, chips are 34 px pills, the one coral action is
+/// [AppCta] with dark ink on it.
 ///
 /// Motion comes from `flutter_animate` and always honours the platform
 /// reduce-motion flag: when animations are disabled every entrance is skipped
@@ -103,7 +102,7 @@ class AppSkeleton extends StatelessWidget {
       );
 }
 
-/// The `.k` label: uppercase theme micro-label, wide tracking, deep ink.
+/// The `.k` label: 10 px uppercase Barlow, wide tracking, deep ink.
 class Kicker extends StatelessWidget {
   const Kicker(this.text, {super.key, this.color, this.fontSize = 10.5});
 
@@ -114,13 +113,14 @@ class Kicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
         text.toUpperCase(),
-        style: Theme.of(context).textTheme.labelMedium!.copyWith(
-              fontSize: fontSize,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.4,
-              height: 1.3,
-              color: color ?? kickerOn(context),
-            ),
+        style: TextStyle(
+          fontFamily: 'Barlow',
+          fontSize: fontSize,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 1.4,
+          height: 1.3,
+          color: color ?? kickerOn(context),
+        ),
       );
 }
 
@@ -145,15 +145,18 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final card = Container(
       padding: padding,
       decoration: BoxDecoration(
         color: color ?? cardOn(context),
         borderRadius: BorderRadius.circular(radius),
-        // Flat card (03 §3): no shadow on listing/data cards. On the white
-        // canvas a white card is only separated by its tone-on-tone hairline;
-        // the stronger interactive outline stays for fields and buttons.
-        border: border ?? Border.all(color: cardRuleOn(context)),
+        // Every mockup card carries a hairline over the page: on the light
+        // ground a white card is only 1.06:1 from the page, and the shadow
+        // alone reads as a smudge at small radii. The dark theme already
+        // needed it; light now matches the pack.
+        border: border ?? Border.all(color: ruleOn(context)),
+        boxShadow: dark ? null : softShadow(context),
       ),
       child: child,
     );
@@ -161,7 +164,7 @@ class AppCard extends StatelessWidget {
     // Press feedback comes from the Listener in PressScale, so the tap still
     // reaches the detector below it.
     return PressScale(
-      scale: 0.92,
+      scale: 0.985,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -171,8 +174,7 @@ class AppCard extends StatelessWidget {
   }
 }
 
-/// `.ib` — the header control: circle (03 icon button), white, soft shadow.
-/// The visual stays [size] but the hit area is at least 48 px (03 §3).
+/// `.ib` — the 44 px header control: rounded square, white, soft shadow.
 class AppIconButton extends StatelessWidget {
   const AppIconButton({
     super.key,
@@ -180,9 +182,9 @@ class AppIconButton extends StatelessWidget {
     this.onTap,
     this.tooltip,
     this.dark = false,
-    this.size = 48,
+    this.size = 44,
     this.iconSize = 21,
-    this.radius = AppRadius.full,
+    this.radius = AppRadius.field,
   });
 
   final IconData icon;
@@ -194,21 +196,6 @@ class AppIconButton extends StatelessWidget {
   final double size;
   final double iconSize;
   final double radius;
-
-  /// The one back button shape, everywhere: a 48dp circle. Use for every
-  /// arrow_back so navigation reads the same on all pages (photo heroes
-  /// included — pass [dark] there).
-  static Widget back(
-    BuildContext context, {
-    required VoidCallback onTap,
-    bool dark = false,
-  }) =>
-      AppIconButton(
-        icon: Icons.arrow_back,
-        tooltip: 'Back',
-        dark: dark,
-        onTap: onTap,
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -230,28 +217,12 @@ class AppIconButton extends StatelessWidget {
       ),
     );
     if (onTap == null) return button;
-    // A 40dp circle still gets the 48dp target; anything bigger keeps its size.
-    final target = size < 48 ? 48.0 : size;
-    final tappable = Align(
-      alignment: Alignment.centerLeft,
-      // The Align takes the full width a ListView hands down and parks the
-      // target at its start; in a Row widthFactor/heightFactor keep it at the
-      // button's own size. The SizedBox is what keeps the target from
-      // stretching (a bare ConstrainedBox + Center fills the row and lands the
-      // back button in the middle of the screen).
-      widthFactor: 1,
-      heightFactor: 1,
-      child: PressScale(
-        scale: 0.92,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox(
-            width: target,
-            height: target,
-            child: Center(child: button),
-          ),
-        ),
+    final tappable = PressScale(
+      scale: 0.92,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: button,
       ),
     );
     return tooltip == null
@@ -303,14 +274,23 @@ class AppCta extends StatelessWidget {
               label!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style:
-                  Theme.of(context).textTheme.labelLarge!.copyWith(color: fg),
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 16.5,
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
             ),
           )
         else
           Text(
             label!,
-            style: Theme.of(context).textTheme.labelLarge!.copyWith(color: fg),
+            style: TextStyle(
+              fontFamily: 'Barlow',
+              fontSize: 16.5,
+              fontWeight: FontWeight.w600,
+              color: fg,
+            ),
           ),
       ],
     );
@@ -321,7 +301,7 @@ class AppCta extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: enabled ? onTap : null,
         child: PressScale(
-          scale: 0.92,
+          scale: 0.97,
           enabled: enabled,
           child: Container(
             height: 54,
@@ -330,8 +310,14 @@ class AppCta extends StatelessWidget {
               gradient:
                   deep ? AppColors.deepCtaGradient : AppColors.coralGradient,
               borderRadius: BorderRadius.circular(AppRadius.cta),
-              // Flat (03 §3): the single typed shadow is for floating
-              // surfaces, not for the primary action.
+              boxShadow: [
+                BoxShadow(
+                  color: (deep ? AppColors.deep : AppColors.coralDark)
+                      .withValues(alpha: 0.35),
+                  blurRadius: 26,
+                  offset: const Offset(0, 12),
+                ),
+              ],
             ),
             alignment: Alignment.center,
             child: content,
@@ -386,34 +372,24 @@ class AppGhostButton extends StatelessWidget {
             Icon(icon, size: 19, color: fg),
             const SizedBox(width: 8),
           ],
-          // Gate-finale: with expand (bounded width) Flexible so a long
-          // label ellipsizes instead of overflowing at textScale 2.0.
-          // Without expand the button may sit in an unbounded Row, where
-          // a flex child would throw instead -- keep the plain child.
           if (child != null)
-            if (expand) Flexible(child: child!) else child!
-          else if (expand)
-            Flexible(
-              child: Text(
-                label!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    Theme.of(context).textTheme.labelLarge!.copyWith(color: fg),
-              ),
-            )
+            child!
           else
             Text(
               label!,
-              style:
-                  Theme.of(context).textTheme.labelLarge!.copyWith(color: fg),
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
             ),
         ],
       ),
     );
 
     return PressScale(
-      scale: 0.92,
+      scale: 0.97,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -465,9 +441,6 @@ class AppChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
         color: selected ? selectedColor : cardOn(context),
-        // Unselected chips are interactive controls: their boundary is the
-        // measured interactive outline, not a decorative hairline (03 §1/§3).
-        border: selected ? null : Border.all(color: fieldRuleOn(context)),
         borderRadius: BorderRadius.circular(height / 2),
         boxShadow: selected
             ? [
@@ -488,20 +461,24 @@ class AppChip extends StatelessWidget {
           ],
           Text(
             label,
-            style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                  fontSize: 14,
-                  color: selected ? onSelected : ink2On(context),
-                ),
+            style: TextStyle(
+              fontFamily: 'Barlow',
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: selected ? onSelected : ink2On(context),
+            ),
           ),
           if (trailingText != null) ...[
             const SizedBox(width: 6),
             Text(
               trailingText!,
-              style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                    fontSize: 12.5,
-                    color: (selected ? onSelected : ink2On(context))
-                        .withValues(alpha: 0.8),
-                  ),
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: (selected ? onSelected : ink2On(context))
+                    .withValues(alpha: 0.8),
+              ),
             ),
           ],
           if (trailing != null) ...[
@@ -513,15 +490,11 @@ class AppChip extends StatelessWidget {
     );
     if (onTap == null) return chip;
     return PressScale(
-      scale: 0.92,
+      scale: 0.95,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        // Visual pill stays [height]; the hit area grows to 48 px (03 §3).
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Center(child: chip),
-        ),
+        child: chip,
       ),
     );
   }
@@ -585,11 +558,12 @@ class AppBadge extends StatelessWidget {
           ],
           Text(
             label,
-            style: Theme.of(context).textTheme.labelSmall!.copyWith(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: fg,
-                ),
+            style: TextStyle(
+              fontFamily: 'Barlow',
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: fg,
+            ),
           ),
         ],
       ),
@@ -626,11 +600,12 @@ class AppSegmented extends StatelessWidget {
       final text = Text(
         items[i],
         textAlign: expand ? TextAlign.center : TextAlign.start,
-        style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: onPill ? Colors.white : ink2On(context),
-            ),
+        style: TextStyle(
+          fontFamily: 'Barlow',
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: onPill ? Colors.white : ink2On(context),
+        ),
       );
       final icon = icons == null || i >= icons!.length ? null : icons![i];
       if (icon == null) return text;
@@ -651,12 +626,11 @@ class AppSegmented extends StatelessWidget {
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
           color: cardOn(context),
-          borderRadius: BorderRadius.circular(AppRadius.full),
+          borderRadius: BorderRadius.circular(19),
           boxShadow: softShadow(context, y: 8, blur: 20),
         ),
         child: SizedBox(
-          // Gate-finale: was 42, below the 48dp minimum hit target.
-          height: 48,
+          height: 38,
           child: Stack(
             children: [
               // One pill that glides between cells instead of a per-cell snap.
@@ -673,7 +647,7 @@ class AppSegmented extends StatelessWidget {
                   child: Container(
                     decoration: BoxDecoration(
                       color: AppColors.deep,
-                      borderRadius: BorderRadius.circular(AppRadius.full),
+                      borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
                           color: AppColors.deep.withValues(alpha: 0.35),
@@ -690,7 +664,7 @@ class AppSegmented extends StatelessWidget {
                   for (var i = 0; i < n; i++)
                     Expanded(
                       child: PressScale(
-                        scale: 0.92,
+                        scale: 0.96,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: onChanged == null ? null : () => onChanged!(i),
@@ -713,21 +687,19 @@ class AppSegmented extends StatelessWidget {
       children: [
         for (var i = 0; i < n; i++)
           PressScale(
-            scale: 0.92,
+            scale: 0.96,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onChanged == null ? null : () => onChanged!(i),
               child: AnimatedContainer(
                 duration: reduce ? Duration.zero : AppDurations.base,
                 curve: AppCurves.standard,
-                constraints: const BoxConstraints(minHeight: 48),
-                alignment: Alignment.center,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                 margin: const EdgeInsets.only(right: 3),
                 decoration: BoxDecoration(
                   color: i == selected ? AppColors.deep : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadius.full),
+                  borderRadius: BorderRadius.circular(16),
                   boxShadow: i == selected
                       ? [
                           BoxShadow(
@@ -749,7 +721,7 @@ class AppSegmented extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: cardOn(context),
-        borderRadius: BorderRadius.circular(AppRadius.full),
+        borderRadius: BorderRadius.circular(19),
         boxShadow: softShadow(context, y: 8, blur: 20),
       ),
       child: row,
@@ -819,10 +791,12 @@ class AppField extends StatelessWidget {
                         controller: controller,
                         onChanged: onChanged,
                         textInputAction: TextInputAction.search,
-                        style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                              fontSize: 16,
-                              color: inkOn(context),
-                            ),
+                        style: TextStyle(
+                          fontFamily: 'Barlow',
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: inkOn(context),
+                        ),
                         decoration: InputDecoration(
                           isCollapsed: true,
                           filled: false,
@@ -834,23 +808,25 @@ class AppField extends StatelessWidget {
                           focusedErrorBorder: InputBorder.none,
                           contentPadding: EdgeInsets.zero,
                           hintText: placeholder,
-                          hintStyle:
-                              Theme.of(context).textTheme.bodyLarge!.copyWith(
-                                    fontSize: 16,
-                                    color: ink3On(context),
-                                  ),
+                          hintStyle: TextStyle(
+                            fontFamily: 'Barlow',
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: ink3On(context),
+                          ),
                         ),
                       )
                     : Text(
                         value ?? placeholder ?? '',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                              fontSize: 16,
-                              color: value == null
-                                  ? ink3On(context)
-                                  : inkOn(context),
-                            ),
+                        style: TextStyle(
+                          fontFamily: 'Barlow',
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color:
+                              value == null ? ink3On(context) : inkOn(context),
+                        ),
                       ),
               ),
               if (trailing != null) trailing!,
@@ -863,7 +839,7 @@ class AppField extends StatelessWidget {
     );
     if (onTap == null) return field;
     return PressScale(
-      scale: 0.92,
+      scale: 0.99,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -911,20 +887,23 @@ class BenthyoLockup extends StatelessWidget {
           children: [
             Text(
               'Benthyo',
-              style: Theme.of(context).textTheme.displayLarge!.copyWith(
-                    fontSize: iconSize * 0.62,
-                    height: 1,
-                    color: Colors.white,
-                  ),
+              style: TextStyle(
+                fontFamily: 'Barlow Condensed',
+                fontSize: iconSize * 0.62,
+                fontWeight: FontWeight.w700,
+                height: 1,
+                color: Colors.white,
+              ),
             ),
-            Text(
+            const Text(
               'DIVE LOG · SITES · SPECIES',
-              style: Theme.of(context).textTheme.labelSmall!.copyWith(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.2,
-                    color: AppColors.mint,
-                  ),
+              style: TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 1.2,
+                color: AppColors.mint,
+              ),
             ),
           ],
         ),
@@ -933,9 +912,8 @@ class BenthyoLockup extends StatelessWidget {
   }
 }
 
-/// The standard page header of the mockups: `.k` kicker over the display
-/// title ([titleSize] override on the display role), with optional controls
-/// on the right.
+/// The standard page header of the mockups: `.k` kicker over the 34 px
+/// condensed title, with optional controls on the right.
 class PageHeader extends StatelessWidget {
   const PageHeader({
     super.key,
@@ -981,19 +959,25 @@ class PageHeader extends StatelessWidget {
         const SizedBox(height: 7),
         Text(
           title,
-          style: Theme.of(context).textTheme.displayLarge!.copyWith(
-                fontSize: titleSize,
-                color: inkOn(context),
-              ),
+          style: TextStyle(
+            fontFamily: 'Barlow Condensed',
+            fontSize: titleSize,
+            fontWeight: FontWeight.w700,
+            height: 1.02,
+            letterSpacing: -0.4,
+            color: inkOn(context),
+          ),
         ),
         if (subtitle != null) ...[
           const SizedBox(height: 8),
           Text(
             subtitle!,
-            style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                  fontSize: 13.5,
-                  color: ink2On(context),
-                ),
+            style: TextStyle(
+              fontFamily: 'Barlow',
+              fontSize: 13.5,
+              height: 1.4,
+              color: ink2On(context),
+            ),
           ),
         ],
       ],
@@ -1042,10 +1026,13 @@ class SectionTitle extends StatelessWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.headlineMedium!.copyWith(
-                      fontSize: 24,
-                      color: inkOn(context),
-                    ),
+                style: TextStyle(
+                  fontFamily: 'Barlow Condensed',
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  height: 1.05,
+                  color: inkOn(context),
+                ),
               ),
             ],
           ),
@@ -1056,7 +1043,7 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-/// A big display number over its `.k` label — the stat blocks of the
+/// A big condensed number over its `.k` label — the stat blocks of the
 /// hero headers and profile cards.
 class AppStat extends StatelessWidget {
   const AppStat({
@@ -1078,11 +1065,13 @@ class AppStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.displayLarge!.copyWith(
-          fontSize: size,
-          height: 0.9,
-          color: color ?? inkOn(context),
-        );
+    final style = TextStyle(
+      fontFamily: 'Barlow Condensed',
+      fontSize: size,
+      fontWeight: FontWeight.w700,
+      height: 0.9,
+      color: color ?? inkOn(context),
+    );
     // A plain number counts up like a gauge; anything with units or decimals
     // is already a finished reading and stays put.
     final parsed = int.tryParse(value.replaceAll(',', ''));

@@ -154,7 +154,7 @@ export function AnalyticsPage() {
             ].map(([label, value]) => (
               <div key={label as string}>
                 <dt className="label-chart text-muted-foreground">{label}</dt>
-                <dd className="mt-1 font-mono text-[26px] leading-none tabular-nums">{formatNumber(value as number)}</dd>
+                <dd className="mt-1 text-[26px] leading-none tabular">{formatNumber(value as number)}</dd>
               </div>
             ))}
           </dl>
@@ -375,20 +375,20 @@ export function AnalyticsPage() {
               <TableHeader>
                 <TableRow className="border-border hover:bg-transparent">
                   <TableHead className="text-muted-foreground">Cohort</TableHead>
-                  <TableHead className="text-right text-muted-foreground">Month 0</TableHead>
-                  <TableHead className="text-right text-muted-foreground">Month 1</TableHead>
-                  <TableHead className="text-right text-muted-foreground">Month 2</TableHead>
-                  <TableHead className="text-right text-muted-foreground">Month 3</TableHead>
+                  <TableHead className="text-muted-foreground">Month 0</TableHead>
+                  <TableHead className="text-muted-foreground">Month 1</TableHead>
+                  <TableHead className="text-muted-foreground">Month 2</TableHead>
+                  <TableHead className="text-muted-foreground">Month 3</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {data.retention.map((row) => (
                   <TableRow key={row.cohort} className="border-border">
                     <TableCell className="font-medium text-foreground">{row.cohort}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">{formatNumber(row.month_0)}%</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">{formatNumber(row.month_1)}%</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">{formatNumber(row.month_2)}%</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">{formatNumber(row.month_3)}%</TableCell>
+                    <TableCell className="text-muted-foreground">{formatNumber(row.month_0)}%</TableCell>
+                    <TableCell className="text-muted-foreground">{formatNumber(row.month_1)}%</TableCell>
+                    <TableCell className="text-muted-foreground">{formatNumber(row.month_2)}%</TableCell>
+                    <TableCell className="text-muted-foreground">{formatNumber(row.month_3)}%</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

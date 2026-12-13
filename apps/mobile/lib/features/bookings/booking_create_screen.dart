@@ -305,7 +305,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                             : _paymentPending
                                 ? AppColors.warnBg
                                 : AppColors.okBg,
-                        borderRadius: BorderRadius.circular(AppRadius.xl),
+                        borderRadius: BorderRadius.circular(22),
                       ),
                       child: Icon(
                         !joined
@@ -338,6 +338,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                                     'under My bookings.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
+                      fontFamily: 'Barlow',
                       fontSize: 14,
                       height: 1.5,
                       color: ink2On(context),
@@ -366,6 +367,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                               '${sea.maxWaveM != null ? ' · waves up to ${sea.maxWaveM!.humanizedCount(decimalDigits: 1)} m' : ''}'
                               '${sea.maxWindKmh != null ? ' · wind ${sea.maxWindKmh!.round()} km/h' : ''}',
                               style: TextStyle(
+                                fontFamily: 'Barlow',
                                 fontSize: 13,
                                 height: 1.4,
                                 color: inkOn(context),
@@ -411,26 +413,13 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                           'discover': 'Discover Scuba',
                           'companion': 'Companion',
                         }.entries)
-                          // AppChip's GestureDetector carries no button
-                          // role or selected state (core debt, 03-sealife):
-                          // expose both here, where the choice is made.
-                          Semantics(
-                            button: true,
-                            selected: _participantKind == entry.key,
+                          AppChip(
                             label: entry.value,
-                            excludeSemantics: true,
+                            selected: _participantKind == entry.key,
                             onTap: () {
                               AppSound.play(SoundMoment.toggle);
                               setState(() => _participantKind = entry.key);
                             },
-                            child: AppChip(
-                              label: entry.value,
-                              selected: _participantKind == entry.key,
-                              onTap: () {
-                                AppSound.play(SoundMoment.toggle);
-                                setState(() => _participantKind = entry.key);
-                              },
-                            ),
                           ),
                       ],
                     ),
@@ -449,6 +438,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                             child: Text(
                               'Seats',
                               style: TextStyle(
+                                fontFamily: 'Barlow',
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
                                 color: inkOn(context),
@@ -465,6 +455,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                           Text(
                             '$seats',
                             style: TextStyle(
+                              fontFamily: 'Barlow Condensed',
                               fontSize: 22,
                               fontWeight: FontWeight.w700,
                               color: inkOn(context),
@@ -534,6 +525,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                         child: Text(
                           _error!,
                           style: const TextStyle(
+                            fontFamily: 'Barlow',
                             fontSize: 13,
                             height: 1.4,
                             color: AppColors.err,
@@ -559,6 +551,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                                 Text(
                                   'Before you dive',
                                   style: TextStyle(
+                                    fontFamily: 'Barlow',
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w600,
                                     color: inkOn(context),
@@ -573,6 +566,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                                 child: Text(
                                   '• ${warning['message'] ?? _warningFallback(warning['code'])}',
                                   style: const TextStyle(
+                                    fontFamily: 'Barlow',
                                     fontSize: 12.5,
                                     height: 1.4,
                                     color: AppColors.warn,
@@ -584,6 +578,7 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                               'The centre will check the originals at the boat. '
                               'You can update these in Settings.',
                               style: TextStyle(
+                                fontFamily: 'Barlow',
                                 fontSize: 12,
                                 height: 1.4,
                                 color: AppColors.warn.withValues(alpha: 0.9),
@@ -608,14 +603,6 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    // Price before confirming (Wise transparency pattern):
-                    // the slot's real price_cents × seats, nothing else —
-                    // the payload carries no fee/tax fields to break down.
-                    _BookingPriceCard(
-                      slot: slot,
-                      seats: seats,
-                      useCredit: _creditId != null,
-                    ),
                     AppCta(
                       enabled: !_loading,
                       onTap: _book,
@@ -637,68 +624,6 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// The reservation-card price block: per-seat price in evidence, and the
-/// seats total when it differs. Hidden when the slot row has not loaded or
-/// a package/voucher covers the seats (a money total would then mislead).
-class _BookingPriceCard extends StatelessWidget {
-  const _BookingPriceCard({
-    required this.slot,
-    required this.seats,
-    required this.useCredit,
-  });
-
-  final Map<String, dynamic>? slot;
-  final int seats;
-  final bool useCredit;
-
-  @override
-  Widget build(BuildContext context) {
-    final row = slot;
-    if (row == null || useCredit) return const SizedBox.shrink();
-    final cents = (row['price_cents'] as num?)?.toInt() ?? 0;
-    final currency = row['currency'] as String? ?? 'eur';
-    final showTotal = seats > 1 && cents > 0;
-
-    Widget line(String label, String value) => Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(fontSize: 13, color: ink2On(context)),
-              ),
-            ),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: inkOn(context),
-              ),
-            ),
-          ],
-        );
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: AppCard(
-        color: insetOn(context),
-        child: Column(
-          children: [
-            line('Price per seat', slotPriceLabel(cents, currency)),
-            if (showTotal) ...[
-              const SizedBox(height: 8),
-              line(
-                'Total for $seats seats',
-                slotPriceLabel(cents * seats, currency),
-              ),
-            ],
-          ],
-        ),
       ),
     );
   }

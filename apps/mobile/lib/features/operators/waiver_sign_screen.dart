@@ -142,6 +142,7 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
                           Text(
                             _waiver!['title'] as String? ?? 'Liability waiver',
                             style: TextStyle(
+                              fontFamily: 'Barlow Condensed',
                               fontSize: 34,
                               fontWeight: FontWeight.w700,
                               height: 1.02,
@@ -153,6 +154,7 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
                             _operator?['name'] as String? ??
                                 widget.operatorSlug,
                             style: TextStyle(
+                              fontFamily: 'Barlow',
                               fontSize: 13,
                               color: ink2On(context),
                             ),
@@ -175,6 +177,7 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
                                       child: Text(
                                         'Standard recreational diving release',
                                         style: TextStyle(
+                                          fontFamily: 'Barlow',
                                           fontSize: 15,
                                           fontWeight: FontWeight.w600,
                                           color: inkOn(context),
@@ -187,6 +190,7 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
                                 Text(
                                   _waiver!['body'] as String? ?? '',
                                   style: TextStyle(
+                                    fontFamily: 'Barlow',
                                     fontSize: 13.5,
                                     height: 1.55,
                                     color: ink2On(context),
@@ -241,6 +245,7 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
                                   child: Text(
                                     'I have read and agree to this waiver',
                                     style: TextStyle(
+                                      fontFamily: 'Barlow',
                                       fontSize: 15,
                                       color: inkOn(context),
                                     ),
@@ -254,6 +259,7 @@ class _WaiverSignScreenState extends ConsumerState<WaiverSignScreen> {
                             Text(
                               _error!,
                               style: TextStyle(
+                                fontFamily: 'Barlow',
                                 fontSize: 13,
                                 color: Theme.of(context).colorScheme.error,
                               ),
