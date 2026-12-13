@@ -151,9 +151,9 @@ class AppCard extends StatelessWidget {
         color: color ?? cardOn(context),
         borderRadius: BorderRadius.circular(radius),
         // Flat card (03 §3): no shadow on listing/data cards. On the white
-        // canvas a white card is only separated by its measured border
-        // (ruleOn resolves to the interactive outline token).
-        border: border ?? Border.all(color: ruleOn(context)),
+        // canvas a white card is only separated by its tone-on-tone hairline;
+        // the stronger interactive outline stays for fields and buttons.
+        border: border ?? Border.all(color: cardRuleOn(context)),
       ),
       child: child,
     );
@@ -398,10 +398,8 @@ class AppGhostButton extends StatelessWidget {
                 label!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context)
-                    .textTheme
-                    .labelLarge!
-                    .copyWith(color: fg),
+                style:
+                    Theme.of(context).textTheme.labelLarge!.copyWith(color: fg),
               ),
             )
           else

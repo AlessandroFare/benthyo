@@ -260,6 +260,13 @@ Color fieldRuleOn(BuildContext context) =>
         ? AppColors.outlineInteractiveDark
         : ruleOn(context);
 
+/// Data-card edge: tone-on-tone against the card fill — a quiet hairline, not
+/// the interactive outline reserved for fields and buttons.
+Color cardRuleOn(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? Colors.white.withValues(alpha: 0.12)
+        : AppColors.ink.withValues(alpha: 0.10);
+
 /// Status inks for text drawn straight on the page: the light-theme status
 /// colours fall to ~2.5:1 on the dark ground, so dark gets lighter variants.
 /// On the fixed light status pills (okBg/warnBg/errBg) keep the constants.
