@@ -62,6 +62,13 @@ const _maxZoom = 18.0;
 /// attribution.
 const _chartCreditReserve = 42.0;
 
+/// Hairline between the chart rail pill's buttons.
+final _railDivider = Container(
+  width: 24,
+  height: 1,
+  color: Colors.white.withValues(alpha: 0.14),
+);
+
 class MapScreen extends ConsumerStatefulWidget {
   const MapScreen({super.key, this.locateOnOpen = false});
 
@@ -1424,30 +1431,41 @@ class _MapScreenState extends ConsumerState<MapScreen>
             Positioned(
               right: overlayRight,
               top: MediaQuery.paddingOf(context).top + 124,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _MapFab(
-                    icon: anyOverlay ? Icons.layers : Icons.layers_outlined,
-                    tinted: anyOverlay,
-                    onTap: _openLayerSheet,
-                    tooltip: 'Map layers',
+              child: _GlassPanel(
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _MapFab(
+                        bare: true,
+                        icon: anyOverlay
+                            ? Icons.layers
+                            : Icons.layers_outlined,
+                        tinted: anyOverlay,
+                        onTap: _openLayerSheet,
+                        tooltip: 'Map layers',
+                      ),
+                      _railDivider,
+                      _MapFab(
+                        bare: true,
+                        icon: Icons.my_location,
+                        tinted: _userLocation != null,
+                        onTap: _locateMe,
+                        tooltip: 'Centre on my location',
+                      ),
+                      if (!_showCentres) ...[
+                        _railDivider,
+                        _MapFab(
+                          bare: true,
+                          icon: Icons.add_location_alt_outlined,
+                          onTap: _suggestSite,
+                          tooltip: 'Suggest a missing site',
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  _MapFab(
-                    icon: Icons.my_location,
-                    tinted: _userLocation != null,
-                    onTap: _locateMe,
-                    tooltip: 'Centre on my location',
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  if (!_showCentres)
-                    _MapFab(
-                      icon: Icons.add_location_alt_outlined,
-                      onTap: _suggestSite,
-                      tooltip: 'Suggest a missing site',
-                    ),
-                ],
+                ),
               ),
             ),
 
@@ -1903,6 +1921,7 @@ class _MapFab extends StatelessWidget {
     required this.onTap,
     this.tinted = false,
     this.tooltip,
+    this.bare = false,
   });
 
   final IconData icon;
@@ -1910,26 +1929,28 @@ class _MapFab extends StatelessWidget {
   final bool tinted;
   final String? tooltip;
 
+  /// No own glass panel: the button sits inside the shared rail pill, so the
+  /// tint shows only in the icon colour.
+  final bool bare;
+
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip ?? '',
-      child: _GlassPanel(
-        tinted: tinted,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          onTap: onTap,
-          child: SizedBox(
-            width: 48,
-            height: 48,
-            child: Icon(
-              icon,
-              size: 21,
-              color: tinted ? AppColors.data : AppColors.chartInk,
-            ),
-          ),
+    final button = InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      onTap: onTap,
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: Icon(
+          icon,
+          size: 21,
+          color: tinted ? AppColors.data : AppColors.chartInk,
         ),
       ),
+    );
+    return Tooltip(
+      message: tooltip ?? '',
+      child: bare ? button : _GlassPanel(tinted: tinted, child: button),
     );
   }
 }
