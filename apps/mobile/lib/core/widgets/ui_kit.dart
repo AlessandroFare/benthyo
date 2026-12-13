@@ -230,14 +230,27 @@ class AppIconButton extends StatelessWidget {
       ),
     );
     if (onTap == null) return button;
-    final tappable = PressScale(
-      scale: 0.92,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          child: Center(child: button),
+    // A 40dp circle still gets the 48dp target; anything bigger keeps its size.
+    final target = size < 48 ? 48.0 : size;
+    final tappable = Align(
+      alignment: Alignment.centerLeft,
+      // The Align takes the full width a ListView hands down and parks the
+      // target at its start; in a Row widthFactor/heightFactor keep it at the
+      // button's own size. The SizedBox is what keeps the target from
+      // stretching (a bare ConstrainedBox + Center fills the row and lands the
+      // back button in the middle of the screen).
+      widthFactor: 1,
+      heightFactor: 1,
+      child: PressScale(
+        scale: 0.92,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: SizedBox(
+            width: target,
+            height: target,
+            child: Center(child: button),
+          ),
         ),
       ),
     );
