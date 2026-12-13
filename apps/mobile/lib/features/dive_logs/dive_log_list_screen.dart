@@ -421,6 +421,8 @@ class _DivesHero extends StatelessWidget {
     return WaveHeader(
       deep: true,
       waveHeight: 40,
+      image: const AssetImage('assets/heroes/my-dives-hero.jpg'),
+      imageCredit: 'FGBNMS/Eckert · Wikimedia Commons (PD)',
       padding: EdgeInsets.fromLTRB(20, topInset + 14, 20, 40 + AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -437,39 +439,22 @@ class _DivesHero extends StatelessWidget {
                   ),
                 ),
               ),
-              // Gate-finale: at textScale 2.0 the two chips + title row
-              // overflowed by 42px. Stack the chips instead of shrinking
-              // them below a usable target; unchanged at scale 1.
-              if (MediaQuery.textScalerOf(context).scale(1) > 1.3) ...[
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    GlassHeroChip(
-                      icon: Icons.cloud_upload_outlined,
-                      label: 'Import',
-                      onTap: onImport,
-                    ),
-                    const SizedBox(height: 8),
-                    GlassHeroChip(
-                      icon: Icons.ios_share,
-                      label: 'Export',
-                      onTap: onExport,
-                    ),
-                  ],
-                ),
-              ] else ...[
-                GlassHeroChip(
-                  icon: Icons.cloud_upload_outlined,
-                  label: 'Import',
-                  onTap: onImport,
-                ),
-                const SizedBox(width: 8),
-                GlassHeroChip(
-                  icon: Icons.ios_share,
-                  label: 'Export',
-                  onTap: onExport,
-                ),
-              ],
+              // Icon-only hero targets: 48dp squares with the label on the
+              // tooltip/semantics, so the title row never overflows even at
+              // textScale 2.0 (the labelled chips needed a stacked branch).
+              GlassHeroChip(
+                icon: Icons.cloud_upload_outlined,
+                label: 'Import',
+                iconOnly: true,
+                onTap: onImport,
+              ),
+              const SizedBox(width: 8),
+              GlassHeroChip(
+                icon: Icons.ios_share,
+                label: 'Export',
+                iconOnly: true,
+                onTap: onExport,
+              ),
             ],
           ),
           const SizedBox(height: 20),
@@ -523,13 +508,22 @@ class _DivesHero extends StatelessWidget {
               ],
             ),
           const SizedBox(height: 18),
-          _ActivityBars(counts: monthCounts),
+          // The chart gets its own glass panel (mockup pattern): on a photo
+          // hero the bars must sit on a calm ground, not on the picture.
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            decoration: BoxDecoration(
+              color: AppColors.abyss.withValues(alpha: 0.38),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+            ),
+            child: _ActivityBars(counts: monthCounts),
+          ),
           const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
-                // The one primary action of the screen is the coral filled
-                // button (03 §1.2/§5): white-on-glass over the teal gradient
+                // button (03 §1.2/§5): white-on-glass over the photo hero
                 // read as a ghost, not as the action to take.
                 child: Semantics(
                   button: true,

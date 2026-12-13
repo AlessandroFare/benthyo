@@ -17,6 +17,8 @@ class WaveHeader extends StatelessWidget {
     this.frontColor,
     this.waveHeight = 44,
     this.padding,
+    this.image,
+    this.imageCredit,
   });
 
   final Widget child;
@@ -34,14 +36,21 @@ class WaveHeader extends StatelessWidget {
   final double waveHeight;
   final EdgeInsetsGeometry? padding;
 
+  /// Photograph behind the content, covered and scrimmed so the deep ink
+  /// stays readable. Replaces the wash gradient; [deep] still picks ink.
+  final ImageProvider? image;
+
+  /// Tiny credit over the photo, bottom-right above the waves (licences
+  /// that require attribution).
+  final String? imageCredit;
+
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final sunlight = Theme.of(context).brightness == Brightness.light &&
         MediaQuery.maybeHighContrastOf(context) == true;
     final front = frontColor ?? groundOn(context);
-    final base = backgroundColor ??
-        (deep ? AppColors.navy : AppColors.seaMid);
+    final base = backgroundColor ?? (deep ? AppColors.navy : AppColors.seaMid);
     final wash = gradient ??
         (deep ? AppColors.deepHeaderGradient : AppColors.seaHeaderGradient);
 
@@ -57,22 +66,60 @@ class WaveHeader extends StatelessWidget {
             ? AppColors.seaGlow.withValues(alpha: 0.32)
             : AppColors.mint.withValues(alpha: 0.55));
 
+    // Photo heroes: a navy scrim deepening toward the base keeps the white
+    // ink readable on the brightest water; dark/sunlight themes go heavier.
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final scrim = image == null
+        ? null
+        : LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: const [0, 0.38, 1],
+            colors: [
+              AppColors.abyss.withValues(
+                alpha: sunlight ? 0.72 : (dark ? 0.66 : 0.60),
+              ),
+              AppColors.abyss.withValues(
+                alpha: sunlight ? 0.93 : (dark ? 0.90 : 0.88),
+              ),
+              AppColors.abyss.withValues(
+                alpha: sunlight ? 0.98 : (dark ? 0.96 : 0.94),
+              ),
+            ],
+          );
+
+    final padded = Padding(
+      padding: padding ??
+          EdgeInsets.fromLTRB(20, 14, 20, waveHeight + AppSpacing.md),
+      child: child,
+    );
+
     return Stack(
       children: [
-        Container(
-          width: double.infinity,
-          decoration: BoxDecoration(color: base, gradient: wash),
-          child: Padding(
-            padding: padding ??
-                EdgeInsets.fromLTRB(
-                  20,
-                  14,
-                  20,
-                  waveHeight + AppSpacing.md,
-                ),
-            child: child,
+        // BoxDecoration paints its image over its gradient, so a photo's
+        // scrim must be its own layer above the image, not the gradient slot.
+        if (image == null)
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(color: base, gradient: wash),
+            child: padded,
+          )
+        else
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: base,
+              image: DecorationImage(
+                image: image!,
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+              ),
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(gradient: scrim),
+              child: padded,
+            ),
           ),
-        ),
         Positioned(
           left: 0,
           right: 0,
@@ -85,6 +132,18 @@ class WaveHeader extends StatelessWidget {
             ),
           ),
         ),
+        if (imageCredit != null)
+          Positioned(
+            right: 16,
+            bottom: waveHeight + 6,
+            child: Text(
+              imageCredit!,
+              style: TextStyle(
+                fontSize: 9,
+                color: Colors.white.withValues(alpha: 0.55),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -170,7 +229,13 @@ class _WavePainter extends CustomPainter {
     final layers = [
       (color: colors[0], baseline: 0.46, amp: 0.26, period: 1.25, drift: 1.0),
       if (colors.length > 2)
-        (color: colors[1], baseline: 0.64, amp: 0.22, period: 0.92, drift: -1.4),
+        (
+          color: colors[1],
+          baseline: 0.64,
+          amp: 0.22,
+          period: 0.92,
+          drift: -1.4
+        ),
       (color: colors.last, baseline: 0.78, amp: 0.18, period: 1.5, drift: 0.7),
     ];
 
@@ -183,7 +248,9 @@ class _WavePainter extends CustomPainter {
       const step = 6.0;
       for (double x = 0; x <= size.width + step; x += step) {
         final y = size.height * layer.baseline +
-            size.height * layer.amp * math.sin(x / period * 2 * math.pi + shift);
+            size.height *
+                layer.amp *
+                math.sin(x / period * 2 * math.pi + shift);
         path.lineTo(x, y);
       }
       path

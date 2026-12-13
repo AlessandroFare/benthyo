@@ -49,6 +49,8 @@ class TripListScreen extends ConsumerWidget {
               child: WaveHeader(
                 deep: true,
                 waveHeight: 40,
+                image: const AssetImage('assets/heroes/trips-manta.jpg'),
+                imageCredit: 'Arturo de Frias Marques · CC BY-SA 4.0',
                 padding: EdgeInsets.fromLTRB(
                   20,
                   MediaQuery.paddingOf(context).top + 14,
@@ -93,7 +95,8 @@ class TripListScreen extends ConsumerWidget {
                               padding: EdgeInsets.all(12),
                               child: Row(
                                 children: [
-                                  SkeletonBox(width: 56, height: 52, radius: 13),
+                                  SkeletonBox(
+                                      width: 56, height: 52, radius: 13),
                                   SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
@@ -351,6 +354,7 @@ class _TripsHero extends StatelessWidget {
             GlassHeroChip(
               icon: Icons.event_note_outlined,
               label: 'Bookings',
+              iconOnly: true,
               onTap: onBookings,
             ),
           ],

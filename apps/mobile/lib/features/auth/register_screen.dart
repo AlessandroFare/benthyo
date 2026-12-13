@@ -233,6 +233,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                 WaveHeader(
                   deep: true,
                   waveHeight: 34,
+                  image: const AssetImage('assets/heroes/register-cuttle.jpg'),
+                  imageCredit: 'Christian Gloor · CC BY 2.0',
                   padding: EdgeInsets.fromLTRB(
                     20,
                     topInset + 8,

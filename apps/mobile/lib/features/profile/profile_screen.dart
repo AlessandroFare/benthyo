@@ -735,6 +735,7 @@ class _ProfileHeader extends StatelessWidget {
       value: SystemUiOverlayStyle.light,
       child: WaveHeader(
         deep: true,
+        image: const AssetImage('assets/heroes/profile-mola.jpg'),
         padding: EdgeInsets.fromLTRB(20, topInset + 8, 20, 64),
         child: Stack(
           clipBehavior: Clip.none,

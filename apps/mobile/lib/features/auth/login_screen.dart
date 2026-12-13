@@ -242,6 +242,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 WaveHeader(
                   deep: true,
                   waveHeight: 40,
+                  image: const AssetImage('assets/heroes/login-reef.jpg'),
                   padding: EdgeInsets.fromLTRB(
                     20,
                     topInset + 16,

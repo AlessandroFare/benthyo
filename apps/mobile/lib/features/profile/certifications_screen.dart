@@ -192,9 +192,10 @@ class _CertHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (tone, label) = _expiryStatus(card.expiryDate, languageCode);
+    // Photo wallet card: the grouper under a deep-water scrim, shadow kept.
+    // Photo: NOAA Fisheries (PD), Wikimedia Commons.
     return Container(
       decoration: BoxDecoration(
-        gradient: AppColors.deepHeaderGradient,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
@@ -204,8 +205,33 @@ class _CertHero extends StatelessWidget {
           ),
         ],
       ),
-      padding: const EdgeInsets.all(18),
-      child: Column(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Image.asset(
+                'assets/heroes/certs-grouper.jpg',
+                fit: BoxFit.cover,
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      AppColors.abyss.withValues(alpha: 0.55),
+                      AppColors.abyss.withValues(alpha: 0.85),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Kicker(
@@ -235,6 +261,10 @@ class _CertHero extends StatelessWidget {
           const SizedBox(height: 14),
           AppBadge(label: label, tone: tone),
         ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -74,6 +74,7 @@ flutter_launcher_icons:
 flutter:
   uses-material-design: true
   assets:
+    - assets/heroes/
     - assets/models/
     - assets/brand/
     # UI sounds, one world ("keys"), 4 takes per moment. See core/sound/.
