@@ -621,7 +621,8 @@ class _HeroStat extends StatelessWidget {
   }
 }
 
-/// Twelve quiet bars with their months: the shape of the year, readable.
+/// Twelve bars with their months: the shape of the year, readable, with this
+/// month in white so the eye lands on where the diver is now.
 class _ActivityBars extends StatelessWidget {
   const _ActivityBars({required this.counts});
 
@@ -647,14 +648,38 @@ class _ActivityBars extends StatelessWidget {
     final maxCount = counts.isEmpty ? 0 : counts.reduce(math.max);
     final now = DateTime.now().month - 1;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Row(
+          children: [
+            Text(
+              'DIVE ACTIVITY',
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+                color: Colors.white.withValues(alpha: 0.7),
+              ),
+            ),
+            const Spacer(),
+            Text(
+              'Last 12 months',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w500,
+                color: Colors.white.withValues(alpha: 0.45),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         SizedBox(
-          height: 46,
+          height: 58,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               for (var i = 0; i < counts.length; i++) ...[
-                if (i > 0) const SizedBox(width: 5),
+                if (i > 0) const SizedBox(width: 4),
                 Expanded(
                   child: Tooltip(
                     message:
@@ -667,25 +692,28 @@ class _ActivityBars extends StatelessWidget {
                             '${counts[i]}',
                             style: TextStyle(
                               fontFamily: monoFont,
-                              fontSize: 7.5,
+                              fontSize: 8.5,
                               fontWeight: FontWeight.w600,
                               color: Colors.white.withValues(
-                                alpha: i == now ? 0.95 : 0.6,
+                                alpha: i == now ? 0.95 : 0.58,
                               ),
                             ),
                           ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 3),
                         Container(
                           height: maxCount == 0
-                              ? 6
-                              : 6 + (counts[i] / maxCount) * 28,
+                              ? 8
+                              : 8 + (counts[i] / maxCount) * 38,
                           decoration: BoxDecoration(
                             color: i == now
                                 ? Colors.white
                                 : Colors.white.withValues(
-                                    alpha: counts[i] == 0 ? 0.16 : 0.35,
+                                    alpha: counts[i] == 0 ? 0.14 : 0.34,
                                   ),
-                            borderRadius: BorderRadius.circular(3),
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(4),
+                              bottom: Radius.circular(2),
+                            ),
                           ),
                         ),
                       ],
@@ -696,20 +724,24 @@ class _ActivityBars extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 5),
+        Container(
+          height: 1,
+          color: Colors.white.withValues(alpha: 0.14),
+        ),
+        const SizedBox(height: 6),
         Row(
           children: [
             for (var i = 0; i < counts.length; i++) ...[
-              if (i > 0) const SizedBox(width: 5),
+              if (i > 0) const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   _initials[i % 12],
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 8.5,
+                    fontSize: 9,
                     fontWeight: i == now ? FontWeight.w700 : FontWeight.w500,
                     color:
-                        Colors.white.withValues(alpha: i == now ? 0.9 : 0.45),
+                        Colors.white.withValues(alpha: i == now ? 0.9 : 0.42),
                   ),
                 ),
               ),
