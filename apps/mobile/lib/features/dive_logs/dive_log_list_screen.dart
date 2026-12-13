@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/mascot/benthyo_mascot.dart';
 import '../../core/models/dive_log.dart';
@@ -329,7 +330,8 @@ class _DiveLogListScreenState extends ConsumerState<DiveLogListScreen> {
           child: _DiveLogRow(
             key: ValueKey(log.id),
             units: units,
-            date: log.diveDate.formattedDate(languageCode),
+            diveDate: log.diveDate,
+            languageCode: languageCode,
             siteName: log.siteName,
             depth: log.maxDepthM,
             duration: log.durationMin,
@@ -1015,7 +1017,8 @@ class _DiveLogRow extends StatelessWidget {
   const _DiveLogRow({
     super.key,
     required this.units,
-    required this.date,
+    required this.diveDate,
+    required this.languageCode,
     required this.depth,
     required this.duration,
     required this.diveType,
@@ -1029,7 +1032,8 @@ class _DiveLogRow extends StatelessWidget {
   });
 
   final Units units;
-  final String date;
+  final DateTime diveDate;
+  final String languageCode;
   final String? siteName;
   final double depth;
   final int duration;
@@ -1047,6 +1051,7 @@ class _DiveLogRow extends StatelessWidget {
     final meta = <String>[
       '$duration min',
       if (diveType == DiveType.scuba) gasMix else diveType.label,
+      if (diveNumber != null && siteName != null) '#$diveNumber',
       if (rating != null) '$rating/5',
     ];
 
@@ -1054,7 +1059,7 @@ class _DiveLogRow extends StatelessWidget {
         (diveNumber != null ? 'Dive #$diveNumber' : 'Unnamed dive');
     final semanticsLabel = [
       title,
-      date,
+      diveDate.formattedDate(languageCode),
       meta.join(', '),
       '${units.displayDepth(depth)} ${units.isMetric ? 'm' : 'ft'}',
       if (!synced) 'Pending sync',
@@ -1081,19 +1086,42 @@ class _DiveLogRow extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
           child: Row(
             children: [
+              // The day leads, the month under it, a hairline between the
+              // date and the dive itself.
+              SizedBox(
+                width: 44,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      DateFormat('d').format(diveDate),
+                      style: text.displayMedium?.copyWith(
+                        fontSize: 26,
+                        height: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      DateFormat('MMM', languageCode)
+                          .format(diveDate)
+                          .toUpperCase(),
+                      style: text.labelSmall?.copyWith(
+                        color: ink3On(context),
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Container(width: 1, height: 44, color: cardRuleOn(context)),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      date.toUpperCase(),
-                      style: text.labelSmall?.copyWith(
-                        color: ink3On(context),
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
                     Text(
                       title,
                       style: text.headlineLarge?.copyWith(fontSize: 23),

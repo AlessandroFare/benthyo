@@ -22,6 +22,14 @@ const mapExploreSheetHeight = 198.0;
 /// recent sightings, with the way out to the map-free directory. Sliding the
 /// nearby cards flies the chart to what is on screen; the sheet itself drags
 /// between a collapsed peek, its half height and a full-height read.
+/// Glyph per site type, shared by the sheet tiles and the map filter chips.
+IconData siteTypeIcon(SiteType type) => switch (type) {
+      SiteType.wreck => Icons.directions_boat_outlined,
+      SiteType.cave => Icons.dark_mode_outlined,
+      SiteType.wall => Icons.vertical_split_outlined,
+      _ => Icons.waves,
+    };
+
 class MapExploreSheet extends ConsumerStatefulWidget {
   const MapExploreSheet({
     super.key,
@@ -620,12 +628,7 @@ class _NearbyCard extends StatelessWidget {
     final tile = _ArtTile(
       icon: row == null
           ? Icons.scuba_diving_outlined
-          : switch (row.siteType) {
-              SiteType.wreck => Icons.directions_boat_outlined,
-              SiteType.cave => Icons.dark_mode_outlined,
-              SiteType.wall => Icons.vertical_split_outlined,
-              _ => Icons.waves,
-            },
+          : siteTypeIcon(row.siteType),
       gradient: palette,
     );
     // Catalogue photo when the row carries one; the drawn tile otherwise.

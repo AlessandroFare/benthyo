@@ -490,11 +490,16 @@ class _FactCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: text.headlineSmall?.copyWith(fontSize: 21),
+          // Scale down instead of truncating: "0-1928 m" must stay whole
+          // in a third-width card, at any text scale.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: text.headlineSmall?.copyWith(fontSize: 21),
+            ),
           ),
           const SizedBox(height: 4),
           ClipRRect(

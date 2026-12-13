@@ -1344,6 +1344,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                           padding: EdgeInsets.zero,
                           children: [
                             _MapChip(
+                              icon: Icons.grid_view_outlined,
                               // No count until points land: "All 0" during
                               // load reads as a false empty catalogue.
                               label: _pointsLoading && _total == 0
@@ -1360,6 +1361,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                             for (final type in SiteType.values) ...[
                               const SizedBox(width: 6),
                               _MapChip(
+                                icon: siteTypeIcon(type),
                                 label: type.label,
                                 selected: filters.siteType == type,
                                 onTap: () {
@@ -1374,6 +1376,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                             ],
                             const SizedBox(width: 6),
                             _MapChip(
+                              icon: Icons.anchor,
                               label: 'Wrecks',
                               selected: _showWrecks,
                               onTap: _toggleWrecks,
@@ -1728,11 +1731,13 @@ class _MapChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.icon,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -1762,14 +1767,27 @@ class _MapChip extends StatelessWidget {
                     : AppColors.outlineInteractiveDark,
               ),
             ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              color: selected ? Colors.white : AppColors.chartInk,
-              letterSpacing: -0.1,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: 14,
+                  color: selected ? Colors.white : AppColors.chartInk3,
+                ),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  color: selected ? Colors.white : AppColors.chartInk,
+                  letterSpacing: -0.1,
+                ),
+              ),
+            ],
           ),
           ),
         ),
